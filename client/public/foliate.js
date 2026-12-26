@@ -1,0 +1,73 @@
+// the reading engine is not from npm, so it is loaded as a normal browser module (see src/reader/engine.js)
+import { makeBook } from './foliate-js/view.js';
+import { Overlayer } from './foliate-js/overlayer.js';
+
+// a pdf can have broken links in its table of contents. one bad link must not stop the whole book
+function fixPdf(book, file) {
+  const { resolveHref, splitTOCHref } = book;
+  book.resolveHref = (href) => resolveHref(href).catch(() => null);
+  book.splitTOCHref = (href) => splitTOCHref(href).catch(() => [null, null]);
+
+  // foliate-js can't search in a pdf, so for the search I open it once more, only for the text
+  let pdf;
+  book.getPageText = async (index) => {
+    pdf ??= openPdf(file);
+    const page = await (await pdf).getPage(index + 1);
+    const { items } = await page.getTextContent();
+    page.cleanup();
+    return items.map((item) => item.str + (item.hasEOL ? ' ' : '')).join('');
+  };
+  const { destroy } = book;
+  book.destroy = () => {
+    destroy();
+    pdf?.then((doc) => doc.destroy());
+  };
+}
+
+function openPdf(file) {
+  const range = new window.pdfjsLib.PDFDataRangeTransport(file.size, []);
+  range.requestDataRange = async (from, to) => range.onDataRange(from, await file.slice(from, to).arrayBuffer());
+  return window.pdfjsLib.getDocument({ range, isEvalSupported: false }).promise;
+}
+
+// foliate-js makes one page document from every <section> on the first level. some fb2 files keep the whole
+// book in one section of 2 MB and the browser needs half a minute to lay it out, so I move its chapters up
+async function splitFb2(file) {
+  let blob = file;
+  if ((await file.slice(0, 2).text()) === 'PK') {
+    const { ZipReader, BlobReader, BlobWriter, configure } = await import('./foliate-js/vendor/zip.js');
+    configure({ useWebWorkers: false });
+    const entries = await new ZipReader(new BlobReader(file)).getEntries();
+    const entry = entries.find(({ filename }) => filename.toLowerCase().endsWith('.fb2')) ?? entries[0];
+    blob = await entry.getData(new BlobWriter());
+  }
+  const bytes = await blob.arrayBuffer();
+  const encoding = new TextDecoder().decode(bytes.slice(0, 200)).match(/encoding=["']([\w-]+)["']/)?.[1] ?? 'utf-8';
+  const xml = new DOMParser().parseFromString(new TextDecoder(encoding).decode(bytes), 'application/xml');
+  const body = xml.querySelector('body');
+  if (!body || xml.querySelector('parsererror')) return new File([blob], 'book.fb2'); // let foliate-js try
+
+  const parts = (section) => [...section.children].filter((el) => el.localName === 'section');
+  let big;
+  while ((big = parts(body).find((s) => s.textContent.length > 200_000 && parts(s).length > 1))) {
+    const chapters = parts(big);
+    const next = big.nextSibling;
+    for (const chapter of chapters) body.insertBefore(chapter, next);
+    if (!big.textContent.trim()) big.remove(); // only its title is left, and maybe not even that
+  }
+  const text = new XMLSerializer().serializeToString(xml).replace(/^<\?xml[^>]*\?>/, '');
+  return new File([text], 'book.fb2');
+}
+
+async function openBook(file) {
+  const start = await file.slice(0, 8).text();
+  if (start === 'AT&TFORM') {
+    const { makeDjVu } = await import('./djvu-book.js');
+    return makeDjVu(file);
+  }
+  const book = await makeBook(/\.(fb2|fb2\.zip|fbz)$/i.test(file.name) ? await splitFb2(file) : file);
+  if (start.startsWith('%PDF-')) fixPdf(book, file);
+  return book;
+}
+
+window.foliate = { openBook, highlight: Overlayer.highlight };

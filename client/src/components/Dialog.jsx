@@ -1,0 +1,29 @@
+import { useEffect, useRef } from 'react';
+
+// browser <dialog>: Esc, focus and the dark background already work
+export default function Dialog({ title, onClose, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog.open) dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className="dialog"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault(); // React removes the dialog itself
+        onClose();
+      }}
+      onClick={(e) => e.target === ref.current && onClose()} // click outside
+    >
+      <div className="dialog-body">
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </dialog>
+  );
+}

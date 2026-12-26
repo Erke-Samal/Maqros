@@ -1,0 +1,134 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { AppContext } from './context/AppContext.js';
+import { setUnauthorizedHandler } from './api/client.js';
+import { getMe, logout } from './api/authApi.js';
+import { applyMode, getMode } from './theme.js';
+import Sidebar from './components/Sidebar.jsx';
+import Dialog from './components/Dialog.jsx';
+import Icon from './components/Icon.jsx';
+import FetchState from './components/FetchState.jsx';
+import LibraryPage from './pages/LibraryPage.jsx';
+import NotesPage from './pages/NotesPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import AboutPage from './pages/AboutPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+
+// the reader is loaded only when a book is opened
+const ReaderPage = lazy(() => import('./pages/ReaderPage.jsx'));
+
+export default function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // undefined = we don't know yet, null = guest
+  const [user, setUser] = useState(undefined);
+  const [message, setMessage] = useState('');
+  const [question, setQuestion] = useState(null); // { title, text, action, onYes }
+  const [mode, setMode] = useState(getMode);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toastTimer = useRef();
+
+  const toast = useCallback((text) => {
+    setMessage(text);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setMessage(''), 4000);
+  }, []);
+
+  // is there a login cookie from last time? only the server can tell (HttpOnly). 401 = guest, that's fine
+  useEffect(() => {
+    getMe().then(setUser).catch(() => setUser(null));
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      toast('Your session expired, please log in again');
+    });
+  }, [toast]);
+
+  useEffect(() => {
+    applyMode(mode);
+  }, [mode]);
+
+  function toggleMode() {
+    const next = mode === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('mode', next);
+    setMode(next);
+  }
+
+  async function handleLogout() {
+    try {
+      await logout();
+      setUser(null);
+      navigate('/login');
+    } catch (err) {
+      toast(err.message); // the cookie is still there, so don't pretend
+    }
+  }
+
+  const shared = useMemo(() => ({ user, toast, confirm: setQuestion }), [user, toast]);
+
+  // pages only for logged in users
+  const priv = (page) => {
+    if (user === undefined) return <FetchState status="loading" what="your account" />;
+    return user ? page : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  };
+
+  // the reader takes the whole window, a guest has nothing to see in the sidebar
+  const plain = !user || location.pathname.startsWith('/read/');
+
+  return (
+    <AppContext.Provider value={shared}>
+      <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : ''}`}>
+        {!plain && (
+          <>
+            <Sidebar user={user} mode={mode} onToggleMode={toggleMode} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
+            <div className="backdrop" onClick={() => setMenuOpen(false)} />
+            <div className="topbar">
+              <button type="button" className="btn btn-flat btn-icon" aria-label="Menu" onClick={() => setMenuOpen(true)}>
+                <Icon name="menu" />
+              </button>
+              <strong>Maqros</strong>
+            </div>
+          </>
+        )}
+
+        <main>
+          <Suspense fallback={<FetchState status="loading" what="the reader" />}>
+            <Routes>
+              <Route path="/" element={<Navigate to="/library" replace />} />
+              <Route path="/library" element={priv(<LibraryPage />)} />
+              <Route path="/library/:shelf" element={priv(<LibraryPage />)} />
+              <Route path="/read/:ebookId" element={priv(<ReaderPage />)} />
+              <Route path="/notes" element={priv(<NotesPage />)} />
+              <Route path="/login" element={<LoginPage onLoggedIn={setUser} />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </main>
+
+        {question && (
+          <Dialog title={question.title} onClose={() => setQuestion(null)}>
+            <p>{question.text}</p>
+            <div className="dialog-actions">
+              <button type="button" className="btn" onClick={() => setQuestion(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  setQuestion(null);
+                  question.onYes();
+                }}
+              >
+                {question.action}
+              </button>
+            </div>
+          </Dialog>
+        )}
+        <div className={`toast${message ? ' show' : ''}`} role="status">
+          {message}
+        </div>
+      </div>
+    </AppContext.Provider>
+  );
+}
