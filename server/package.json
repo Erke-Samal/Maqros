@@ -4,7 +4,7 @@
   "description": "Maqros API: Express + PostgreSQL",
   "type": "module",
   "scripts": {
-    "dev": "nodemon --watch src src/index.js",
+    "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "test": "node --test test/",
     "db:reset": "node scripts/reset.js"
@@ -19,9 +19,6 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
   },
   "engines": {
     "node": ">=22.13"

@@ -1,3 +1,6 @@
 Third-party code, not mine: the reading engine of the Foliate app.
 https://github.com/johnfactotum/foliate-js (MIT), commit 78914aef4466eb960965702401634c2cb348e9b1.
 Copied without changes, only the files needed for EPUB, PDF, MOBI, FB2 and CBZ. Inside: PDF.js (Apache 2.0), zip.js (BSD-3), fflate (MIT).
+
+PDF.js in vendor/pdfjs is newer than in foliate-js: version 6.5.438 from the npm package pdfjs-dist, with its wasm decoders.
+The two css files are from the tag v6.5.438 on GitHub.

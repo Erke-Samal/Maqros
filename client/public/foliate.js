@@ -24,18 +24,22 @@ function fixPdf(book, file) {
   };
 }
 
-// pdf.js reads the whole file in the background, in small pieces one by one. the reader does it better (bookFile.js)
+// pdf.js reads the whole file in the background, in small pieces one by one. the reader does it better (bookFile.js).
+// foliate-js doesn't tell where the decoders are, and scans often have pictures in JPEG 2000 and JBIG2
+const PDFJS = new URL('./foliate-js/vendor/pdfjs/', import.meta.url).href;
 let pdfReady;
-async function readOnlyNeededParts() {
+async function preparePdf() {
   await import('./foliate-js/pdf.js');
   const { getDocument } = window.pdfjsLib;
-  window.pdfjsLib.getDocument = (options) => getDocument({ disableAutoFetch: true, ...options });
+  window.pdfjsLib.getDocument = (options) => getDocument({
+    disableAutoFetch: true, wasmUrl: `${PDFJS}wasm/`, iccUrl: `${PDFJS}iccs/`, ...options,
+  });
 }
 
 function openPdf(file) {
   const range = new window.pdfjsLib.PDFDataRangeTransport(file.size, []);
   range.requestDataRange = async (from, to) => range.onDataRange(from, await file.slice(from, to).arrayBuffer());
-  return window.pdfjsLib.getDocument({ range, isEvalSupported: false }).promise;
+  return window.pdfjsLib.getDocument({ range }).promise;
 }
 
 // foliate-js makes one page document from every <section> on the first level. some fb2 files keep the whole
@@ -76,7 +80,7 @@ async function openBook(file) {
     const { makeDjVu } = await import('./djvu-book.js');
     return makeDjVu(file);
   }
-  if (start.startsWith('%PDF-')) await (pdfReady ??= readOnlyNeededParts());
+  if (start.startsWith('%PDF-')) await (pdfReady ??= preparePdf());
   const book = await makeBook(/\.(fb2|fb2\.zip|fbz)$/i.test(file.name) ? await splitFb2(file) : file);
   if (start.startsWith('%PDF-')) fixPdf(book, file);
   return book;
