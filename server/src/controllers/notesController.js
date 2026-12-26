@@ -3,7 +3,7 @@ import * as notes from "../models/notes.js";
 import * as ebooks from "../models/ebooks.js";
 import { findMine } from "./findMine.js";
 import { parseId } from "../validators/parseId.js";
-import { checkNote, checkNoteText } from "../validators/checkNote.js";
+import { checkNote, checkNoteChange } from "../validators/checkNote.js";
 
 const myNote = (req) => findMine(notes.findById, req.params.id, req.user, "note");
 
@@ -21,12 +21,12 @@ export async function create(req, res) {
   res.status(201).json(await notes.create(req.user.id, note));
 }
 
-// PATCH { text }: the quote and the place never change, only what I wrote
+// PATCH { text } or { color } or both: the quote and the place never change
 export async function update(req, res) {
   const note = await myNote(req);
-  const { error, text } = checkNoteText(note.kind, req.body?.text);
-  if (error) throw new HttpError(400, "validation failed", { text: error });
-  res.json(await notes.updateText(note.id, text));
+  const { errors, change } = checkNoteChange(note, req.body ?? {});
+  if (Object.keys(errors).length) throw new HttpError(400, "validation failed", errors);
+  res.json(await notes.update(note.id, change));
 }
 
 export async function remove(req, res) {

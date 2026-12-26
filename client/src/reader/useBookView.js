@@ -1,16 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { getEbook, getEbookFile, saveProgress } from '../api/libraryApi.js';
 import { fileNameFor } from '../utils/bookFiles.js';
+import { COLORS } from './colors.js';
 import { loadEngine } from './engine.js';
 import { hitMark, paintPage, searchPages } from './pageText.js';
 import { applySettings } from './settings.js';
 
 const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, pages: 0 };
 
+// the end of selecting text is a click too, it must not open a note under the mouse
+const hasSelection = (doc) => !(doc.getSelection()?.isCollapsed ?? true);
+
+// the cursor over a page belongs to the document of this page
+function showCursor(doc, visible) {
+  doc.getElementById('no-cursor')?.remove();
+  if (visible) return;
+  const style = doc.createElement('style');
+  style.id = 'no-cursor';
+  style.textContent = '* { cursor: none !important; }';
+  doc.documentElement.append(style);
+}
+
 // connects <foliate-view> (a web component, not React) with React state
 // hostRef = the div where the book goes, startAt = open at this place instead of the last one
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
-export function useBookView({ ebookId, hostRef, startAt, settings, highlights, onOpenNote, onKey }) {
+export function useBookView({ ebookId, hostRef, startAt, settings, highlights, hideCursor, onOpenNote, onKey, onMove }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -27,7 +41,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, o
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, onOpenNote, onKey };
+  latest.current = { settings, highlights, hideCursor, onOpenNote, onKey, onMove };
 
   function repaint() {
     const view = viewRef.current;
@@ -75,6 +89,8 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, o
     function handleLoad({ detail: { doc, index } }) {
       doc.addEventListener('keydown', handleKey);
       doc.addEventListener('wheel', handleWheel, { passive: true });
+      doc.addEventListener('pointermove', (e) => latest.current.onMove(e));
+      showCursor(doc, !latest.current.hideCursor);
       doc.addEventListener('pointerdown', () => setSelection(null));
       // wait a moment: on pointerup the old selection can still be there
       doc.addEventListener('pointerup', () => setTimeout(() => readSelection(doc, index)));
@@ -84,7 +100,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, o
       pagesRef.current.set(doc, page);
       doc.addEventListener('click', (e) => {
         const note = hitMark(page.marks, e.clientX, e.clientY);
-        if (note) latest.current.onOpenNote(note);
+        if (note && !hasSelection(doc)) latest.current.onOpenNote(note);
       });
       // pdf.js writes the text a bit later than the picture, and again after every zoom
       const layer = doc.querySelector('.textLayer');
@@ -178,10 +194,11 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, o
       view.addEventListener('load', handleLoad);
       // a chapter appeared -> draw my highlights on it
       view.addEventListener('create-overlay', () => {
-        for (const note of latest.current.highlights) view.addAnnotation({ value: note.position });
+        for (const note of latest.current.highlights) view.addAnnotation({ value: note.position, color: note.color });
       });
-      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: '#f5c211' }));
+      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] }));
       view.addEventListener('show-annotation', ({ detail }) => {
+        if (hasSelection(detail.range.startContainer.ownerDocument)) return;
         latest.current.onOpenNote(latest.current.highlights.find((n) => n.position === detail.value));
       });
       view.history.addEventListener('index-change', () => setCanGoBack(view.history.canGoBack));
@@ -238,15 +255,19 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, o
     else applySettings(viewRef.current, settings);
   }, [settings, state.status, state.fixed]);
 
-  // a highlight was added or deleted -> redraw. `drawn` remembers what is on the page now
-  const drawn = useRef(new Set());
+  useEffect(() => {
+    for (const { doc } of viewRef.current?.renderer?.getContents() ?? []) if (doc) showCursor(doc, !hideCursor);
+  }, [hideCursor]);
+
+  // a highlight was added, deleted or got another color -> redraw. `drawn` remembers what is on the page now
+  const drawn = useRef(new Map()); // place -> color
   useEffect(() => {
     const view = viewRef.current;
     if (state.status !== 'ready') return;
     if (view.isFixedLayout) return repaint();
-    const now = new Set(highlights.map((note) => note.position));
-    for (const value of now) if (!drawn.current.has(value)) view.addAnnotation({ value });
-    for (const value of drawn.current) if (!now.has(value)) view.deleteAnnotation({ value });
+    const now = new Map(highlights.map((note) => [note.position, note.color]));
+    for (const [value, color] of now) if (drawn.current.get(value) !== color) view.addAnnotation({ value, color });
+    for (const value of drawn.current.keys()) if (!now.has(value)) view.deleteAnnotation({ value });
     drawn.current = now;
   }, [highlights, state.status]);
 

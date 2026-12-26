@@ -3,13 +3,17 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { createNote, deleteNote, getNotes } from '../api/libraryApi.js';
 import Dialog from '../components/Dialog.jsx';
+import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
+import ColorDots from '../reader/ColorDots.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
+import { colorOf } from '../reader/colors.js';
 import { loadSettings, saveSettings, PAPERS } from '../reader/settings.js';
 import { useBookView } from '../reader/useBookView.js';
-import { downloadMarkdown, sendBook } from '../utils/obsidian.js';
+import { useIdle } from '../reader/useIdle.js';
+import { useReadingTime } from '../reader/useReadingTime.js';
 
 // "12 / 1312", type a number and press Enter to go there
 function PageBox({ page, pages, onGo }) {
@@ -29,6 +33,12 @@ function PageBox({ page, pages, onGo }) {
   );
 }
 
+// my language is the first one in the browser that is not English
+function translateUrl(text) {
+  const language = (navigator.languages.find((name) => !name.startsWith('en')) ?? 'en').split('-')[0];
+  return `https://translate.google.com/?${new URLSearchParams({ sl: 'auto', tl: language, op: 'translate', text: text.slice(0, 2000) })}`;
+}
+
 export default function ReaderPage() {
   const ebookId = Number(useParams().ebookId);
   const [params] = useSearchParams();
@@ -39,20 +49,24 @@ export default function ReaderPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [tab, setTab] = useState(null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
+  const [exporting, setExporting] = useState(false);
   const [focus, setFocus] = useState(false); // only the book, no bars
-  const [comment, setComment] = useState(null); // { quote, position, text } while the dialog is open
+  const [comment, setComment] = useState(null); // { quote, position, text, color } while the dialog is open
 
   const highlights = useMemo(() => notes.filter((n) => n.kind === 'highlight'), [notes]);
 
-  // click on a yellow place in the book -> show its comment
+  const [idle, onMove] = useIdle(focus);
+
+  // click on a colored place in the book -> show its comment
   function openNote(note) {
     if (!note) return;
     setTab('notes');
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), settings, highlights, onOpenNote: openNote, onKey: handleKey });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), settings, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onMove });
   const { place, selection } = book;
+  useReadingTime(ebookId, book.status === 'ready');
 
   useEffect(() => {
     getNotes(ebookId).then(setNotes).catch((err) => toast(err.message));
@@ -90,9 +104,9 @@ export default function ReaderPage() {
     }
   }
 
-  async function addHighlight({ quote, position, text }) {
+  async function addHighlight({ quote, position, text, color }) {
     try {
-      putNote(await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text }));
+      putNote(await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text, color }));
       setComment(null);
       toast(text ? 'Comment saved' : 'Highlighted');
     } catch (err) {
@@ -162,15 +176,6 @@ export default function ReaderPage() {
     saveSettings(next);
   }
 
-  async function allToObsidian() {
-    try {
-      await sendBook(book.ebook, notes);
-      toast('Opening Obsidian…');
-    } catch {
-      toast('Could not open Obsidian, try ".md"');
-    }
-  }
-
   function goTo(target) {
     book.view.current?.goTo(target);
     if (window.innerWidth < 800) setTab(null); // on a phone the panel covers the book
@@ -181,12 +186,13 @@ export default function ReaderPage() {
   const percent = Math.round((place?.fraction ?? 0) * 100);
 
   return (
-    <div className={`reader${focus ? ' reader-focus' : ''} paper-${settings.paper}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={settings.paper === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
+    <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${settings.paper}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={settings.paper === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> Show the menu (Esc)</span>
         </button>
       )}
+      {focus && <div className="focus-line"><span style={{ width: `${(place?.fraction ?? 0) * 100}%` }} /></div>}
       <header className="reader-bar">
         <Link to="/library" className="btn btn-flat btn-icon" aria-label="Back to my library"><Icon name="back" /></Link>
         {book.canGoBack && (
@@ -250,8 +256,7 @@ export default function ReaderPage() {
             onSaved={putNote}
             onDeleted={dropNote}
             ebookId={ebookId}
-            onObsidian={allToObsidian}
-            onDownload={() => downloadMarkdown(book.ebook, notes)}
+            onExport={() => setExporting(true)}
           />
         )}
       </div>
@@ -275,10 +280,10 @@ export default function ReaderPage() {
       {selection && (
         <div
           className="selection-menu"
-          style={{ left: Math.min(Math.max(selection.x, 130), window.innerWidth - 130), top: Math.max(selection.y - 52, 60) }}
+          style={{ left: Math.min(Math.max(selection.x, 180), window.innerWidth - 180), top: Math.max(selection.y - 52, 60) }}
         >
-          <button type="button" onClick={() => { addHighlight(selection); book.clearSelection(); }}>Highlight</button>
-          <button type="button" onClick={() => { setComment({ ...selection, text: '' }); book.clearSelection(); }}>Comment</button>
+          <ColorDots label="Highlight" onPick={(color) => { addHighlight({ ...selection, color }); book.clearSelection(); }} />
+          <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); }}>Comment</button>
           <button
             type="button"
             onClick={() => {
@@ -288,14 +293,18 @@ export default function ReaderPage() {
           >
             Copy
           </button>
+          <a href={translateUrl(selection.quote)} target="_blank" rel="noopener noreferrer" onClick={book.clearSelection}>Translate</a>
         </div>
       )}
+
+      {exporting && <ExportDialog book={book.ebook} notes={notes} onClose={() => setExporting(false)} />}
 
       {comment && (
         <Dialog title="Comment" onClose={() => setComment(null)}>
           <form onSubmit={(e) => { e.preventDefault(); addHighlight(comment); }}>
-            <blockquote>{comment.quote.length > 300 ? `${comment.quote.slice(0, 300)}…` : comment.quote}</blockquote>
+            <blockquote style={{ borderColor: colorOf(comment) }}>{comment.quote.length > 300 ? `${comment.quote.slice(0, 300)}…` : comment.quote}</blockquote>
             <textarea autoFocus rows="4" maxLength={5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label="Your comment" placeholder="Your comment" />
+            <ColorDots label="Color" value={comment.color} onPick={(color) => setComment({ ...comment, color })} />
             <div className="dialog-actions">
               <button type="button" className="btn" onClick={() => setComment(null)}>Cancel</button>
               <button type="submit" className="btn btn-primary">Save</button>

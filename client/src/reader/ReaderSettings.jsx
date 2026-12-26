@@ -13,6 +13,8 @@ function Choice({ label, value, options, onChange }) {
   );
 }
 
+const SIZES = [['small', 'Small'], ['normal', 'Normal'], ['big', 'Big']];
+
 const KEYS = [
   ['← →  Space', 'turn pages'],
   ['Ctrl F', 'find in the book'],
@@ -51,6 +53,8 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed }) {
       {!fixed && (
         <>
           <Choice label="Font" value={settings.font} onChange={set('font')} options={[['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']]} />
+          <Choice label="Line spacing" value={settings.spacing} onChange={set('spacing')} options={SIZES} />
+          <Choice label="Margins" value={settings.margins} onChange={set('margins')} options={SIZES} />
           <Choice label="Layout" value={settings.flow} onChange={set('flow')} options={[['paginated', 'Pages'], ['scrolled', 'Scroll']]} />
         </>
       )}

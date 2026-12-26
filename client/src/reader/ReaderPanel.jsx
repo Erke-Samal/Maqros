@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
+import ColorDots from './ColorDots.jsx';
 import SearchTab from './SearchTab.jsx';
 
 const TABS = [
@@ -26,8 +27,12 @@ function Toc({ items, current, onGo }) {
   );
 }
 
-export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onClose, toc, current, notes, focusedId, onGo, onSaved, onDeleted, ebookId, onObsidian, onDownload }) {
-  const places = notes.filter((n) => n.kind !== 'thought');
+export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onClose, toc, current, notes, focusedId, onGo, onSaved, onDeleted, ebookId, onExport }) {
+  const [color, setColor] = useState(null); // show only this color, null = everything
+  const marks = notes.filter((n) => n.kind !== 'thought');
+  const manyColors = new Set(marks.filter((n) => n.kind === 'highlight').map((n) => n.color)).size > 1;
+  // a note opened from the page is always visible
+  const places = marks.filter((n) => !color || !manyColors || (n.kind === 'highlight' && n.color === color) || n.id === focusedId);
   const thoughts = notes.filter((n) => n.kind === 'thought');
 
   useEffect(() => {
@@ -69,7 +74,8 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
         {tab === 'search' && <SearchTab key={String(ready)} ready={ready} search={search} stopSearch={stopSearch} onGo={onGo} />}
         {tab === 'notes' && (
           <>
-            {places.length === 0 && <p className="muted">Press the bookmark button, or select text in the book to highlight and comment on it.</p>}
+            {manyColors && <div className="color-filter">Show only <ColorDots label="Show only" value={color} onPick={(name) => setColor(name === color ? null : name)} /></div>}
+            {marks.length === 0 && <p className="muted">Press the bookmark button, or select text in the book to highlight and comment on it.</p>}
             <ul className="notes">{places.map(card)}</ul>
           </>
         )}
@@ -83,8 +89,7 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
 
       {(tab === 'notes' || tab === 'thoughts') && notes.length > 0 && (
         <div className="panel-bottom">
-          <button type="button" className="btn btn-small" onClick={onObsidian}><Icon name="send" size={15} /> All to Obsidian</button>
-          <button type="button" className="btn btn-small" onClick={onDownload}><Icon name="download" size={15} /> .md</button>
+          <button type="button" className="btn btn-small" onClick={onExport}><Icon name="download" size={15} /> Export notes</button>
         </div>
       )}
     </aside>

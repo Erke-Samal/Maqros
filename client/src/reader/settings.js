@@ -12,13 +12,17 @@ const FONTS = {
 };
 const MONO = "'JetBrains Mono', 'Adwaita Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace";
 
+const SPACING = { small: 1.35, normal: 1.55, big: 1.85 };
+// gap = empty space at the sides, width = the longest line
+const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', width: '720px' }, big: { gap: '12%', width: '580px' } };
+
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
-const DEFAULTS = { paper: 'light', size: 100, font: 'book', flow: 'paginated', zoom: 'fit-page', columns: 2 };
+const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', flow: 'paginated', zoom: 'fit-page', columns: 2 };
 
 export function loadSettings() {
   try {
     const saved = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('reader')) };
-    return PAPERS[saved.paper] ? saved : DEFAULTS;
+    return PAPERS[saved.paper] && SPACING[saved.spacing] && MARGINS[saved.margins] ? saved : DEFAULTS;
   } catch {
     return DEFAULTS;
   }
@@ -29,7 +33,7 @@ export function saveSettings(settings) {
 }
 
 // css that goes inside the book. !important, because the book has its own styles
-export function bookCss({ paper, size, font }) {
+export function bookCss({ paper, size, font, spacing }) {
   const { bg, fg, link, code } = PAPERS[paper];
   return `
     html { font-size: ${size}% !important; background: ${bg} !important; color: ${fg} !important; }
@@ -38,7 +42,7 @@ export function bookCss({ paper, size, font }) {
     ${paper === 'dark' ? 'img { background-color: #fff !important; }' : ''}
     ${FONTS[font] ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${FONTS[font]} !important; }` : ''}
     a:any-link { color: ${link} !important; }
-    p, li, blockquote, dd { line-height: 1.55; hyphens: auto; }
+    p, li, blockquote, dd { line-height: ${SPACING[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }
     img, svg, table { max-width: 100%; }
     table { overflow-wrap: anywhere; }
 
@@ -63,13 +67,16 @@ export function bookCss({ paper, size, font }) {
 // foliate-js has no js properties for this, only attributes
 export function applySettings(view, settings) {
   const { renderer, isFixedLayout } = view;
+  // the same value again would draw the page again and it would blink
+  const set = (name, value) => renderer.getAttribute(name) !== String(value) && renderer.setAttribute(name, value);
   if (isFixedLayout) {
-    renderer.setAttribute('zoom', settings.zoom);
+    set('zoom', settings.zoom);
     return;
   }
-  renderer.setAttribute('flow', settings.flow);
-  renderer.setAttribute('gap', '7%');
-  renderer.setAttribute('max-inline-size', '720px');
-  renderer.setAttribute('max-column-count', settings.columns);
+  const { gap, width } = MARGINS[settings.margins];
+  set('gap', gap);
+  set('max-column-count', settings.columns);
+  set('max-inline-size', width);
+  set('flow', settings.flow);
   renderer.setStyles(bookCss(settings));
 }

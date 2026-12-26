@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { deleteNote, updateNote } from '../api/libraryApi.js';
-import { sendNote } from '../utils/obsidian.js';
 import { formatDate } from '../utils/format.js';
+import ColorDots from '../reader/ColorDots.jsx';
+import { colorOf, saveColor } from '../reader/colors.js';
+import ExportDialog from './ExportDialog.jsx';
 import Icon from './Icon.jsx';
 
 // a bookmark, a quote with a comment or a thought. used in the reader and on the notes page
@@ -10,6 +12,7 @@ import Icon from './Icon.jsx';
 export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, focused }) {
   const { toast } = useApp();
   const [draft, setDraft] = useState(null); // null = not editing
+  const [exporting, setExporting] = useState(false);
 
   async function save(e) {
     e.preventDefault();
@@ -18,6 +21,14 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
       setDraft(null);
     } catch (err) {
       toast(err.fields?.text ?? err.message);
+    }
+  }
+
+  async function changeColor(color) {
+    try {
+      onSaved(await saveColor(note.id, color));
+    } catch (err) {
+      toast(err.message);
     }
   }
 
@@ -30,15 +41,6 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
     }
   }
 
-  async function toObsidian() {
-    try {
-      await sendNote(note);
-      toast('Opening Obsidian…');
-    } catch {
-      toast('Could not open Obsidian, try "Download .md"');
-    }
-  }
-
   return (
     <li className={`note note-${note.kind}${focused ? ' note-focused' : ''}`} id={`note-${note.id}`}>
       <p className="note-meta">
@@ -46,7 +48,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
         <span>{(showBook && note.bookTitle) || note.chapter || (note.kind === 'thought' ? 'Thought' : 'Bookmark')}</span>
         <time>{formatDate(note.createdAt)}</time>
       </p>
-      {note.quote && <blockquote>{note.quote}</blockquote>}
+      {note.quote && <blockquote style={{ borderColor: colorOf(note) }}>{note.quote}</blockquote>}
 
       {draft === null ? (
         note.text && <p className="note-text">{note.text}</p>
@@ -68,12 +70,14 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
           <button type="button" className="btn btn-flat btn-small" onClick={() => setDraft(note.text ?? '')}>
             {note.text ? 'Edit' : 'Comment'}
           </button>
-          <button type="button" className="btn btn-flat btn-small" onClick={toObsidian}>Obsidian</button>
+          <button type="button" className="btn btn-flat btn-small" onClick={() => setExporting(true)}>Export</button>
           <button type="button" className="btn btn-flat btn-small btn-icon" onClick={remove} aria-label="Delete note" title="Delete">
             <Icon name="trash" size={15} />
           </button>
+          {note.kind === 'highlight' && <ColorDots label="Color" value={note.color} onPick={changeColor} />}
         </div>
       )}
+      {exporting && <ExportDialog note={note} onClose={() => setExporting(false)} />}
     </li>
   );
 }

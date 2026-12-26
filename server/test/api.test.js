@@ -126,7 +126,14 @@ test("notes: bookmark, comment, thought; private; deleted with the book", async 
   assert.equal((await other("POST", "/api/notes", { kind: "bookmark", ...place })).status, 403);
 
   const url = `/api/notes/${comment.body.id}`;
+  assert.equal(comment.body.color, "yellow");
   assert.equal((await me("PATCH", url, { text: "now I see" })).body.text, "now I see");
+  const green = (await me("PATCH", url, { color: "green" })).body;
+  assert.deepEqual([green.color, green.text], ["green", "now I see"]); // the text stays
+  assert.equal((await me("PATCH", url, { text: "and now" })).body.color, "green"); // the color stays
+  assert.equal((await me("PATCH", url, { color: "black" })).status, 400);
+  assert.equal((await me("PATCH", url, {})).status, 400);
+  assert.equal((await me("POST", "/api/notes", { kind: "thought", text: "x", color: "black" })).status, 400);
   assert.equal((await other("PATCH", url, { text: "hacked" })).status, 403);
   assert.equal((await other("DELETE", url)).status, 403);
 
