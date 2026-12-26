@@ -1,0 +1,20 @@
+# Render -> New -> Blueprint. one service: express gives the api and the built react files
+services:
+  - type: web
+    name: maqros
+    runtime: node
+    plan: free
+    buildCommand: npm run setup && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL # the Neon url, asked when the service is created
+        sync: false
+      - key: LIBRARY_MB # a free Neon database is 0.5 GB for everybody
+        value: "200"
