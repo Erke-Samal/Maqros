@@ -11,6 +11,7 @@ import { HttpError } from "./HttpError.js";
 import authRouter from "./routes/auth.js";
 import ebooksRouter from "./routes/ebooks.js";
 import notesRouter from "./routes/notes.js";
+import statsRouter from "./routes/stats.js";
 
 export const app = express();
 
@@ -64,6 +65,7 @@ app.get("/api/health", async (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/ebooks", ebooksRouter);
 app.use("/api/notes", notesRouter);
+app.use("/api/stats", statsRouter);
 app.use("/api", (req) => {
   throw new HttpError(404, `no route ${req.method} ${req.originalUrl}`);
 });

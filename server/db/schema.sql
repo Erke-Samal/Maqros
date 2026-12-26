@@ -1,5 +1,6 @@
 -- Maqros. running this file deletes the old tables!
 
+DROP TABLE IF EXISTS reading_days;
 DROP TABLE IF EXISTS notes;
 DROP TABLE IF EXISTS ebook_parts;
 DROP TABLE IF EXISTS ebooks;
@@ -52,6 +53,7 @@ CREATE TABLE notes (
   chapter    TEXT,
   quote      TEXT,
   text       TEXT,
+  color      TEXT NOT NULL DEFAULT 'yellow' CHECK (color IN ('yellow', 'green', 'blue', 'pink')), -- of a highlight
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (kind = 'thought' OR (ebook_id IS NOT NULL AND position IS NOT NULL)),
   CHECK (kind <> 'highlight' OR quote IS NOT NULL),
@@ -62,3 +64,13 @@ CREATE TABLE notes (
 CREATE INDEX idx_ebooks_user ON ebooks(user_id);
 CREATE INDEX idx_notes_user ON notes(user_id);
 CREATE INDEX idx_notes_ebook ON notes(ebook_id);
+
+-- how long I read: one row = one book on one day, the seconds are added up
+CREATE TABLE reading_days (
+  user_id  INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ebook_id INT NOT NULL REFERENCES ebooks(id) ON DELETE CASCADE,
+  day      DATE NOT NULL,                -- the reader's own date, not the server's
+  seconds  INT NOT NULL CHECK (seconds > 0),
+  PRIMARY KEY (user_id, ebook_id, day)
+);
+CREATE INDEX idx_reading_days_ebook ON reading_days(ebook_id);

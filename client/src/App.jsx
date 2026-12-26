@@ -10,6 +10,7 @@ import Icon from './components/Icon.jsx';
 import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
+import StatsPage from './pages/StatsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -98,6 +99,7 @@ export default function App() {
               <Route path="/library/:shelf" element={priv(<LibraryPage />)} />
               <Route path="/read/:ebookId" element={priv(<ReaderPage />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
+              <Route path="/stats" element={priv(<StatsPage />)} />
               <Route path="/login" element={<LoginPage onLoggedIn={setUser} />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="*" element={<NotFoundPage />} />
