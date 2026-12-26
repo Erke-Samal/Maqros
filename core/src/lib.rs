@@ -1,2 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The library of books: database, files, notes. It knows nothing about the window
+//! The library of one reader: books, notes, words. It knows nothing about the window.
+
+mod books;
+mod db;
+mod error;
+
+pub use books::{Book, NewBook};
+pub use db::Library;
+pub use error::{Error, Result};

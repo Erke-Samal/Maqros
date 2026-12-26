@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+use maqros_core::{Book, Error, Library, NewBook};
+use std::fs;
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+
+const SAMPLES: [(&str, &str); 6] = [
+    ("alice-in-wonderland.epub", "epub"),
+    ("calculus-made-easy.pdf", "pdf"),
+    ("foundations-of-geometry.djvu", "djvu"),
+    ("time-machine.fb2", "fb2"),
+    ("sherlock-holmes.mobi", "mobi"),
+    ("alice-illustrations.cbz", "cbz"),
+];
+
+fn sample(name: &str) -> Vec<u8> {
+    fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples").join(name)).unwrap()
+}
+
+fn empty() -> (TempDir, Library) {
+    let dir = tempfile::tempdir().unwrap();
+    let library = Library::open(dir.path()).unwrap();
+    (dir, library)
+}
+
+fn add(library: &mut Library, name: &str, title: &str, data: &[u8]) -> Result<Book, Error> {
+    library.add_book(NewBook { file_name: name.into(), title: title.into(), author: None }, data)
+}
+
+fn files(dir: &TempDir, folder: &str) -> Vec<PathBuf> {
+    fs::read_dir(dir.path().join(folder)).unwrap().map(|entry| entry.unwrap().path()).collect()
+}
+
+fn sql(dir: &TempDir) -> rusqlite::Connection {
+    rusqlite::Connection::open(dir.path().join("maqros.db")).unwrap()
+}
+
+fn status<T>(result: Result<T, Error>) -> u16 {
+    result.err().expect("an error").status
+}
+
+#[test]
+fn six_formats_and_the_same_bytes_back() {
+    let (_dir, mut library) = empty();
+    for (name, format) in SAMPLES {
+        let data = sample(name);
+        let book = add(&mut library, name, name, &data).unwrap();
+        assert_eq!(book.format, format);
+        assert_eq!(book.size_bytes, data.len() as u64);
+        assert!(library.read_part(&book.id, 0, book.size_bytes).unwrap() == data, "{name}");
+        assert_eq!(library.read_part(&book.id, 5, 10).unwrap(), data[5..10]);
+    }
+    assert_eq!(library.books().unwrap().len(), 6);
+}
+
+#[test]
+fn the_first_bytes_decide_and_inside_zip_the_name() {
+    let (_dir, mut library) = empty();
+    let azw3 = [&[0; 60][..], b"BOOKMOBI"].concat();
+    let files: [(&str, &[u8], &str); 5] = [
+        ("a.txt", b"%PDF-1.7", "pdf"),
+        ("a.azw3", &azw3, "mobi"),
+        ("a.FB2.zip", b"PK\x03\x04 1", "fbz"),
+        ("a.CBZ", b"PK\x03\x04 2", "cbz"),
+        ("a.epub", b"PK\x03\x04 3", "epub"),
+    ];
+    for (name, data, format) in files {
+        assert_eq!(add(&mut library, name, "T", data).unwrap().format, format, "{name}");
+    }
+    assert_eq!(status(add(&mut library, "virus.epub", "T", b"MZ not a book")), 400);
+    assert_eq!(status(add(&mut library, "empty.epub", "T", b"")), 400);
+}
+
+#[test]
+fn parts_outside_of_the_file() {
+    let (_dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "T", b"%PDF-123").unwrap().id;
+    assert_eq!(library.read_part(&id, 5, 100).unwrap(), b"123");
+    assert_eq!(status(library.read_part(&id, 8, 10)), 416);
+    assert_eq!(status(library.read_part(&id, 5, 4)), 416);
+}
+
+#[test]
+fn the_same_file_twice() {
+    let (_dir, mut library) = empty();
+    add(&mut library, "a.pdf", "One", b"%PDF-1").unwrap();
+    let error = add(&mut library, "copy.pdf", "Two", b"%PDF-1").unwrap_err();
+    assert_eq!((error.status, error.message.as_str()), (409, "this book is already in your library"));
+    assert_eq!(library.books().unwrap()[0].title, "One");
+}
+
+#[test]
+fn json_is_the_same_as_from_the_server() {
+    let (_dir, mut library) = empty();
+    let book = add(&mut library, "a.pdf", " Қазақ тілі ;, ", b"%PDF-1").unwrap();
+    let json = serde_json::to_value(&book).unwrap();
+    let mut keys: Vec<_> = json.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort();
+    let expected =
+        ["author", "createdAt", "favorite", "format", "hasCover", "id", "position", "progress", "sizeBytes", "title"];
+    assert_eq!(keys, expected);
+    assert_eq!(json["title"], "Қазақ тілі");
+    assert_eq!(json["progress"], 0.0);
+    assert_eq!(json["favorite"], false);
+    assert!(json["author"].is_null() && json["position"].is_null());
+    let date = json["createdAt"].as_str().unwrap();
+    assert!(date.len() == 24 && date.starts_with("20") && date.ends_with('Z'), "{date}"); // like toISOString()
+}
+
+#[test]
+fn title_author_and_favorite() {
+    let (_dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "", b"%PDF-1").unwrap().id;
+    assert_eq!(library.book(&id).unwrap().title, "Untitled");
+    let book = library.edit_book(&id, " 三体 ", Some(" 刘慈欣, ")).unwrap();
+    assert_eq!((book.title.as_str(), book.author.as_deref()), ("三体", Some("刘慈欣")));
+    assert_eq!(library.edit_book(&id, "三体", Some(" ")).unwrap().author, None);
+    assert_eq!(library.edit_book(&id, &"я".repeat(400), None).unwrap().title.chars().count(), 300);
+
+    let error = library.edit_book(&id, "  ", None).unwrap_err();
+    assert_eq!((error.status, error.fields["title"].as_str()), (400, "write a title"));
+    assert!(library.set_favorite(&id, true).unwrap().favorite);
+    assert!(!library.set_favorite(&id, false).unwrap().favorite);
+}
+
+#[test]
+fn reading_place_does_not_touch_the_title() {
+    let (dir, mut library) = empty();
+    let first = add(&mut library, "1.pdf", "First", b"%PDF-1").unwrap().id;
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    add(&mut library, "2.pdf", "Second", b"%PDF-2").unwrap();
+    assert_eq!(library.books().unwrap()[0].title, "Second");
+
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let changed = |sql: &rusqlite::Connection| -> i64 {
+        sql.query_row("SELECT updated_at FROM books WHERE id = ?1", [&first], |row| row.get(0)).unwrap()
+    };
+    let before = changed(&sql(&dir));
+    library.save_progress(&first, "epubcfi(/6/4)", 0.25).unwrap();
+    assert_eq!(changed(&sql(&dir)), before);
+    library.edit_book(&first, "New title", None).unwrap();
+
+    drop(library);
+    let book = Library::open(dir.path()).unwrap().books().unwrap().remove(0); // opened last, so it is first
+    assert_eq!(
+        (book.title.as_str(), book.position.as_deref(), book.progress),
+        ("New title", Some("epubcfi(/6/4)"), 0.25)
+    );
+}
+
+#[test]
+fn the_newest_place_of_all_devices_wins() {
+    let (dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "T", b"%PDF-1").unwrap().id;
+    library.save_progress(&id, "here", 0.5).unwrap();
+    let phone = "INSERT INTO reading_state VALUES (?1, 'phone', 'on the phone', 0.7, ?2, ?2)";
+    sql(&dir).execute(phone, (&id, i64::MAX / 2)).unwrap();
+    assert_eq!(library.book(&id).unwrap().position.as_deref(), Some("on the phone"));
+    assert_eq!(library.books().unwrap().len(), 1);
+}
+
+#[test]
+fn wrong_place() {
+    let (_dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "T", b"%PDF-1").unwrap().id;
+    for (position, progress) in [("", 0.5), ("x", 1.1), ("x", -0.1), ("x", f64::NAN), (&"x".repeat(2001), 0.5)] {
+        assert_eq!(status(library.save_progress(&id, position, progress)), 400);
+    }
+}
+
+#[test]
+fn no_book() {
+    let (_dir, mut library) = empty();
+    for id in ["nothing", "../maqros", ""] {
+        assert_eq!(status(library.book(id)), 404);
+        assert_eq!(status(library.edit_book(id, "T", None)), 404);
+        assert_eq!(status(library.set_favorite(id, true)), 404);
+        assert_eq!(status(library.save_progress(id, "x", 0.5)), 404);
+        assert_eq!(status(library.delete_book(id)), 404);
+        assert_eq!(status(library.read_part(id, 0, 1)), 404);
+        assert_eq!(status(library.cover(id)), 404);
+        assert_eq!(status(library.set_cover(id, b"\xff\xd8")), 404);
+    }
+}
+
+#[test]
+fn cover() {
+    let (dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "T", b"%PDF-1").unwrap().id;
+    assert_eq!(status(library.cover(&id)), 404);
+    assert_eq!(status(library.set_cover(&id, b"<svg>")), 400);
+    library.set_cover(&id, b"\xff\xd8 picture").unwrap();
+    assert_eq!(library.cover(&id).unwrap(), b"\xff\xd8 picture");
+    assert!(library.book(&id).unwrap().has_cover);
+    assert_eq!(files(&dir, "covers").len(), 1);
+}
+
+#[test]
+fn delete_and_add_again() {
+    let (dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "Old", b"%PDF-1").unwrap().id;
+    library.set_cover(&id, b"\xff\xd8").unwrap();
+    library.set_favorite(&id, true).unwrap();
+    library.save_progress(&id, "page 5", 0.5).unwrap();
+    let db = sql(&dir);
+    let note = "INSERT INTO notes (id, book_id, kind, text, anki_guid, created_at, updated_at)
+                VALUES ('n', ?1, 'thought', 'my thought', 'g1', 1, 1)";
+    let word = "INSERT INTO words (id, book_id, word, word_key, anki_guid, created_at, updated_at)
+                VALUES ('w', ?1, 'Дом', 'дом', 'g2', 1, 1)";
+    db.execute(note, [&id]).unwrap();
+    db.execute(word, [&id]).unwrap();
+
+    library.delete_book(&id).unwrap();
+    assert!(library.books().unwrap().is_empty());
+    assert_eq!(status(library.book(&id)), 404);
+    assert!(files(&dir, "books").is_empty() && files(&dir, "covers").is_empty());
+    let count = |sql: &str| -> i64 { db.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!(count("SELECT count(*) FROM notes WHERE deleted_at IS NULL"), 0);
+    assert_eq!(count("SELECT count(*) FROM words WHERE deleted_at IS NULL"), 1);
+    assert_eq!(count("SELECT count(*) FROM books WHERE deleted_at = updated_at"), 1); // a mark for the other devices
+
+    let book = add(&mut library, "b.pdf", "New", b"%PDF-1").unwrap();
+    assert_eq!((book.id.as_str(), book.title.as_str(), book.progress), (id.as_str(), "New", 0.0));
+    assert!(book.position.is_none() && !book.favorite && !book.has_cover);
+    assert_eq!(library.read_part(&id, 0, 6).unwrap(), b"%PDF-1");
+    assert_eq!(count("SELECT count(*) FROM notes WHERE deleted_at IS NULL"), 0);
+}
+
+#[test]
+fn one_file_has_one_id_everywhere() {
+    let ((_a, mut one), (_b, mut two)) = (empty(), empty());
+    let id = add(&mut one, "a.pdf", "One", b"%PDF-1").unwrap().id;
+    assert_eq!(id, add(&mut two, "b.pdf", "Two", b"%PDF-1").unwrap().id);
+    assert_ne!(id, add(&mut two, "a.pdf", "One", b"%PDF-2").unwrap().id);
+    assert_eq!(id, "1c76a7cc-fac9-54c5-91ae-dcd435d46f8f"); // must never change, other devices already know it
+}
+
+#[test]
+#[cfg(unix)]
+fn no_book_without_a_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, mut library) = empty();
+    let folder = dir.path().join("books");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
+    let result = add(&mut library, "a.pdf", "T", b"%PDF-1");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(status(result), 500);
+    assert!(library.books().unwrap().is_empty());
+}
+
+#[test]
+fn no_file_without_a_book() {
+    let (dir, mut library) = empty();
+    sql(&dir)
+        .execute_batch("CREATE TRIGGER full BEFORE INSERT ON books BEGIN SELECT RAISE(ABORT, 'disk is full'); END")
+        .unwrap();
+    assert_eq!(status(add(&mut library, "a.pdf", "T", b"%PDF-1")), 500);
+    assert!(files(&dir, "books").is_empty());
+}
+
+#[test]
+fn the_next_start_cleans_up() {
+    let (dir, mut library) = empty();
+    let gone = add(&mut library, "a.pdf", "T", b"%PDF-1").unwrap().id;
+    add(&mut library, "b.pdf", "T", b"%PDF-2").unwrap();
+    let file = dir.path().join(format!("books/{gone}.pdf"));
+    library.delete_book(&gone).unwrap();
+    drop(library);
+    fs::write(&file, "the program was closed before it removed me").unwrap();
+    fs::write(dir.path().join("books/half.part"), "%PDF-").unwrap();
+    fs::write(dir.path().join("books/mine.pdf"), "nobody knows this file, so it stays").unwrap();
+
+    let library = Library::open(dir.path()).unwrap();
+    assert!(!file.exists());
+    assert_eq!(files(&dir, "books").len(), 2);
+    assert_eq!(library.books().unwrap().len(), 1);
+}
+
+#[test]
+fn a_database_from_a_newer_program() {
+    let (dir, library) = empty();
+    drop(library);
+    sql(&dir).pragma_update(None, "user_version", 99).unwrap();
+    assert_eq!(status(Library::open(dir.path())), 500);
+}
+
+#[test]
+fn the_device_keeps_its_id() {
+    let (dir, library) = empty();
+    let id = fs::read_to_string(dir.path().join("device-id")).unwrap();
+    drop(library);
+    Library::open(dir.path()).unwrap();
+    assert_eq!(id.len(), 36);
+    assert_eq!(fs::read_to_string(dir.path().join("device-id")).unwrap(), id);
+}
