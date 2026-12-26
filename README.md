@@ -29,11 +29,14 @@ all these formats and keeps the notes in one place.
 | --- | --- |
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, up to 150 MB per book |
 | Quiet reading | press `F` and only the page is left |
-| Page | light, sepia or dark paper, font, text size, line spacing, one or two pages, zoom for scans |
-| Marks | bookmarks, highlights in four colors, comments, translation of the selected text |
+| Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day |
+| Page | light, sepia or dark paper, own settings for a book, font, text size, line spacing, one or two pages, zoom for scans |
+| Marks | bookmarks, highlights in four colors, comments |
+| Languages | translation of a word or a paragraph next to the text, saved words with their sentence |
 | Search | inside the book, also in PDF and in DjVu with a text layer |
 | Notes | one page for all of them, export to Obsidian, Markdown or Anki |
 | Reading time | minutes today, days in a row, last 14 days |
+| Speed | big PDFs open before they are downloaded, the last 5 books stay on the device until logout |
 | Library | drag and drop, favorites, "Reading now", "Finished", the last page is remembered |
 
 Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` size, `B` bookmark, `F` only the book.
@@ -77,6 +80,7 @@ Without settings the database is PGlite, saved in `server/.data`. To use Neon or
 | `PORT` | 3000 by default |
 | `LIBRARY_MB` | space per user, 1000 by default |
 | `CLIENT_ORIGIN` | only if the client is on another domain |
+| `DEEPL_KEY` or `LIBRETRANSLATE_URL` | translation on the server, optional |
 
 ## Tech stack
 
@@ -99,6 +103,10 @@ How the parts work together and why I chose them: [docs/ARCHITECTURE.md](docs/AR
 | GET, POST | `/api/notes` | yes | bookmarks, comments, thoughts |
 | PATCH, DELETE | `/api/notes/:id` | owner | one note |
 | GET | `/api/notes/anki` | yes | Anki deck from my quotes |
+| GET, POST | `/api/words` | yes | saved words |
+| PATCH, DELETE | `/api/words/:id` | owner | one word |
+| GET | `/api/words/anki` | yes | Anki deck from my words |
+| POST | `/api/translate` | yes | translate a text |
 | POST | `/api/stats/time` | owner | add reading time |
 | GET | `/api/stats` | yes | reading time by day and by book |
 
@@ -112,7 +120,19 @@ The Export button asks where the notes should go.
   may open the app. The notes go to the folder `Maqros` in the vault you opened last, or in the vault you name.
 - **Markdown.** The same text as a `.md` file.
 - **Anki.** An `.apkg` file, open it with a double click. Every book becomes a deck. Write a question as the comment to
-  a quote, and the quote becomes the answer. A second import updates the cards and keeps your progress in Anki.
+  a quote, and the quote becomes the answer. Saved words have their own deck on the Words page: the word with its
+  sentence, and the sentence with a gap. A second import updates the cards and keeps your progress in Anki.
+
+## Translation
+
+Select a word and press Translate. The site tries these one after another:
+
+1. the translator inside Chrome on a computer, nothing to set up
+2. the server, if `server/.env` has `DEEPL_KEY` or the address of your own LibreTranslate in `LIBRETRANSLATE_URL`
+3. a link to Google Translate
+
+With DeepL the selected text is sent to DeepL. A translated text is saved in the database, so the same word is not
+sent twice.
 
 ## Deploy
 

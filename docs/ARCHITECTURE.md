@@ -48,6 +48,8 @@ erDiagram
   ebooks ||--o{ ebook_parts : "is stored in"
   ebooks |o--o{ notes : "has (optional)"
   users ||--o{ reading_days : reads
+  users ||--o{ words : learns
+  ebooks |o--o{ words : "comes from"
   ebooks ||--o{ reading_days : "is read on"
   users { int id PK
     text email UK
@@ -69,6 +71,13 @@ erDiagram
     text quote
     text color
     text text }
+  words { int id PK
+    int user_id FK
+    int ebook_id FK
+    text word
+    text lang
+    text translation
+    text sentence }
   reading_days { int user_id PK
     int ebook_id PK
     date day PK
@@ -83,6 +92,12 @@ one part fails, no half of a book is left. Deleting a book deletes its parts and
 the seconds about twice a minute, and `INSERT ... ON CONFLICT DO UPDATE` adds them to the row. The Reading time page is
 counted by the database: `generate_series` gives the last 14 dates, `LEFT JOIN` keeps the empty ones, `SUM` and
 `GROUP BY` give the time by book.
+
+If a book is deleted, its words stay (`ON DELETE SET NULL`), because they are still being learned. A unique index on
+the user, the language and `lower(word)` stops the same word from being saved twice.
+
+New tables come in small files in `server/db/migrations`. At the start the server runs only the files that are not in
+the table `migrations` yet, each one in a transaction. An old database gets the new tables and keeps its books.
 
 ## What happens on the server
 
@@ -114,6 +129,22 @@ In EPUB the place is saved as a CFI, an address inside the document. It stays co
 and DjVu save the page, and a highlight is found again by its text and painted with the CSS Highlight API
 (`reader/pageText.js`).
 
+## Speed
+
+- A PDF over 4 MB is opened with `Range` requests: PDF.js asks for the bytes of the page it needs, the server reads only
+  the parts of `ebook_parts` where they are and answers 206. The rest is downloaded in the background.
+- Two Web Workers decode DjVu, so both pages of a spread are ready together.
+- The last 5 books are kept in the Cache Storage of the browser. Logout deletes them, because books are private.
+- JSON, JS and CSS are sent with gzip or brotli. Book files are compressed already and are sent as they are.
+- Files in `/assets` have a hash in the name, so the browser may keep them for a year.
+
+## Translation
+
+`reader/translator.js` first asks the translator inside Chrome. If the browser doesn't have one, the text goes to
+`POST /api/translate`. The server looks into the table `translations`, where the id is a hash of the languages and the
+text, and only then asks DeepL or LibreTranslate. The key stays on the server: in the browser everybody could read it,
+and the Content-Security-Policy forbids requests to other sites. One user can ask for 30 new texts in a minute.
+
 ## Export
 
 | Where | How |
@@ -142,7 +173,7 @@ client/src/components   buttons, cards, dialogs
 client/src/api          all requests to the server
 client/public           foliate-js, DjVu.js and my adapter for it
 server/src              routes, controllers, models, validators, middleware
-server/db               schema.sql, seed.sql
+server/db               schema.sql, seed.sql, migrations
 samples                 one free book per format
 ```
 

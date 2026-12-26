@@ -321,6 +321,82 @@
       }
     },
     {
+      "name": "Save a word 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/words",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"word\": \"curious\", \"lang\": \"en\", \"translation\": \"\\u043b\\u044e\\u0431\\u043e\\u043f\\u044b\\u0442\\u043d\\u044b\\u0439\", \"sentence\": \"She was very curious.\", \"ebookId\": 1}"
+        }
+      }
+    },
+    {
+      "name": "The same word 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/words",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"word\": \"curious\", \"lang\": \"en\", \"translation\": \"\\u043b\\u044e\\u0431\\u043e\\u043f\\u044b\\u0442\\u043d\\u044b\\u0439\", \"sentence\": \"She was very curious.\", \"ebookId\": 1}"
+        }
+      }
+    },
+    {
+      "name": "Change its translation 200",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/words/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"translation\": \"\\u0441\\u0442\\u0440\\u0430\\u043d\\u043d\\u044b\\u0439\"}"
+        }
+      }
+    },
+    {
+      "name": "Words deck 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/words/anki"
+      }
+    },
+    {
+      "name": "Translate to a wrong language 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/translate",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"text\": \"rabbit\", \"to\": \"Russian\"}"
+        }
+      }
+    },
+    {
       "name": "Second reader logs in 200",
       "request": {
         "method": "POST",
