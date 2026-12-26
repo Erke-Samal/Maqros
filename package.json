@@ -1,0 +1,14 @@
+{
+  "name": "maqros",
+  "private": true,
+  "scripts": {
+    "setup": "npm install --include=dev --prefix server && npm install --include=dev --prefix client",
+    "build": "npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "test": "npm test --prefix server",
+    "db:reset": "npm run db:reset --prefix server --"
+  },
+  "engines": { "node": ">=22" }
+}
