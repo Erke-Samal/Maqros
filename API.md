@@ -21,9 +21,12 @@ Login is an HttpOnly cookie `maqros_session`. Ready requests: [docs/maqros.postm
 | GET | `/api/ebooks/:id/cover` | owner | small jpeg | 200, 401, 403, 404 |
 | PUT | `/api/ebooks/:id/cover` | owner | body = jpeg, up to 500 KB | 204, 400, 401, 403, 404, 413 |
 | GET | `/api/notes?ebookId=` | yes | my notes, all or from one book | 200, 400, 401 |
-| POST | `/api/notes` | yes | `{ kind, ebookId?, position?, chapter?, quote?, text? }` | 201, 400, 401, 403, 404 |
-| PATCH | `/api/notes/:id` | owner | `{ text }` | 200, 400, 401, 403, 404 |
+| POST | `/api/notes` | yes | `{ kind, ebookId?, position?, chapter?, quote?, text?, color? }` | 201, 400, 401, 403, 404 |
+| PATCH | `/api/notes/:id` | owner | `{ text }`, `{ color }` or both | 200, 400, 401, 403, 404 |
 | DELETE | `/api/notes/:id` | owner | delete a note | 204, 401, 403, 404 |
+| GET | `/api/notes/anki?ebookId=` | yes | `.apkg` file from highlighted quotes, all or from one book | 200, 400, 401, 403, 404 |
+| POST | `/api/stats/time` | owner | `{ ebookId, seconds, day }`, seconds 1 to 120, sent while reading | 204, 400, 401, 403, 404 |
+| GET | `/api/stats?today=2026-12-26` | yes | today, days in a row, last 14 days, time by book | 200, 400, 401 |
 
-`kind` is `bookmark`, `highlight` or `thought`. 401 means the server doesn't know who you are, 403 means the
+`kind` is `bookmark`, `highlight` or `thought`. `color` is `yellow`, `green`, `blue` or `pink`. 401 means the server doesn't know who you are, 403 means the
 book or note belongs to somebody else. 409 is a taken email or a full library.

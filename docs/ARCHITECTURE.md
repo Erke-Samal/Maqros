@@ -47,6 +47,8 @@ erDiagram
   users ||--o{ notes : writes
   ebooks ||--o{ ebook_parts : "is stored in"
   ebooks |o--o{ notes : "has (optional)"
+  users ||--o{ reading_days : reads
+  ebooks ||--o{ reading_days : "is read on"
   users { int id PK
     text email UK
     text password_hash }
@@ -65,12 +67,22 @@ erDiagram
     int ebook_id FK
     text kind
     text quote
+    text color
     text text }
+  reading_days { int user_id PK
+    int ebook_id PK
+    date day PK
+    int seconds }
 ```
 
 A file is cut into parts of 4 MB in `ebook_parts`. The list of books never touches this table, and a download reads
 one part at a time, so a book of 100 MB doesn't have to fit in memory when it is sent. Upload uses a transaction: if
 one part fails, no half of a book is left. Deleting a book deletes its parts and notes (`ON DELETE CASCADE`).
+
+`reading_days` has one row per user, book and day. While a book is open and the reader does something, the browser sends
+the seconds about twice a minute, and `INSERT ... ON CONFLICT DO UPDATE` adds them to the row. The Reading time page is
+counted by the database: `generate_series` gives the last 14 dates, `LEFT JOIN` keeps the empty ones, `SUM` and
+`GROUP BY` give the time by book.
 
 ## What happens on the server
 
@@ -79,7 +91,7 @@ Example: `PATCH /api/notes/7` with `{ "text": "now I see" }`.
 1. `routes/notes.js` matches the path. `requireAuth` checks the signature of the cookie, without it the answer is 401.
 2. `controllers/notesController.js` calls `findMine`. No such note is 404, somebody else's note is 403.
 3. `validators/checkNote.js` checks the text, a bad one is 400 with a message for the field.
-4. `models/notes.js` runs `UPDATE notes SET text = $1 WHERE id = $2`. Values go separately from the SQL, so SQL
+4. `models/notes.js` runs `UPDATE notes SET text = $1, color = $2 WHERE id = $3`. Values go separately from the SQL, so SQL
    injection doesn't work.
 5. The updated note comes back as JSON with 200. Any thrown error goes to the last handler in `app.js`.
 
@@ -101,6 +113,17 @@ Example: `PATCH /api/notes/7` with `{ "text": "now I see" }`.
 In EPUB the place is saved as a CFI, an address inside the document. It stays correct after the text size changes. PDF
 and DjVu save the page, and a highlight is found again by its text and painted with the CSS Highlight API
 (`reader/pageText.js`).
+
+## Export
+
+| Where | How |
+| --- | --- |
+| Obsidian | the browser opens `obsidian://new?file=...&content=...`, long texts go through the clipboard |
+| Markdown | the same text saved as a file, made in the browser |
+| Anki | `server/src/ankiDeck.js` makes the `.apkg`: a zip with a small SQLite database, built with `node:sqlite` |
+
+A page can't ask if Obsidian is installed. It waits 2.5 seconds: if the page didn't lose focus, no app opened, and the
+site suggests Markdown. Every Anki card keeps the same id, so a second import updates it.
 
 ## Security
 

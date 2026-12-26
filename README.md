@@ -1,34 +1,58 @@
+<div align="center">
+
+<img src="client/public/book.svg" width="72" alt="">
+
 # Maqros
 
-A web reader for all my books: EPUB, PDF, DjVu, FB2, MOBI, AZW3 and CBZ.
+A web reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ, with notes for Obsidian and cards for Anki
+
+![React 19](https://img.shields.io/badge/React_19-20232a?logo=react)
+![Express 5](https://img.shields.io/badge/Express_5-333?logo=express)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?logo=postgresql&logoColor=white)
+![Node 22+](https://img.shields.io/badge/Node_22+-5fa04e?logo=nodedotjs&logoColor=white)
+
+[Run it](#run) · [Screenshots](#screenshots) · [Architecture](docs/ARCHITECTURE.md) · [API](API.md)
+
+<img src="docs/screenshots/library.png" width="850" alt="Library with one book of every format">
+
+</div>
+
+## Why
 
 I read in [Foliate](https://johnfactotum.github.io/foliate/) and like how clean it is. But it is made mainly for
 EPUB, and my C++ and math books are mostly PDF and DjVu. So I made a website that looks and feels like Foliate, opens
 all these formats and keeps the notes in one place.
 
-![Library](docs/screenshots/library.png)
-
-| Only the book (press F) | Notes next to the text |
-| --- | --- |
-| ![Focus mode](docs/screenshots/focus.png) | ![Reader](docs/screenshots/reader-epub.png) |
-| **Search in a DjVu scan** | **Dark paper** |
-| ![DjVu](docs/screenshots/reader-djvu.png) | ![Dark](docs/screenshots/reader-dark.png) |
-| **PDF with formulas** | **All notes in one place** |
-| ![PDF](docs/screenshots/reader-pdf.png) | ![Notes](docs/screenshots/notes.png) |
-
 ## Features
 
-- upload books from the computer, up to 150 MB each, only the owner can open them
-- focus mode hides every button and leaves the page
-- light, sepia and dark paper, text size and font, pages or scroll, zoom for PDF and DjVu
-- search inside a book, table of contents, page number, "Return" after a jump
-- bookmarks, highlighted quotes with comments, and a separate page for thoughts
-- notes go to Obsidian with one click or download as `.md`
-- the last page is remembered, favorites, "Reading now" and "Finished" shelves
+| | |
+| --- | --- |
+| Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, up to 150 MB per book |
+| Quiet reading | press `F` and only the page is left |
+| Page | light, sepia or dark paper, font, text size, line spacing, one or two pages, zoom for scans |
+| Marks | bookmarks, highlights in four colors, comments, translation of the selected text |
+| Search | inside the book, also in PDF and in DjVu with a text layer |
+| Notes | one page for all of them, export to Obsidian, Markdown or Anki |
+| Reading time | minutes today, days in a row, last 14 days |
+| Library | drag and drop, favorites, "Reading now", "Finished", the last page is remembered |
+
+Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` size, `B` bookmark, `F` only the book.
+
+## Screenshots
+
+| Notes next to the text | Only the book |
+| --- | --- |
+| ![Reader](docs/screenshots/reader-epub.png) | ![Focus mode](docs/screenshots/focus.png) |
+| **PDF with formulas** | **Search in a DjVu scan** |
+| ![PDF](docs/screenshots/reader-pdf.png) | ![DjVu](docs/screenshots/reader-djvu.png) |
+| **Dark paper** | **Reading time** |
+| ![Dark](docs/screenshots/reader-dark.png) | ![Reading time](docs/screenshots/stats.png) |
+| **Export** | **All notes in one place** |
+| ![Export](docs/screenshots/export.png) | ![Notes](docs/screenshots/notes.png) |
 
 ## Run
 
-You need Node.js 22 or newer.
+You need Node.js 22.13 or newer.
 
 ```bash
 npm run setup
@@ -74,8 +98,21 @@ How the parts work together and why I chose them: [docs/ARCHITECTURE.md](docs/AR
 | GET, PUT | `/api/ebooks/:id/cover` | owner | the cover |
 | GET, POST | `/api/notes` | yes | bookmarks, comments, thoughts |
 | PATCH, DELETE | `/api/notes/:id` | owner | one note |
+| GET | `/api/notes/anki` | yes | Anki deck from my quotes |
+| POST | `/api/stats/time` | owner | add reading time |
+| GET | `/api/stats` | yes | reading time by day and by book |
 
 Bodies and status codes are in [API.md](API.md), Postman requests in [docs](docs/maqros.postman_collection.json).
+
+## Export
+
+The Export button asks where the notes should go.
+
+- **Obsidian on this computer.** The site uses an `obsidian://` link, no plugin is needed. The browser asks once if it
+  may open the app. The notes go to the folder `Maqros` in the vault you opened last, or in the vault you name.
+- **Markdown.** The same text as a `.md` file.
+- **Anki.** An `.apkg` file, open it with a double click. Every book becomes a deck. Write a question as the comment to
+  a quote, and the quote becomes the answer. A second import updates the cards and keeps your progress in Anki.
 
 ## Deploy
 

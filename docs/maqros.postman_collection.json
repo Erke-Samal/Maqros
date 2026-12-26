@@ -254,6 +254,73 @@
       }
     },
     {
+      "name": "Highlight a quote 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/notes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"kind\": \"highlight\", \"ebookId\": 1, \"position\": \"epubcfi(/6/4)\", \"quote\": \"Down the rabbit hole\", \"text\": \"Where did Alice go?\", \"color\": \"green\"}"
+        }
+      }
+    },
+    {
+      "name": "Bad color 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/notes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"kind\": \"highlight\", \"ebookId\": 1, \"position\": \"x\", \"quote\": \"x\", \"color\": \"red\"}"
+        }
+      }
+    },
+    {
+      "name": "Anki deck 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/notes/anki"
+      }
+    },
+    {
+      "name": "Wrong seconds 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/stats/time",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"ebookId\": 1, \"seconds\": 999, \"day\": \"2026-12-26\"}"
+        }
+      }
+    },
+    {
+      "name": "Reading time 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/stats?today={{today}}"
+      }
+    },
+    {
       "name": "Second reader logs in 200",
       "request": {
         "method": "POST",
@@ -284,6 +351,17 @@
         "method": "POST",
         "header": [],
         "url": "{{base}}/api/auth/logout"
+      }
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.variables.set('today', new Date().toISOString().slice(0, 10));"
+        ]
       }
     }
   ]
