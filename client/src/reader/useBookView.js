@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { getEbook, getEbookFile, saveProgress } from '../api/libraryApi.js';
-import { fileNameFor } from '../utils/bookFiles.js';
+import { openBookFile } from '../api/bookFile.js';
+import { getEbook, saveProgress } from '../api/libraryApi.js';
 import { COLORS } from './colors.js';
+import { contextOf } from './context.js';
 import { loadEngine } from './engine.js';
 import { hitMark, paintPage, searchPages } from './pageText.js';
 import { applySettings } from './settings.js';
@@ -24,7 +25,7 @@ function showCursor(doc, visible) {
 // connects <foliate-view> (a web component, not React) with React state
 // hostRef = the div where the book goes, startAt = open at this place instead of the last one
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
-export function useBookView({ ebookId, hostRef, startAt, settings, highlights, hideCursor, onOpenNote, onKey, onMove }) {
+export function useBookView({ ebookId, hostRef, startAt, settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -41,7 +42,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, hideCursor, onOpenNote, onKey, onMove };
+  latest.current = { settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap };
 
   function repaint() {
     const view = viewRef.current;
@@ -65,6 +66,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
     let timer;
     let unsaved = null;
     let lastWheel = 0;
+    const loading = new AbortController(); // a closed reader stops the download
     const host = hostRef.current;
 
     function flush() {
@@ -91,7 +93,10 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       doc.addEventListener('wheel', handleWheel, { passive: true });
       doc.addEventListener('pointermove', (e) => latest.current.onMove(e));
       showCursor(doc, !latest.current.hideCursor);
-      doc.addEventListener('pointerdown', () => setSelection(null));
+      doc.addEventListener('pointerdown', () => {
+        setSelection(null);
+        latest.current.onTap();
+      });
       // wait a moment: on pointerup the old selection can still be there
       doc.addEventListener('pointerup', () => setTimeout(() => readSelection(doc, index)));
       if (!view.isFixedLayout) return;
@@ -129,6 +134,9 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
         position: view.isFixedLayout ? view.getCFI(index) : view.getCFI(index, range),
         x: frame.left + (box.left + box.width / 2) * scale,
         y: frame.top + box.top * scale,
+        below: frame.top + box.bottom * scale,
+        lang: [view.book.metadata?.language].flat()[0] || '',
+        ...contextOf(range, doc, view.isFixedLayout),
       });
     }
 
@@ -179,10 +187,15 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
     }
 
     async function open() {
+      const engine = loadEngine(); // not after the request but together with it
+      engine.catch(() => {}); // the error is shown below, by Promise.all
       const ebook = await getEbook(ebookId);
-      const [{ openBook, highlight }, blob] = await Promise.all([loadEngine(), getEbookFile(ebook, (part) => !cancelled && setLoaded(part))]);
+      const [{ openBook, highlight }, file] = await Promise.all([
+        engine,
+        openBookFile(ebook, { signal: loading.signal, onProgress: (part) => !cancelled && setLoaded(part) }),
+      ]);
       if (cancelled) return;
-      const book = await openBook(new File([blob], fileNameFor(ebook.format)));
+      const book = await openBook(file);
       const { columns } = latest.current.settings;
       if (book.rendition?.layout === 'pre-paginated' && columns === 1) book.rendition.spread = 'none';
       if (cancelled) return book.destroy?.();
@@ -214,6 +227,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       if (cancelled) return;
       openedColumns.current = columns;
       setState({ status: 'ready', error: '', ebook, toc: book.toc ?? [], fixed: view.isFixedLayout, pages: book.sections.length });
+      file.downloadRest?.().catch(() => {}); // the pages still come one by one
     }
 
     function close() {
@@ -239,6 +253,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
     const pages = pagesRef.current;
     return () => {
       cancelled = true;
+      loading.abort();
       flush();
       document.removeEventListener('keydown', handleKey);
       host.removeEventListener('wheel', handleWheel);

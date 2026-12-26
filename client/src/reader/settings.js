@@ -16,20 +16,37 @@ const SPACING = { small: 1.35, normal: 1.55, big: 1.85 };
 // gap = empty space at the sides, width = the longest line
 const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', width: '720px' }, big: { gap: '12%', width: '580px' } };
 
+// paper: a name from PAPERS or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
 const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', flow: 'paginated', zoom: 'fit-page', columns: 2 };
 
-export function loadSettings() {
+const bookKey = (ebookId) => `reader-book-${ebookId}`;
+
+// a book can have its own settings (own: true), all other books share one set
+export function loadSettings(ebookId) {
   try {
-    const saved = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('reader')) };
-    return PAPERS[saved.paper] && SPACING[saved.spacing] && MARGINS[saved.margins] ? saved : DEFAULTS;
+    const own = ebookId ? localStorage.getItem(bookKey(ebookId)) : null;
+    const saved = { ...DEFAULTS, ...JSON.parse(own ?? localStorage.getItem('reader')), own: Boolean(own) };
+    const known = (PAPERS[saved.paper] || saved.paper === 'auto') && SPACING[saved.spacing] && MARGINS[saved.margins];
+    return known ? saved : DEFAULTS;
   } catch {
     return DEFAULTS;
   }
 }
 
-export function saveSettings(settings) {
-  localStorage.setItem('reader', JSON.stringify(settings));
+// returns the settings to use now: "only for this book" switched off -> the common ones come back
+export function saveSettings(settings, ebookId) {
+  const text = JSON.stringify({ ...settings, own: undefined });
+  if (settings.own) {
+    localStorage.setItem(bookKey(ebookId), text);
+    return settings;
+  }
+  if (localStorage.getItem(bookKey(ebookId))) {
+    localStorage.removeItem(bookKey(ebookId));
+    return loadSettings();
+  }
+  localStorage.setItem('reader', text);
+  return settings;
 }
 
 // css that goes inside the book. !important, because the book has its own styles

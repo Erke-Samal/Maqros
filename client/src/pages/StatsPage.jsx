@@ -4,6 +4,7 @@ import { getStats } from '../api/statsApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import { loadHabits, saveHabits } from '../reader/habits.js';
 import './stats.css';
 
 function formatTime(seconds) {
@@ -40,6 +41,30 @@ function Chart({ days }) {
   );
 }
 
+// how much of today's goal is done. the goal is only for me, so it lives in the browser
+function Goal({ seconds }) {
+  const [goal, setGoal] = useState(() => loadHabits().goal);
+  function change(e) {
+    const minutes = Number(e.target.value);
+    setGoal(minutes);
+    saveHabits({ ...loadHabits(), goal: minutes });
+  }
+  const done = Math.min(seconds / 60 / goal, 1);
+  return (
+    <div className="stat-box goal">
+      <label>
+        Goal for a day
+        <select value={goal} onChange={change}>
+          <option value="0">Off</option>
+          {[10, 20, 30, 60].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+        </select>
+        {goal > 0 && <span className="muted">{done === 1 ? 'Done for today' : `${Math.ceil(goal - seconds / 60)} min left`}</span>}
+      </label>
+      {goal > 0 && <div className="progress" role="progressbar" aria-label="Goal for today" aria-valuenow={Math.round(done * 100)}><span style={{ width: `${done * 100}%` }} /></div>}
+    </div>
+  );
+}
+
 export default function StatsPage() {
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
@@ -67,6 +92,7 @@ export default function StatsPage() {
             <div><dt>Days in a row</dt><dd>{streak}</dd></div>
             <div><dt>Finished</dt><dd>{finished}</dd></div>
           </dl>
+          <Goal seconds={todaySeconds} />
           <div className="stat-box">
             <h2>Last 14 days <span className="muted">{formatTime(days.reduce((sum, d) => sum + d.seconds, 0))} together</span></h2>
             <Chart days={days} />

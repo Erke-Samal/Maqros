@@ -7,12 +7,16 @@ import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import ColorDots from '../reader/ColorDots.jsx';
+import Lookup from '../reader/Lookup.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
 import { loadSettings, saveSettings, PAPERS } from '../reader/settings.js';
 import { useBookView } from '../reader/useBookView.js';
 import { useIdle } from '../reader/useIdle.js';
+import { loadHabits, saveHabits } from '../reader/habits.js';
+import { useAutoPaper } from '../reader/useAutoPaper.js';
+import { useBreak } from '../reader/useBreak.js';
 import { useReadingTime } from '../reader/useReadingTime.js';
 
 // "12 / 1312", type a number and press Enter to go there
@@ -33,23 +37,21 @@ function PageBox({ page, pages, onGo }) {
   );
 }
 
-// my language is the first one in the browser that is not English
-function translateUrl(text) {
-  const language = (navigator.languages.find((name) => !name.startsWith('en')) ?? 'en').split('-')[0];
-  return `https://translate.google.com/?${new URLSearchParams({ sl: 'auto', tl: language, op: 'translate', text: text.slice(0, 2000) })}`;
-}
-
 export default function ReaderPage() {
   const ebookId = Number(useParams().ebookId);
   const [params] = useSearchParams();
   const { toast } = useApp();
   const hostRef = useRef(null);
   const [notes, setNotes] = useState([]);
-  const [settings, setSettings] = useState(loadSettings);
+  const [settings, setSettings] = useState(() => loadSettings(ebookId));
+  const [habits, setHabits] = useState(loadHabits);
+  const paperName = useAutoPaper(settings.paper, habits);
+  const look = useMemo(() => ({ ...settings, paper: paperName }), [settings, paperName]); // "auto" is already a real paper here
   const [showSettings, setShowSettings] = useState(false);
   const [tab, setTab] = useState(null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [lookup, setLookup] = useState(null); // selected text that is being translated
   const [focus, setFocus] = useState(false); // only the book, no bars
   const [comment, setComment] = useState(null); // { quote, position, text, color } while the dialog is open
 
@@ -64,9 +66,13 @@ export default function ReaderPage() {
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), settings, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onMove });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onTap: () => setLookup(null), onMove });
   const { place, selection } = book;
-  useReadingTime(ebookId, book.status === 'ready');
+  useEffect(() => setLookup(null), [place?.cfi]); // the page was turned
+  // in focus mode only a page with an empty lower edge has a place for the words
+  const hasRoom = !focus || (!book.fixed && settings.flow === 'paginated');
+  const rest = useBreak(habits.break, hasRoom);
+  useReadingTime(ebookId, book.status === 'ready', rest.count);
 
   useEffect(() => {
     getNotes(ebookId).then(setNotes).catch((err) => toast(err.message));
@@ -130,6 +136,10 @@ export default function ReaderPage() {
     else if (e.code === 'KeyF') toggleFocus(); // code and not key: works with the Russian layout too
     else if (e.code === 'KeyB' && place) toggleBookmark();
     else if (e.key === 'Escape') {
+      if (lookup) {
+        setLookup(null); // the first Esc closes only the translation
+        return true;
+      }
       if (focus) leaveFocus();
       setTab(null);
       setShowSettings(false);
@@ -172,8 +182,12 @@ export default function ReaderPage() {
   }
 
   function changeSettings(next) {
-    setSettings(next);
-    saveSettings(next);
+    setSettings(saveSettings(next, ebookId));
+  }
+
+  function changeHabits(next) {
+    setHabits(next);
+    saveHabits(next);
   }
 
   function goTo(target) {
@@ -181,12 +195,12 @@ export default function ReaderPage() {
     if (window.innerWidth < 800) setTab(null); // on a phone the panel covers the book
   }
 
-  const paper = PAPERS[settings.paper];
+  const paper = PAPERS[paperName];
   const minutes = Math.round(place?.time?.section ?? 0);
   const percent = Math.round((place?.fraction ?? 0) * 100);
 
   return (
-    <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${settings.paper}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={settings.paper === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
+    <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paperName}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={paperName === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> Show the menu (Esc)</span>
@@ -227,7 +241,7 @@ export default function ReaderPage() {
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label="Contents and notes" title="Contents and notes" onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} onZoom={zoom} fixed={fixed} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} habits={habits} onHabits={changeHabits} onZoom={zoom} fixed={fixed} />}
       </header>
 
       <div className="reader-body">
@@ -277,6 +291,12 @@ export default function ReaderPage() {
         <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label="Next page"><Icon name="next" /></button>
       </footer>
 
+      {rest.due && hasRoom && (
+        <button type="button" className="rest-note" title="Click to hide" onClick={rest.hide}>
+          You have been reading for {habits.break} minutes. Look out of the window for a moment
+        </button>
+      )}
+
       {selection && (
         <div
           className="selection-menu"
@@ -293,9 +313,11 @@ export default function ReaderPage() {
           >
             Copy
           </button>
-          <a href={translateUrl(selection.quote)} target="_blank" rel="noopener noreferrer" onClick={book.clearSelection}>Translate</a>
+          <button type="button" onClick={() => { setLookup(selection); book.clearSelection(); }}>Translate</button>
         </div>
       )}
+
+      {lookup && <Lookup key={`${lookup.quote} ${lookup.x} ${lookup.y}`} what={lookup} ebookId={ebookId} onClose={() => setLookup(null)} />}
 
       {exporting && <ExportDialog book={book.ebook} notes={notes} onClose={() => setExporting(false)} />}
 

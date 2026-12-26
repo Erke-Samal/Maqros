@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { addReadingTime } from '../api/statsApi.js';
 
 const IDLE = 2 * 60 * 1000; // nothing pressed for 2 minutes = the reader went away
@@ -6,7 +6,11 @@ const SEND_EVERY = 30 * 1000;
 const ACTIONS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchmove'];
 
 // counts the seconds of real reading: the tab is visible and somebody is turning pages
-export function useReadingTime(ebookId, ready) {
+// onRead(seconds) is called every second of it
+export function useReadingTime(ebookId, ready, onRead) {
+  const latest = useRef(onRead);
+  latest.current = onRead;
+
   useEffect(() => {
     if (!ready) return;
     let seconds = 0;
@@ -17,7 +21,11 @@ export function useReadingTime(ebookId, ready) {
     function tick() {
       const now = Date.now();
       // max 2: after sleep of the laptop one tick could be an hour long
-      if (!document.hidden && now - lastAction < IDLE) seconds += Math.min((now - lastTick) / 1000, 2);
+      if (!document.hidden && now - lastAction < IDLE) {
+        const passed = Math.min((now - lastTick) / 1000, 2);
+        seconds += passed;
+        latest.current?.(passed);
+      }
       lastTick = now;
     }
 

@@ -1,0 +1,22 @@
+// habits of the reader, the same for all books. saved in the browser like the page settings
+// break = minutes of reading before a reminder, goal = minutes a day, 0 = off
+// evening and night = hours when the "Auto" paper changes
+const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22 };
+const MORNING = 7;
+
+export function loadHabits() {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('reader-habits')) };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+export function saveHabits(habits) {
+  localStorage.setItem('reader-habits', JSON.stringify(habits));
+}
+
+export function paperNow({ evening, night }, hour = new Date().getHours()) {
+  if (hour < MORNING || hour >= night) return 'dark';
+  return hour >= evening ? 'sepia' : 'light';
+}

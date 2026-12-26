@@ -15,6 +15,19 @@ function Choice({ label, value, options, onChange }) {
 
 const SIZES = [['small', 'Small'], ['normal', 'Normal'], ['big', 'Big']];
 
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+function Hour({ label, value, hours, onChange }) {
+  return (
+    <label>
+      {label}
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        {hours.map((h) => <option key={h} value={h}>{h}:00</option>)}
+      </select>
+    </label>
+  );
+}
+
 const KEYS = [
   ['← →  Space', 'turn pages'],
   ['Ctrl F', 'find in the book'],
@@ -24,7 +37,7 @@ const KEYS = [
 ];
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, onZoom, fixed }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, fixed }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -35,6 +48,9 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed }) {
             <span>Aa</span> {paper.label}
           </button>
         ))}
+        <button type="button" aria-pressed={settings.paper === 'auto'} onClick={() => set('paper')('auto')} title="Light by day, sepia in the evening, dark at night">
+          <span className="paper-auto" /> Auto
+        </button>
       </div>
       <div className="field">
         {fixed ? 'Zoom' : 'Text size'}
@@ -61,11 +77,25 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed }) {
       {(fixed || settings.flow === 'paginated') && (
         <Choice label="On a wide screen" value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
       )}
-      <dl className="keys">
-        {KEYS.map(([key, what]) => (
-          <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>
-        ))}
-      </dl>
+      <label className="switch">
+        <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />
+        Only for this book
+      </label>
+      <details className="more">
+        <summary>More</summary>
+        <Choice label="Remind me to rest" value={habits.break} onChange={(minutes) => onHabits({ ...habits, break: minutes })} options={[[0, 'Off'], [25, '25 min'], [45, '45 min']]} />
+        {settings.paper === 'auto' && (
+          <div className="hours">
+            <Hour label="Sepia from" value={habits.evening} hours={range(15, 21)} onChange={(evening) => onHabits({ ...habits, evening, night: Math.max(evening, habits.night) })} />
+            <Hour label="Dark from" value={habits.night} hours={range(19, 24).filter((h) => h >= habits.evening)} onChange={(night) => onHabits({ ...habits, night })} />
+          </div>
+        )}
+        <dl className="keys">
+          {KEYS.map(([key, what]) => (
+            <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>
+          ))}
+        </dl>
+      </details>
     </div>
   );
 }

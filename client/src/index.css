@@ -299,6 +299,13 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 @keyframes hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .focus-line { position: absolute; inset: auto 0 0; z-index: 5; height: 2px; pointer-events: none; }
 .focus-line span { display: block; height: 100%; background: var(--accent-text); opacity: 0.5; }
+/* time to rest: words over the lower bar, in focus mode in the empty edge under the text */
+.rest-note { position: absolute; bottom: 0; left: 52px; right: 52px; z-index: 6; height: 46px; border: 0; background: var(--sidebar); color: var(--text); font-size: 13px; cursor: pointer; animation: appear 1s; }
+.reader-focus .rest-note { height: 26px; background: none; color: var(--ink); font-size: 12px; opacity: 0.7; }
+/* no empty edge (pdf, scroll) -> only the thin line changes its color */
+.reader-rest .focus-line { height: 3px; }
+.reader-rest .focus-line span { background: #e5a50a; opacity: 1; transition: background 1s; }
+@keyframes appear { from { opacity: 0; } }
 .reader-idle, .reader-idle * { cursor: none !important; }
 .reader-body { flex: 1; min-height: 0; display: flex; }
 .reader-stage { position: relative; flex: 1; min-width: 0; color: var(--ink); }
@@ -306,7 +313,9 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .reader-host, foliate-view { display: block; width: 100%; height: 100%; }
 .reader-fixed .reader-stage { background: #0000001f; }
 .reader-print.paper-dark foliate-view::part(filter) { filter: invert(0.88) hue-rotate(180deg); }
-.reader-print.paper-sepia foliate-view::part(filter) { filter: sepia(0.35) brightness(0.96); }
+/* multiply: the white of a scan takes the color of the paper under it, black and the marks stay */
+.reader-print.paper-sepia .reader-stage { background: none; }
+.reader-print.paper-sepia foliate-view::part(filter) { mix-blend-mode: multiply; }
 .reader-panel { display: flex; flex-direction: column; width: 372px; background: var(--window); border-left: 1px solid var(--line); }
 .panel-top .segmented button { padding-inline: 10px; }
 .panel-top { display: flex; justify-content: space-between; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
@@ -321,10 +330,18 @@ mark { padding: 0 1px; border-radius: 3px; background: hsl(var(--accent-hue) 80%
 .page-box { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .page-box input { width: 54px; padding: 4px 6px; text-align: right; color: var(--text); }
 .load-progress { position: absolute; top: calc(50% + 60px); left: calc(50% - 110px); width: 220px; }
-.papers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.papers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.papers button { background: none; color: inherit; }
+.papers .paper-auto { width: 20px; height: 20px; margin: 4px; border-radius: 50%; background: linear-gradient(110deg, #fff 35%, #e3cf9f 35% 65%, #222226 65%); box-shadow: 0 0 0 1px var(--line); }
 .papers button { display: grid; justify-items: center; padding: 8px; border: 0; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); font-size: 12px; cursor: pointer; }
 .papers button span { font: 20px Georgia, serif; }
 .papers button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent-text); }
+.switch { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.more summary { font-size: 14px; font-weight: 600; cursor: pointer; }
+.more[open] summary { margin-bottom: 12px; }
+.more > * + * { margin-top: 14px; }
+.hours { display: flex; gap: 16px; }
+.hours label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
 .keys { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .keys div { display: flex; justify-content: space-between; gap: 16px; }
 kbd { font: inherit; font-weight: 600; color: var(--text); }

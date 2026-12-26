@@ -34,3 +34,7 @@
   .stat-box { padding: 14px 12px; }
   .chart { gap: 4px; }
 }
+
+.goal label { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.goal .muted { margin-left: auto; font-weight: 400; font-size: 14px; }
+.goal .progress { margin-top: 12px; }
