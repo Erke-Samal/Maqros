@@ -1,3 +1,5 @@
+// DjVu.js 0.5.4 by RussCoder, GNU GPL v2 or later. Changed for Maqros on 2026-12-26: faster decoding,
+// see SOURCE.md. Every changed place has a comment that starts with "Maqros:"
 var DjVu = (function () {
     'use strict';
 
@@ -559,48 +561,24 @@ var DjVu = (function () {
 
     class Bitmap {
         constructor(width, height) {
-            var length = Math.ceil(width * height / 8);
+            // Maqros: one byte for a pixel instead of one bit, reading single pixels is what the decoder does all the time
             this.height = height;
             this.width = width;
-            this.innerArray = new Uint8Array(length);
+            this.pixels = new Uint8Array(width * height);
         }
         getBits(i, j, bitNumber) {
-            if (!this.hasRow(i) || j >= this.width) {
-                return 0;
+            var bits = 0;
+            for (var k = 0; k < bitNumber; k++) {
+                bits = (bits << 1) | this.get(i, j + k);
             }
-            if (j < 0) {
-                bitNumber += j;
-                j = 0;
-            }
-            var tmp = i * this.width + j;
-            var index = tmp >> 3;
-            var bitIndex = tmp & 7;
-            var mask = 32768 >>> bitIndex;
-            var twoBytes = ((this.innerArray[index] << 8) | (this.innerArray[index + 1] || 0));
-            var existingBits = this.width - j;
-            var border = bitNumber < existingBits ? bitNumber : existingBits;
-            for (var k = 1; k < border; k++) {
-                mask |= 32768 >>> (bitIndex + k);
-            }
-            return (twoBytes & mask) >>> (16 - bitIndex - bitNumber);
+            return bits;
         }
+        // Maqros: get, set and getBits work with bytes, see the constructor
         get(i, j) {
-            if (!this.hasRow(i) || j < 0 || j >= this.width) {
-                return 0;
-            }
-            var tmp = i * this.width + j;
-            var index = tmp >> 3;
-            var bitIndex = tmp & 7;
-            var mask = 128 >> bitIndex;
-            return (this.innerArray[index] & mask) ? 1 : 0;
+            return i < 0 || i >= this.height || j < 0 || j >= this.width ? 0 : this.pixels[i * this.width + j];
         }
         set(i, j) {
-            var tmp = i * this.width + j;
-            var index = tmp >> 3;
-            var bitIndex = tmp & 7;
-            var mask = 128 >> bitIndex;
-            this.innerArray[index] |= mask;
-            return;
+            this.pixels[i * this.width + j] = 1;
         }
         hasRow(r) {
             return r >= 0 && r < this.height;
@@ -998,12 +976,24 @@ var DjVu = (function () {
             }
             return (negative) ? (- cutoff - 1) : cutoff;
         }
+        // Maqros: the context of a pixel is moved along the row instead of being collected again for every pixel
         decodeBitmap(width, height) {
             var bitmap = new Bitmap(width, height);
+            var pixels = bitmap.pixels;
             for (var i = height - 1; i >= 0; i--) {
+                var row = i * width;
+                var has1 = i + 1 < height, has2 = i + 2 < height;
+                var row1 = row + width, row2 = row1 + width;
+                var above2 = has2 && width > 0 ? pixels[row2] : 0;
+                var above1 = has1 ? (pixels[row1] << 1) | (width > 1 ? pixels[row1 + 1] : 0) : 0;
+                var left = 0;
                 for (var j = 0; j < width; j++) {
-                    var ind = this.getCtxIndex(bitmap, i, j);
-                    if (this.zp.decode(this.directBitmapCtx, ind)) { bitmap.set(i, j); }            }
+                    above2 = ((above2 << 1) & 7) | (has2 && j + 1 < width ? pixels[row2 + j + 1] : 0);
+                    above1 = ((above1 << 1) & 31) | (has1 && j + 2 < width ? pixels[row1 + j + 2] : 0);
+                    var bit = this.zp.decode(this.directBitmapCtx, (above2 << 7) | (above1 << 2) | left);
+                    pixels[row + j] = bit;
+                    left = ((left << 1) & 3) | bit;
+                }
             }
             return bitmap;
         }
@@ -1022,11 +1012,25 @@ var DjVu = (function () {
         }
         decodeBitmapRef(width, height, mbm) {
             var cbm = new Bitmap(width, height);
-            var alignInfo = this.alignBitmaps(cbm, mbm);
+            var pixels = cbm.pixels;
+            var { rowshift, colshift } = this.alignBitmaps(cbm, mbm);
             for (var i = height - 1; i >= 0; i--) {
+                var row = i * width;
+                var above = row + width;
+                var hasAbove = i + 1 < height;
+                var r = i + rowshift;
+                var top = hasAbove && width > 0 ? pixels[above] : 0;
+                var middle = (mbm.get(r, colshift - 1) << 1) | mbm.get(r, colshift);
+                var bottom = (mbm.get(r - 1, colshift - 1) << 1) | mbm.get(r - 1, colshift);
+                var left = 0;
                 for (var j = 0; j < width; j++) {
-                    this.zp.decode(this.refinementBitmapCtx,
-                        this.getCtxIndexRef(cbm, mbm, alignInfo, i, j)) ? cbm.set(i, j) : 0;
+                    var c = j + colshift;
+                    top = ((top << 1) & 7) | (hasAbove && j + 1 < width ? pixels[above + j + 1] : 0);
+                    middle = ((middle << 1) & 7) | mbm.get(r, c + 1);
+                    bottom = ((bottom << 1) & 7) | mbm.get(r - 1, c + 1);
+                    left = this.zp.decode(this.refinementBitmapCtx,
+                        (top << 8) | (left << 7) | (mbm.get(r + 1, c) << 6) | (middle << 3) | bottom);
+                    pixels[row + j] = left;
                 }
             }
             return cbm;
@@ -2030,17 +2034,21 @@ var DjVu = (function () {
             this.finish_code_slice();
         }
         previouslyActiveCoefficientDecodingPass(block) {
+            if (!(this.bbstate & 2)) return; // Maqros: nothing active in this block, most blocks are like this
             var boff = 0;
             var step = this.quant_hi[this.curband];
             var indices = this.getBandBuckets(this.curband);
             for (var i = indices.from; i <= indices.to; i++, boff++) {
+                if (!(this.bucketstate[boff] & 2)) continue;
+                var state = this.coeffstate[boff];
+                var bucket = block.buckets[i];
                 for (var j = 0; j < 16; j++) {
-                    if (this.coeffstate[boff][j] & 2 ) {
+                    if (state[j] & 2 ) {
                         if (!this.curband) {
                             step = this.quant_lo[j];
                         }
                         var des = 0;
-                        var coef = block.getBucketCoef(i, j);
+                        var coef = bucket[j];
                         var absCoef = Math.abs(coef);
                         if (absCoef <= 3 * step) {
                             des = this.zp.decode(this.inreaseCoefCtx, 0);
@@ -2053,7 +2061,7 @@ var DjVu = (function () {
                         } else {
                             absCoef += -step + (step >> 1);
                         }
-                        block.setBucketCoef(i, j, coef < 0 ? -absCoef : absCoef);
+                        bucket[j] = coef < 0 ? -absCoef : absCoef;
                     }
                 }
             }
@@ -2140,14 +2148,17 @@ var DjVu = (function () {
             if (this.curband) {
                 var boff = 0;
                 for (var j = indices.from; j <= indices.to; j++, boff++) {
-                    bstatetmp = 0;
-                    for (var k = 0; k < 16; k++) {
-                        if (block.getBucketCoef(j, k) === 0) {
-                            this.coeffstate[boff][k] = 8;
-                        } else {
-                            this.coeffstate[boff][k] = 2;
+                    var state = this.coeffstate[boff];
+                    var bucket = block.buckets[j];
+                    if (bucket) {
+                        bstatetmp = 0;
+                        for (var k = 0; k < 16; k++) {
+                            state[k] = bucket[k] === 0 ? 8 : 2;
+                            bstatetmp |= state[k];
                         }
-                        bstatetmp |= this.coeffstate[boff][k];
+                    } else { // Maqros: an empty bucket is all zeros
+                        if (boff === 0 || this.bucketstate[boff] !== 8) state.fill(8); // 8 = it is already filled
+                        bstatetmp = 8;
                     }
                     this.bucketstate[boff] = bstatetmp;
                     this.bbstate |= bstatetmp;
@@ -2167,115 +2178,89 @@ var DjVu = (function () {
                 this.bbstate |= bstatetmp;
             }
         }
-        getBytemap() {
-            var time = performance.now();
-            var fullWidth = Math.ceil(this.info.width / 32) * 32;
-            var fullHeight = Math.ceil(this.info.height / 32) * 32;
+        // Maqros: half = a picture two times smaller. the last 48 of 64 buckets are only the finest details
+        getBytemap(half = false) {
+            var size = half ? 16 : 32;
+            var fullWidth = Math.ceil(this.info.width / 32) * size;
+            var fullHeight = Math.ceil(this.info.height / 32) * size;
             var blockRows = Math.ceil(this.info.height / 32);
             var blockCols = Math.ceil(this.info.width / 32);
+            var bucketCount = half ? 16 : 64;
             var bm = new LinearBytemap(fullWidth, fullHeight);
             for (var r = 0; r < blockRows; r++) {
                 for (var c = 0; c < blockCols; c++) {
-                    var block = this.blocks[r * blockCols + c];
-                    for (var i = 0; i < 1024; i++) {
-                        bm.set(this.zigzagRow[i] + (r << 5), this.zigzagCol[i] + (c << 5), block.getCoef(i));
+                    var { buckets } = this.blocks[r * blockCols + c];
+                    var start = r * size * fullWidth + c * size;
+                    for (var b = 0; b < bucketCount; b++) {
+                        var bucket = buckets[b];
+                        if (!bucket) continue; // the map is already filled with zeros
+                        for (var k = 0; k < 16; k++) {
+                            var n = (b << 4) | k;
+                            var row = this.zigzagRow[n], col = this.zigzagCol[n];
+                            bm.array[start + (half ? (row >> 1) * fullWidth + (col >> 1) : row * fullWidth + col)] = bucket[k];
+                        }
                     }
                 }
             }
-            DjVu.IS_DEBUG && console.time("inverseTime");
-            this.inverseWaveletTransform(bm);
-            DjVu.IS_DEBUG && console.timeEnd("inverseTime");
-            DjVu.IS_DEBUG && console.log("getBytemap time = ", performance.now() - time);
+            this.inverseWaveletTransform(bm, half);
             return bm;
         }
-        inverseWaveletTransform(bitmap) {
-            var height = this.info.height;
-            var width = this.info.width;
-            var a, c, kmax, k, i, border;
-            var prev3, prev1, next1, next3;
-            for (var s = 16, sDegree = 4; s !== 0; s >>= 1, sDegree--) {
-                kmax = (height - 1) >> sDegree;
-                border = kmax - 3;
-                for (i = 0; i < width; i += s) {
-                    k = 0;
-                    prev1 = 0; next1 = 0;
-                    next3 = 1 > kmax ? 0 : bitmap.get(1 << sDegree, i);
-                    for (k = 0; k <= kmax; k += 2) {
-                        prev3 = prev1; prev1 = next1; next1 = next3;
-                        next3 = (k + 3) > kmax ? 0 : bitmap.get((k + 3) << sDegree, i);
-                        a = prev1 + next1;
-                        c = prev3 + next3;
-                        bitmap.sub(k << sDegree, i, ((a << 3) + a - c + 16) >> 5);
-                    }
-                    k = 1;
-                    prev1 = bitmap.get((k - 1) << sDegree, i);
-                    if (k + 1 <= kmax) {
-                        next1 = bitmap.get((k + 1) << sDegree, i);
-                        bitmap.add(k << sDegree, i, (prev1 + next1 + 1) >> 1);
-                    } else {
-                        bitmap.add(k << sDegree, i, prev1);
-                    }
-                    if (border >= 3) {
-                        next3 = bitmap.get((k + 3) << sDegree, i);
-                    }
-                    for (k = 3; k <= border; k += 2) {
-                        prev3 = prev1; prev1 = next1; next1 = next3;
-                        next3 = bitmap.get((k + 3) << sDegree, i);
-                        a = prev1 + next1;
-                        bitmap.add(k << sDegree, i,
-                            ((a << 3) + a - (prev3 + next3) + 8) >> 4
-                        );
-                    }
-                    for (; k <= kmax; k += 2) {
-                        prev1 = next1; next1 = next3; next3 = 0;
-                        if (k + 1 <= kmax) {
-                            bitmap.add(k << sDegree, i, (prev1 + next1 + 1) >> 1);
-                        } else {
-                            bitmap.add(k << sDegree, i, prev1);
-                        }
-                    }
+        // Maqros: the same formulas, but columns are not walked one by one. All columns move down together,
+        // row after row, as the memory is laid out. A page of 4000x5700 is several times faster this way
+        inverseWaveletTransform(bitmap, half) {
+            var width = half ? Math.ceil(this.info.width / 2) : this.info.width;
+            var height = half ? Math.ceil(this.info.height / 2) : this.info.height;
+            for (var s = half ? 8 : 16; s !== 0; s >>= 1) {
+                this.liftLines(bitmap.array, height, s * bitmap.width, width, s, s);
+                this.liftLines(bitmap.array, width, s, height, s * bitmap.width, s);
+            }
+        }
+        // a line has length/s points, `step` apart in the array. there are count/s lines, `side` apart
+        liftLines(array, length, step, count, side, s) {
+            var kmax = Math.floor((length - 1) / s);
+            var lines = Math.ceil(count / s);
+            var rows = step > side; // columns of the picture: go through all lines at once
+            if (rows) {
+                for (var k = 0; k <= kmax; k += 2) this.liftEven(array, k, kmax, step, 0, lines, side);
+                for (var k = 1; k <= kmax; k += 2) this.liftOdd(array, k, kmax, step, 0, lines, side);
+                return;
+            }
+            for (var line = 0, start = 0; line < lines; line++, start += side) {
+                var prev3 = 0, prev1 = 0, next1 = 0, next3 = kmax >= 1 ? array[start + step] : 0;
+                var at = start;
+                for (var k = 0; k <= kmax; k += 2, at += 2 * step) {
+                    prev3 = prev1; prev1 = next1; next1 = next3;
+                    next3 = k + 3 <= kmax ? array[at + 3 * step] : 0;
+                    array[at] -= (9 * (prev1 + next1) - prev3 - next3 + 16) >> 5;
                 }
-                kmax = (width - 1) >> sDegree;
-                border = kmax - 3;
-                for (i = 0; i < height; i += s) {
-                    k = 0;
-                    prev1 = 0;
-                    next1 = 0;
-                    next3 = 1 > kmax ? 0 : bitmap.get(i, 1 << sDegree);
-                    for (k = 0; k <= kmax; k += 2) {
-                        prev3 = prev1; prev1 = next1; next1 = next3;
-                        next3 = k + 3 > kmax ? 0 : bitmap.get(i, (k + 3) << sDegree);
-                        a = prev1 + next1;
-                        c = prev3 + next3;
-                        bitmap.sub(i, k << sDegree, ((a << 3) + a - c + 16) >> 5);
-                    }
-                    k = 1;
-                    prev1 = bitmap.get(i, (k - 1) << sDegree);
-                    if (k + 1 <= kmax) {
-                        next1 = bitmap.get(i, (k + 1) << sDegree);
-                        bitmap.add(i, k << sDegree, (prev1 + next1 + 1) >> 1);
-                    } else {
-                        bitmap.add(i, k << sDegree, prev1);
-                    }
-                    if (border >= 3) {
-                        next3 = bitmap.get(i, (k + 3) << sDegree);
-                    }
-                    for (k = 3; k <= border; k += 2) {
-                        prev3 = prev1; prev1 = next1; next1 = next3;
-                        next3 = bitmap.get(i, (k + 3) << sDegree);
-                        a = prev1 + next1;
-                        bitmap.add(i, k << sDegree,
-                            ((a << 3) + a - (prev3 + next3) + 8) >> 4
-                        );
-                    }
-                    for (; k <= kmax; k += 2) {
-                        prev1 = next1; next1 = next3; next3 = 0;
-                        if (k + 1 <= kmax) {
-                            bitmap.add(i, k << sDegree, (prev1 + next1 + 1) >> 1);
-                        } else {
-                            bitmap.add(i, k << sDegree, prev1);
-                        }
-                    }
+                at = start + step;
+                for (var k = 1; k <= kmax; k += 2, at += 2 * step) {
+                    if (k + 1 > kmax) array[at] += array[at - step];
+                    else if (k < 3 || k + 3 > kmax) array[at] += (array[at - step] + array[at + step] + 1) >> 1;
+                    else array[at] += (9 * (array[at - step] + array[at + step]) - array[at - 3 * step] - array[at + 3 * step] + 8) >> 4;
+                }
+            }
+        }
+        liftEven(array, k, kmax, step, start, lines, side) {
+            var at = start + k * step;
+            var has1 = k >= 1, has3 = k >= 3, more1 = k + 1 <= kmax, more3 = k + 3 <= kmax;
+            var step3 = 3 * step;
+            for (var line = 0; line < lines; line++, at += side) {
+                var a = (has1 ? array[at - step] : 0) + (more1 ? array[at + step] : 0);
+                var c = (has3 ? array[at - step3] : 0) + (more3 ? array[at + step3] : 0);
+                array[at] -= (9 * a - c + 16) >> 5;
+            }
+        }
+        liftOdd(array, k, kmax, step, start, lines, side) {
+            var at = start + k * step;
+            var step3 = 3 * step;
+            if (k + 1 > kmax) {
+                for (var line = 0; line < lines; line++, at += side) array[at] += array[at - step];
+            } else if (k < 3 || k + 3 > kmax) {
+                for (var line = 0; line < lines; line++, at += side) array[at] += (array[at - step] + array[at + step] + 1) >> 1;
+            } else {
+                for (var line = 0; line < lines; line++, at += side) {
+                    array[at] += (9 * (array[at - step] + array[at + step]) - array[at - step3] - array[at + step3] + 8) >> 4;
                 }
             }
         }
@@ -2313,14 +2298,15 @@ var DjVu = (function () {
             }
         }
         createPixelmap() {
-            var time = performance.now();
-            var ybitmap = this.ycodec.getBytemap();
-            var cbbitmap = this.cbcodec ? this.cbcodec.getBytemap() : null;
-            var crbitmap = this.crcodec ? this.crcodec.getBytemap() : null;
-            var pixelMapTime = performance.now();
+            // Maqros: a scan of 4000x5700 has more pixels than any screen, and all of them take 10 seconds.
+            // the text is a separate layer (JB2) and stays in the full size, only the picture behind it is smaller
+            var { width, height } = this.info;
+            var half = width * height > 12000000;
+            if (half) this.info = { ...this.info, width: Math.ceil(width / 2), height: Math.ceil(height / 2) };
+            var ybitmap = this.ycodec.getBytemap(half);
+            var cbbitmap = this.cbcodec ? this.cbcodec.getBytemap(half) : null;
+            var crbitmap = this.crcodec ? this.crcodec.getBytemap(half) : null;
             this.pixelmap = new LazyPixelmap(ybitmap, cbbitmap, crbitmap);
-            DjVu.IS_DEBUG && console.log('Pixelmap constructor time = ', performance.now() - pixelMapTime);
-            DjVu.IS_DEBUG && console.log('IWImage.createPixelmap time = ', performance.now() - time);
             this.resetCodecs();
         }
         getImage() {

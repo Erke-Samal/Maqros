@@ -60,10 +60,17 @@ export function remove(id) {
   return query("DELETE FROM ebooks WHERE id = $1", [id]);
 }
 
-// gives the file part by part: `for await (const piece of readFile(id))`
-export async function* readFile(id) {
-  for (let part = 0; ; part++) {
-    const [row] = await query("SELECT encode(data, 'base64') AS data FROM ebook_parts WHERE ebook_id = $1 AND part = $2", [id, part]);
+// gives the bytes from..to (both included) part by part: `for await (const piece of readFile(id, 0, 99))`
+// only the parts with these bytes are read, and only the needed piece of them
+export async function* readFile(id, from, to) {
+  for (let part = Math.floor(from / PART_BYTES); part * PART_BYTES <= to; part++) {
+    const start = Math.max(from - part * PART_BYTES, 0);
+    const end = Math.min(to - part * PART_BYTES + 1, PART_BYTES);
+    const [row] = await query(
+      // substring counts from 1
+      "SELECT encode(substring(data FROM $3::int FOR $4::int), 'base64') AS data FROM ebook_parts WHERE ebook_id = $1 AND part = $2",
+      [id, part, start + 1, end - start],
+    );
     if (!row) return;
     yield Buffer.from(row.data, "base64");
   }

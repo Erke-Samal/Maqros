@@ -83,19 +83,34 @@ export async function remove(req, res) {
   res.status(204).end();
 }
 
+// the whole file, or a piece of it for "Range: bytes=0-65535" (the reader opens big pdf files this way)
 export async function file(req, res) {
   const { id, sizeBytes } = await myBook(req);
+  const ranges = req.range(sizeBytes); // undefined = no header, a number = a bad one
+  if (typeof ranges === "number") {
+    res.set("Content-Range", `bytes */${sizeBytes}`);
+    throw new HttpError(416, "this file has no such bytes");
+  }
+  let from = 0;
+  let to = sizeBytes - 1;
+  // several ranges in one request are allowed to be ignored, then the answer is the whole file
+  if (ranges?.type === "bytes" && ranges.length === 1) {
+    from = ranges[0].start;
+    to = ranges[0].end;
+    res.status(206).set("Content-Range", `bytes ${from}-${to}/${sizeBytes}`);
+  }
   res.set({
     "Content-Type": "application/octet-stream",
     // opened directly, the browser downloads it and never shows it as a page of my site
     "Content-Disposition": "attachment",
-    "Content-Length": sizeBytes,
+    "Content-Length": to - from + 1,
+    "Accept-Ranges": "bytes",
     // a file never changes, so the second time the browser takes it from its own cache
     "Cache-Control": "private, max-age=2592000, immutable",
   });
   res.vary("Cookie"); // ...but not after logout or for another user
   // pipeline waits when the client is slow and stops when the tab is closed
-  await pipeline(Readable.from(ebooks.readFile(id)), res).catch((err) => {
+  await pipeline(Readable.from(ebooks.readFile(id, from, to)), res).catch((err) => {
     if (err.code !== "ERR_STREAM_PREMATURE_CLOSE") throw err;
   });
 }

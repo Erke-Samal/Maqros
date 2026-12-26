@@ -24,6 +24,14 @@ function fixPdf(book, file) {
   };
 }
 
+// pdf.js reads the whole file in the background, in small pieces one by one. the reader does it better (bookFile.js)
+let pdfReady;
+async function readOnlyNeededParts() {
+  await import('./foliate-js/pdf.js');
+  const { getDocument } = window.pdfjsLib;
+  window.pdfjsLib.getDocument = (options) => getDocument({ disableAutoFetch: true, ...options });
+}
+
 function openPdf(file) {
   const range = new window.pdfjsLib.PDFDataRangeTransport(file.size, []);
   range.requestDataRange = async (from, to) => range.onDataRange(from, await file.slice(from, to).arrayBuffer());
@@ -49,12 +57,15 @@ async function splitFb2(file) {
 
   const parts = (section) => [...section.children].filter((el) => el.localName === 'section');
   let big;
+  let moved = false;
   while ((big = parts(body).find((s) => s.textContent.length > 200_000 && parts(s).length > 1))) {
+    moved = true;
     const chapters = parts(big);
     const next = big.nextSibling;
     for (const chapter of chapters) body.insertBefore(chapter, next);
     if (!big.textContent.trim()) big.remove(); // only its title is left, and maybe not even that
   }
+  if (!moved) return new File([blob], 'book.fb2'); // nothing to change, so no need to write the xml again
   const text = new XMLSerializer().serializeToString(xml).replace(/^<\?xml[^>]*\?>/, '');
   return new File([text], 'book.fb2');
 }
@@ -65,6 +76,7 @@ async function openBook(file) {
     const { makeDjVu } = await import('./djvu-book.js');
     return makeDjVu(file);
   }
+  if (start.startsWith('%PDF-')) await (pdfReady ??= readOnlyNeededParts());
   const book = await makeBook(/\.(fb2|fb2\.zip|fbz)$/i.test(file.name) ? await splitFb2(file) : file);
   if (start.startsWith('%PDF-')) fixPdf(book, file);
   return book;

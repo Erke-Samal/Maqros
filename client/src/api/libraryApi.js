@@ -1,29 +1,15 @@
-// personal library: book files, reading position, notes
-import { ApiError, request, apiUrl } from './client.js';
+// personal library: books, reading position, notes. the files of the books are in bookFile.js
+import { request, apiUrl } from './client.js';
+import { forgetBook } from './bookCache.js';
 
 export const getEbooks = () => request('/api/ebooks');
 export const getEbook = (id) => request(`/api/ebooks/${id}`);
 export const updateEbook = (id, details) => request(`/api/ebooks/${id}`, { method: 'PATCH', body: details });
 
-// ?v= the browser keeps the file in its cache, and after db:reset a new book can get an old id
-// onProgress(0..1) is called while the file is coming
-export async function getEbookFile({ id, createdAt, sizeBytes }, onProgress) {
-  const res = await request(`/api/ebooks/${id}/file?v=${Date.parse(createdAt)}`, { as: 'response' });
-  const reader = res.body.getReader();
-  const parts = [];
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    received += value.length;
-    onProgress(received / sizeBytes);
-  }
-  if (received !== sizeBytes) throw new ApiError('The file did not load completely, try again', 0);
-  return new Blob(parts);
+export async function deleteEbook(id) {
+  await request(`/api/ebooks/${id}`, { method: 'DELETE' });
+  await forgetBook(id);
 }
-
-export const deleteEbook = (id) => request(`/api/ebooks/${id}`, { method: 'DELETE' });
 export const coverUrl = (id) => apiUrl(`/api/ebooks/${id}/cover`);
 
 export const uploadEbook = (file, { title, author }) =>

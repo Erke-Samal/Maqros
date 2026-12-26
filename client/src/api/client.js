@@ -23,14 +23,16 @@ export function setUnauthorizedHandler(fn) {
 }
 
 // body = object (sent as json) or a File / Blob (sent as it is, then `type` is needed)
-export async function request(path, { method = 'GET', body, type = 'application/json', as = 'json', keepalive } = {}) {
+export async function request(path, { method = 'GET', body, type = 'application/json', as = 'json', keepalive, headers, cache, signal } = {}) {
   let res;
   try {
     res = await fetch(apiUrl(path), {
       method,
       keepalive,
+      cache,
+      signal,
       credentials: 'include', // send / receive the login cookie
-      headers: body ? { 'Content-Type': type } : {},
+      headers: body ? { 'Content-Type': type, ...headers } : headers,
       body: body && type === 'application/json' ? JSON.stringify(body) : body,
     });
   } catch {

@@ -37,8 +37,10 @@ function pageHtml({ url, width, height }, zones) {
 
 export async function makeDjVu(file) {
   await loadLibrary();
-  const worker = new window.DjVu.Worker(); // decoding is slow, in a worker the page doesn't freeze
-  await worker.createDocument(await file.arrayBuffer());
+  // decoding is slow, in a worker the page doesn't freeze. two workers: two pages of a spread at the same time
+  const workers = [new window.DjVu.Worker(), new window.DjVu.Worker()];
+  const [worker] = workers; // for the questions about the whole book
+  await Promise.all(workers.map(async (w) => w.createDocument(await file.arrayBuffer())));
   const [count, contents] = await worker.run(worker.doc.getPagesQuantity(), worker.doc.getContents());
 
   let preload;
@@ -46,8 +48,8 @@ export async function makeDjVu(file) {
   const free = ({ image, src }) => [image, src].forEach((url) => URL.revokeObjectURL(url));
 
   async function draw(index) {
-    const page = worker.doc.getPage(index + 1);
-    const [image, zones] = await worker.run(page.createPngObjectUrl(), worker.doc.getPage(index + 1).getNormalizedTextZones());
+    const w = workers[index % 2];
+    const [image, zones] = await w.run(w.doc.getPage(index + 1).createPngObjectUrl(), w.doc.getPage(index + 1).getNormalizedTextZones());
     return { image: image.url, src: URL.createObjectURL(new Blob([pageHtml(image, zones)], { type: 'text/html' })) };
   }
 
@@ -68,7 +70,7 @@ export async function makeDjVu(file) {
   const pageOf = async (href) => ({ index: ((await worker.doc.getPageNumberByUrl(href).run()) ?? 1) - 1 });
   const tocItem = (item) => ({ label: item.description, href: item.url, subitems: item.children?.map(tocItem) });
 
-  return {
+  const book = {
     metadata: {},
     rendition: { layout: 'pre-paginated' },
     toc: contents?.map(tocItem) ?? [],
@@ -76,8 +78,11 @@ export async function makeDjVu(file) {
       id: index,
       size: 1000,
       load: async () => {
+        // foliate-js asks for the right page only when the left one is ready, so I start it now. page 0 is alone
+        const hasPair = book.rendition.spread !== 'none' && index % 2 === 1 && index + 1 < count;
+        if (hasPair) load(index + 1);
         const { src } = await load(index);
-        // the next two pages are decoded while you read this one. not at once: the worker does one page
+        // the next two pages are decoded while you read this one. not at once: a worker does one page
         // at a time, and the second page of the open spread must not wait for them
         clearTimeout(preload);
         preload = setTimeout(() => {
@@ -94,7 +99,8 @@ export async function makeDjVu(file) {
     destroy: () => {
       clearTimeout(preload);
       for (const page of pages.values()) page.then(free, () => {});
-      worker.terminate();
+      for (const w of workers) w.terminate();
     },
   };
+  return book;
 }
