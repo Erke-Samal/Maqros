@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getNotes } from '../api/libraryApi.js';
 import EmptyState from '../components/EmptyState.jsx';
+import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
+import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
-import { getVault, setVault } from '../utils/obsidian.js';
 
 const KINDS = [
   ['all', 'All'],
@@ -22,7 +23,7 @@ export default function NotesPage() {
   const [error, setError] = useState('');
   const [kind, setKind] = useState('all');
   const [search, setSearch] = useState('');
-  const [vault, setVaultText] = useState(getVault);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -46,6 +47,9 @@ export default function NotesPage() {
     <section>
       <PageHeader title="Notes & thoughts" count={status === 'ready' ? shown.length : undefined}>
         <SearchField value={search} onChange={setSearch} placeholder="Search notes" />
+        <button type="button" className="btn" disabled={!notes.length} onClick={() => setExporting(true)}>
+          <Icon name="download" size={14} /> Export
+        </button>
       </PageHeader>
 
       <ThoughtForm onSaved={(note) => setNotes((prev) => [note, ...prev])} />
@@ -56,17 +60,6 @@ export default function NotesPage() {
             <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>
           ))}
         </div>
-        <label className="vault">
-          Obsidian vault
-          <input
-            value={vault}
-            placeholder="last opened"
-            onChange={(e) => {
-              setVaultText(e.target.value);
-              setVault(e.target.value);
-            }}
-          />
-        </label>
       </div>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your notes" />}
@@ -85,6 +78,7 @@ export default function NotesPage() {
           />
         ))}
       </ul>
+      {exporting && <ExportDialog notes={notes} onClose={() => setExporting(false)} />}
     </section>
   );
 }

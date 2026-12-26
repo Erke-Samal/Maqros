@@ -13,9 +13,12 @@ export function safeName(title) {
 
 const quoteLines = (text) => text.split('\n').map((line) => `> ${line}`).join('\n');
 
+const DOTS = { yellow: '🟡', green: '🟢', blue: '🔵', pink: '🌸' }; // Obsidian has no colored quotes
+
 export function noteToMarkdown(note) {
   const parts = [];
   if (note.kind === 'bookmark') parts.push(`🔖 Bookmark${note.chapter ? `: ${note.chapter}` : ''}`);
+  else if (note.kind === 'highlight') parts.push([DOTS[note.color], note.chapter && `*${note.chapter}*`].filter(Boolean).join(' '));
   else if (note.chapter) parts.push(`*${note.chapter}*`);
   if (note.quote) parts.push(quoteLines(note.quote));
   if (note.text) parts.push(note.text);
@@ -24,7 +27,7 @@ export function noteToMarkdown(note) {
     const at = encodeURIComponent(note.position).replaceAll('(', '%28').replaceAll(')', '%29');
     parts.push(`[Open in the book](${window.location.origin}/read/${note.ebookId}?at=${at})`);
   }
-  return parts.join('\n\n');
+  return parts.filter(Boolean).join('\n\n');
 }
 
 const SECTIONS = [
@@ -45,6 +48,24 @@ export function bookToMarkdown({ title, author }, notes) {
   return `${head.join('\n')}\n\n${body.join('\n\n')}\n`;
 }
 
+// a page can't ask "is Obsidian installed?". but when the app (or the browser's question about it) opens,
+// this page loses the focus. nothing happened for 2.5 seconds -> probably there is no Obsidian here
+function launch(url) {
+  return new Promise((resolve, reject) => {
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener('blur', done);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      window.removeEventListener('blur', done);
+      reject(new Error('Obsidian did not open. Is it installed? Markdown works without it'));
+    }, 2500);
+    window.addEventListener('blur', done);
+    window.location.href = url;
+  });
+}
+
 async function send(fileName, content, append) {
   const params = { file: `${FOLDER}/${safeName(fileName)}` };
   if (getVault()) params.vault = getVault();
@@ -58,7 +79,7 @@ async function send(fileName, content, append) {
   }
   // URLSearchParams would write spaces as "+", Obsidian doesn't understand that
   const query = Object.entries(params).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
-  window.location.href = `obsidian://new?${query}`;
+  await launch(`obsidian://new?${query}`);
 }
 
 // one note is added to the end of the book's file
@@ -66,11 +87,23 @@ export const sendNote = (note) => send(note.bookTitle ?? 'Thoughts', `${noteToMa
 // everything at once makes a new file, an old one is never overwritten
 export const sendBook = (book, notes) => send(`${book.title} (all notes)`, bookToMarkdown(book, notes), false);
 
-export function downloadMarkdown(book, notes) {
-  const url = URL.createObjectURL(new Blob([bookToMarkdown(book, notes)], { type: 'text/markdown' }));
+export function saveFile(name, content) {
+  const url = URL.createObjectURL(new Blob([content]));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${safeName(book.title)}.md`;
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export const downloadNote = (note) => saveFile(`${safeName(note.bookTitle ?? 'Thought')}.md`, `${noteToMarkdown(note)}\n`);
+export const downloadBook = (book, notes) => saveFile(`${safeName(book.title)}.md`, bookToMarkdown(book, notes));
+
+// all my notes in one text, a chapter for every book
+export function allToMarkdown(notes) {
+  const books = Map.groupBy(notes, (note) => note.bookTitle ?? 'Thoughts');
+  const parts = [...books].map(([title, list]) => `# ${title}\n\n${list.reverse().map(noteToMarkdown).join('\n\n---\n\n')}`);
+  return `${parts.join('\n\n')}\n`;
+}
+export const downloadAll = (notes) => saveFile('Maqros notes.md', allToMarkdown(notes));
+export const sendAll = (notes) => send('All notes', allToMarkdown(notes), false);

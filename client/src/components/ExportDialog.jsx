@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { getAnkiDeck } from '../api/libraryApi.js';
+import { useApp } from '../context/AppContext.js';
+import { downloadAll, downloadBook, downloadNote, getVault, safeName, saveFile, sendAll, sendBook, sendNote, setVault } from '../utils/obsidian.js';
+import Dialog from './Dialog.jsx';
+import Icon from './Icon.jsx';
+import './export.css';
+
+// where the notes go: the Obsidian app, a .md file or Anki cards
+// note = only this one, book + notes = one book, only notes = everything
+export default function ExportDialog({ note, book, notes, onClose }) {
+  const { toast } = useApp();
+  const [vault, setVaultText] = useState(getVault);
+  const [busy, setBusy] = useState(false);
+  const hasQuotes = notes?.some((n) => n.kind === 'highlight');
+
+  async function run(action) {
+    setBusy(true);
+    try {
+      await action();
+      onClose();
+    } catch (err) {
+      setBusy(false);
+      toast(err.message);
+    }
+  }
+
+  const toObsidian = () => (note ? sendNote(note) : book ? sendBook(book, notes) : sendAll(notes));
+  const toFile = () => (note ? downloadNote(note) : book ? downloadBook(book, notes) : downloadAll(notes));
+  const toAnki = async () => saveFile(`${safeName(book?.title ?? 'Maqros')}.apkg`, await getAnkiDeck(book?.id));
+
+  return (
+    <Dialog title={note ? 'Export this note' : 'Export notes'} onClose={onClose}>
+      <div className="export">
+        <button type="button" disabled={busy} onClick={() => run(toObsidian)}>
+          <Icon name="send" />
+          <span><b>Open in Obsidian</b>The app on this computer opens with the note inside</span>
+        </button>
+        <button type="button" disabled={busy} onClick={() => run(toFile)}>
+          <Icon name="download" />
+          <span><b>Download Markdown</b>A .md file for any editor</span>
+        </button>
+        {!note && (
+          <button type="button" disabled={busy || !hasQuotes} onClick={() => run(toAnki)}>
+            <Icon name="books" />
+            <span>
+              <b>Download Anki cards</b>
+              {hasQuotes ? 'Your comment is the question, the quote is the answer' : 'Highlight some text first, quotes become cards'}
+            </span>
+          </button>
+        )}
+      </div>
+      <label className="export-vault">
+        Obsidian vault
+        <input
+          value={vault}
+          placeholder="the one opened last"
+          onChange={(e) => {
+            setVaultText(e.target.value);
+            setVault(e.target.value);
+          }}
+        />
+      </label>
+    </Dialog>
+  );
+}

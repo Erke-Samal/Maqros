@@ -43,3 +43,8 @@ export const getNotes = (ebookId) => request(ebookId ? `/api/notes?ebookId=${ebo
 export const createNote = (note) => request('/api/notes', { method: 'POST', body: note });
 export const updateNote = (id, text) => request(`/api/notes/${id}`, { method: 'PATCH', body: { text } });
 export const deleteNote = (id) => request(`/api/notes/${id}`, { method: 'DELETE' });
+
+export async function getAnkiDeck(ebookId) {
+  const res = await request(`/api/notes/anki${ebookId ? `?ebookId=${ebookId}` : ''}`, { as: 'response' });
+  return res.blob();
+}
