@@ -28,6 +28,7 @@ export default function Sidebar({ user, mode, onToggleMode, onLogout, onNavigate
 
         <h2>Notes</h2>
         <Item to="/notes" icon="note" label="Notes & thoughts" />
+        <Item to="/words" icon="tag" label="Words" />
         <NavLink to="/stats" className="side-item">
           <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M5 20v-6M12 20V4M19 20v-10" />

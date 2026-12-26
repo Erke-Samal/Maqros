@@ -3,6 +3,7 @@ import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-
 import { AppContext } from './context/AppContext.js';
 import { setUnauthorizedHandler } from './api/client.js';
 import { getMe, logout } from './api/authApi.js';
+import { clearBooks } from './api/bookCache.js';
 import { applyMode, getMode } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
@@ -11,6 +12,7 @@ import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
+import WordsPage from './pages/WordsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -45,6 +47,10 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
+    if (user) clearBooks(user.id); // somebody else was here before
+  }, [user]);
+
+  useEffect(() => {
     applyMode(mode);
   }, [mode]);
 
@@ -57,6 +63,7 @@ export default function App() {
   async function handleLogout() {
     try {
       await logout();
+      await clearBooks(); // the book files kept on this device
       setUser(null);
       navigate('/login');
     } catch (err) {
@@ -99,6 +106,7 @@ export default function App() {
               <Route path="/library/:shelf" element={priv(<LibraryPage />)} />
               <Route path="/read/:ebookId" element={priv(<ReaderPage />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
+              <Route path="/words" element={priv(<WordsPage />)} />
               <Route path="/stats" element={priv(<StatsPage />)} />
               <Route path="/login" element={<LoginPage onLoggedIn={setUser} />} />
               <Route path="/about" element={<AboutPage />} />

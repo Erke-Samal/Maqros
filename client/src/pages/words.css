@@ -1,0 +1,9 @@
+.words { display: grid; gap: 10px; max-width: 860px; }
+.word { padding: 12px 14px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
+.word > div { display: flex; align-items: center; gap: 10px; }
+.word strong { flex: 0 1 200px; font-size: 17px; }
+.word input { flex: 1; min-width: 0; padding: 6px 10px; }
+.word p { margin-top: 6px; font-family: Georgia, serif; }
+.word small { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--muted); }
+.word a { color: var(--accent-text); }
+@media (max-width: 600px) { .word > div { flex-wrap: wrap; } .word strong { flex: 1 1 60%; } .word input { order: 3; flex-basis: 100%; } }

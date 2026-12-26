@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { deleteWord, getWordDeck, getWords, updateWord } from '../api/wordsApi.js';
+import EmptyState from '../components/EmptyState.jsx';
+import FetchState from '../components/FetchState.jsx';
+import Icon from '../components/Icon.jsx';
+import PageHeader, { SearchField } from '../components/PageHeader.jsx';
+import { useApp } from '../context/AppContext.js';
+import { languageName } from '../reader/translator.js';
+import { saveFile } from '../utils/obsidian.js';
+import './words.css';
+
+// the sentence with my word in bold
+function Sentence({ text, word }) {
+  const at = text.toLowerCase().indexOf(word.toLowerCase());
+  if (at < 0) return text;
+  return <>{text.slice(0, at)}<b>{text.slice(at, at + word.length)}</b>{text.slice(at + word.length)}</>;
+}
+
+function WordRow({ word, onSaved, onDelete }) {
+  const { toast } = useApp();
+  const [draft, setDraft] = useState(word.translation ?? '');
+
+  // saved when I leave the field or press Enter
+  async function save() {
+    if (draft.trim() === (word.translation ?? '')) return;
+    try {
+      onSaved(await updateWord(word.id, draft));
+    } catch (err) {
+      toast(err.fields?.translation ?? err.message);
+    }
+  }
+
+  return (
+    <li className="word">
+      <div>
+        <strong lang={word.lang || undefined}>{word.word}</strong>
+        <input value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} placeholder="Add a translation" aria-label={`Translation of ${word.word}`} />
+        <button type="button" className="btn btn-flat btn-icon btn-small" aria-label={`Delete ${word.word}`} title="Delete" onClick={() => onDelete(word)}><Icon name="trash" size={15} /></button>
+      </div>
+      {word.sentence && <p lang={word.lang || undefined}><Sentence text={word.sentence} word={word.word} /></p>}
+      <small>
+        {[languageName(word.lang), word.bookTitle].filter(Boolean).join(' · ')}
+        {word.ebookId && word.position && <Link to={`/read/${word.ebookId}?at=${encodeURIComponent(word.position)}`}>Go to page</Link>}
+      </small>
+    </li>
+  );
+}
+
+export default function WordsPage() {
+  const { toast } = useApp();
+  const [words, setWords] = useState([]);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [book, setBook] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setWords(await getWords());
+      setStatus('ready');
+    } catch (err) {
+      setError(err.message);
+      setStatus('error');
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function remove({ id }) {
+    try {
+      await deleteWord(id);
+      setWords((prev) => prev.filter((w) => w.id !== id));
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  const books = [...new Set(words.map((w) => w.bookTitle).filter(Boolean))].sort();
+  const text = search.trim().toLowerCase();
+  const shown = words
+    .filter((w) => !book || w.bookTitle === book)
+    .filter((w) => [w.word, w.translation, w.sentence].join(' ').toLowerCase().includes(text));
+
+  return (
+    <section>
+      <PageHeader title="Words" count={status === 'ready' ? shown.length : undefined}>
+        <SearchField value={search} onChange={setSearch} placeholder="Search words" />
+        <button type="button" className="btn" disabled={!words.length} onClick={() => getWordDeck().then((deck) => saveFile('Maqros words.apkg', deck)).catch((err) => toast(err.message))}>
+          <Icon name="download" size={14} /> Anki
+        </button>
+      </PageHeader>
+
+      {books.length > 1 && (
+        <div className="filters">
+          <select value={book} onChange={(e) => setBook(e.target.value)} aria-label="Book">
+            <option value="">All books</option>
+            {books.map((title) => <option key={title}>{title}</option>)}
+          </select>
+        </div>
+      )}
+
+      {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your words" />}
+      {status === 'ready' && shown.length === 0 && (
+        <EmptyState icon="tag" title={words.length ? 'Nothing found' : 'No words yet'} text={!words.length && 'Select a word in a book, press Translate, then Save word.'} />
+      )}
+      <ul className="words">
+        {shown.map((word) => (
+          <WordRow key={word.id} word={word} onSaved={(saved) => setWords((prev) => prev.map((w) => (w.id === saved.id ? saved : w)))} onDelete={remove} />
+        ))}
+      </ul>
+    </section>
+  );
+}

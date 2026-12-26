@@ -6,12 +6,15 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import compression from "compression";
 import { dbKind, query } from "./db.js";
 import { HttpError } from "./HttpError.js";
 import authRouter from "./routes/auth.js";
 import ebooksRouter from "./routes/ebooks.js";
 import notesRouter from "./routes/notes.js";
 import statsRouter from "./routes/stats.js";
+import translateRouter from "./routes/translate.js";
+import wordsRouter from "./routes/words.js";
 
 export const app = express();
 
@@ -40,6 +43,9 @@ app.use((_req, res, next) => {
   next();
 });
 
+// gzip or brotli for json, js and css. a book file is packed inside already, and Range counts its real bytes
+const isBook = (res) => res.getHeader("Content-Type") === "application/octet-stream";
+app.use(compression({ filter: (req, res) => !isBook(res) && compression.filter(req, res) }));
 app.use(cookieParser()); // Cookie header -> req.cookies
 app.use(express.json()); // json body -> req.body
 
@@ -66,6 +72,8 @@ app.use("/api/auth", authRouter);
 app.use("/api/ebooks", ebooksRouter);
 app.use("/api/notes", notesRouter);
 app.use("/api/stats", statsRouter);
+app.use("/api/words", wordsRouter);
+app.use("/api/translate", translateRouter);
 app.use("/api", (req) => {
   throw new HttpError(404, `no route ${req.method} ${req.originalUrl}`);
 });
@@ -73,9 +81,14 @@ app.use("/api", (req) => {
 // after `npm run build` the same server also gives the react files: one url, no CORS, one deploy
 const dist = fileURLToPath(new URL("../../client/dist", import.meta.url));
 if (fs.existsSync(dist)) {
-  app.use(express.static(dist));
+  // vite puts a hash into the names in /assets: a changed file is a new name, so the browser can keep it for a year.
+  // the others (index.html, foliate.js) are asked again every time, and the answer is a short 304 if nothing changed
+  app.use("/assets", express.static(path.join(dist, "assets"), { maxAge: "1y", immutable: true, fallthrough: false }));
+  app.use(express.static(dist, { setHeaders: (res) => res.set("Cache-Control", "no-cache") }));
   // /read/3 is not a file, only React Router knows it -> always answer with index.html
-  app.get("/{*path}", (_req, res) => res.sendFile(path.join(dist, "index.html")));
+  app.get("/{*path}", (_req, res) => {
+    res.set("Cache-Control", "no-cache").sendFile(path.join(dist, "index.html"));
+  });
 }
 
 // every error lands here (express 5 also catches errors from async functions)

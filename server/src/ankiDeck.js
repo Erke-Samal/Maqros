@@ -7,7 +7,9 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { crc32 } from "node:zlib";
 
-const MODEL_ID = 1735200000000; // always the same, so Anki doesn't add a new card type on every import
+// always the same, so Anki doesn't add a new card type on every import
+const QUOTE_MODEL = 1735200000000;
+const WORD_MODEL = 1735100000000;
 
 const TABLES = `
   CREATE TABLE col (id INTEGER PRIMARY KEY, crt INTEGER, mod INTEGER, scm INTEGER, ver INTEGER, dty INTEGER, usn INTEGER,
@@ -23,17 +25,24 @@ const TABLES = `
 
 const field = (name, ord) => ({ name, ord, font: "Arial", size: 20, sticky: false, rtl: false, media: [] });
 
-const model = (now) => ({
-  id: MODEL_ID, name: "Maqros quote", type: 0, mod: now, usn: -1, sortf: 0, did: 1, tags: [], vers: [],
-  flds: [field("Question", 0), field("Answer", 1), field("Source", 2)],
-  tmpls: [{
-    name: "Card 1", ord: 0, did: null, bqfmt: "", bafmt: "",
-    qfmt: "{{Question}}",
-    afmt: '{{FrontSide}}<hr id="answer">{{Answer}}<p class="source">{{Source}}</p>',
-  }],
-  css: ".card { font: 20px/1.5 Georgia, serif; max-width: 34em; margin: 1em auto; } .source { font: 14px sans-serif; opacity: 0.6; }",
-  latexPre: "", latexPost: "", req: [[0, "any", [0]]],
+const CSS = `.card { font: 20px/1.5 Georgia, serif; max-width: 34em; margin: 1em auto; }
+.source { font: 14px sans-serif; opacity: 0.6; } .word { font-size: 28px; }`;
+
+const template = (name, ord, qfmt, back) => ({ name, ord, did: null, bqfmt: "", bafmt: "", qfmt, afmt: `{{FrontSide}}<hr id="answer">${back}` });
+
+const model = (id, name, fields, templates, req) => ({
+  id, name, type: 0, mod: 0, usn: -1, sortf: 0, did: 1, tags: [], vers: [],
+  flds: fields.map(field), tmpls: templates, css: CSS, latexPre: "", latexPost: "", req,
 });
+
+const quoteModel = model(QUOTE_MODEL, "Maqros quote", ["Question", "Answer", "Source"],
+  [template("Card 1", 0, "{{Question}}", '{{Answer}}<p class="source">{{Source}}</p>')], [[0, "any", [0]]]);
+
+// two cards: the word -> its translation, and the sentence with a gap -> the word
+const wordModel = model(WORD_MODEL, "Maqros word", ["Word", "Translation", "Sentence", "Gap", "Source"], [
+  template("Word", 0, '<p class="word">{{Word}}</p>{{Sentence}}', '{{Translation}}<p class="source">{{Source}}</p>'),
+  template("Gap", 1, "{{#Gap}}{{Gap}}<br>{{Translation}}{{/Gap}}", '<p class="word">{{Word}}</p><p class="source">{{Source}}</p>'),
+], [[0, "any", [0]], [1, "all", [3]]]);
 
 const deck = (id, name, now) => ({
   id, name, mod: now, usn: -1, desc: "", dyn: 0, conf: 1, collapsed: false, extendNew: 0, extendRev: 0,
@@ -86,40 +95,73 @@ function zip(files) {
   return Buffer.concat([...parts, directory, end]);
 }
 
-// every book gets its own deck: Maqros::Alice's Adventures in Wonderland
-export function makeDeck(notes) {
+// rows: [{ guid, created, deckId, deckName, fields, cards }], cards = how many of the card types this note has
+function makeApkg(model, rows) {
   const now = Math.floor(Date.now() / 1000);
-  const deckName = (note) => `Maqros::${note.bookTitle.replaceAll("::", ":")}`;
   const decks = { 1: deck(1, "Default", now) };
-  for (const note of notes) decks[MODEL_ID + note.ebookId] ??= deck(MODEL_ID + note.ebookId, deckName(note), now);
+  for (const { deckId, deckName } of rows) decks[deckId] ??= deck(deckId, deckName, now);
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "maqros-"));
   try {
     const file = path.join(dir, "collection.anki2");
     const db = new DatabaseSync(file);
     db.exec(TABLES);
-    const conf = { nextPos: 1, curDeck: 1, activeDecks: [1], curModel: String(MODEL_ID), sortType: "noteFld", sortBackwards: false };
+    const conf = { nextPos: 1, curDeck: 1, activeDecks: [1], curModel: String(model.id), sortType: "noteFld", sortBackwards: false };
     db.prepare("INSERT INTO col VALUES (1, ?, ?, ?, 11, 0, 0, 0, ?, ?, ?, ?, '{}')").run(
       now, now * 1000, now * 1000,
-      ...[conf, { [MODEL_ID]: model(now) }, decks, { 1: deckSettings }].map((value) => JSON.stringify(value)),
+      ...[conf, { [model.id]: { ...model, mod: now } }, decks, { 1: deckSettings }].map((value) => JSON.stringify(value)),
     );
     const addNote = db.prepare("INSERT INTO notes VALUES (?, ?, ?, ?, -1, ' maqros ', ?, ?, ?, 0, '')");
-    const addCard = db.prepare("INSERT INTO cards VALUES (?, ?, ?, 0, ?, -1, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, '')");
-    const used = new Set();
-    notes.forEach((note, i) => {
-      const created = new Date(note.createdAt).getTime();
-      let id = created; // Anki also uses the time of creation as the id
-      while (used.has(id)) id++;
-      used.add(id);
-      const fields = toFields(note);
+    const addCard = db.prepare("INSERT INTO cards VALUES (?, ?, ?, ?, ?, -1, 0, 0, ?, 0, 0, 0, 0, 0, 0, 0, 0, '')");
+    let lastId = 0;
+    let cardId = 0;
+    db.exec("BEGIN");
+    rows.forEach(({ guid, created, deckId, fields, cards = 1 }, i) => {
+      const id = Math.max(created, lastId + 1); // Anki also uses the time of creation as the id
+      lastId = id;
       const checksum = Number.parseInt(createHash("sha1").update(fields[0]).digest("hex").slice(0, 8), 16);
-      // the same guid every time: a second import updates the card and keeps its learning progress
-      addNote.run(id, `maqros-${note.id}-${created}`, MODEL_ID, now, fields.join("\x1f"), fields[0], checksum);
-      addCard.run(id, id, MODEL_ID + note.ebookId, now, i + 1);
+      addNote.run(id, guid, model.id, now, fields.join("\x1f"), fields[0], checksum);
+      for (let ord = 0; ord < cards; ord++) {
+        cardId = Math.max(id, cardId + 1);
+        addCard.run(cardId, id, deckId, ord, now, i + 1);
+      }
     });
+    db.exec("COMMIT");
     db.close();
     return zip([["collection.anki2", fs.readFileSync(file)], ["media", Buffer.from("{}")]]);
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
+}
+
+const createdMs = (row) => new Date(row.createdAt).getTime();
+
+// every book gets its own deck: Maqros::Alice's Adventures in Wonderland
+// the guid is the same every time: a second import updates the card and keeps its learning progress
+export function makeDeck(notes) {
+  return makeApkg(quoteModel, notes.map((note) => ({
+    guid: `maqros-${note.id}-${createdMs(note)}`,
+    created: createdMs(note),
+    deckId: QUOTE_MODEL + note.ebookId,
+    deckName: `Maqros::${note.bookTitle.replaceAll("::", ":")}`,
+    fields: toFields(note),
+  })));
+}
+
+export function makeWordDeck(words) {
+  return makeApkg(wordModel, words.map((row) => {
+    const { word, translation, sentence, bookTitle } = row;
+    const at = sentence ? sentence.toLowerCase().indexOf(word.toLowerCase()) : -1;
+    const around = (middle) => html(sentence.slice(0, at)) + middle + html(sentence.slice(at + word.length));
+    const gap = at >= 0 && sentence.length > word.length ? around("<b>[...]</b>") : "";
+    const full = at >= 0 ? around(`<b>${html(sentence.slice(at, at + word.length))}</b>`) : html(sentence ?? "");
+    return {
+      guid: `maqros-word-${row.id}-${createdMs(row)}`,
+      created: createdMs(row),
+      deckId: WORD_MODEL + 1,
+      deckName: "Maqros::Words",
+      fields: [html(word), html(translation ?? ""), full, gap, html(bookTitle ?? "")],
+      cards: gap ? 2 : 1,
+    };
+  }));
 }
