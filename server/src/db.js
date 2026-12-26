@@ -52,17 +52,38 @@ export async function transaction(fn) {
   }
 }
 
-// schema.sql + seed.sql. deletes everything that was there before!
-export async function resetDb() {
-  const sql = sqlFile("schema.sql") + sqlFile("seed.sql");
-  await (process.env.DATABASE_URL ? db.query(sql) : db.exec(sql));
+// tables that were added after the first version are in db/migrations, one file = one step.
+// an old database gets only the new steps, so the books in it stay
+async function migrate() {
+  await query("CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  const done = (await query("SELECT name FROM migrations")).map((row) => row.name);
+  const files = fs.readdirSync(new URL("../db/migrations", import.meta.url)).filter((name) => name.endsWith(".sql")).sort();
+  for (const name of files) {
+    if (done.includes(name)) continue;
+    await transaction(async (q) => {
+      // one query can hold only one command. so no ";" inside a command in these files
+      const commands = sqlFile(`migrations/${name}`).replace(/--.*$/gm, "").split(";").filter((command) => command.trim());
+      for (const command of commands) await q(command);
+      await q("INSERT INTO migrations (name) VALUES ($1)", [name]);
+    });
+  }
 }
 
-// first start = empty database -> create the tables and the demo data. later starts change nothing
+const run = (sql) => (process.env.DATABASE_URL ? db.query(sql) : db.exec(sql));
+
+// schema.sql + migrations + seed.sql. deletes everything that was there before!
+export async function resetDb() {
+  await run(sqlFile("schema.sql"));
+  await migrate();
+  await run(sqlFile("seed.sql"));
+}
+
+// first start = empty database -> create the tables and the demo data. later starts add only new tables
 // returns true on the first start
 export async function initDb() {
   const [row] = await query("SELECT to_regclass('public.ebook_parts') IS NOT NULL AS ready");
-  if (!row.ready) await resetDb();
+  if (row.ready) await migrate();
+  else await resetDb();
   return !row.ready;
 }
 

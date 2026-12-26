@@ -1,5 +1,9 @@
 -- Maqros. running this file deletes the old tables!
+-- newer tables (words, translations) are in db/migrations, the server adds them by itself
 
+DROP TABLE IF EXISTS migrations;
+DROP TABLE IF EXISTS translations;
+DROP TABLE IF EXISTS words;
 DROP TABLE IF EXISTS reading_days;
 DROP TABLE IF EXISTS notes;
 DROP TABLE IF EXISTS ebook_parts;
