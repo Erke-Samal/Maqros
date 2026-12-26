@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { getNotes } from '../api/libraryApi.js';
+import EmptyState from '../components/EmptyState.jsx';
+import FetchState from '../components/FetchState.jsx';
+import NoteCard from '../components/NoteCard.jsx';
+import PageHeader, { SearchField } from '../components/PageHeader.jsx';
+import ThoughtForm from '../components/ThoughtForm.jsx';
+import { getVault, setVault } from '../utils/obsidian.js';
+
+const KINDS = [
+  ['all', 'All'],
+  ['thought', 'Thoughts'],
+  ['highlight', 'Comments'],
+  ['bookmark', 'Bookmarks'],
+];
+
+export default function NotesPage() {
+  const navigate = useNavigate();
+  const [notes, setNotes] = useState([]);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  const [kind, setKind] = useState('all');
+  const [search, setSearch] = useState('');
+  const [vault, setVaultText] = useState(getVault);
+
+  const load = useCallback(async () => {
+    try {
+      setNotes(await getNotes());
+      setStatus('ready');
+    } catch (err) {
+      setError(err.message);
+      setStatus('error');
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const text = search.trim().toLowerCase();
+  const shown = notes
+    .filter((n) => kind === 'all' || n.kind === kind)
+    .filter((n) => [n.text, n.quote, n.bookTitle, n.chapter].join(' ').toLowerCase().includes(text));
+
+  return (
+    <section>
+      <PageHeader title="Notes & thoughts" count={status === 'ready' ? shown.length : undefined}>
+        <SearchField value={search} onChange={setSearch} placeholder="Search notes" />
+      </PageHeader>
+
+      <ThoughtForm onSaved={(note) => setNotes((prev) => [note, ...prev])} />
+
+      <div className="filters">
+        <div className="segmented" role="group" aria-label="Kind">
+          {KINDS.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>
+          ))}
+        </div>
+        <label className="vault">
+          Obsidian vault
+          <input
+            value={vault}
+            placeholder="last opened"
+            onChange={(e) => {
+              setVaultText(e.target.value);
+              setVault(e.target.value);
+            }}
+          />
+        </label>
+      </div>
+
+      {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your notes" />}
+      {status === 'ready' && shown.length === 0 && (
+        <EmptyState icon="note" title={notes.length ? 'Nothing found' : 'No notes yet'} text={!notes.length && 'Write a thought above, or open a book and select some text.'} />
+      )}
+      <ul className="notes notes-wide">
+        {shown.map((note) => (
+          <NoteCard
+            key={note.id}
+            note={note}
+            showBook
+            onGo={(n) => navigate(`/read/${n.ebookId}?at=${encodeURIComponent(n.position)}`)}
+            onSaved={(saved) => setNotes((prev) => prev.map((n) => (n.id === saved.id ? saved : n)))}
+            onDeleted={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}

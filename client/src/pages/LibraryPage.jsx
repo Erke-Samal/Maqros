@@ -1,0 +1,276 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useApp } from '../context/AppContext.js';
+import { coverUrl, deleteEbook, getEbooks, updateEbook, uploadCover, uploadEbook } from '../api/libraryApi.js';
+import BookCover from '../components/BookCover.jsx';
+import Dialog from '../components/Dialog.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import FetchState from '../components/FetchState.jsx';
+import Icon from '../components/Icon.jsx';
+import PageHeader, { SearchField } from '../components/PageHeader.jsx';
+import { inspectBook } from '../reader/engine.js';
+import { ACCEPT, FORMATS, MAX_MB, formatSize, isBookFile } from '../utils/bookFiles.js';
+
+const SORTS = {
+  recent: () => 0, // the server already sorts: last opened first
+  title: (a, b) => a.title.localeCompare(b.title),
+  progress: (a, b) => b.progress - a.progress,
+};
+
+// shelves in the sidebar: /library/reading and so on
+const SHELVES = {
+  all: { title: 'All books', keep: () => true },
+  reading: { title: 'Reading now', keep: (b) => b.position && b.progress < 0.99, empty: 'Open a book and it will appear here.' },
+  favorites: { title: 'Favorites', keep: (b) => b.favorite, empty: 'Press the star on a book to keep it here.' },
+  finished: { title: 'Finished', keep: (b) => b.progress >= 0.99, empty: 'Books you have read to the end will be here.' },
+};
+
+const Cover = ({ book }) => (
+  <BookCover title={book.title} author={book.author} label={book.title} fallbackLabel={FORMATS[book.format]} photo={book.hasCover ? coverUrl(book.id) : null} />
+);
+
+export default function LibraryPage() {
+  const { toast, confirm } = useApp();
+  const shelfId = useParams().shelf ?? 'all';
+  const shelf = SHELVES[shelfId] ?? SHELVES.all;
+  const [ebooks, setEbooks] = useState([]);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('recent');
+  const [format, setFormat] = useState('all');
+  const [uploading, setUploading] = useState(null); // { name, number, total }
+  const [failed, setFailed] = useState([]); // [{ name, reason }]
+  const [editing, setEditing] = useState(null); // { id, title, author }
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef(null);
+
+  const load = useCallback(async () => {
+    try {
+      setEbooks(await getEbooks());
+      setStatus('ready');
+    } catch (err) {
+      setError(err.message);
+      setStatus('error');
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function uploadOne(file) {
+    if (!isBookFile(file.name)) throw new Error('this format is not supported');
+    if (file.size > MAX_MB * 1024 * 1024) throw new Error(`more than ${MAX_MB} MB`);
+    const info = await inspectBook(file).catch(() => {
+      throw new Error('the file is broken or protected');
+    });
+    const ebook = await uploadEbook(file, info);
+    if (info.cover) await uploadCover(ebook.id, info.cover).catch(() => {}); // the book is already saved
+  }
+
+  async function upload(files) {
+    if (uploading || !files.length) return;
+    const errors = [];
+    for (const [i, file] of files.entries()) {
+      setUploading({ name: file.name, number: i + 1, total: files.length });
+      try {
+        await uploadOne(file);
+        await load(); // each book appears on the shelf at once
+      } catch (err) {
+        errors.push({ name: file.name, reason: err.message });
+      }
+    }
+    setUploading(null);
+    setFailed(errors);
+    const added = files.length - errors.length;
+    if (added) toast(added === 1 ? 'Added to your library' : `${added} books added`);
+  }
+
+  async function remove(ebook) {
+    try {
+      await deleteEbook(ebook.id);
+      setEbooks((prev) => prev.filter((b) => b.id !== ebook.id));
+      toast('Book deleted');
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  async function toggleFavorite(book) {
+    try {
+      const saved = await updateEbook(book.id, { favorite: !book.favorite });
+      setEbooks((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  async function saveDetails(e) {
+    e.preventDefault();
+    try {
+      const saved = await updateEbook(editing.id, { title: editing.title, author: editing.author });
+      setEbooks((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
+      setEditing(null);
+    } catch (err) {
+      toast(err.fields?.title ?? err.message);
+    }
+  }
+
+  const text = search.trim().toLowerCase();
+  const onShelf = ebooks.filter(shelf.keep);
+  const formats = [...new Set(onShelf.map((b) => FORMATS[b.format]))].sort();
+  const shown = onShelf
+    .filter((b) => format === 'all' || FORMATS[b.format] === format)
+    .filter((b) => `${b.title} ${b.author ?? ''}`.toLowerCase().includes(text))
+    .sort(SORTS[sort]);
+  // the big card on top: the last opened book that is started and not finished
+  const current = shelfId === 'all' && !text && format === 'all' && ebooks.find((b) => b.position && b.progress < 0.99);
+  const percent = (book) => `${Math.round(book.progress * 100)}%`;
+
+  return (
+    <section
+      className="library"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        upload([...e.dataTransfer.files]);
+      }}
+    >
+      <PageHeader title={shelf.title} count={status === 'ready' ? shown.length : undefined}>
+        <SearchField value={search} onChange={setSearch} placeholder="Search my books" />
+        <button type="button" className="btn btn-primary" disabled={Boolean(uploading)} onClick={() => inputRef.current.click()}>
+          <Icon name="upload" size={16} /> {uploading ? 'Uploading…' : 'Add books'}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPT}
+          multiple
+          hidden
+          onChange={(e) => {
+            upload([...e.target.files]);
+            e.target.value = ''; // so the same file can be picked again
+          }}
+        />
+      </PageHeader>
+
+      {dragging && <div className="drop-hint"><Icon name="upload" size={40} /> Drop the books here</div>}
+      {uploading && (
+        <p className="uploading" role="status">
+          <span className="spinner" /> {uploading.total > 1 && `${uploading.number} of ${uploading.total}: `}{uploading.name}
+        </p>
+      )}
+      {failed.length > 0 && (
+        <div className="failed" role="alert">
+          <strong>Not added</strong>
+          <ul>{failed.map((f) => <li key={f.name}>{f.name}: {f.reason}</li>)}</ul>
+          <button type="button" className="btn btn-flat btn-small btn-icon" onClick={() => setFailed([])} aria-label="Hide"><Icon name="close" size={16} /></button>
+        </div>
+      )}
+
+      {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
+      {status === 'ready' && ebooks.length === 0 && !uploading && (
+        <EmptyState icon="library" title="Your library is empty" text={`Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to ${MAX_MB} MB each. Only you can see your files.`}>
+          <button type="button" className="btn btn-primary btn-big" onClick={() => inputRef.current.click()}>Choose files</button>
+        </EmptyState>
+      )}
+
+      {current && (
+        <Link to={`/read/${current.id}`} className="continue">
+          <Cover book={current} />
+          <span className="continue-info">
+            <span className="continue-label">Continue reading</span>
+            <strong>{current.title}</strong>
+            <span className="muted">{current.author}</span>
+            <span className="progress"><span style={{ width: percent(current) }} /></span>
+            <span className="muted">{percent(current)} read</span>
+          </span>
+          <span className="btn btn-primary">Open</span>
+        </Link>
+      )}
+
+      {onShelf.length > 1 && (
+        <div className="filters">
+          <div className="segmented" role="group" aria-label="Format">
+            {['all', ...formats].map((name) => (
+              <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? 'All' : name}</button>
+            ))}
+          </div>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+            <option value="recent">Last opened</option>
+            <option value="title">By title</option>
+            <option value="progress">Most read</option>
+          </select>
+        </div>
+      )}
+      {ebooks.length > 0 && shown.length === 0 && (
+        <EmptyState icon="library" title={onShelf.length ? 'Nothing found' : 'This shelf is empty'} text={onShelf.length ? 'Try another word or format.' : shelf.empty} />
+      )}
+
+      <ul className="shelf-grid">
+        {shown.map((book) => (
+          <li key={book.id} className="book">
+            <Link to={`/read/${book.id}`} className="book-link">
+              <span className="cover-place"><Cover book={book} /></span>
+              <span className="book-info">
+                <span className="book-title">{book.title}</span>
+                <span className="book-author">{book.author}</span>
+                <span className="progress"><span style={{ width: percent(book) }} /></span>
+                <span className="muted">{FORMATS[book.format]} · {formatSize(book.sizeBytes)} · {percent(book)}</span>
+              </span>
+            </Link>
+            <button
+              type="button"
+              className={`fav fav-star${book.favorite ? ' on' : ''}`}
+              aria-pressed={book.favorite}
+              aria-label={`Favorite: ${book.title}`}
+              title="Favorite"
+              onClick={() => toggleFavorite(book)}
+            >
+              <Icon name="star" size={16} filled={book.favorite} />
+            </button>
+            <div className="book-tools">
+              <button type="button" className="fav" aria-label={`Edit ${book.title}`} title="Edit title" onClick={() => setEditing({ id: book.id, title: book.title, author: book.author ?? '' })}>
+                <Icon name="edit" size={16} />
+              </button>
+              <button
+                type="button"
+                className="fav"
+                aria-label={`Delete ${book.title}`}
+                title="Delete"
+                onClick={() =>
+                  confirm({
+                    title: 'Delete this book?',
+                    text: `“${book.title}” and all its bookmarks, comments and thoughts will be deleted.`,
+                    action: 'Delete',
+                    onYes: () => remove(book),
+                  })
+                }
+              >
+                <Icon name="trash" size={16} />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {editing && (
+        <Dialog title="Edit book" onClose={() => setEditing(null)}>
+          <form onSubmit={saveDetails}>
+            <label>Title<input autoFocus required maxLength={300} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
+            <label>Author<input maxLength={300} value={editing.author} onChange={(e) => setEditing({ ...editing, author: e.target.value })} /></label>
+            <div className="dialog-actions">
+              <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Save</button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </section>
+  );
+}
