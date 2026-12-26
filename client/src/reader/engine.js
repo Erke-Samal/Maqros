@@ -1,0 +1,62 @@
+import { isRealTitle, titleFromFile } from '../utils/bookFiles.js';
+
+// loads public/foliate.js once, only when somebody opens or uploads a book
+let loading;
+
+export function loadEngine() {
+  loading ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = '/foliate.js';
+    script.onload = () => resolve(window.foliate);
+    script.onerror = () => {
+      loading = undefined; // next click tries again
+      reject(new Error('Could not load the reader'));
+    };
+    document.head.append(script);
+  });
+  return loading;
+}
+
+// titles in books can be "text" or { en: "text" }, authors also { name } or a list of them
+function toText(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(toText).filter(Boolean).join(', ');
+  return toText(value.name ?? Object.values(value)[0]);
+}
+
+// a cover can be a huge photo, the shelf needs a small jpeg
+async function shrinkCover(blob) {
+  const image = await createImageBitmap(blob);
+  const width = Math.min(360, image.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = Math.min(Math.round((image.height / image.width) * width), width * 2);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; // jpeg has no transparency
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+}
+
+// opens the file in the browser before uploading: takes title, author, cover and finds broken files
+export async function inspectBook(file) {
+  const { openBook } = await loadEngine();
+  const book = await openBook(file);
+  if (!book.sections?.length) throw new Error('no pages');
+  const title = toText(book.metadata?.title).trim();
+  const info = {
+    title: isRealTitle(title) ? title : titleFromFile(file.name),
+    author: toText(book.metadata?.author).trim(),
+    cover: null,
+  };
+  try {
+    const cover = await book.getCover?.();
+    if (cover) info.cover = await shrinkCover(cover);
+  } catch {
+    // no cover is not a problem, the shelf draws one
+  }
+  book.destroy?.();
+  return info;
+}
