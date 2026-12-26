@@ -1,0 +1,117 @@
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { HttpError } from "../HttpError.js";
+import * as ebooks from "../models/ebooks.js";
+import { findMine } from "./findMine.js";
+
+const myBook = (req) => findMine(ebooks.findById, req.params.id, req.user, "book");
+
+// the first bytes say what the file really is. epub, cbz and fb2.zip are all zip inside,
+// only there the name decides
+function detectFormat(data, name) {
+  const text = (from, to) => data.subarray(from, to).toString("latin1");
+  if (text(0, 5) === "%PDF-") return "pdf";
+  if (text(0, 8) === "AT&TFORM") return "djvu";
+  if (text(60, 68) === "BOOKMOBI") return "mobi"; // .mobi and .azw3
+  if (text(0, 4) === "PK\x03\x04") {
+    if (/\.cbz$/i.test(name)) return "cbz";
+    return /\.(fb2\.zip|fbz)$/i.test(name) ? "fbz" : "epub";
+  }
+  if (text(0, 2000).includes("<FictionBook")) return "fb2";
+  return null;
+}
+
+const cleanTitle = (value) => String(value ?? "").replace(/[\s;,]+$/, "").trim().slice(0, 300);
+
+export async function list(req, res) {
+  res.json(await ebooks.findAll(req.user.id));
+}
+
+export async function getOne(req, res) {
+  res.json(await myBook(req));
+}
+
+// POST /api/ebooks?name=file.epub&title=...&author=...  body = the file
+export async function upload(req, res) {
+  const data = req.body;
+  if (!Buffer.isBuffer(data) || !data.length) throw new HttpError(400, "send the file as application/octet-stream");
+  const format = detectFormat(data, String(req.query.name ?? ""));
+  if (!format) throw new HttpError(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ");
+
+  const title = cleanTitle(req.query.title) || "Untitled";
+  const author = cleanTitle(req.query.author) || null;
+
+  const used = await ebooks.usedBytes(req.user.id);
+  if (used + data.length > ebooks.MAX_LIBRARY_BYTES) {
+    throw new HttpError(409, `your library is full (${ebooks.LIBRARY_MB} MB), delete a book first`);
+  }
+  const id = await ebooks.create(req.user.id, { title, author, format, data });
+  res.status(201).json(await ebooks.findById(id));
+}
+
+// PATCH { title, author } from the "Edit" dialog
+// PATCH { favorite: true } the star
+// PATCH { position, progress } from the reader while you turn pages
+export async function update(req, res) {
+  const { title, author, favorite, position, progress } = req.body ?? {};
+  if (title !== undefined) {
+    if (!cleanTitle(title)) throw new HttpError(400, "check the fields", { title: "write a title" });
+    const { id } = await myBook(req);
+    await ebooks.saveDetails(id, cleanTitle(title), cleanTitle(author) || null);
+    return res.json(await ebooks.findById(id));
+  }
+  if (favorite !== undefined) {
+    if (typeof favorite !== "boolean") throw new HttpError(400, "favorite must be true or false");
+    const { id } = await myBook(req);
+    await ebooks.saveFavorite(id, favorite);
+    return res.json(await ebooks.findById(id));
+  }
+  if (typeof position !== "string" || !position || position.length > 2000) {
+    throw new HttpError(400, "position must be a text");
+  }
+  if (typeof progress !== "number" || !(progress >= 0 && progress <= 1)) {
+    throw new HttpError(400, "progress must be a number 0..1");
+  }
+  const { id } = await myBook(req);
+  await ebooks.saveProgress(id, position, progress);
+  res.status(204).end();
+}
+
+export async function remove(req, res) {
+  const { id } = await myBook(req);
+  await ebooks.remove(id);
+  res.status(204).end();
+}
+
+export async function file(req, res) {
+  const { id, sizeBytes } = await myBook(req);
+  res.set({
+    "Content-Type": "application/octet-stream",
+    // opened directly, the browser downloads it and never shows it as a page of my site
+    "Content-Disposition": "attachment",
+    "Content-Length": sizeBytes,
+    // a file never changes, so the second time the browser takes it from its own cache
+    "Cache-Control": "private, max-age=2592000, immutable",
+  });
+  res.vary("Cookie"); // ...but not after logout or for another user
+  // pipeline waits when the client is slow and stops when the tab is closed
+  await pipeline(Readable.from(ebooks.readFile(id)), res).catch((err) => {
+    if (err.code !== "ERR_STREAM_PREMATURE_CLOSE") throw err;
+  });
+}
+
+export async function cover(req, res) {
+  const { id } = await myBook(req);
+  const data = await ebooks.readCover(id);
+  if (!data) throw new HttpError(404, "no cover");
+  res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" });
+  res.send(Buffer.from(data));
+}
+
+export async function setCover(req, res) {
+  const data = req.body;
+  if (!Buffer.isBuffer(data) || data[0] !== 0xff || data[1] !== 0xd8) throw new HttpError(400, "cover must be a jpeg");
+  const { id } = await myBook(req);
+  await ebooks.saveCover(id, data);
+  res.status(204).end();
+}
