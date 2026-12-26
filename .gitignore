@@ -8,4 +8,5 @@ jar.txt
 .data/
 perf/.books/
 perf/results/
-client/djvu-wasm/target/
+target/
+desktop/gen/

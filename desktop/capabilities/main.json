@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the page may ask from the system. Every new permission is added by name",
+  "windows": ["main"],
+  "permissions": []
+}
