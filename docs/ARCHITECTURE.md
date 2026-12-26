@@ -1,0 +1,134 @@
+# How Maqros works
+
+## What it is for
+
+I have technical books in many formats: C++ books in PDF and EPUB, math books scanned to DjVu, fiction in FB2. Every
+format needed its own program, and notes stayed inside each of them. Maqros opens all of them in the browser with the
+same buttons, the same search and one list of notes. The interface follows Foliate: few controls, and the page is the
+main thing.
+
+## The parts
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React pages] --> Hook[useBookView]
+    Hook --> Engine[foliate-js, PDF.js, DjVu.js]
+    UI --> Client[api/client.js]
+  end
+  Client -- "JSON, files, cookie" --> Routes
+  subgraph Server
+    Routes --> Auth[requireAuth] --> Controllers --> Models
+  end
+  Models -- "SQL with $1, $2" --> DB[(PostgreSQL)]
+```
+
+The server stores files and notes. It never opens a book, all formats are decoded in the browser. That keeps the
+server small, and a slow scan loads only the reader's computer.
+
+## Stack
+
+| Part | Technology | Why |
+| --- | --- | --- |
+| Interface | React 19, React Router | the same components in the library, reader and notes |
+| Build | Vite | fast start, small config |
+| Styles | plain CSS with variables | themes change a few variables, no ui library |
+| Server | Node.js, Express 5 | one language for both sides, errors from async functions reach one handler |
+| Database | PostgreSQL through `pg` | relations, checks and transactions |
+| Local database | PGlite | the same PostgreSQL in wasm, nothing to install |
+| Login | bcrypt, JWT in an HttpOnly cookie | scripts on the page can't read the token |
+| Tests | `node:test` | built into Node |
+
+## Database
+
+```mermaid
+erDiagram
+  users ||--o{ ebooks : owns
+  users ||--o{ notes : writes
+  ebooks ||--o{ ebook_parts : "is stored in"
+  ebooks |o--o{ notes : "has (optional)"
+  users { int id PK
+    text email UK
+    text password_hash }
+  ebooks { int id PK
+    int user_id FK
+    text title
+    text format
+    text position
+    real progress
+    bool favorite }
+  ebook_parts { int ebook_id PK
+    int part PK
+    bytea data }
+  notes { int id PK
+    int user_id FK
+    int ebook_id FK
+    text kind
+    text quote
+    text text }
+```
+
+A file is cut into parts of 4 MB in `ebook_parts`. The list of books never touches this table, and a download reads
+one part at a time, so a book of 100 MB doesn't have to fit in memory when it is sent. Upload uses a transaction: if
+one part fails, no half of a book is left. Deleting a book deletes its parts and notes (`ON DELETE CASCADE`).
+
+## What happens on the server
+
+Example: `PATCH /api/notes/7` with `{ "text": "now I see" }`.
+
+1. `routes/notes.js` matches the path. `requireAuth` checks the signature of the cookie, without it the answer is 401.
+2. `controllers/notesController.js` calls `findMine`. No such note is 404, somebody else's note is 403.
+3. `validators/checkNote.js` checks the text, a bad one is 400 with a message for the field.
+4. `models/notes.js` runs `UPDATE notes SET text = $1 WHERE id = $2`. Values go separately from the SQL, so SQL
+   injection doesn't work.
+5. The updated note comes back as JSON with 200. Any thrown error goes to the last handler in `app.js`.
+
+## How a book is opened
+
+1. `getEbookFile` downloads the file and shows the progress. The browser caches it, so the second time is faster.
+2. `public/foliate.js` looks at the first bytes. DjVu goes to `djvu-book.js`, the rest goes to foliate-js.
+3. Both give the same kind of object: a list of sections, a table of contents and a cover.
+4. `useBookView` puts the `<foliate-view>` element on the page and turns its events into React state.
+
+| Format | Decoder | Notes |
+| --- | --- | --- |
+| EPUB, MOBI, AZW3 | foliate-js | text flows, font and size can change |
+| FB2, FB2.ZIP | foliate-js | very long sections are split into chapters first, otherwise the layout takes half a minute |
+| PDF | PDF.js | page picture with an invisible text layer |
+| DjVu | DjVu.js in a Web Worker | my adapter adds the text layer and draws the next pages in advance |
+| CBZ | foliate-js | pictures in a zip |
+
+In EPUB the place is saved as a CFI, an address inside the document. It stays correct after the text size changes. PDF
+and DjVu save the page, and a highlight is found again by its text and painted with the CSS Highlight API
+(`reader/pageText.js`).
+
+## Security
+
+- bcrypt hash instead of the password, and the hash never leaves the server
+- the cookie is HttpOnly, SameSite=Lax and Secure in production
+- an EPUB can contain JavaScript. The Content-Security-Policy header allows only scripts of the site itself
+- the server checks the first bytes of a file, its name can lie
+- every book and note is checked for its owner
+
+## Folders
+
+```
+client/src/pages        library, reader, notes, login, about
+client/src/reader       book engine, search, reader settings
+client/src/components   buttons, cards, dialogs
+client/src/api          all requests to the server
+client/public           foliate-js, DjVu.js and my adapter for it
+server/src              routes, controllers, models, validators, middleware
+server/db               schema.sql, seed.sql
+samples                 one free book per format
+```
+
+## Decisions I can explain
+
+Files are in the database and not on the disk, because free hosting deletes the disk on every deploy. The price is a
+bigger database, so there is a limit per user.
+
+The login token is in a cookie and not in localStorage, because any script on the page can read localStorage.
+
+The book engine is copied into the project, because its author publishes it only on GitHub. The npm package with this
+name was uploaded by someone else.

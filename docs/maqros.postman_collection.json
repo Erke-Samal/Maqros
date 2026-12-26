@@ -1,0 +1,290 @@
+{
+  "info": {
+    "name": "Maqros",
+    "description": "Run from top to bottom on fresh demo data. Postman keeps the login cookie by itself.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/health"
+      }
+    },
+    {
+      "name": "Logout first 204",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      }
+    },
+    {
+      "name": "Library as guest 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/ebooks"
+      }
+    },
+    {
+      "name": "Wrong password 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"demo@maqros.app\", \"password\": \"nope\"}"
+        }
+      }
+    },
+    {
+      "name": "Login 200",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"demo@maqros.app\", \"password\": \"maqros123\"}"
+        }
+      }
+    },
+    {
+      "name": "Who am I 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/auth/me"
+      }
+    },
+    {
+      "name": "Email is taken 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"second@maqros.app\", \"password\": \"secret12\", \"name\": \"Copy\"}"
+        }
+      }
+    },
+    {
+      "name": "My library 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/ebooks"
+      }
+    },
+    {
+      "name": "One book 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/ebooks/1"
+      }
+    },
+    {
+      "name": "Rename 200",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/ebooks/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"Tenniel's pictures\", \"author\": \"John Tenniel\"}"
+        }
+      }
+    },
+    {
+      "name": "Star 200",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/ebooks/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"favorite\": true}"
+        }
+      }
+    },
+    {
+      "name": "Save the place 204",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/ebooks/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"position\": \"epubcfi(/6/4)\", \"progress\": 0.1}"
+        }
+      }
+    },
+    {
+      "name": "Bad progress 400",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/ebooks/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"position\": \"x\", \"progress\": 7}"
+        }
+      }
+    },
+    {
+      "name": "Missing book 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/ebooks/9999"
+      }
+    },
+    {
+      "name": "Add a thought 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/notes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"kind\": \"thought\", \"text\": \"Transactions are all or nothing\"}"
+        }
+      }
+    },
+    {
+      "name": "Empty thought 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/notes",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"kind\": \"thought\", \"text\": \"\"}"
+        }
+      }
+    },
+    {
+      "name": "Edit it 200",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/notes/2",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"text\": \"A transaction is all or nothing\"}"
+        }
+      }
+    },
+    {
+      "name": "My notes 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/notes"
+      }
+    },
+    {
+      "name": "Delete it 204",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base}}/api/notes/2"
+      }
+    },
+    {
+      "name": "Second reader logs in 200",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"second@maqros.app\", \"password\": \"maqros123\"}"
+        }
+      }
+    },
+    {
+      "name": "Somebody else's book 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/ebooks/1"
+      }
+    },
+    {
+      "name": "Logout 204",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      }
+    }
+  ]
+}
