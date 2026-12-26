@@ -10,7 +10,7 @@ export default function AboutPage() {
         DjVu, FB2, MOBI, AZW3 and CBZ in one place, in the browser, with the same bookmarks, search and notes.
       </p>
       <p className="muted">
-        Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and DjVu.js (GPL v2).
+        Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and djvu-rs (MIT).
       </p>
       <Link to="/library" className="btn btn-primary">Open the library</Link>
     </section>

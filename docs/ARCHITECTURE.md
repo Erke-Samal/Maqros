@@ -13,7 +13,7 @@ main thing.
 flowchart LR
   subgraph Browser
     UI[React pages] --> Hook[useBookView]
-    Hook --> Engine[foliate-js, PDF.js, DjVu.js]
+    Hook --> Engine[foliate-js, PDF.js, djvu-rs]
     UI --> Client[api/client.js]
   end
   Client -- "JSON, files, cookie" --> Routes
@@ -122,7 +122,7 @@ Example: `PATCH /api/notes/7` with `{ "text": "now I see" }`.
 | EPUB, MOBI, AZW3 | foliate-js | text flows, font and size can change |
 | FB2, FB2.ZIP | foliate-js | very long sections are split into chapters first, otherwise the layout takes half a minute |
 | PDF | PDF.js | page picture with an invisible text layer |
-| DjVu | DjVu.js in a Web Worker | my adapter adds the text layer and draws the next pages in advance |
+| DjVu | djvu-rs, Rust compiled to WebAssembly, in a Web Worker | my adapter adds the text layer and draws the next pages in advance |
 | CBZ | foliate-js | pictures in a zip |
 
 In EPUB the place is saved as a CFI, an address inside the document. It stays correct after the text size changes. PDF
@@ -171,7 +171,8 @@ client/src/pages        library, reader, notes, login, about
 client/src/reader       book engine, search, reader settings
 client/src/components   buttons, cards, dialogs
 client/src/api          all requests to the server
-client/public           foliate-js, DjVu.js and my adapter for it
+client/public           foliate-js, the DjVu decoder and my adapter for it
+client/djvu-wasm        Rust source of the DjVu decoder, build.sh makes the wasm
 server/src              routes, controllers, models, validators, middleware
 server/db               schema.sql, seed.sql, migrations
 samples                 one free book per format

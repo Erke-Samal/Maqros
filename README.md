@@ -86,7 +86,7 @@ Without settings the database is PGlite, saved in `server/.data`. To use Neon or
 
 React 19, React Router and Vite on the client, Node.js with Express 5 on the server, PostgreSQL with SQL written by
 hand, bcrypt and JWT for login. Books are opened by [foliate-js](https://github.com/johnfactotum/foliate-js),
-[PDF.js](https://mozilla.github.io/pdf.js/) and [DjVu.js](https://github.com/RussCoder/djvujs).
+[PDF.js](https://mozilla.github.io/pdf.js/) and [djvu-rs](https://github.com/matyushkin/djvu-rs).
 
 How the parts work together and why I chose them: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -153,5 +153,5 @@ documentation.
 
 ## Licenses
 
-Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, DjVu.js is GPL v2 or later
+Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, djvu-rs is MIT
 (`client/public/foliate-js`, `client/public/djvu`).
