@@ -126,6 +126,11 @@ then in Render choose New, Blueprint and this repository, and paste the database
 - books with DRM don't open
 - there is no email confirmation and no limit of login attempts yet
 
+## AI help
+
+The idea, the requirements and the choice of features are mine. An AI assistant helped to write the code, tests and
+documentation.
+
 ## Licenses
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, DjVu.js is GPL v2 or later
