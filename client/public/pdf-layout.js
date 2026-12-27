@@ -27,13 +27,62 @@ const BIG_SIGN = /CMEX|MathExt|Math.*Ex/i; // fonts that have only the parts of 
 
 // ---------- roots ----------
 
+const hasSign = (item) => /√/.test(item.text) || BIG_SIGN.test(item.font.name);
+
+// the line of a root and its sign, when the sign is drawn too. some programs draw both with one stroke
+function drawnRoots(graphics, items, width) {
+  const roots = [];
+  for (const shape of graphics) {
+    if (!shape.sloping || shape.x1 - shape.x0 > width * 0.45) continue;
+    const size = Math.max(0, ...items.filter((item) => item.text.trim() && item.y > shape.top && item.y < shape.bottom + item.size * 0.3
+      && item.x1 > shape.x0 && item.x0 < shape.x1 + item.size).map((item) => item.size));
+    const height = shape.bottom - shape.top;
+    if (!size || height < size * 0.6 || height > size * 3) continue;
+    const line = { top: shape.top, bottom: shape.top + 0.5, sign: shape };
+    const rule = graphics.find((g) => g.bottom - g.top < 1.5 && Math.abs(g.x0 - shape.x1) < size * 0.3 && Math.abs(g.top - shape.top) < size * 0.2);
+    if (rule) roots.push({ ...rule, sign: shape });
+    else if (shape.x1 - shape.x0 > size) roots.push({ ...line, x0: shape.x0 + Math.min(height * 0.6, size * 0.8), x1: shape.x1 });
+  }
+  return roots;
+}
+
+// letters are often one item with what comes after the root: "32361 = 179" with a line only over 32361.
+// the width of one letter is not known, so narrow ones count as a half
+function splitAtRoots(items, rules, width) {
+  const weight = (text) => sum([...text].map((letter) => (/[\s.,:;'|!()il]/.test(letter) ? 0.5 : 1)));
+  for (const rule of rules) {
+    if (rule.x1 - rule.x0 > width * 0.45) continue;
+    if (!rule.sign && !items.some((item) => hasSign(item) && Math.abs(item.x1 - rule.x0) < item.size * 0.3 && Math.abs(item.y - rule.top) < item.size * 1.2)) continue;
+    for (const edge of [rule.x0, rule.x1]) {
+      const at = items.findIndex((item) => !hasSign(item) && item.x0 < edge - 1 && item.x1 > edge + 1
+        && item.y > rule.bottom + item.size * 0.4 && item.y < rule.bottom + item.size * 1.3);
+      if (at < 0) continue;
+      const item = items[at];
+      const letters = [...item.text];
+      const target = (edge - item.x0) / (item.x1 - item.x0) * weight(item.text);
+      let count = 0;
+      const miss = (n) => Math.abs(weight(letters.slice(0, n).join('')) - target);
+      for (let n = 1; n <= letters.length; n++) if (miss(n) < miss(count)) count = n;
+      if (count === 0 || count === letters.length) continue;
+      const [first, second] = [letters.slice(0, count).join(''), letters.slice(count).join('')];
+      const parts = [{ ...item, text: first.trimEnd(), x1: edge }];
+      if (/\s$/.test(first) || /^\s/.test(second)) parts.push({ ...item, text: ' ', x0: edge, x1: edge });
+      items.splice(at, 1, ...parts, { ...item, text: second.trimStart(), x0: edge });
+    }
+  }
+}
+
 // a line close over letters is a root. its sign is often not in the text at all, and "a√x" would become "a x".
 // the letters of a root become one item, it can be inside a fraction too
 function toRoots(items, rules, width) {
   for (const rule of [...rules].sort((a, b) => (a.x1 - a.x0) - (b.x1 - b.x0))) {
     if (rule.x1 - rule.x0 > width * 0.45) continue;
     const inside = items.filter((item) => item.text.trim() && item.x0 > rule.x0 - 2 && item.x1 < rule.x1 + 3);
-    const under = inside.filter((item) => item.y > rule.bottom + item.size * 0.4 && item.y < rule.bottom + item.size * 1.15);
+    // under a high sign the letters can be lower
+    const hasHighSign = items.some((item) => BIG_SIGN.test(item.font.name) && item.text.trim()
+      && Math.abs(item.x1 - rule.x0) < item.size * 0.3 && Math.abs(item.y - rule.top) < item.size * 0.3);
+    const lowest = hasHighSign ? 1.4 : 1.15;
+    const under = inside.filter((item) => item.y > rule.bottom + item.size * 0.4 && item.y < rule.bottom + item.size * lowest);
     if (!under.length) continue;
     const letters = around(under.map(box));
     const size = Math.max(...under.map((item) => item.size));
@@ -44,13 +93,13 @@ function toRoots(items, rules, width) {
     const isOver = (item) => item.y < rule.top && item.y > rule.top - item.size * 1.1
       && !rules.some((other) => other !== rule && side(other, rule) > 0 && other.top > item.y && other.top < rule.top);
     if (inside.some(isOver)) continue;
-    const signs = items.filter((item) => (/√/.test(item.text) || BIG_SIGN.test(item.font.name))
+    const signs = items.filter((item) => hasSign(item)
       && item.x1 > rule.x0 - size * 0.5 && item.x0 < rule.x0 && Math.abs(item.y - rule.top) < size * 1.2);
-    const x0 = Math.min(rule.x0 - size * 0.85, ...signs.map((item) => item.x0));
+    const x0 = Math.min(rule.sign?.x0 ?? rule.x0 - size * 0.85, ...signs.map((item) => item.x0));
     const y = Math.max(...under.map((item) => item.y));
     const root = {
       text: '\uFFFC', x0, x1: Math.max(rule.x1, letters.x1), y, size, font: { name: '' }, // the sign goes a little lower than the letters
-      root: { top: rule.top, bottom: letters.bottom + size * 0.05 },
+      root: { top: rule.top, bottom: Math.max(letters.bottom + size * 0.05, rule.sign?.bottom ?? 0) },
     };
     items.splice(items.indexOf(under[0]), 1, root);
     for (const item of [...signs, ...under]) if (items.includes(item)) items.splice(items.indexOf(item), 1);
@@ -98,14 +147,18 @@ function toSigns(items) {
 }
 
 // raised and lowered letters belong to the big ones beside them
-function toRaised(pieces) {
+function toRaised(pieces, signs) {
   for (const piece of pieces) {
     const size = Math.max(...piece.items.map((item) => item.size));
     const y = piece.items[0].y;
     const owner = pieces.find((other) => other !== piece && other.items.some((item) => item.size * 0.86 > size
       && Math.min(Math.abs(piece.x0 - item.x1), Math.abs(item.x0 - piece.x1)) < item.size * 0.5
       && y > item.y - item.size * 0.9 && y < item.y + item.size * 0.5 && piece.x1 - piece.x0 < item.size * 6));
+    // the power of a big bracket. its own place is the top of the bracket
+    const sign = !owner && signs.find((other) => other.size * 0.86 > size && piece.x0 - other.x1 > -1 && piece.x0 - other.x1 < other.size * 0.5
+      && y > other.top - other.size * 0.3 && y < other.bottom && piece.x1 - piece.x0 < other.size * 6);
     if (owner) Object.assign(piece, { y: owner.items[0].y, size: owner.items[0].size, raised: true });
+    if (sign) Object.assign(piece, { y: sign.y, size: sign.size, raised: true });
   }
   return pieces;
 }
@@ -346,6 +399,52 @@ const sameGap = (rows) => rows[0].gaps.some(([from, to]) => {
   return true;
 });
 
+// a line without words close to a formula is a part of it: the powers of a high formula, or its second floor.
+// a line that stands inside the height of a formula is a part of it too, whatever it says
+function joinFormulas(lines) {
+  const isPart = (line) => line.words === 0 && !line.mono && (/[\d=+−×÷·()<>√∫∑]/.test(line.text) || line.text.length < 4);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [i, line] of lines.entries()) {
+      if (line.picture || line.figure) continue;
+      const least = isPart(line) ? -0.25 : 0.3;
+      const near = lines.some((other) => other.picture && overlap(other, line) > line.size * least && side(other, line) > -line.size * 2);
+      if (!near) continue;
+      lines[i] = { ...around([line]), size: line.size, picture: true };
+      changed = true;
+    }
+  }
+  return lines;
+}
+
+// the last check: a line of a fraction or a root, or a big sign, that is in no picture. without it the text would say
+// something else, so all the lines that it touches become a picture
+function keepSigns(lines, items, rules, width) {
+  const isIn = (x, y) => lines.some((line) => {
+    const cuts = line.picture || line.figure ? [cutOf(line, -0.5)] : line.runs.flatMap((run) => run.cut ?? []);
+    return cuts.some((cut) => x > cut.x - 1 && x < cut.x + cut.width + 1 && y > cut.y - 1 && y < cut.y + cut.height + 1);
+  });
+  const bands = [];
+  for (const rule of rules) {
+    if (rule.x1 - rule.x0 > width * 0.45 || isIn((rule.x0 + rule.x1) / 2, rule.top)) continue;
+    const near = items.filter((item) => item.text.trim() && side(item, rule) > 1);
+    const over = near.filter((item) => item.y < rule.top - item.size * 0.38 && item.y > rule.top - item.size * 0.9);
+    const under = near.filter((item) => item.y > rule.bottom + item.size * 0.5 && item.y < rule.bottom + item.size * 1.3);
+    const sign = items.find((item) => hasSign(item) && Math.abs(item.x1 - rule.x0) < item.size * 0.3 && Math.abs(item.y - rule.top) < item.size * 1.2);
+    if (!under.length || (!over.length && !sign)) continue; // a line under words, or between a page and its notes
+    const { size } = under[0];
+    bands.push({ x0: rule.x0, x1: rule.x1, top: rule.top - (over.length ? size * 0.6 : 0), bottom: rule.bottom + size * 0.9, size });
+  }
+  for (const item of items) {
+    if (!BIG_SIGN.test(item.font.name) || !item.text.trim() || isIn((item.x0 + item.x1) / 2, item.y + 2)) continue;
+    bands.push({ x0: item.x0, x1: item.x1, top: item.y, bottom: item.y + item.size, size: item.size });
+  }
+  return lines.map((line) => {
+    const isLost = line.runs && bands.some((band) => side(line, band) > -band.size && overlap(line, band) > band.size * 0.2);
+    return isLost ? { ...around([line]), size: line.size, picture: true } : line;
+  });
+}
+
 // three lines or more with the same empty places are a table
 function joinTables(lines) {
   const result = [];
@@ -488,12 +587,15 @@ const numbersOf = (text) => [text.match(/^\W*(\d+)\b/)?.[1], text.match(/\b(\d+)
 export function findEdges(page, near) {
   const found = new Set();
   const others = near.map(({ page: other, distance }) => ({ distance, rows: edgesOf(other) }));
+  // the last thing on a page can be the lower half of a fraction: "4a" is not page 4
+  const isHalf = (item) => page.graphics.some((g) => g.bottom - g.top < 1.5 && g.x1 - g.x0 < page.width * 0.3 && side(g, item) > 1
+    && ((item.y - g.bottom > item.size * 0.4 && item.y - g.bottom < item.size * 1.3) || (g.top - item.y > item.size * 0.35 && g.top - item.y < item.size * 0.8)));
   for (const row of edgesOf(page)) {
-    if (row.text.length > 120) continue;
+    if (row.text.length > 120 || row.items.some(isHalf)) continue;
     const numbers = numbersOf(row.text);
     const bare = row.text.replace(/\d+/g, '#');
     const repeats = others.some(({ rows, distance }) => rows.some((other) => Math.abs(other.y - row.y) < 4 && (
-      (bare === other.text.replace(/\d+/g, '#') && /\p{L}/u.test(bare))
+      (bare === other.text.replace(/\d+/g, '#') && /\p{L}{3}|\p{Lo}/u.test(bare)) // not the "n" or "dx" of a fraction
       || numbersOf(other.text).some((number) => numbers.includes(number - distance)))));
     if (repeats) for (const item of row.items) found.add(item);
   }
@@ -550,14 +652,18 @@ export function pageBlocks(page, { near = [], body = bodySize([page]), keepHyphe
   });
   const rules = page.graphics.filter((g) => !g.photo && g.bottom - g.top < 1.5);
   const text = free.map((item) => ({ ...item }));
-  toRoots(text, rules, page.width);
+  // the line of a drawn root takes the place of the usual one
+  const drawn = drawnRoots(page.graphics, text, page.width);
+  const lines = [...rules.filter((rule) => !drawn.some((root) => root.x0 === rule.x0 && root.top === rule.top)), ...drawn];
+  splitAtRoots(text, lines, page.width);
+  toRoots(text, lines, page.width);
   const fractions = toFractions(text, rules, page.width);
   const roots = freeRoots(text);
   const signs = toSigns(text);
-  const pieces = [...toRaised(toPieces(text)), ...fractions, ...roots, ...signs, ...figures];
+  const pieces = [...toRaised(toPieces(text), signs), ...fractions, ...roots, ...signs, ...figures];
   return toStreams(pieces).flatMap((stream) => {
     fixBigLetters(stream, body);
-    return toBlocks(joinTables(toLines(stream, rules)), body, keepHyphen);
+    return toBlocks(joinTables(joinFormulas(keepSigns(toLines(stream, rules), text, rules, page.width))), body, keepHyphen);
   });
 }
 

@@ -41,6 +41,61 @@ test('a root and a fraction inside a line become pictures and are not lost', () 
   assert.deepEqual(blocks.map(textOf), ['Let the side of the square be equal to a* and to the other * of it.']);
 });
 
+// parts of a line: [text, x0, x1, y?, size?, font?]
+const row = (y, ...parts) => parts.map(([text, x0, x1, at = y, size = 12, name = 'Test']) => ({ text, x0, x1, y: at, size, font: { name } }));
+const rule = (x0, x1, y) => ({ x0, x1, top: y, bottom: y + 0.4 });
+const cutsOf = (blocks) => blocks.flatMap((block) => block.cut ?? block.runs.flatMap((run) => run.cut ?? []));
+const covers = (cut, x0, x1, y) => cut.x <= x0 && cut.x + cut.width >= x1 && cut.y <= y && cut.y + cut.height >= y;
+
+test('a root is found when its letters are written together with what comes after them', () => {
+  const blocks = pageBlocks({
+    ...page(...row(100, ['The new height is then equal to', 20, 200], ['√', 202, 212, 92], ['32361 = 179 which is a little less', 212, 390])),
+    graphics: [rule(212, 243, 91.8)],
+  });
+  assert.deepEqual(blocks.map(textOf), ['The new height is then equal to * = 179 which is a little less']);
+  assert.ok(covers(cutsOf(blocks)[0], 202, 243, 92));
+});
+
+test('a root that no rule understands makes the whole line a picture', () => {
+  const words = ['The current that is given by all the cells is equal to', 20, 300];
+  const blocks = pageBlocks({ // the line of the root goes far past its letters
+    ...page(...row(100, words, ['√', 302, 312, 92], ['x', 312, 318], ['and', 340, 360]), line('Then the next line of this text is usual.', 130, 20, 300)),
+    graphics: [rule(312, 335, 91.8)],
+  });
+  assert.ok(cutsOf(blocks).some((cut) => covers(cut, 302, 335, 92)), JSON.stringify(blocks));
+  assert.equal(textOf(blocks.at(-1)), 'Then the next line of this text is usual.');
+});
+
+test('a line under words is not a formula', () => {
+  const blocks = pageBlocks({ ...page(...row(100, ['Read the book', 20, 100], ['about the sea', 104, 180], ['before the summer.', 184, 300])), graphics: [rule(104, 180, 102)] });
+  assert.deepEqual(blocks.map(textOf), ['Read the book about the sea before the summer.']);
+});
+
+test('the lower half of a fraction is not the number of a page', () => {
+  const sheet = (number) => ({
+    ...page(line('Some text of this page', 100), line('and some more of it', 115), line('and more', 130), ...row(400, ['It is equal to', 20, 100], ['x', 104, 116, 392], [`${number}a`, 104, 116, 408], ['of all the money', 120, 220])),
+    graphics: [rule(104, 116, 396.5)],
+  });
+  const blocks = pageBlocks(sheet(4), { near: [{ page: sheet(5), distance: 1 }] });
+  assert.ok(cutsOf(blocks).some((cut) => covers(cut, 104, 116, 408)), JSON.stringify(blocks));
+});
+
+test('a root that is only a drawn line is not lost', async () => {
+  // "a√x" where the sign is one stroke, as some programs make it
+  const draw = 'BT /F 12 Tf 40 500 Td (So the side of this square is equal to a) Tj ET 0.6 w 249 504 m 251 505 l 254 497 l 258 511 l 268 511 l S '
+    + 'BT /F 12 Tf 260 500 Td (x) Tj ET BT /F 12 Tf 274 500 Td (and not to the other one.) Tj ET';
+  const pdf = ['%PDF-1.4', '1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj', '2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj',
+    '3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 450 700]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>> endobj',
+    `4 0 obj <</Length ${draw.length}>> stream\n${draw}\nendstream endobj`, '5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj',
+    'trailer <</Root 1 0 R>>'].join('\n');
+  const { getDocument, OPS } = globalThis.pdfjsLib;
+  const file = await getDocument({ data: new TextEncoder().encode(pdf), verbosity: 0 }).promise;
+  const blocks = pageBlocks(await readPage(await file.getPage(1), OPS));
+  assert.deepEqual(blocks.map(textOf), ['So the side of this square is equal to a * and not to the other one.']);
+  assert.ok(covers(cutsOf(blocks)[0], 249, 268, 200 - 5), JSON.stringify(cutsOf(blocks)));
+  await file.destroy?.();
+});
+
 test('a hyphen stays where the word has one', () => {
   const join = (a, b, keep) => joinRuns([{ text: a }], [{ text: b }], keep).map((run) => run.text).join('');
   assert.equal(join('a won-', 'derful day'), 'a wonderful day');

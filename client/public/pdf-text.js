@@ -22,6 +22,24 @@ function placeOf(matrix, [x0, y0, x1, y1]) {
   return { x0: Math.min(...xs), x1: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
+// a path with a sloping straight line and without curves. the sign of a root can be drawn like this
+function isSloping([points] = []) {
+  if (!points?.length) return false;
+  let [x, y, slope] = [0, 0, false];
+  for (let i = 0; i < points.length;) {
+    const code = points[i];
+    if (code === 4) { // the end of a shape
+      i += 1;
+      continue;
+    }
+    if (code > 1) return false; // a curve
+    const [toX, toY] = [points[i + 1], points[i + 2]];
+    if (code === 1 && Math.abs(toX - x) > 0.5 && Math.abs(toY - y) > 2) slope = true;
+    [x, y, i] = [toX, toY, i + 3];
+  }
+  return slope;
+}
+
 function readGraphics({ fnArray, argsArray }, start, OPS) {
   const graphics = [];
   const saved = [];
@@ -35,7 +53,7 @@ function readGraphics({ fnArray, argsArray }, start, OPS) {
       saved.push(matrix);
       if (args[0]) matrix = multiply(matrix, args[0]);
     } else if (code === OPS.paintFormXObjectEnd) matrix = saved.pop() ?? start;
-    else if (code === OPS.constructPath && args[2] && args[0] !== OPS.endPath) graphics.push(placeOf(matrix, args[2]));
+    else if (code === OPS.constructPath && args[2] && args[0] !== OPS.endPath) graphics.push({ ...placeOf(matrix, args[2]), sloping: isSloping(args[1]) });
     else if ([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject].includes(code)) {
       graphics.push({ ...placeOf(matrix, [0, 0, 1, 1]), photo: true });
     }
