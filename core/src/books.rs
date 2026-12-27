@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use uuid::{Uuid, uuid};
 
 /// Never change it: ids of all books are made from it.
-const BOOK_IDS: Uuid = uuid!("b2eef7c9-2252-4e4c-b796-0c7d62323637");
+pub(crate) const BOOK_IDS: Uuid = uuid!("b2eef7c9-2252-4e4c-b796-0c7d62323637");
 
 /// In JSON it is the same as the answer of the server.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -59,7 +59,7 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
 
 /// The first bytes say what the file really is. epub, cbz and fb2.zip are all zip inside,
 /// only there the name decides.
-fn detect_format(data: &[u8], name: &str) -> Option<&'static str> {
+pub(crate) fn detect_format(data: &[u8], name: &str) -> Option<&'static str> {
     let name = name.to_lowercase();
     if data.starts_with(b"%PDF-") {
         Some("pdf")
@@ -88,7 +88,7 @@ fn clean(text: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

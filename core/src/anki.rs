@@ -11,7 +11,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 // always the same, so Anki doesn't add a new card type on every import
-const QUOTE_MODEL: i64 = 1735200000000;
+pub(crate) const QUOTE_MODEL: i64 = 1735200000000;
 const WORD_MODEL: i64 = 1735100000000;
 
 const TABLES: &str = "
