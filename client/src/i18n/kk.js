@@ -235,6 +235,8 @@ export default {
   Translate: 'Аудару',
   Translation: 'Аударма',
   'Close translation': 'Аударманы жабу',
+  'Footnote': 'Сілтеме',
+  'Go to the note': 'Сілтемеге өту',
   Paragraph: 'Абзац',
   Listen: 'Тыңдау',
   'Loading the language, only once: {percent}%': 'Тіл жүктелуде, тек бір рет: {percent}%',

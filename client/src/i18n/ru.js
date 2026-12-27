@@ -235,6 +235,8 @@ export default {
   Translate: 'Перевести',
   Translation: 'Перевод',
   'Close translation': 'Закрыть перевод',
+  'Footnote': 'Сноска',
+  'Go to the note': 'Перейти к сноске',
   Paragraph: 'Абзац',
   Listen: 'Слушать',
   'Loading the language, only once: {percent}%': 'Загружаю язык, только один раз: {percent}%',

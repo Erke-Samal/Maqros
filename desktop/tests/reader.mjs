@@ -327,6 +327,44 @@ test('a page turned just before closing is not lost', { timeout: 60000 }, async 
   assert.ok(Math.abs(book.progress - place) < 0.001, `${book.progress} and ${place}`);
 });
 
+const NOTES = `<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>Notes</book-title><lang>en</lang></title-info></description>
+  <body><section><title><p>One</p></title><p id="first">Some words<a l:href="#n1" type="note">[1]</a> and more<sup><a l:href="#n2">2</a></sup>, then <a l:href="#n1">other words</a>.</p>
+  <p>A picture has a note too<a l:href="#n3" type="note">3</a>.</p>${'<p>More text of the chapter.</p>'.repeat(200)}</section></body>
+  <body name="notes"><title><p>Notes</p></title>
+    <section id="n1"><title><p>1</p></title><p>The first note.</p><p>Its second part.</p></section>
+    <section id="n2"><p><a l:href="#first">2</a> The note of <strong>another</strong> kind.</p></section>
+    <section id="n3"><p>See <image l:href="#none"/></p></section></body></FictionBook>`;
+
+test('a footnote opens next to its number', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  const file = path.join(dir, 'notes.fb2');
+  fs.writeFileSync(file, NOTES);
+  const app = await open(dir);
+  await app.add(file);
+  await app.read('Notes');
+  const press = (text) => app.run(`const link = [...view().renderer.getContents()[0].doc.querySelectorAll('a')].find((a) => a.textContent === arguments[0]);
+    link.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); link.click();`, text);
+  const note = () => app.run(`return (await until(() => $('.lookup-note'))).textContent`);
+  const place = () => app.run(`return view().lastLocation.section.current`);
+
+  await press('[1]');
+  assert.equal(await note(), 'The first note.\nIts second part.');
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'footnote.png'));
+  await app.run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await until(() => !$('.lookup'));`);
+  await press('2');
+  assert.equal(await note(), 'The note of another kind.');
+  const before = await place();
+  await app.run(`byText('.lookup button', 'Go to the note').click(); await until(() => !$('.lookup') && view().lastLocation.section.current !== arguments[0]);
+    await click('[aria-label="Return"]'); await until(() => view().lastLocation.section.current === arguments[0]);`, before);
+
+  // a picture and an ordinary link: the reader goes there
+  for (const text of ['3', 'other words']) {
+    await press(text);
+    await app.run(`await until(() => view().lastLocation.section.current !== arguments[0]); if ($('.lookup')) throw new Error('a window over the note');
+      await click('[aria-label="Return"]'); await until(() => view().lastLocation.section.current === arguments[0]);`, before);
+  }
+});
+
 test('a book of 200 MB', { timeout: 90000 }, async (t) => {
   const app = await open(tempDir(t));
   // a real pdf, then 200 MB that no page uses, then its end again

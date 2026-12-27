@@ -9,6 +9,7 @@ import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
 import ColorDots from '../reader/ColorDots.jsx';
+import Footnote from '../reader/Footnote.jsx';
 import Lookup from '../reader/Lookup.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
@@ -61,6 +62,7 @@ export default function ReaderPage() {
   const [focusedId, setFocusedId] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [lookup, setLookup] = useState(null); // selected text that is being translated
+  const [footnote, setFootnote] = useState(null); // { mark, text, href, x, y, below }
   const [focus, setFocus] = useState(false); // only the book, no bars
   const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = it goes to Anki
 
@@ -75,9 +77,12 @@ export default function ReaderPage() {
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove });
   const { place, selection } = book;
-  useEffect(() => setLookup(null), [place?.cfi]); // the page was turned
+  useEffect(() => { // the page was turned
+    setLookup(null);
+    setFootnote(null);
+  }, [place?.cfi]);
   // in focus mode only a page with an empty lower edge has a place for the words
   const hasRoom = !focus || (!book.fixed && settings.flow === 'paginated');
   const rest = useBreak(habits.break, hasRoom);
@@ -175,8 +180,9 @@ export default function ReaderPage() {
     else if (e.code === 'KeyF') toggleFocus(); // code and not key: works with the Russian layout too
     else if (e.code === 'KeyB' && place) toggleBookmark();
     else if (e.key === 'Escape') {
-      if (lookup) {
-        setLookup(null); // the first Esc closes only the translation
+      if (lookup || footnote) {
+        setLookup(null); // the first Esc closes only the small window
+        setFootnote(null);
         return true;
       }
       if (focus) leaveFocus();
@@ -186,7 +192,8 @@ export default function ReaderPage() {
     return true;
   }
 
-  useBack(Boolean(lookup || tab || showSettings), () => {
+  useBack(Boolean(lookup || footnote || tab || showSettings), () => {
+    if (footnote) return setFootnote(null);
     if (lookup) return setLookup(null);
     setTab(null);
     setShowSettings(false);
@@ -235,8 +242,9 @@ export default function ReaderPage() {
   // a tap on the page first closes what is open over it. true = something was open
   function closeSmall() {
     setLookup(null);
+    setFootnote(null);
     setShowSettings(false);
-    return Boolean(lookup || showSettings);
+    return Boolean(lookup || footnote || showSettings);
   }
 
   function changeSettings(next) {
@@ -392,6 +400,8 @@ export default function ReaderPage() {
       )}
 
       {lookup && <Lookup key={`${lookup.quote} ${lookup.x} ${lookup.y}`} what={lookup} ebookId={ebookId} onClose={() => setLookup(null)} />}
+
+      {footnote && <Footnote note={footnote} onClose={() => setFootnote(null)} onGo={() => { setFootnote(null); goTo(footnote.href); }} />}
 
       {exporting && <ExportDialog book={book.ebook} notes={notes} onClose={() => setExporting(false)} />}
 

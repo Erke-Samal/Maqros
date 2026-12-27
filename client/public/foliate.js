@@ -4,6 +4,7 @@ import { Overlayer } from './foliate-js/overlayer.js';
 import { findMarks, readText } from './book-text.js';
 import { cropper } from './crop.js';
 import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
+import { isNoteLink, readNote } from './footnote.js';
 import { findQuote, letters } from './quote.js';
 import { mustCarry, readFile, scriptUrl } from './worker-files.js';
 
@@ -130,4 +131,4 @@ async function preparePages(book) {
   return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
 }
 
-window.foliate = { preparePages, openBook, openAsText, findQuote, letters, readText, findMarks, highlight: Overlayer.highlight };
+window.foliate = { preparePages, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, highlight: Overlayer.highlight };

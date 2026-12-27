@@ -194,6 +194,10 @@ A PDF can be read as text. `public/pdf-text.js` makes a book of chapters from th
 drops page numbers and running titles. What is not simple text (formulas, fractions, roots, tables, pictures) is cut out of the
 page as a picture. Places are the same in both views, a page of the PDF. A note is found again by its quote (`public/quote.js`).
 
+A click on the number of a footnote shows its text in a small window next to it (`public/footnote.js`). Few books say which links
+are notes, so a link also counts when it is a small raised mark after some words. A note with a picture or a long one opens as
+an ordinary link.
+
 The app also searches in the text of all books. The page reads the text (`public/book-text.js`, `reader/indexer.js`, one book at a
 time and never while a book is open), the core keeps it in `search.db` (`core/src/search.rs`). The index has stems, not words, so
 "rabbits" finds "rabbit". Kazakh has no stemmer, there the first five letters are compared. `search.db` can be deleted: it is made

@@ -37,6 +37,7 @@ has to be hosted.
 | Page | light, sepia or dark paper, own settings for a book, font, text size, line spacing, one or two pages, zoom for scans |
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, highlights in four colors, comments |
+| Footnotes | in a small window next to the number, the page stays |
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
 | Margins | empty edges of PDF, DjVu and CBZ pages can be cut |

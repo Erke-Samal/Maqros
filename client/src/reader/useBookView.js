@@ -24,6 +24,15 @@ function showCursor(doc, visible) {
   doc.documentElement.append(style);
 }
 
+// where a word or a link of a page is in the window
+function placeOnScreen(target) {
+  const box = target.getBoundingClientRect(); // inside the iframe
+  const iframe = (target.startContainer ?? target).ownerDocument.defaultView.frameElement;
+  const frame = iframe.getBoundingClientRect(); // the iframe on the page
+  const scale = frame.width / iframe.offsetWidth || 1; // djvu pages are made smaller with css
+  return { x: frame.left + (box.left + box.width / 2) * scale, y: frame.top + box.top * scale, below: frame.top + box.bottom * scale };
+}
+
 const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 
 // connects <foliate-view> (a web component, not React) with React state
@@ -31,7 +40,7 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap, onMiddle, onPinch }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -51,7 +60,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap, onMiddle, onPinch };
+  latest.current = { settings, highlights, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -206,17 +215,11 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       const quote = withoutHyphens(selected?.toString() ?? '').trim();
       if (!quote || !doc.defaultView) return;
       const range = selected.getRangeAt(0);
-      const box = range.getBoundingClientRect(); // inside the iframe
-      const iframe = doc.defaultView.frameElement;
-      const frame = iframe.getBoundingClientRect(); // the iframe on the page
-      const scale = frame.width / iframe.offsetWidth || 1; // djvu pages are made smaller with css
       setSelection({
         quote: quote.slice(0, 5000),
         // a page of a pdf has no stable text positions, so the page is remembered
         position: view.isFixedLayout ? view.getCFI(index) : view.book.placeOf?.(range).cfi ?? view.getCFI(index, range),
-        x: frame.left + (box.left + box.width / 2) * scale,
-        y: frame.top + box.top * scale,
-        below: frame.top + box.bottom * scale,
+        ...placeOnScreen(range),
         finger,
         lang: pages.lang,
         ...contextOf(range, doc, view.isFixedLayout),
@@ -308,7 +311,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       const engine = loadEngine(); // not after the request but together with it
       engine.catch(() => {}); // the error is shown below, by Promise.all
       const ebook = await getEbook(ebookId);
-      const [{ openBook, openAsText, highlight, preparePages, findMarks }, file] = await Promise.all([
+      const [{ openBook, openAsText, highlight, preparePages, findMarks, isNoteLink, readNote }, file] = await Promise.all([
         engine,
         openBookFile(ebook, { signal: loading.signal, onProgress: (part) => !cancelled && setLoaded(part) }),
       ]);
@@ -331,6 +334,19 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       view.addEventListener('external-link', (e) => {
         e.preventDefault();
         if (/^(https?|mailto):/i.test(e.detail.href_)) openUrl(e.detail.href_).catch(() => {});
+      });
+      // the text of a footnote is shown next to its number. everything else is a normal jump
+      view.addEventListener('link', (e) => {
+        const { a, href } = e.detail;
+        if (view.isFixedLayout || textBook || !isNoteLink(a)) return;
+        e.preventDefault();
+        const mark = a.textContent.trim();
+        const at = placeOnScreen(a);
+        readNote(book, href, mark).catch(() => null).then((text) => {
+          if (cancelled) return;
+          if (text) latest.current.onFootnote({ mark, text, href, lang: pages.lang, ...at });
+          else view.goTo(href);
+        });
       });
       // a chapter appeared -> draw my highlights on it
       view.addEventListener('create-overlay', () => {

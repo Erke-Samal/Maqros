@@ -4,6 +4,7 @@
 .lookup-text { max-height: 32vh; overflow: auto; font-size: 15px; line-height: 1.5; }
 .lookup-articles { display: grid; gap: 10px; max-height: 30vh; overflow: auto; font-size: 14px; line-height: 1.45; user-select: text; }
 .lookup-articles p { margin: 2px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.lookup-note { max-height: 40vh; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
 .lookup-text a { color: var(--accent-text); }
 .lookup-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lookup-row label { display: flex; min-width: 0; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
