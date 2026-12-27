@@ -557,6 +557,13 @@ fn add_note(shelf: State<Shelf>, note: NewNote) -> Result<Note> {
     shelf.lock().add_note(note)
 }
 
+/// A piece of a page as a jpeg, the rest of the note is json in the header.
+#[command(async)]
+fn add_picture(shelf: State<Shelf>, parcels: State<Parcels>, request: Request) -> Result<Note> {
+    let note = serde_json::from_str(&header(&request, "x-note")?).map_err(|_| Error::new(400, "wrong note"))?;
+    shelf.lock().add_picture(note, &bytes(&request, &parcels)?)
+}
+
 #[command(async)]
 fn edit_note(shelf: State<Shelf>, id: &str, text: Option<&str>, color: Option<&str>) -> Result<Note> {
     shelf.lock().edit_note(id, text, color)
@@ -797,6 +804,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         add_file,
         notes,
         add_note,
+        add_picture,
         edit_note,
         delete_note,
         ask_note,

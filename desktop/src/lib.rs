@@ -133,10 +133,15 @@ pub fn run() {
                     );
                     return;
                 }
-                let cover = app.state::<Shelf>().lock().cover(id);
+                // note-<id> = a picture cut out of a page
+                let shelf = app.state::<Shelf>();
+                let cover = match id.strip_prefix("note-") {
+                    Some(note) => shelf.lock().picture(note),
+                    None => shelf.lock().cover(id),
+                };
                 responder.respond(
                     match cover {
-                        // a book gets its cover once, when it is added
+                        // a book gets its cover once, when it is added, and a picture never changes
                         Ok(jpeg) => answer
                             .header("Content-Type", "image/jpeg")
                             .header("Cache-Control", "private, max-age=31536000, immutable")

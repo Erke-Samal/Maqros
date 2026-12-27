@@ -121,3 +121,32 @@ fn two_notes_of_different_books_belong_together() {
     assert_eq!(fields(library.link_notes(&one, &one, true)), ["other"]);
     assert_eq!(status(library.link_notes(&one, &two, true)), 404);
 }
+
+#[test]
+fn a_note_can_be_a_picture() {
+    let (dir, mut library) = empty();
+    let book = book(&mut library, "Calculus");
+    let jpeg = b"\xff\xd8formula\xff\xd9";
+    let new = || NewNote { quote: None, ..quote(&book, "", None) };
+    assert_eq!(status(library.add_picture(new(), b"\x89PNG")), 400);
+    assert_eq!(fields(library.add_picture(NewNote { position: None, ..new() }, jpeg)), ["position"]);
+    let pictures = || std::fs::read_dir(dir.path().join("pictures")).unwrap().count();
+    assert_eq!(pictures(), 0, "a wrong note leaves no file");
+
+    let note = library.add_picture(new(), jpeg).unwrap();
+    assert!(note.has_picture);
+    assert_eq!(library.picture(&note.id).unwrap(), jpeg);
+    library.ask_note(&note.id, "What is the sum?").unwrap();
+    let other = library.add_note(quote(&book, "words", None)).unwrap();
+    assert_eq!(status(library.picture(&other.id)), 404);
+    assert_eq!(status(library.picture("../covers/x")), 404);
+    library.delete_note(&note.id).unwrap();
+    assert_eq!(pictures(), 0);
+
+    // with its book too, at the latest when the program starts again
+    library.add_picture(new(), jpeg).unwrap();
+    library.delete_book(&book.id).unwrap();
+    drop(library);
+    maqros_core::Library::open(dir.path()).unwrap();
+    assert_eq!(pictures(), 0);
+}

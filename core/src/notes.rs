@@ -29,6 +29,8 @@ pub struct Note {
     /// With a question the note comes again in the review, the quote and the text are the answer.
     pub question: Option<String>,
     pub links: Vec<Linked>,
+    /// A picture cut out of the page, see pictures.rs. Then the quote is empty.
+    pub has_picture: bool,
 }
 
 /// Another note that belongs to this one, with as much as a link to it shows.
@@ -64,7 +66,7 @@ pub struct NewNote {
 const SELECT_NOTE: &str = "
   SELECT n.id, n.kind, n.book_id, b.title AS book_title, b.author AS book_author, n.position, n.chapter, n.quote,
          n.text, n.color, strftime('%Y-%m-%dT%H:%M:%fZ', n.created_at / 1000.0, 'unixepoch') AS created_at,
-         n.question
+         n.question, n.has_picture = 1 AS has_picture
   FROM notes n
   LEFT JOIN books b ON b.id = n.book_id
   WHERE n.deleted_at IS NULL";
@@ -84,6 +86,7 @@ fn to_note(row: &Row) -> rusqlite::Result<Note> {
         created_at: row.get("created_at")?,
         question: row.get("question")?,
         links: Vec::new(),
+        has_picture: row.get::<_, Option<bool>>("has_picture")?.unwrap_or_default(),
     })
 }
 
@@ -128,7 +131,7 @@ impl Library {
         let only = if let [note] = &notes { Some(note.id.as_str()) } else { None };
         let mut rows = self.db.prepare_cached(
             "SELECT l.here, n.id, n.book_id, b.title, n.position,
-               substr(COALESCE(n.question, n.text, n.quote, n.chapter, ''), 1, 120)
+               substr(COALESCE(n.question, n.text, NULLIF(n.quote, ''), n.chapter, ''), 1, 120)
              FROM (SELECT one AS here, other AS there, updated_at FROM note_links WHERE deleted_at IS NULL
                    UNION ALL SELECT other, one, updated_at FROM note_links WHERE deleted_at IS NULL) l
              JOIN notes n ON n.id = l.there AND n.deleted_at IS NULL
@@ -160,14 +163,19 @@ impl Library {
     }
 
     pub fn add_note(&mut self, new: NewNote) -> Result<Note> {
+        self.insert_note(&Uuid::new_v4().to_string(), new, false)
+    }
+
+    pub(crate) fn insert_note(&mut self, id: &str, new: NewNote, has_picture: bool) -> Result<Note> {
         let kind = new.kind.as_str();
         let position = trimmed(new.position.as_deref());
-        let quote = trimmed(new.quote.as_deref());
+        // the table wants a quote in every highlight
+        let quote = if has_picture { Some(String::new()) } else { trimmed(new.quote.as_deref()) };
         let text = trimmed(new.text.as_deref());
         let color = new.color.as_deref().unwrap_or("yellow");
 
         let mut wrong = Vec::new();
-        if !KINDS.contains(&kind) {
+        if !KINDS.contains(&kind) || (has_picture && kind != "highlight") {
             wrong.push(("kind", "kind must be bookmark, highlight or thought".into()));
         }
         if kind != "thought" && (new.book_id.is_none() || position.is_none()) {
@@ -187,11 +195,10 @@ impl Library {
             self.book(book)?;
         }
 
-        let id = Uuid::new_v4().to_string();
         self.db.execute(
             "INSERT INTO notes (id, book_id, kind, position, page, chapter, quote, prefix, suffix, text, color,
-               anki_guid, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)",
+               anki_guid, created_at, updated_at, has_picture)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13, ?14)",
             params![
                 id,
                 new.book_id,
@@ -205,10 +212,11 @@ impl Library {
                 text,
                 color,
                 format!("maqros-{id}"),
-                now()
+                now(),
+                has_picture.then_some(1)
             ],
         )?;
-        self.note(&id)
+        self.note(id)
     }
 
     /// The quote and the place never change. None = leave it, an empty text = delete the comment.
@@ -264,11 +272,14 @@ impl Library {
     }
 
     pub fn delete_note(&mut self, id: &str) -> Result<()> {
-        self.note(id)?;
+        let note = self.note(id)?;
         self.db.execute(
             "UPDATE notes SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
             params![id, now()],
         )?;
+        if note.has_picture {
+            self.remove_picture(id)?;
+        }
         Ok(())
     }
 }

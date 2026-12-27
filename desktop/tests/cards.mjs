@@ -41,3 +41,74 @@ test('questions of notes come in the review, notes are linked', { timeout: 90000
     (await until(() => $('.note-links a'))).click(); await until(() => $('.note-focused'));`);
   assert.match(await app.run(`return $('.note-focused').textContent`), /Growing is confusing/);
 });
+
+// draws a rectangle, the numbers are parts of the element that finds(). from = to is a press
+const DRAW = `const draw = async (box, from, to) => {
+    const layer = await until(() => $('.cut-layer'));
+    layer.setPointerCapture = () => {}; // there is no real mouse here
+    const at = ([x, y]) => ({ bubbles: true, button: 0, pointerId: 1, clientX: box.left + box.width * x, clientY: box.top + box.height * y });
+    layer.dispatchEvent(new PointerEvent('pointerdown', at(from))); await sleep(50);
+    layer.dispatchEvent(new PointerEvent('pointermove', at(to))); await sleep(50);
+    layer.dispatchEvent(new PointerEvent('pointerup', at(to)));
+  };
+  const frames = () => view().renderer.getContents().filter(({ doc }) => doc?.defaultView).map(({ doc }) => doc.defaultView.frameElement);
+  const pictureSize = async (selector) => { const image = await until(() => $(selector)?.naturalWidth && $(selector)); return [image.naturalWidth, image.naturalHeight]; };
+`;
+
+test('a formula cut out of a page becomes a card', { timeout: 110000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(...[BOOKS[3], BOOKS[4], BOOKS[5], BOOKS[0]].map((name) => path.join(samples, name)));
+  const books = await app.run(`return (await core('books')).map(({ title, format }) => ({ title, format }))`);
+  assert.equal(books.length, 4);
+
+  for (const { title, format } of books.filter((book) => book.format !== 'epub')) {
+    await app.read(title);
+    const size = await app.run(`${DRAW}
+      await until(() => frames().some((frame) => frame.getBoundingClientRect().height > 100));
+      await click('[aria-label="Cut out a picture"]');
+      const stage = $('.reader-stage').getBoundingClientRect();
+      const frame = frames().map((one) => one.getBoundingClientRect()).find((box) => box.width && box.left < stage.right && box.right > stage.left);
+      await draw(frame, [0.25, 0.2], [0.75, 0.4]);
+      const size = await pictureSize('.dialog .note-picture');
+      return [...size, frame.width * 0.5 / (frame.height * 0.2)];`);
+    // a comic has its own size, it cannot be drawn sharper: the first page is 440 pixels wide
+    assert.ok(format === 'cbz' ? Math.abs(size[0] - 220) < 3 : size[0] > 300, `${format}: the picture is sharp, ${size}`);
+    assert.ok(Math.abs(size[0] / size[1] - size[2]) < 0.05, `${format}: the shape is the same, ${size}`);
+    if (process.env.SHOTS) await app.run('await sleep(400)').then(() => app.screenshot(path.join(process.env.SHOTS, `cut-${format}.png`)));
+    await app.run(`type($('.dialog textarea'), 'What is on the page?'); await sleep(50);
+      byText('.dialog button', 'Save').click(); await until(() => !$('.dialog') && !$('.cut-layer'));`);
+    await app.toShelf();
+  }
+
+  // in a flowing text a press takes the whole picture, and Esc leaves the mode
+  await app.read(books.find((book) => book.format === 'epub').title);
+  await app.run(`${DRAW}
+    const shown = () => { // a picture of the text that is on the screen now
+      const stage = $('.reader-stage').getBoundingClientRect();
+      for (const { doc } of view().renderer.getContents()) for (const image of doc.querySelectorAll('img, svg')) {
+        const [frame, box] = [doc.defaultView.frameElement.getBoundingClientRect(), image.getBoundingClientRect()];
+        const inside = { left: frame.left + box.left, top: frame.top + box.top, width: box.width, height: box.height };
+        const middle = inside.left + inside.width / 2;
+        if (box.width > 20 && middle > stage.left && middle < stage.right) return inside;
+      }
+    };
+    for (let i = 0; i < 40 && !shown(); i++) { await view().next(); await sleep(150); }
+    const box = await until(shown);
+    await click('[aria-label="Cut out a picture"]'); await until(() => $('.cut-layer'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await until(() => !$('.cut-layer'));
+    await click('[aria-label="Cut out a picture"]');
+    await draw(box, [0.5, 0.5], [0.5, 0.5]);
+    await pictureSize('.dialog .note-picture');
+    byText('.dialog button', 'Save').click(); await until(() => !$('.dialog'));`);
+  await app.toShelf();
+
+  const notes = await app.run(`return await core('notes')`);
+  assert.equal(notes.filter((note) => note.hasPicture && note.position).length, 4);
+  await app.run(`${DRAW} await click('a[href="/notes"]'); await until(() => $$('.note').length === 4);
+    await pictureSize('.note .note-picture');`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'cut-notes.png'));
+  await app.run(`${DRAW} (await until(() => byText('a', 'Review 3'))).click(); await until(() => $('.review'));
+    if ($('.review .note-picture')) throw new Error('the answer is seen too early');
+    byText('button', 'Show the answer').click(); await pictureSize('.review .note-picture');`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'cut-review.png'));
+});

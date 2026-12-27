@@ -459,3 +459,29 @@ fn a_big_library_is_fast() {
     println!("nothing changed: {:?}", time.elapsed());
     assert_eq!(b.library.words(None).unwrap().len(), 5000);
 }
+
+#[test]
+fn a_picture_of_a_note_comes_and_goes_with_it() {
+    let (mut a, mut b) = (device(), device());
+    let abai = book(&mut a, "Абай жолы");
+    let jpeg = b"\xff\xd8formula\xff\xd9";
+    let note = a.library.add_picture(quote(&abai, "", None), jpeg).unwrap();
+    a.library.sync().unwrap();
+    let shared = |device: &Device| device.folder.path().join(format!("maqros-sync/pictures/{}.jpg", note.id));
+    let whole = fs::read(shared(&a)).unwrap();
+    fs::write(shared(&a), &whole[..5]).unwrap(); // a cloud did not bring all of it yet
+    carry(&a, &b);
+    b.library.sync().unwrap();
+    assert!(b.library.notes(None).unwrap()[0].has_picture);
+    assert_eq!(status(b.library.picture(&note.id)), 404);
+
+    fs::write(shared(&b), &whole).unwrap();
+    assert!(b.library.sync().unwrap());
+    assert_eq!(b.library.picture(&note.id).unwrap(), jpeg);
+    b.library.delete_note(&note.id).unwrap();
+    b.library.sync().unwrap();
+    assert!(!shared(&b).exists());
+    carry(&b, &a);
+    a.library.sync().unwrap();
+    assert!(!a.dir.path().join(format!("pictures/{}.jpg", note.id)).exists());
+}

@@ -47,7 +47,7 @@ export default function LinkDialog({ note, onLinked, onClose }) {
           <li key={n.id}>
             <label>
               <input type="checkbox" checked={linked.has(n.id)} onChange={() => toggle(n.id)} />
-              <span><b>{n.question || n.text || n.quote || n.chapter || t('Bookmark')}</b><small>{n.bookTitle ?? t('Thought')}</small></span>
+              <span><b>{n.question || n.text || n.quote || (n.hasPicture && t('Picture')) || n.chapter || t('Bookmark')}</b><small>{n.bookTitle ?? t('Thought')}</small></span>
             </label>
           </li>
         ))}

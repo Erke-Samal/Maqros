@@ -5,6 +5,7 @@
 use crate::books::{BOOK_IDS, hex};
 use crate::db::{Library, remove_file, write_file};
 use crate::folder::is_book;
+use crate::pictures::is_whole;
 use crate::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -98,6 +99,7 @@ const TABLES: [Table; 8] = [
             "updated_at",
             "deleted_at",
             "question",
+            "has_picture",
         ],
     },
     Table {
@@ -142,7 +144,7 @@ impl Table {
                 format!("{column} = CASE WHEN books.deleted_at IS NULL THEN books.{column} ELSE excluded.{column} END")
             }
             // an older program does not write them, and it must not empty the shelves
-            "series" | "series_number" | "shelves" | "question" => {
+            "series" | "series_number" | "shelves" | "question" | "has_picture" => {
                 format!(
                     "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN {name}.{column} ELSE excluded.{column} END"
                 )
@@ -331,6 +333,7 @@ impl Library {
         }
         let dir = self.check_folder()?.join(SYNC_DIR);
         fs::create_dir_all(dir.join("covers"))?;
+        fs::create_dir_all(dir.join("pictures"))?;
         let mut away = Vec::new();
         let result = self.read_devices(&dir, &mut away);
         if result.is_err() {
@@ -343,11 +346,12 @@ impl Library {
             self.remove_files(&book.id, &book.format)?;
         }
         let covers = self.sync_covers(&dir.join("covers"))?;
+        let pictures = self.sync_pictures(&dir.join("pictures"))?;
         self.write_device(&dir)?;
         if news.newer {
             return Err(Error::new(409, "another device has a newer Maqros, update the program here too"));
         }
-        Ok(news.changed || covers)
+        Ok(news.changed || covers || pictures)
     }
 
     /// Everything or nothing.
@@ -515,9 +519,8 @@ impl Library {
             } else if has_cover && !is_there {
                 write_file(&path, &self.cover(&id)?)?;
             } else if !has_cover && is_there && fs::metadata(&path).is_ok_and(|info| info.len() < MAX_COVER) {
-                // a picture that is not complete yet has no end mark
                 let jpeg = fs::read(&path)?;
-                if jpeg.starts_with(b"\xff\xd8") && jpeg.ends_with(b"\xff\xd9") {
+                if is_whole(&jpeg) {
                     self.set_cover(&id, &jpeg)?;
                     changed = true;
                 }

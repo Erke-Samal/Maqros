@@ -61,6 +61,7 @@
     "allow-add-file",
     "allow-notes",
     "allow-add-note",
+    "allow-add-picture",
     "allow-edit-note",
     "allow-delete-note",
     "allow-ask-note",

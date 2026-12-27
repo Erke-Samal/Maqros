@@ -91,7 +91,7 @@ command.
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. The app goes to the internet only for them. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
-| Learning from books | Question under a note, or Card in the menu of a selection: the question comes in the same review, the quote is the answer. Link under a note joins it with notes of other books |
+| Learning from books | Question under a note, or Card in the menu of a selection: the question comes in the same review, the quote is the answer. The cut button in the reader takes a formula or a drawing from the page, then the picture is the answer. Link under a note joins it with notes of other books |
 | Language | English, Қазақша or Русский, in Settings. At first it is the language of the system |
 | Links | "Open in the book" in the notes for Obsidian opens the app at that place |
 | `Ctrl Q` | closes the app |

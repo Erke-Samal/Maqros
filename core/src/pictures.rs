@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Notes that are a picture: a formula or a drawing cut out of a page. Next to the covers, `pictures/<note>.jpg`.
+use crate::db::{Library, remove_file, write_file};
+use crate::notes::{NewNote, Note};
+use crate::{Error, Result};
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use uuid::Uuid;
+
+const MAX_PICTURE: usize = 5 << 20;
+
+/// A picture that is not complete yet has no end mark.
+pub(crate) fn is_whole(jpeg: &[u8]) -> bool {
+    jpeg.starts_with(b"\xff\xd8") && jpeg.ends_with(b"\xff\xd9")
+}
+
+/// The id of a note can come from another device, and it could be "../../something".
+fn file_name(id: &str) -> Result<String> {
+    let id = Uuid::parse_str(id).map_err(|_| Error::new(404, "no picture"))?;
+    Ok(format!("{id}.jpg"))
+}
+
+impl Library {
+    fn picture_path(&self, id: &str) -> Result<PathBuf> {
+        Ok(self.dir.join("pictures").join(file_name(id)?))
+    }
+
+    /// A highlight without words, its answer is the picture.
+    pub fn add_picture(&mut self, new: NewNote, jpeg: &[u8]) -> Result<Note> {
+        if !is_whole(jpeg) {
+            return Err(Error::new(400, "the picture must be a jpeg"));
+        }
+        if jpeg.len() > MAX_PICTURE {
+            return Err(Error::new(413, "the picture is too big"));
+        }
+        let id = Uuid::new_v4().to_string();
+        let path = self.picture_path(&id)?;
+        write_file(&path, jpeg)?;
+        self.insert_note(&id, new, true).inspect_err(|_| drop(remove_file(&path)))
+    }
+
+    /// 404 also when it did not come from the other device yet.
+    pub fn picture(&self, id: &str) -> Result<Vec<u8>> {
+        if !self.note(id)?.has_picture {
+            return Err(Error::new(404, "no picture"));
+        }
+        fs::read(self.picture_path(id)?).map_err(|_| Error::new(404, "the picture is not here yet"))
+    }
+
+    pub(crate) fn remove_picture(&self, id: &str) -> Result<()> {
+        self.picture_path(id).map_or(Ok(()), |path| remove_file(&path))
+    }
+
+    /// Notes with a picture and whether they are deleted.
+    fn picture_notes(&self) -> Result<Vec<(String, bool)>> {
+        let mut notes = self.db.prepare_cached("SELECT id, deleted_at IS NOT NULL FROM notes WHERE has_picture = 1")?;
+        let notes = notes.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(notes.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub(crate) fn clean_pictures(&self) -> Result<()> {
+        for (id, deleted) in self.picture_notes()? {
+            if deleted {
+                self.remove_picture(&id)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A picture never changes, so it only has to be on both sides. true = a new one came.
+    pub(crate) fn sync_pictures(&self, dir: &Path) -> Result<bool> {
+        let there: HashSet<String> =
+            fs::read_dir(dir)?.flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect();
+        let mut changed = false;
+        for (id, deleted) in self.picture_notes()? {
+            let Ok(name) = file_name(&id) else { continue };
+            let (here, shared, is_there) = (self.picture_path(&id)?, dir.join(&name), there.contains(&name));
+            if deleted {
+                remove_file(&here)?;
+                if is_there {
+                    remove_file(&shared)?;
+                }
+            } else if !is_there && here.exists() {
+                write_file(&shared, &fs::read(&here)?)?;
+            } else if is_there
+                && !here.exists()
+                && fs::metadata(&shared).is_ok_and(|info| info.len() <= MAX_PICTURE as u64)
+            {
+                let jpeg = fs::read(&shared)?;
+                if is_whole(&jpeg) {
+                    write_file(&here, &jpeg)?;
+                    changed = true;
+                }
+            }
+        }
+        Ok(changed)
+    }
+}

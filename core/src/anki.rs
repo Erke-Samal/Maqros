@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Makes an .apkg, the file Anki opens with a double click. Inside it is a zip with a small SQLite
-//! database (collection.anki2) and a list of pictures (media, empty here).
+//! database (collection.anki2) and the pictures: they are called 0, 1, 2…, and `media` has their
+//! real names.
 use crate::db::{Library, now};
 use crate::{Error, Result};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
@@ -106,6 +107,8 @@ struct Card {
     deck_name: String,
     fields: Vec<String>,
     cards: usize,
+    /// Its picture, the note has the name of it.
+    picture: Option<(String, Vec<u8>)>,
 }
 
 fn make_apkg(model: Value, rows: &[Card]) -> Result<Vec<u8>> {
@@ -159,7 +162,12 @@ fn make_apkg(model: Value, rows: &[Card]) -> Result<Vec<u8>> {
     let zip_error = |error| Error::new(500, format!("zip: {error}"));
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-    for (name, data) in [("collection.anki2", &data[..]), ("media", b"{}")] {
+    let pictures: Vec<_> = rows.iter().filter_map(|row| row.picture.as_ref()).collect();
+    let names = pictures.iter().enumerate().map(|(i, (name, _))| (i.to_string(), json!(name)));
+    let media = Value::from(names.collect::<Map<_, _>>()).to_string();
+    let mut files = vec![("collection.anki2".to_owned(), &data[..]), ("media".to_owned(), media.as_bytes())];
+    files.extend(pictures.iter().enumerate().map(|(i, (_, jpeg))| (i.to_string(), &jpeg[..])));
+    for (name, data) in files {
         zip.start_file(name, options).map_err(zip_error)?;
         zip.write_all(data)?;
     }
@@ -205,7 +213,7 @@ impl Library {
 
     fn quotes(&self, book_id: Option<&str>, note_id: Option<&str>) -> Result<Vec<u8>> {
         let mut quotes = self.db.prepare_cached(
-            "SELECT n.anki_guid, n.created_at, n.quote, n.text, n.question, n.chapter, n.position, n.book_id, b.title, b.anki_deck, b.sha256
+            "SELECT n.id, n.has_picture, n.anki_guid, n.created_at, n.quote, n.text, n.question, n.chapter, n.position, n.book_id, b.title, b.anki_deck, b.sha256
              FROM notes n JOIN books b ON b.id = n.book_id
              WHERE n.kind = 'highlight' AND n.deleted_at IS NULL AND (?1 IS NULL OR n.book_id = ?1)
                AND (?2 IS NULL OR n.id = ?2)
@@ -217,6 +225,12 @@ impl Library {
             let name = chapter.map_or(title.clone(), |chapter| format!("{title} · {chapter}"));
             let source = source(&name, row.get("book_id")?, row.get("position")?);
             let sha256: String = row.get("sha256")?;
+            let id: String = row.get("id")?;
+            let picture = row.get::<_, Option<bool>>("has_picture")?.unwrap_or_default();
+            // without the file, when it did not come from the other device yet, only the words are left
+            let picture = if picture { self.picture(&id).ok() } else { None };
+            let picture = picture.map(|jpeg| (format!("maqros-{id}.jpg"), jpeg));
+            let quote = picture.as_ref().map_or_else(|| html(&quote), |(name, _)| format!("<img src=\"{name}\">"));
             Ok(Card {
                 guid: row.get("anki_guid")?,
                 created: row.get("created_at")?,
@@ -225,12 +239,13 @@ impl Library {
                 fields: match (row.get::<_, Option<String>>("question")?, text) {
                     (Some(question), text) => {
                         let comment = text.map(|text| format!("<br><br>{}", html(&text))).unwrap_or_default();
-                        vec![html(&question), html(&quote) + &comment, source]
+                        vec![html(&question), quote + &comment, source]
                     }
-                    (None, Some(text)) => vec![html(&text), html(&quote), source],
-                    (None, None) => vec![html(&quote), source, String::new()],
+                    (None, Some(text)) => vec![html(&text), quote, source],
+                    (None, None) => vec![quote, source, String::new()],
                 },
                 cards: 1,
+                picture,
             })
         })?;
         let quotes = quotes.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -265,6 +280,7 @@ impl Library {
                 deck: WORD_MODEL + 1,
                 deck_name: "Maqros::Words".into(),
                 cards: if gap.is_empty() { 1 } else { 2 },
+                picture: None,
                 fields: vec![
                     html(&word),
                     html(&text("translation")?),

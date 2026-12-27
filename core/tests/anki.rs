@@ -142,3 +142,26 @@ fn nothing_to_export() {
     assert_eq!(status(library.quotes_deck(Some("nothing"))), 404);
     assert_eq!(status(library.words_deck()), 404);
 }
+
+#[test]
+fn a_picture_goes_into_the_card() {
+    let (_dir, mut library) = empty();
+    let book = book(&mut library, "Calculus");
+    let jpeg = b"\xff\xd8formula\xff\xd9";
+    let note = library.add_picture(quote(&book, "", None), jpeg).unwrap();
+    library.ask_note(&note.id, "The rule?").unwrap();
+    let apkg = library.quotes_deck(None).unwrap();
+    let mut zip = zip::ZipArchive::new(Cursor::new(&apkg)).unwrap();
+    let mut read = |name: &str| {
+        let mut data = Vec::new();
+        zip.by_name(name).unwrap().read_to_end(&mut data).unwrap();
+        data
+    };
+    let name = format!("maqros-{}.jpg", note.id);
+    assert_eq!(serde_json::from_slice::<Value>(&read("media")).unwrap(), serde_json::json!({ "0": name }));
+    assert_eq!(read("0"), jpeg);
+    let data = read("collection.anki2");
+    let mut db = Connection::open_in_memory().unwrap();
+    db.deserialize_read_exact("main", data.as_slice(), data.len(), true).unwrap();
+    assert_eq!(fields(&db)[0][..2], ["The rule?".to_owned(), format!("<img src=\"{name}\">")]);
+}

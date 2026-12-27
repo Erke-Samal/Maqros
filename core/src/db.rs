@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 8] = [
+const MIGRATIONS: [&str; 9] = [
     include_str!("../migrations/001_start.sql"),
     include_str!("../migrations/002_folder.sql"),
     include_str!("../migrations/003_reviews.sql"),
@@ -20,12 +20,13 @@ const MIGRATIONS: [&str; 8] = [
     include_str!("../migrations/006_catalogs.sql"),
     include_str!("../migrations/007_details.sql"),
     include_str!("../migrations/008_cards.sql"),
+    include_str!("../migrations/009_pictures.sql"),
 ];
 
 /// A file that is not complete yet.
 pub(crate) const PART: &str = ".maqros-";
 
-/// `maqros.db`, `device-id`, `books/<id>.<format>` and `covers/<id>.jpg` in one folder.
+/// `maqros.db`, `device-id`, `books/<id>.<format>`, `covers/<id>.jpg` and `pictures/<note>.jpg` in one folder.
 /// The books can also be in a folder of the reader, see folder.rs.
 pub struct Library {
     pub(crate) db: Connection,
@@ -40,7 +41,7 @@ pub struct Library {
 
 impl Library {
     pub fn open(dir: &Path) -> Result<Library> {
-        for folder in ["books", "covers"] {
+        for folder in ["books", "covers", "pictures"] {
             fs::create_dir_all(dir.join(folder))?;
         }
         let mut db = Connection::open(dir.join("maqros.db"))?;
@@ -66,7 +67,7 @@ impl Library {
 
     /// Files that stayed after a crash. A file nobody knows is not touched, it can be someone's book.
     fn clean_up(&self) -> Result<()> {
-        for folder in ["books", "covers"] {
+        for folder in ["books", "covers", "pictures"] {
             for entry in fs::read_dir(self.dir.join(folder))? {
                 let path = entry?.path();
                 if path.extension().is_some_and(|ext| ext == "part") {
@@ -77,7 +78,7 @@ impl Library {
         // in the folder of the reader only our own ones, and it can be on a disk that is not here now
         let ours = self.folder.iter().flat_map(|folder| {
             let sync = folder.join(SYNC_DIR);
-            [folder.clone(), sync.join("covers"), sync]
+            [folder.clone(), sync.join("covers"), sync.join("pictures"), sync]
         });
         for entry in ours.filter_map(|folder| fs::read_dir(folder).ok()).flatten().flatten() {
             if entry.file_name().to_str().is_some_and(|name| name.starts_with(PART) && name.ends_with(".part")) {
@@ -90,7 +91,7 @@ impl Library {
             let (id, format): (String, String) = book?;
             self.remove_files(&id, &format)?;
         }
-        Ok(())
+        self.clean_pictures()
     }
 }
 

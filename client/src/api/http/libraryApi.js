@@ -46,9 +46,11 @@ export const createNote = (note) => request('/api/notes', { method: 'POST', body
 export const updateNote = (id, text) => request(`/api/notes/${id}`, { method: 'PATCH', body: { text } });
 export const setNoteColor = (id, color) => request(`/api/notes/${id}`, { method: 'PATCH', body: { color } });
 export const deleteNote = (id) => request(`/api/notes/${id}`, { method: 'DELETE' });
-// questions and links are only in the app
+// questions, pictures and links are only in the app
 export const hasCards = false;
 export const askNote = async () => null;
+export const createPicture = async () => null;
+export const pictureUrl = () => '';
 export const linkNotes = async () => null;
 
 export async function getAnkiDeck(ebookId) {

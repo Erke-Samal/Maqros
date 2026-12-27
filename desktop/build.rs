@@ -54,6 +54,7 @@ const COMMANDS: &[&str] = &[
     "add_file",
     "notes",
     "add_note",
+    "add_picture",
     "edit_note",
     "delete_note",
     "ask_note",

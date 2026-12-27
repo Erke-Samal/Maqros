@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { lookUp } from '#api/dictionaryApi.js';
+import { pictureUrl } from '#api/libraryApi.js';
 import { answerNote, answerWord, getNoteReview, getReview } from '#api/reviewApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -95,6 +96,7 @@ export default function ReviewPage() {
           {word?.sentence && <p className="review-sentence" lang={word.lang || undefined} dir="auto"><Sentence text={word.sentence} word={word.word} /></p>}
           {open && note && (
             <div className="review-answer" aria-live="polite">
+              {note.hasPicture && <img className="note-picture" src={pictureUrl(note.id)} alt={t('Cut out of the page')} />}
               {note.quote && <blockquote>{note.quote}</blockquote>}
               {note.text && <p dir="auto">{note.text}</p>}
               {note.ebookId && note.position && <Link to={`/read/${note.ebookId}?at=${encodeURIComponent(note.position)}`}>{note.bookTitle}</Link>}

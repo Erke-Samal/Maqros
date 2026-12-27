@@ -12,6 +12,7 @@ mod folder;
 mod import;
 mod notes;
 mod opds;
+mod pictures;
 mod review;
 mod search;
 mod stats;

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { askNote, createNote, deleteNote, getNotes, parseId } from '#api/libraryApi.js';
+import { askNote, createNote, createPicture, deleteNote, getNotes, hasCards, parseId } from '#api/libraryApi.js';
 import { copyText, isApp, openInAnki, paintBars, quit } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
@@ -10,6 +10,7 @@ import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
 import ColorDots from '../reader/ColorDots.jsx';
+import CutLayer from '../reader/CutLayer.jsx';
 import Footnote from '../reader/Footnote.jsx';
 import Lookup from '../reader/Lookup.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
@@ -72,9 +73,10 @@ export default function ReaderPage() {
   const [lookup, setLookup] = useState(null); // selected text that is being translated
   const [footnote, setFootnote] = useState(null); // { mark, text, href, x, y, below }
   const [focus, setFocus] = useState(false); // only the book, no bars
-  const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = the text is a question
+  const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = the text is a question, picture = { jpeg, url } instead of the quote
+  const [cutting, setCutting] = useState(false); // the reader draws a rectangle on the page
 
-  const highlights = useMemo(() => notes.filter((n) => n.kind === 'highlight'), [notes]);
+  const highlights = useMemo(() => notes.filter((n) => n.kind === 'highlight' && !n.hasPicture), [notes]);
 
   const [idle, onMove] = useIdle(focus);
 
@@ -157,19 +159,34 @@ export default function ReaderPage() {
   }
 
   // a comment waits for the answer: with an error the dialog stays open and the text is not lost
-  async function addHighlight({ quote, position, text, color, card, anki }) {
+  async function addHighlight({ quote, position, text, color, card, picture, anki }) {
     try {
-      let note = await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text: card ? '' : text, color });
+      let note = picture ? await createPicture({ ebookId, position, chapter, color }, picture.jpeg) : await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text: card ? '' : text, color });
       if (card && text.trim()) note = await askNote(note.id, text);
       putNote(note);
       setComment(null);
       if (anki) await openInAnki(note.id);
       else if (card && text.trim()) toast(t('The card comes in the review'));
+      else if (picture) toast(t('The picture is in the notes'));
       else toast(text ? t('Comment saved') : t('Highlighted'));
     } catch (err) {
       toast(err.message);
     }
   }
+
+  async function cutOut(rect) {
+    try {
+      const piece = await book.cut(rect);
+      if (!piece) return toast(fixed ? t('Draw a rectangle around the formula or the picture') : t('There is no picture here'));
+      setCutting(false);
+      setComment({ quote: '', position: piece.position, picture: { jpeg: piece.jpeg, url: URL.createObjectURL(piece.jpeg) }, text: '', color: 'blue', card: true });
+    } catch {
+      toast(t('This picture could not be taken'));
+    }
+  }
+
+  const pictureShown = comment?.picture?.url;
+  useEffect(() => () => pictureShown && URL.revokeObjectURL(pictureShown), [pictureShown]);
 
   // letters, zoom and Ctrl+F. true = this key is mine, the browser must not use it
   function handleKey(e) {
@@ -192,6 +209,10 @@ export default function ReaderPage() {
     else if (e.code === 'KeyF') toggleFocus(); // code and not key: works with the Russian layout too
     else if (e.code === 'KeyB' && place) toggleBookmark();
     else if (e.key === 'Escape') {
+      if (cutting) {
+        setCutting(false);
+        return true;
+      }
       if (lookup || footnote) {
         setLookup(null); // the first Esc closes only the small window
         setFootnote(null);
@@ -204,7 +225,8 @@ export default function ReaderPage() {
     return true;
   }
 
-  useBack(Boolean(lookup || footnote || tab || showSettings), () => {
+  useBack(Boolean(cutting || lookup || footnote || tab || showSettings), () => {
+    if (cutting) return setCutting(false);
     if (footnote) return setFootnote(null);
     if (lookup) return setLookup(null);
     setTab(null);
@@ -315,6 +337,11 @@ export default function ReaderPage() {
         >
           <Icon name="bookmark" filled={Boolean(bookmark)} />
         </button>
+        {hasCards && (
+          <button type="button" className={`btn btn-flat btn-icon${cutting ? ' on' : ''}`} disabled={!place} aria-pressed={cutting} aria-label={t('Cut out a picture')} title={t('Cut out a formula or a picture for a card')} onClick={() => setCutting(!cutting)}>
+            <Icon name="cut" />
+          </button>
+        )}
         <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={t('Find in the book (Ctrl F)')} onClick={() => setTab(tab === 'search' ? null : 'search')}>
           <Icon name="search" />
         </button>
@@ -339,6 +366,7 @@ export default function ReaderPage() {
             </>
           )}
           <div ref={hostRef} className="reader-host" />
+          {cutting && <CutLayer hint={fixed ? t('Draw a rectangle around the formula or the picture') : t('Press a picture')} onCut={cutOut} />}
         </div>
         {tab && (
           <ReaderPanel
@@ -430,13 +458,13 @@ export default function ReaderPage() {
       {comment && (
         <Dialog title={comment.card ? t('Card') : t('Comment')} onClose={() => setComment(null)}>
           <form onSubmit={(e) => { e.preventDefault(); addHighlight(comment); }}>
-            <blockquote style={{ borderColor: colorOf(comment) }}>{comment.quote.length > 300 ? `${comment.quote.slice(0, 300)}…` : comment.quote}</blockquote>
-            <textarea autoFocus rows="4" maxLength={comment.card ? 1000 : 5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label={comment.card ? t('Question') : t('Your comment')} placeholder={comment.card ? t('Question. The quote is the answer') : t('Your comment')} />
+            {comment.picture ? <img className="note-picture" src={comment.picture.url} alt={t('Cut out of the page')} style={{ borderColor: colorOf(comment) }} /> : <blockquote style={{ borderColor: colorOf(comment) }}>{comment.quote.length > 300 ? `${comment.quote.slice(0, 300)}…` : comment.quote}</blockquote>}
+            <textarea autoFocus rows="4" maxLength={comment.card ? 1000 : 5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label={comment.card ? t('Question') : t('Your comment')} placeholder={comment.picture ? t('Question. The picture is the answer') : comment.card ? t('Question. The quote is the answer') : t('Your comment')} />
             <ColorDots label={t('Color')} value={comment.color} onPick={(color) => setComment({ ...comment, color })} />
             <div className="dialog-actions">
               <button type="button" className="btn" onClick={() => setComment(null)}>{t('Cancel')}</button>
               {comment.card && <button type="button" className="btn" onClick={() => addHighlight({ ...comment, anki: true })}>{t('Open in Anki')}</button>}
-              <button type="submit" className="btn btn-primary" disabled={comment.card && !comment.text.trim()}>{t('Save')}</button>
+              <button type="submit" className="btn btn-primary" disabled={comment.card && !comment.picture && !comment.text.trim()}>{t('Save')}</button>
             </div>
           </form>
         </Dialog>

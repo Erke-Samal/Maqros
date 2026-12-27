@@ -4,6 +4,7 @@ import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';
 import { openUrl } from '#api/platform.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
+import { cutElement, cutPage } from './cut.js';
 import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
 import { hitMark, paintPage, pdfPlace, searchPages } from './pageText.js';
@@ -500,6 +501,24 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     return width ? doc.defaultView.frameElement.getBoundingClientRect().width / width : 1;
   }
 
+  // a piece of the page as { jpeg, position }, null = there is no picture under the rectangle
+  async function cut(rect) {
+    const view = viewRef.current;
+    if (view.isFixedLayout && view.book.getPicture) {
+      if (rect.pressed) return null;
+      const pages = [...pagesRef.current].filter(([doc]) => doc.defaultView).map(([doc, { index }]) => ({ doc, index }));
+      const piece = await cutPage(view.book, pages, rect);
+      return piece && { jpeg: piece.jpeg, position: view.getCFI(piece.index) };
+    }
+    const contents = view.isFixedLayout ? [...pagesRef.current].filter(([doc]) => doc.defaultView).map(([doc, { index }]) => ({ doc, index })) : view.renderer.getContents();
+    const piece = await cutElement(contents, rect);
+    if (!piece) return null;
+    if (view.isFixedLayout) return { jpeg: piece.jpeg, position: view.getCFI(piece.index) };
+    const range = piece.element.ownerDocument.createRange();
+    range.selectNode(piece.element);
+    return { jpeg: piece.jpeg, position: view.book.placeOf?.(range).cfi ?? view.getCFI(piece.index, range) };
+  }
+
   const isMine = (position) => saved.current.has(position);
 
   function clearSelection() {
@@ -547,5 +566,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, isMine, search, stopSearch, view: viewRef };
+  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, isMine, search, stopSearch, view: viewRef };
 }

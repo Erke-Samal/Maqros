@@ -25,6 +25,7 @@ export function noteToMarkdown(note) {
   else if (note.kind === 'highlight') parts.push([DOTS[note.color], note.chapter && `*${note.chapter}*`].filter(Boolean).join(' '));
   else if (note.chapter) parts.push(`*${note.chapter}*`);
   if (note.question) parts.push(`**${note.question}**`);
+  if (note.hasPicture) parts.push(`🖼 ${t('Picture')}`); // it stays in the app, the link leads to it
   if (note.quote) parts.push(quoteLines(note.quote));
   if (note.text) parts.push(note.text);
   if (note.ebookId && note.position) {

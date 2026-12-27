@@ -46,6 +46,9 @@ export const deleteNote = (id) => ask('delete_note', { id });
 // a note with a question comes in the review, notes of different books can be linked
 export const hasCards = true;
 export const askNote = (id, question) => ask('ask_note', { id, question }); // '' = no question any more
+// a piece of a page as a note. note = { ebookId, position, chapter, color }, its words come later with askNote
+export const createPicture = (note, jpeg) => sendBytes('add_picture', jpeg, { note: JSON.stringify({ kind: 'highlight', ...note }) });
+export const pictureUrl = (id) => convertFileSrc(`note-${id}`, 'cover');
 export const linkNotes = (id, other, on) => ask('link_notes', { id, other, on });
 
 export const getAnkiDeck = async (ebookId) => new Blob([await ask('quotes_deck', { bookId: ebookId })]);

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { askNote, deleteNote, hasCards, setNoteColor, updateNote } from '#api/libraryApi.js';
+import { askNote, deleteNote, hasCards, pictureUrl, setNoteColor, updateNote } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
 import { formatDate } from '../utils/format.js';
 import ColorDots from '../reader/ColorDots.jsx';
@@ -87,6 +87,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
           </div>
         </form>
       )}
+      {note.hasPicture && <img className="note-picture" src={pictureUrl(note.id)} alt={t('Cut out of the page')} style={{ borderColor: colorOf(note) }} />}
       {note.quote && <blockquote style={{ borderColor: colorOf(note) }}>{note.quote}</blockquote>}
 
       {draft === null ? (
@@ -121,7 +122,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
           <button type="button" className="btn btn-flat btn-small" onClick={() => setDraft(note.text ?? '')}>
             {note.text ? t('Edit') : t('Comment')}
           </button>
-          {hasCards && (note.quote || note.text) && (
+          {hasCards && (note.quote || note.text || note.hasPicture) && (
             <button type="button" className="btn btn-flat btn-small" onClick={() => setAsking(note.question ?? '')}>{t('Question')}</button>
           )}
           {hasCards && <button type="button" className="btn btn-flat btn-small" onClick={() => setLinking(true)}>{t('Link')}</button>}
