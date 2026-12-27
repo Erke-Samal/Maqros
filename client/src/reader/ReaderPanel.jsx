@@ -29,7 +29,7 @@ function Toc({ items, current, onGo }) {
   );
 }
 
-export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onClose, toc, current, notes, focusedId, onGo, onSaved, onDeleted, ebookId, onExport }) {
+export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onClose, toc, current, notes, focusedId, onGo, onSaved, onDeleted, onLinked, ebookId, onExport }) {
   const [color, setColor] = useState(null); // show only this color, null = everything
   const marks = notes.filter((n) => n.kind !== 'thought');
   const manyColors = new Set(marks.filter((n) => n.kind === 'highlight').map((n) => n.color)).size > 1;
@@ -55,6 +55,7 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
       onGo={(n) => onGo(n.position, n)}
       onSaved={onSaved}
       onDeleted={onDeleted}
+      onLinked={onLinked}
     />
   );
 

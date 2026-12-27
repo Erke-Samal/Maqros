@@ -35,7 +35,7 @@ struct Table {
 const ASKED: [&str; 5] = ["language", "year", "publisher", "about", "genres"];
 
 // a row needs the rows of the tables above it
-const TABLES: [Table; 6] = [
+const TABLES: [Table; 8] = [
     Table {
         name: "books",
         key: &["id"],
@@ -97,6 +97,7 @@ const TABLES: [Table; 6] = [
             "created_at",
             "updated_at",
             "deleted_at",
+            "question",
         ],
     },
     Table {
@@ -106,6 +107,8 @@ const TABLES: [Table; 6] = [
     },
     Table { name: "reading_days", key: &["book_id", "day", "device_id"], columns: &["seconds"] },
     Table { name: "reviews", key: &["id"], columns: &["word_id", "day", "rating", "reviewed_at"] },
+    Table { name: "note_reviews", key: &["id"], columns: &["note_id", "day", "rating", "reviewed_at"] },
+    Table { name: "note_links", key: &["one", "other"], columns: &["updated_at", "deleted_at"] },
 ];
 
 impl Table {
@@ -117,7 +120,7 @@ impl Table {
     fn export(&self) -> String {
         let row = self.all().map(|column| format!("'{column}', {column}")).collect::<Vec<_>>().join(", ");
         // the answers only grow, so a finished month never has to travel again
-        let part = if self.name == "reviews" { "substr(day, 1, 7)" } else { "''" };
+        let part = if self.name.ends_with("reviews") { "substr(day, 1, 7)" } else { "''" };
         format!("SELECT {part}, json_object({row}) FROM {} ORDER BY {}", self.name, self.key.join(", "))
     }
 
@@ -139,9 +142,9 @@ impl Table {
                 format!("{column} = CASE WHEN books.deleted_at IS NULL THEN books.{column} ELSE excluded.{column} END")
             }
             // an older program does not write them, and it must not empty the shelves
-            "series" | "series_number" | "shelves" => {
+            "series" | "series_number" | "shelves" | "question" => {
                 format!(
-                    "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN books.{column} ELSE excluded.{column} END"
+                    "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN {name}.{column} ELSE excluded.{column} END"
                 )
             }
             // empty only on a device that did not ask the file yet
@@ -158,7 +161,7 @@ impl Table {
             columns.map(|column| format!("{from}.{column}")).collect::<Vec<_>>().join(", ")
         };
         let action = match name {
-            "reviews" => "NOTHING".to_owned(),
+            "reviews" | "note_reviews" => "NOTHING".to_owned(),
             "reading_days" => format!("UPDATE SET {set} WHERE excluded.seconds > seconds"),
             // the same time on both sides: all devices must still choose the same row
             _ => format!(

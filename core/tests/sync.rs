@@ -128,6 +128,11 @@ fn everything_comes_to_the_other_device() {
     a.library.add_time(&abai.id, &day, 30).unwrap();
     let saved = a.library.add_word(word("қалам", "kk")).unwrap();
     a.library.review_word(&saved.id, &day, 4).unwrap();
+    let thought = a.library.add_note(NewNote { text: Some("ой".into()), ..note("thought") }).unwrap();
+    let asked = a.library.notes(Some(&abai.id)).unwrap()[0].id.clone();
+    a.library.ask_note(&asked, "Не туралы?").unwrap();
+    a.library.link_notes(&asked, &thought.id, true).unwrap();
+    a.library.review_note(&asked, &day, 4).unwrap();
 
     assert!(!a.library.sync().unwrap(), "nothing new for this device");
     carry(&a, &b);
@@ -137,7 +142,10 @@ fn everything_comes_to_the_other_device() {
     assert_eq!(here.position.as_deref(), Some("epubcfi(/6/8)"));
     assert_eq!(text(&b, &abai.id), "%PDF-Абай жолы");
     assert_eq!(b.library.cover(&abai.id).unwrap(), b"\xff\xd8cover\xff\xd9");
-    assert_eq!(notes(&b)[0].quote.as_deref(), Some("Қыс \"туралы\"\nекі жол"));
+    let there = b.library.notes(Some(&abai.id)).unwrap().remove(0);
+    assert_eq!(there.quote.as_deref(), Some("Қыс \"туралы\"\nекі жол"));
+    assert_eq!((there.question.as_deref(), there.links[0].id.as_str()), (Some("Не туралы?"), thought.id.as_str()));
+    assert!(b.library.notes_to_review(&day).unwrap().is_empty(), "the note was answered on the other device");
     assert_eq!(b.library.stats(&day).unwrap().today_seconds, 30);
     assert!(b.library.words_to_review(&day).unwrap().is_empty(), "the word was answered on the other device");
     make_old(&b);

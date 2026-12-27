@@ -110,7 +110,7 @@ test('a card from the selection goes to Anki, Alt and the left arrow go back', {
     field.dispatchEvent(new Event('input', { bubbles: true })); await sleep(50);
     byText('.dialog button', 'Open in Anki').click(); await until(() => !$('.dialog'));`);
   const [note] = await app.run(`return core('notes')`);
-  assert.deepEqual([note.quote, note.text], [word, 'Why?']);
+  assert.deepEqual([note.quote, note.text, note.question], [word, null, 'Why?']);
   const file = path.join(dir, 'opened.apkg');
   for (let i = 0; i < 100 && !fs.existsSync(file); i++) await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(fs.readFileSync(file).subarray(0, 2).toString(), 'PK');

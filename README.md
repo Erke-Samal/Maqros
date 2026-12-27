@@ -45,7 +45,7 @@ has to be hosted.
 | Many books | in the app a whole folder is copied at once. The language, year and genres come from the files, so the library is sorted by category, language or author, and shows books that are there twice |
 | Catalogs | the app can take books from OPDS catalogs that you add: Project Gutenberg, your calibre at home |
 | Margins | empty edges of PDF, DjVu and CBZ pages can be cut |
-| Notes | one page for all of them, export to Obsidian, Markdown or Anki |
+| Notes | one page for all of them, export to Obsidian, Markdown or Anki. In the app a note can have a question, then it comes again in the review, and notes of different books can be linked |
 | Reading time | minutes today, days in a row, last 14 days |
 | Speed | big PDFs open before they are downloaded, the last 5 books stay on the device until logout |
 | Library | drag and drop, favorites, "Reading now", "Finished", the last page is remembered |
@@ -90,6 +90,7 @@ command.
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. The app goes to the internet only for them. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
+| Learning from books | Question under a note, or Card in the menu of a selection: the question comes in the same review, the quote is the answer. Link under a note joins it with notes of other books |
 | Language | English, Қазақша or Русский, in Settings. At first it is the language of the system |
 | Links | "Open in the book" in the notes for Obsidian opens the app at that place |
 | `Ctrl Q` | closes the app |
@@ -200,8 +201,8 @@ The Export button asks where the notes should go.
 - **Obsidian on this computer.** Maqros uses an `obsidian://` link, no plugin is needed. The browser asks once if it
   may open the app. The notes go to the folder `Maqros` in the vault you opened last, or in the vault you name.
 - **Markdown.** The same text as a `.md` file.
-- **Anki.** An `.apkg` file, open it with a double click. Every book becomes a deck. Write a question as the comment to
-  a quote, and the quote becomes the answer. Saved words have their own deck on the Words page: the word with its
+- **Anki.** An `.apkg` file, open it with a double click. Every book becomes a deck. Write a question to a
+  quote (on the site, as its comment), and the quote becomes the answer. Saved words have their own deck on the Words page: the word with its
   sentence, and the sentence with a gap. A second import updates the cards and keeps your progress in Anki.
 
 ## Translation

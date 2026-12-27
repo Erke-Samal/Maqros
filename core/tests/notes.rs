@@ -98,3 +98,26 @@ fn json_is_like_from_the_server() {
     assert_eq!(json["bookTitle"], "Alice");
     assert!(json["createdAt"].as_str().unwrap().ends_with('Z'));
 }
+
+#[test]
+fn two_notes_of_different_books_belong_together() {
+    let (_dir, mut library) = empty();
+    let (alice, abai) = (book(&mut library, "Alice"), book(&mut library, "Абай жолы"));
+    let one = library.add_note(quote(&alice, "one", None)).unwrap().id;
+    let two = library.add_note(quote(&abai, "two", Some("мысль"))).unwrap().id;
+    let linked = library.link_notes(&one, &two, true).unwrap();
+    assert_eq!(linked.links.len(), 1);
+    assert_eq!((linked.links[0].id.as_str(), linked.links[0].text.as_str()), (two.as_str(), "мысль"));
+    assert_eq!(linked.links[0].book_title.as_deref(), Some("Абай жолы"));
+    let notes = library.notes(Some(&abai.id)).unwrap();
+    assert_eq!(notes[0].links[0].id, one, "seen from the other side too");
+
+    library.link_notes(&two, &one, true).unwrap();
+    assert_eq!(library.notes(Some(&abai.id)).unwrap()[0].links.len(), 1, "not two times");
+    assert!(library.link_notes(&two, &one, false).unwrap().links.is_empty());
+    library.link_notes(&two, &one, true).unwrap();
+    library.delete_note(&two).unwrap();
+    assert!(library.notes(Some(&alice.id)).unwrap()[0].links.is_empty());
+    assert_eq!(fields(library.link_notes(&one, &one, true)), ["other"]);
+    assert_eq!(status(library.link_notes(&one, &two, true)), 404);
+}

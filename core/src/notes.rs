@@ -3,6 +3,7 @@ use crate::db::{Library, now};
 use crate::{Error, Result};
 use rusqlite::{OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use uuid::Uuid;
 
 const KINDS: [&str; 3] = ["bookmark", "highlight", "thought"];
@@ -25,6 +26,22 @@ pub struct Note {
     pub text: Option<String>,
     pub color: String,
     pub created_at: String,
+    /// With a question the note comes again in the review, the quote and the text are the answer.
+    pub question: Option<String>,
+    pub links: Vec<Linked>,
+}
+
+/// Another note that belongs to this one, with as much as a link to it shows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Linked {
+    pub id: String,
+    #[serde(rename = "ebookId")]
+    pub book_id: Option<String>,
+    pub book_title: Option<String>,
+    pub position: Option<String>,
+    /// The beginning of its text.
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -46,7 +63,8 @@ pub struct NewNote {
 
 const SELECT_NOTE: &str = "
   SELECT n.id, n.kind, n.book_id, b.title AS book_title, b.author AS book_author, n.position, n.chapter, n.quote,
-         n.text, n.color, strftime('%Y-%m-%dT%H:%M:%fZ', n.created_at / 1000.0, 'unixepoch') AS created_at
+         n.text, n.color, strftime('%Y-%m-%dT%H:%M:%fZ', n.created_at / 1000.0, 'unixepoch') AS created_at,
+         n.question
   FROM notes n
   LEFT JOIN books b ON b.id = n.book_id
   WHERE n.deleted_at IS NULL";
@@ -64,6 +82,8 @@ fn to_note(row: &Row) -> rusqlite::Result<Note> {
         text: row.get("text")?,
         color: row.get("color")?,
         created_at: row.get("created_at")?,
+        question: row.get("question")?,
+        links: Vec::new(),
     })
 }
 
@@ -98,12 +118,45 @@ impl Library {
     pub fn notes(&self, book_id: Option<&str>) -> Result<Vec<Note>> {
         let sql = format!("{SELECT_NOTE} AND (?1 IS NULL OR n.book_id = ?1) ORDER BY n.created_at DESC, n.rowid DESC");
         let mut notes = self.db.prepare_cached(&sql)?;
-        Ok(notes.query_map([book_id], to_note)?.collect::<rusqlite::Result<_>>()?)
+        let mut notes = notes.query_map([book_id], to_note)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        self.add_links(&mut notes)?;
+        Ok(notes)
     }
 
-    fn note(&self, id: &str) -> Result<Note> {
+    fn add_links(&self, notes: &mut [Note]) -> Result<()> {
+        let mut links: HashMap<String, Vec<Linked>> = HashMap::new();
+        let only = if let [note] = &notes { Some(note.id.as_str()) } else { None };
+        let mut rows = self.db.prepare_cached(
+            "SELECT l.here, n.id, n.book_id, b.title, n.position,
+               substr(COALESCE(n.question, n.text, n.quote, n.chapter, ''), 1, 120)
+             FROM (SELECT one AS here, other AS there, updated_at FROM note_links WHERE deleted_at IS NULL
+                   UNION ALL SELECT other, one, updated_at FROM note_links WHERE deleted_at IS NULL) l
+             JOIN notes n ON n.id = l.there AND n.deleted_at IS NULL
+             LEFT JOIN books b ON b.id = n.book_id
+             WHERE ?1 IS NULL OR l.here = ?1 ORDER BY l.updated_at, n.id",
+        )?;
+        let mut rows = rows.query([only])?;
+        while let Some(row) = rows.next()? {
+            links.entry(row.get(0)?).or_default().push(Linked {
+                id: row.get(1)?,
+                book_id: row.get(2)?,
+                book_title: row.get(3)?,
+                position: row.get(4)?,
+                text: row.get(5)?,
+            });
+        }
+        for note in notes {
+            note.links = links.remove(&note.id).unwrap_or_default();
+        }
+        Ok(())
+    }
+
+    pub(crate) fn note(&self, id: &str) -> Result<Note> {
         let mut note = self.db.prepare_cached(&format!("{SELECT_NOTE} AND n.id = ?1"))?;
-        note.query_row([id], to_note).optional()?.ok_or_else(|| Error::new(404, "note not found"))
+        let note = note.query_row([id], to_note).optional()?;
+        let mut note = note.ok_or_else(|| Error::new(404, "note not found"))?;
+        self.add_links(std::slice::from_mut(&mut note))?;
+        Ok(note)
     }
 
     pub fn add_note(&mut self, new: NewNote) -> Result<Note> {
@@ -171,6 +224,41 @@ impl Library {
         self.db.execute(
             "UPDATE notes SET text = ?2, color = ?3, updated_at = MAX(?4, updated_at + 1) WHERE id = ?1",
             params![id, text, color, now()],
+        )?;
+        self.note(id)
+    }
+
+    /// Makes a card from the note. An empty question takes it out of the review, its answers stay.
+    pub fn ask_note(&mut self, id: &str, question: &str) -> Result<Note> {
+        let old = self.note(id)?;
+        let question = trimmed(Some(question));
+        let mut wrong = Vec::new();
+        if question.is_some() && old.kind == "bookmark" && old.text.is_none() {
+            wrong.push(("question", "a bookmark has no answer, write a comment first".into()));
+        } else if longer(&question, 1000) {
+            wrong.push(("question", "question too long (max 1000)".into()));
+        }
+        Error::check(&wrong)?;
+        self.db.execute(
+            "UPDATE notes SET question = ?2, updated_at = MAX(?3, updated_at + 1) WHERE id = ?1",
+            params![id, question, now()],
+        )?;
+        self.note(id)
+    }
+
+    /// Two notes that belong together. The link is seen from both of them.
+    pub fn link_notes(&mut self, id: &str, other: &str, on: bool) -> Result<Note> {
+        self.note(id)?;
+        self.note(other)?;
+        if id == other {
+            return Err(Error::field("other", "a note can not be linked to itself"));
+        }
+        let time = now();
+        self.db.execute(
+            "INSERT INTO note_links (one, other, updated_at, deleted_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (one, other) DO UPDATE SET deleted_at = excluded.deleted_at,
+               updated_at = MAX(excluded.updated_at, note_links.updated_at + 1)",
+            params![id.min(other), id.max(other), time, (!on).then_some(time)],
         )?;
         self.note(id)
     }

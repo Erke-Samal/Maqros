@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod common;
 use common::*;
-use maqros_core::Library;
+use maqros_core::{Library, NewNote};
 
 fn date(db: &rusqlite::Connection, change: &str) -> String {
     db.query_row("SELECT date('now', ?1)", [change], |row| row.get(0)).unwrap()
@@ -100,4 +100,35 @@ fn many_words_are_fast() {
     library.words_to_review(&date(&db, "+0 days")).unwrap();
     println!("{:?}", start.elapsed());
     assert!(start.elapsed().as_secs() < 5); // not a measurement, only against something very slow
+}
+
+#[test]
+fn a_note_with_a_question_comes_again() {
+    let (dir, mut library) = empty();
+    let db = sql(&dir);
+    let today = date(&db, "+0 days");
+    let alice = book(&mut library, "Alice");
+    let id = library.add_note(quote(&alice, "Curiouser and curiouser!", None)).unwrap().id;
+    let plain = library.add_note(quote(&alice, "Off with her head", None)).unwrap().id;
+    assert!(library.notes_to_review(&today).unwrap().is_empty());
+    assert_eq!(status(library.review_note(&plain, &today, 3)), 404);
+
+    let asked = library.ask_note(&id, " What did Alice cry? ").unwrap();
+    assert_eq!(asked.question.as_deref(), Some("What did Alice cry?"));
+    let cards = library.notes_to_review(&today).unwrap();
+    assert!(cards.len() == 1 && cards[0].is_new && cards[0].note.id == id);
+    assert!(library.review_note(&id, &today, 3).unwrap().is_some());
+    assert_eq!(library.review_note(&id, &today, 3).unwrap(), None);
+    assert!(library.notes_to_review(&today).unwrap().is_empty());
+    assert!(library.words_to_review(&today).unwrap().is_empty());
+
+    db.execute("UPDATE note_reviews SET day = date('now', '-30 days')", []).unwrap();
+    assert!(!library.notes_to_review(&today).unwrap()[0].is_new);
+    library.ask_note(&id, " ").unwrap();
+    assert!(library.notes_to_review(&today).unwrap().is_empty(), "without a question it does not come");
+
+    let mark = NewNote { quote: None, ..quote(&alice, "", None) };
+    let mark = library.add_note(NewNote { kind: "bookmark".into(), ..mark }).unwrap().id;
+    assert_eq!(fields(library.ask_note(&mark, "What?")), ["question"]);
+    assert_eq!(fields(library.ask_note(&id, &"a".repeat(1001))), ["question"]);
 }

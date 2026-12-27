@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { lookUp } from '#api/dictionaryApi.js';
-import { answerWord, getReview } from '#api/reviewApi.js';
+import { answerNote, answerWord, getNoteReview, getReview } from '#api/reviewApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -30,7 +30,7 @@ export default function ReviewPage() {
 
   const load = useCallback(async () => {
     try {
-      setCards(await getReview());
+      setCards([...await getReview(), ...await getNoteReview()]);
       setStatus('ready');
     } catch (err) {
       setError(err.message);
@@ -43,6 +43,8 @@ export default function ReviewPage() {
 
   const card = cards[0];
   const word = card?.word;
+  const note = card?.note; // a card is a word or a note with a question
+  const id = (word ?? note)?.id;
   useEffect(() => {
     let old = false;
     setArticle(null);
@@ -54,17 +56,17 @@ export default function ReviewPage() {
     if (busy.current) return; // two fast presses are one answer
     busy.current = true;
     try {
-      const again = await answerWord(word.id, rating);
+      const again = await (word ? answerWord : answerNote)(id, rating);
       setOpen(false);
       setCards(([, ...rest]) => (again ? [...rest, again] : rest));
     } catch (err) {
       toast(err.message);
     }
     busy.current = false;
-  }, [word, toast]);
+  }, [word, id, toast]);
 
   useEffect(() => {
-    if (!word) return undefined;
+    if (!id) return undefined;
     function onKey(e) {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('a, input')) return;
       const rating = open ? ['1', '2', '3', '4'].indexOf(e.key) + 1 || (e.key === ' ' || e.key === 'Enter' ? 3 : 0) : 0;
@@ -75,22 +77,30 @@ export default function ReviewPage() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [word, open, answer]);
+  }, [id, open, answer]);
 
   return (
     <section>
       <PageHeader title={t('Review')} count={cards.length || undefined}>
         <Link className="btn" to="/words">{t('All words')}</Link>
+        <Link className="btn" to="/notes">{t('Notes')}</Link>
       </PageHeader>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your words" />}
-      {status === 'ready' && !card && <EmptyState icon="check" title={t('Done for today')} text={t('The words come back just before you forget them.')} />}
+      {status === 'ready' && !card && <EmptyState icon="check" title={t('Done for today')} text={t('The words and questions come back just before you forget them.')} />}
 
       {card && (
-        <article className="review" key={`${word.id} ${cards.length}`}>
-          <h2 lang={word.lang || undefined} dir="auto">{word.word}</h2>
-          {word.sentence && <p className="review-sentence" lang={word.lang || undefined} dir="auto"><Sentence text={word.sentence} word={word.word} /></p>}
-          {open && (
+        <article className="review" key={`${id} ${cards.length}`}>
+          {word ? <h2 lang={word.lang || undefined} dir="auto">{word.word}</h2> : <h2 className="review-question" dir="auto">{note.question}</h2>}
+          {word?.sentence && <p className="review-sentence" lang={word.lang || undefined} dir="auto"><Sentence text={word.sentence} word={word.word} /></p>}
+          {open && note && (
+            <div className="review-answer" aria-live="polite">
+              {note.quote && <blockquote>{note.quote}</blockquote>}
+              {note.text && <p dir="auto">{note.text}</p>}
+              {note.ebookId && note.position && <Link to={`/read/${note.ebookId}?at=${encodeURIComponent(note.position)}`}>{note.bookTitle}</Link>}
+            </div>
+          )}
+          {open && word && (
             <div className="review-answer" aria-live="polite">
               {word.translation || article ? <p dir="auto">{word.translation || article.text}</p> : <p className="muted">{t('No translation yet')}</p>}
               {word.ebookId && word.position && <Link to={`/read/${word.ebookId}?at=${encodeURIComponent(word.position)}`}>{word.bookTitle}</Link>}

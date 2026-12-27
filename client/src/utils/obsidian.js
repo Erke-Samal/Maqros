@@ -24,11 +24,15 @@ export function noteToMarkdown(note) {
   if (note.kind === 'bookmark') parts.push(`🔖 ${t('Bookmark')}${note.chapter ? `: ${note.chapter}` : ''}`);
   else if (note.kind === 'highlight') parts.push([DOTS[note.color], note.chapter && `*${note.chapter}*`].filter(Boolean).join(' '));
   else if (note.chapter) parts.push(`*${note.chapter}*`);
+  if (note.question) parts.push(`**${note.question}**`);
   if (note.quote) parts.push(quoteLines(note.quote));
   if (note.text) parts.push(note.text);
   if (note.ebookId && note.position) {
     parts.push(`[${t('Open in the book')}](${bookLink(note.ebookId, note.position)})`);
   }
+  // the file of a book has its name, so the graph of Obsidian shows which books belong together
+  const others = new Set((note.links ?? []).map((other) => other.bookTitle).filter((title) => title && title !== note.bookTitle));
+  if (others.size) parts.push([...others].map((title) => `[[${safeName(title)}]]`).join(' '));
   return parts.filter(Boolean).join('\n\n');
 }
 

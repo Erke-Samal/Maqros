@@ -5,8 +5,8 @@ use crate::catalogs::{Catalogs, Download, Page};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
-    FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, Result, ReviewCard, Search, Stats, SyncInfo, Word,
-    books_in, calibre_books,
+    FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, Result, ReviewCard, Search, Stats,
+    SyncInfo, Word, books_in, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -563,6 +563,26 @@ fn edit_note(shelf: State<Shelf>, id: &str, text: Option<&str>, color: Option<&s
 }
 
 #[command(async)]
+fn ask_note(shelf: State<Shelf>, id: &str, question: &str) -> Result<Note> {
+    shelf.lock().ask_note(id, question)
+}
+
+#[command(async)]
+fn link_notes(shelf: State<Shelf>, id: &str, other: &str, on: bool) -> Result<Note> {
+    shelf.lock().link_notes(id, other, on)
+}
+
+#[command(async)]
+fn notes_to_review(shelf: State<Shelf>, today: &str) -> Result<Vec<NoteCard>> {
+    shelf.lock().notes_to_review(today)
+}
+
+#[command(async)]
+fn review_note(shelf: State<Shelf>, id: &str, today: &str, rating: u8) -> Result<Option<NoteCard>> {
+    shelf.lock().review_note(id, today, rating)
+}
+
+#[command(async)]
 fn delete_note(shelf: State<Shelf>, id: &str) -> Result<()> {
     shelf.lock().delete_note(id)
 }
@@ -779,6 +799,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         add_note,
         edit_note,
         delete_note,
+        ask_note,
+        link_notes,
+        notes_to_review,
+        review_note,
         words,
         words_to_review,
         review_word,

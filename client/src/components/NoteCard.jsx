@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { deleteNote, setNoteColor, updateNote } from '#api/libraryApi.js';
+import { askNote, deleteNote, hasCards, setNoteColor, updateNote } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
 import { formatDate } from '../utils/format.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import { colorOf } from '../reader/colors.js';
 import ExportDialog from './ExportDialog.jsx';
 import Icon from './Icon.jsx';
+import LinkDialog from './LinkDialog.jsx';
 
 // a bookmark, a quote with a comment or a thought. used in the reader and on the notes page
-// onGo = show this place in the book
-export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, focused }) {
+// onGo = show this place in the book, onLinked = the other note has a new link too
+export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, showBook, focused }) {
   const { toast } = useApp();
   const [draft, setDraft] = useState(null); // null = not editing
+  const [asking, setAsking] = useState(null); // the question while I write it
+  const [linking, setLinking] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   async function save(e) {
@@ -23,6 +27,16 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
       setDraft(null);
     } catch (err) {
       toast(err.fields?.text ?? err.message);
+    }
+  }
+
+  async function ask(e) {
+    e.preventDefault();
+    try {
+      onSaved(await askNote(note.id, asking));
+      setAsking(null);
+    } catch (err) {
+      toast(err.fields?.question ?? err.message);
     }
   }
 
@@ -52,6 +66,27 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
         <span>{(showBook && note.bookTitle) || note.chapter || (note.kind === 'thought' ? t('Thought') : t('Bookmark'))}</span>
         <time>{formatDate(note.createdAt)}</time>
       </p>
+      {asking === null ? (
+        note.question && <p className="note-question"><Icon name="review" size={14} /> <b>{note.question}</b></p>
+      ) : (
+        <form onSubmit={ask}>
+          <textarea
+            autoFocus
+            rows="2"
+            maxLength={1000}
+            value={asking}
+            placeholder={t('What does this note answer?')}
+            onChange={(e) => setAsking(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && ask(e)}
+            aria-label={t('Question')}
+          />
+          <p className="muted">{t('The question comes in the review, the note is the answer. Without a question it does not come.')}</p>
+          <div className="note-actions">
+            <button type="submit" className="btn btn-primary btn-small">{t('Save')}</button>
+            <button type="button" className="btn btn-small" onClick={() => setAsking(null)}>{t('Cancel')}</button>
+          </div>
+        </form>
+      )}
       {note.quote && <blockquote style={{ borderColor: colorOf(note) }}>{note.quote}</blockquote>}
 
       {draft === null ? (
@@ -66,7 +101,19 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
         </form>
       )}
 
-      {draft === null && !note.saving && (
+      {note.links?.length > 0 && (
+        <ul className="note-links" aria-label={t('Linked notes')}>
+          {note.links.map((other) => (
+            <li key={other.id}>
+              <Link to={other.ebookId && other.position ? `/read/${other.ebookId}?at=${encodeURIComponent(other.position)}` : `/notes?note=${other.id}`}>
+                <Icon name="link" size={13} /> <span>{other.text || t('Bookmark')}{other.bookTitle && <small> · {other.bookTitle}</small>}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {draft === null && asking === null && !note.saving && (
         <div className="note-actions">
           {onGo && note.position && (
             <button type="button" className="btn btn-flat btn-small" onClick={() => onGo(note)}>{t('Go to page')}</button>
@@ -74,6 +121,10 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
           <button type="button" className="btn btn-flat btn-small" onClick={() => setDraft(note.text ?? '')}>
             {note.text ? t('Edit') : t('Comment')}
           </button>
+          {hasCards && (note.quote || note.text) && (
+            <button type="button" className="btn btn-flat btn-small" onClick={() => setAsking(note.question ?? '')}>{t('Question')}</button>
+          )}
+          {hasCards && <button type="button" className="btn btn-flat btn-small" onClick={() => setLinking(true)}>{t('Link')}</button>}
           <button type="button" className="btn btn-flat btn-small" onClick={() => setExporting(true)}>{t('Export')}</button>
           <button type="button" className="btn btn-flat btn-small btn-icon" onClick={remove} aria-label={t('Delete note')} title={t('Delete')}>
             <Icon name="trash" size={15} />
@@ -81,6 +132,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
           {note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={changeColor} />}
         </div>
       )}
+      {linking && <LinkDialog note={note} onLinked={onLinked} onClose={() => setLinking(false)} />}
       {exporting && <ExportDialog note={note} onClose={() => setExporting(false)} />}
     </li>
   );

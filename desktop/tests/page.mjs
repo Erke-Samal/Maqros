@@ -32,7 +32,7 @@ const HELPERS = `
   const click = async (selector) => (await until(() => $(selector + ':not(:disabled)'))).click();
   const byText = (selector, text) => $$(selector).find((element) => element.textContent.trim() === text);
   const type = (input, value) => { // React listens to the real setter
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const core = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);

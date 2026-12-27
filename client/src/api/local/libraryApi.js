@@ -43,5 +43,9 @@ export const createNote = (note) => ask('add_note', { note });
 export const updateNote = (id, text) => ask('edit_note', { id, text });
 export const setNoteColor = (id, color) => ask('edit_note', { id, color });
 export const deleteNote = (id) => ask('delete_note', { id });
+// a note with a question comes in the review, notes of different books can be linked
+export const hasCards = true;
+export const askNote = (id, question) => ask('ask_note', { id, question }); // '' = no question any more
+export const linkNotes = (id, other, on) => ask('link_notes', { id, other, on });
 
 export const getAnkiDeck = async (ebookId) => new Blob([await ask('quotes_deck', { bookId: ebookId })]);

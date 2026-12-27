@@ -224,11 +224,9 @@ export default {
   'Could not copy': 'Не удалось скопировать',
   'Comment saved': 'Комментарий сохранён',
   Highlighted: 'Выделено',
-  'Anki card': 'Карточка Anki',
   Question: 'Вопрос',
   'Question. The quote is the answer': 'Вопрос. Цитата будет ответом',
   'Your comment': 'Ваш комментарий',
-  'Only save': 'Только сохранить',
   'Could not load the reader': 'Не удалось загрузить читалку',
 
   // translation
@@ -527,4 +525,14 @@ export default {
   'Society, politics and law': 'Общество, политика и право',
   Science: 'Наука',
   'Prose and classics': 'Проза и классика',
+  'Linked notes': 'Связанные заметки',
+  Link: 'Связать',
+  Questions: 'Вопросы',
+  'What does this note answer?': 'На какой вопрос отвечает эта заметка?',
+  'The question comes in the review, the note is the answer. Without a question it does not come.': 'Вопрос придёт в повторении, заметка будет ответом. Без вопроса она не приходит.',
+  'The words and questions come back just before you forget them.': 'Слова и вопросы вернутся перед тем, как вы их забудете.',
+  'The card comes in the review': 'Карточка придёт в повторении',
+  'Your question is on the front of the card': 'Ваш вопрос на лицевой стороне карточки',
+  'a bookmark has no answer, write a comment first': 'у закладки нет ответа, сначала напишите комментарий',
+  'question too long (max 1000)': 'вопрос слишком длинный (не больше 1000 символов)',
 };

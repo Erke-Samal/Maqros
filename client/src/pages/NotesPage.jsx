@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { getNotes } from '#api/libraryApi.js';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { getNotes, hasCards } from '#api/libraryApi.js';
 import { onSync } from '#api/folderApi.js';
+import { getNoteReview } from '#api/reviewApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -17,6 +18,7 @@ const KINDS = [
   ['thought', 'Thoughts'],
   ['highlight', 'Comments'],
   ['bookmark', 'Bookmarks'],
+  ...(hasCards ? [['question', 'Questions']] : []),
 ];
 
 export default function NotesPage() {
@@ -27,10 +29,14 @@ export default function NotesPage() {
   const [kind, setKind] = useState('all');
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [toReview, setToReview] = useState(0);
+  const [params] = useSearchParams();
+  const wanted = params.get('note'); // a link from another note
 
   const load = useCallback(async () => {
     try {
       setNotes(await getNotes());
+      setToReview((await getNoteReview()).length);
       setStatus('ready');
     } catch (err) {
       setError(err.message);
@@ -42,10 +48,19 @@ export default function NotesPage() {
     return onSync(load);
   }, [load]);
 
+  useEffect(() => {
+    if (wanted && status === 'ready') document.getElementById(`note-${wanted}`)?.scrollIntoView({ block: 'center' });
+  }, [wanted, status]);
+
+  async function put(saved) {
+    setNotes((prev) => prev.map((n) => (n.id === saved.id ? saved : n)));
+    setToReview((await getNoteReview().catch(() => [])).length); // it can have a question now
+  }
+
   const text = search.trim().toLowerCase();
   const shown = notes
-    .filter((n) => kind === 'all' || n.kind === kind)
-    .filter((n) => [n.text, n.quote, n.bookTitle, n.chapter].join(' ').toLowerCase().includes(text));
+    .filter((n) => kind === 'all' || (kind === 'question' ? n.question : n.kind === kind))
+    .filter((n) => [n.question, n.text, n.quote, n.bookTitle, n.chapter].join(' ').toLowerCase().includes(text));
 
   return (
     <section>
@@ -54,6 +69,7 @@ export default function NotesPage() {
         <button type="button" className="btn" disabled={!notes.length} onClick={() => setExporting(true)}>
           <Icon name="download" size={14} /> {t('Export')}
         </button>
+        {toReview > 0 && <Link className="btn btn-primary" to="/words/review">{t('Review {number}', { number: toReview })}</Link>}
       </PageHeader>
 
       <ThoughtForm onSaved={(note) => setNotes((prev) => [note, ...prev])} />
@@ -76,8 +92,10 @@ export default function NotesPage() {
             key={note.id}
             note={note}
             showBook
+            focused={note.id === wanted}
+            onLinked={load}
             onGo={(n) => navigate(`/read/${n.ebookId}?at=${encodeURIComponent(n.position)}`)}
-            onSaved={(saved) => setNotes((prev) => prev.map((n) => (n.id === saved.id ? saved : n)))}
+            onSaved={put}
             onDeleted={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
           />
         ))}

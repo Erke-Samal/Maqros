@@ -189,8 +189,8 @@ fn find(sentence: &str, word: &str) -> Option<(usize, usize)> {
 }
 
 impl Library {
-    /// Every book gets its own deck: Maqros::Alice's Adventures in Wonderland. A comment works as the
-    /// question and the quote as the answer, without a comment the quote itself is on the front.
+    /// Every book gets its own deck: Maqros::Alice's Adventures in Wonderland. The question of the note is on the
+    /// front. Without it a comment works as the question and the quote as the answer, without a comment the quote itself is on the front.
     pub fn quotes_deck(&self, book_id: Option<&str>) -> Result<Vec<u8>> {
         if let Some(id) = book_id {
             self.book(id)?;
@@ -205,7 +205,7 @@ impl Library {
 
     fn quotes(&self, book_id: Option<&str>, note_id: Option<&str>) -> Result<Vec<u8>> {
         let mut quotes = self.db.prepare_cached(
-            "SELECT n.anki_guid, n.created_at, n.quote, n.text, n.chapter, n.position, n.book_id, b.title, b.anki_deck, b.sha256
+            "SELECT n.anki_guid, n.created_at, n.quote, n.text, n.question, n.chapter, n.position, n.book_id, b.title, b.anki_deck, b.sha256
              FROM notes n JOIN books b ON b.id = n.book_id
              WHERE n.kind = 'highlight' AND n.deleted_at IS NULL AND (?1 IS NULL OR n.book_id = ?1)
                AND (?2 IS NULL OR n.id = ?2)
@@ -222,9 +222,13 @@ impl Library {
                 created: row.get("created_at")?,
                 deck: row.get::<_, Option<i64>>("anki_deck")?.unwrap_or_else(|| deck_number(&sha256)),
                 deck_name: format!("Maqros::{}", title.replace("::", ":")),
-                fields: match text {
-                    Some(text) => vec![html(&text), html(&quote), source],
-                    None => vec![html(&quote), source, String::new()],
+                fields: match (row.get::<_, Option<String>>("question")?, text) {
+                    (Some(question), text) => {
+                        let comment = text.map(|text| format!("<br><br>{}", html(&text))).unwrap_or_default();
+                        vec![html(&question), html(&quote) + &comment, source]
+                    }
+                    (None, Some(text)) => vec![html(&text), html(&quote), source],
+                    (None, None) => vec![html(&quote), source, String::new()],
                 },
                 cards: 1,
             })

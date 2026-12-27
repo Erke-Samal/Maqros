@@ -224,11 +224,9 @@ export default {
   'Could not copy': 'Көшіру мүмкін болмады',
   'Comment saved': 'Пікір сақталды',
   Highlighted: 'Белгіленді',
-  'Anki card': 'Anki карточкасы',
   Question: 'Сұрақ',
   'Question. The quote is the answer': 'Сұрақ. Дәйексөз жауап болады',
   'Your comment': 'Пікіріңіз',
-  'Only save': 'Тек сақтау',
   'Could not load the reader': 'Оқу бөлімін жүктеу мүмкін болмады',
 
   // translation
@@ -527,4 +525,14 @@ export default {
   'Society, politics and law': 'Қоғам, саясат және құқық',
   Science: 'Ғылым',
   'Prose and classics': 'Проза және классика',
+  'Linked notes': 'Байланысты жазбалар',
+  Link: 'Байланыстыру',
+  Questions: 'Сұрақтар',
+  'What does this note answer?': 'Бұл жазба қандай сұраққа жауап береді?',
+  'The question comes in the review, the note is the answer. Without a question it does not come.': 'Сұрақ қайталауда келеді, жазба жауап болады. Сұрақсыз ол келмейді.',
+  'The words and questions come back just before you forget them.': 'Сөздер мен сұрақтар ұмытар алдында қайта келеді.',
+  'The card comes in the review': 'Карточка қайталауда келеді',
+  'Your question is on the front of the card': 'Сұрағыңыз карточканың бет жағында',
+  'a bookmark has no answer, write a comment first': 'бетбелгіде жауап жоқ, алдымен пікір жазыңыз',
+  'question too long (max 1000)': 'сұрақ тым ұзын (1000 таңбадан аспауы керек)',
 };

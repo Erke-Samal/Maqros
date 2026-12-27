@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { createNote, deleteNote, getNotes, parseId } from '#api/libraryApi.js';
+import { askNote, createNote, deleteNote, getNotes, parseId } from '#api/libraryApi.js';
 import { copyText, isApp, openInAnki, paintBars, quit } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
@@ -71,7 +71,7 @@ export default function ReaderPage() {
   const [lookup, setLookup] = useState(null); // selected text that is being translated
   const [footnote, setFootnote] = useState(null); // { mark, text, href, x, y, below }
   const [focus, setFocus] = useState(false); // only the book, no bars
-  const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = it goes to Anki
+  const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = the text is a question
 
   const highlights = useMemo(() => notes.filter((n) => n.kind === 'highlight'), [notes]);
 
@@ -96,9 +96,10 @@ export default function ReaderPage() {
   const rest = useBreak(habits.break, hasRoom);
   useReadingTime(ebookId, book.status === 'ready', rest.count);
 
-  useEffect(() => {
+  const loadNotes = useCallback(() => {
     getNotes(ebookId).then(setNotes).catch((err) => toast(err.message));
   }, [ebookId, toast]);
+  useEffect(loadNotes, [loadNotes]);
 
   useEffect(() => {
     if (!book.ebook) return;
@@ -155,12 +156,14 @@ export default function ReaderPage() {
   }
 
   // a comment waits for the answer: with an error the dialog stays open and the text is not lost
-  async function addHighlight({ quote, position, text, color, card }) {
+  async function addHighlight({ quote, position, text, color, card, anki }) {
     try {
-      const note = await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text, color });
+      let note = await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text: card ? '' : text, color });
+      if (card && text.trim()) note = await askNote(note.id, text);
       putNote(note);
       setComment(null);
-      if (card) await openInAnki(note.id);
+      if (anki) await openInAnki(note.id);
+      else if (card && text.trim()) toast(t('The card comes in the review'));
       else toast(text ? t('Comment saved') : t('Highlighted'));
     } catch (err) {
       toast(err.message);
@@ -351,6 +354,7 @@ export default function ReaderPage() {
             onGo={goTo}
             onSaved={putNote}
             onDeleted={dropNote}
+            onLinked={loadNotes}
             ebookId={ebookId}
             onExport={() => setExporting(true)}
           />
@@ -423,15 +427,15 @@ export default function ReaderPage() {
       {exporting && <ExportDialog book={book.ebook} notes={notes} onClose={() => setExporting(false)} />}
 
       {comment && (
-        <Dialog title={comment.card ? t('Anki card') : t('Comment')} onClose={() => setComment(null)}>
+        <Dialog title={comment.card ? t('Card') : t('Comment')} onClose={() => setComment(null)}>
           <form onSubmit={(e) => { e.preventDefault(); addHighlight(comment); }}>
             <blockquote style={{ borderColor: colorOf(comment) }}>{comment.quote.length > 300 ? `${comment.quote.slice(0, 300)}…` : comment.quote}</blockquote>
-            <textarea autoFocus rows="4" maxLength={5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label={comment.card ? t('Question') : t('Your comment')} placeholder={comment.card ? t('Question. The quote is the answer') : t('Your comment')} />
+            <textarea autoFocus rows="4" maxLength={comment.card ? 1000 : 5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label={comment.card ? t('Question') : t('Your comment')} placeholder={comment.card ? t('Question. The quote is the answer') : t('Your comment')} />
             <ColorDots label={t('Color')} value={comment.color} onPick={(color) => setComment({ ...comment, color })} />
             <div className="dialog-actions">
               <button type="button" className="btn" onClick={() => setComment(null)}>{t('Cancel')}</button>
-              {comment.card && <button type="button" className="btn" onClick={() => addHighlight({ ...comment, card: false })}>{t('Only save')}</button>}
-              <button type="submit" className="btn btn-primary">{comment.card ? t('Open in Anki') : t('Save')}</button>
+              {comment.card && <button type="button" className="btn" onClick={() => addHighlight({ ...comment, anki: true })}>{t('Open in Anki')}</button>}
+              <button type="submit" className="btn btn-primary" disabled={comment.card && !comment.text.trim()}>{t('Save')}</button>
             </div>
           </form>
         </Dialog>

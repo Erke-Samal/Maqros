@@ -46,7 +46,7 @@ export default function ExportDialog({ note, book, notes, onClose }) {
         {isApp && note?.kind === 'highlight' && (
           <button type="button" disabled={busy} onClick={() => run(() => openInAnki(note.id))}>
             <Icon name="books" />
-            <span><b>{t('Open in Anki')}</b>{note.text ? t('Your comment is the question, the quote is the answer') : t('The quote is on the front of the card')}</span>
+            <span><b>{t('Open in Anki')}</b>{note.question ? t('Your question is on the front of the card') : note.text ? t('Your comment is the question, the quote is the answer') : t('The quote is on the front of the card')}</span>
           </button>
         )}
         {!note && (

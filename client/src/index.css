@@ -300,6 +300,19 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent);
 .note-focused { box-shadow: 0 0 0 2px var(--accent-text); }
 .note-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .note-meta span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-question { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; }
+.note-question .icon { flex: none; color: var(--accent-text); }
+.note-links { display: grid; gap: 4px; margin-top: 8px; font-size: 13px; }
+.note-links a { display: flex; align-items: baseline; gap: 6px; color: var(--accent-text); text-decoration: none; }
+.note-links a:hover { text-decoration: underline; }
+.note-links span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.link-list { display: grid; gap: 2px; max-height: 46vh; margin: 10px 0; overflow: auto; }
+.link-list label { display: flex; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
+.link-list label:hover { background: var(--hover); }
+.link-list input { flex: none; margin-top: 3px; }
+.link-list span { display: grid; min-width: 0; }
+.link-list b { display: -webkit-box; overflow: hidden; font-weight: 500; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.link-list small { color: var(--muted); }
 .note-text { margin-top: 6px; white-space: pre-wrap; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 2px; margin: 6px 0 0 -8px; }
 .note form .note-actions { gap: 8px; margin: 8px 0 4px; }

@@ -9,6 +9,8 @@
 .word a { color: var(--accent-text); }
 .review { display: grid; gap: 18px; max-width: 620px; margin: 6vh auto 0; padding: 32px 28px 24px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--line); text-align: center; overflow-wrap: anywhere; }
 .review h2 { font-size: 30px; }
+.review h2.review-question { font-size: 22px; line-height: 1.4; white-space: pre-line; }
+.review blockquote { max-height: 36vh; overflow: auto; font-size: 17px; line-height: 1.55; }
 .review-sentence { font-family: Georgia, serif; font-size: 18px; line-height: 1.55; }
 .review-answer { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); }
 .review-answer p { max-height: 36vh; overflow: auto; font-size: 18px; line-height: 1.5; white-space: pre-line; }
