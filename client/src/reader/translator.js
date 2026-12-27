@@ -1,11 +1,11 @@
 // translation without leaving the book. first the translator inside Chrome (free, works on this computer),
 // then my server if it has a translator in .env. if both are missing: a link to Google Translate
 import { translateOnServer } from '#api/wordsApi.js';
+import { locale } from '../i18n/index.js';
 
 const LANGUAGES = ['ru', 'kk', 'en', 'de', 'fr', 'es', 'it', 'pt', 'tr', 'uk', 'pl', 'zh', 'ja', 'ko', 'ar'];
-const names = new Intl.DisplayNames(['en'], { type: 'language' });
-export const languageName = (code) => (code ? names.of(code) : '');
-export const languageOptions = LANGUAGES.map((code) => [code, languageName(code)]);
+export const languageName = (code) => (code ? new Intl.DisplayNames([locale()], { type: 'language' }).of(code) : '');
+export const languageOptions = () => LANGUAGES.map((code) => [code, languageName(code)]);
 
 const base = (name) => name.toLowerCase().split('-')[0];
 

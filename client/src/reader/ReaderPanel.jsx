@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
+import { t } from '../i18n/index.js';
 import ColorDots from './ColorDots.jsx';
 import SearchTab from './SearchTab.jsx';
 
@@ -57,25 +58,25 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
   );
 
   return (
-    <aside className="reader-panel" aria-label="Contents and notes">
+    <aside className="reader-panel" aria-label={t('Contents and notes')}>
       <div className="panel-top">
-        <div className="segmented" role="group" aria-label="Panel">
+        <div className="segmented" role="group" aria-label={t('Panel')}>
           {TABS.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTab(id)}>{label}</button>
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => onTab(id)}>{t(label)}</button>
           ))}
         </div>
-        <button type="button" className="btn btn-flat btn-icon" onClick={onClose} aria-label="Close panel">
+        <button type="button" className="btn btn-flat btn-icon" onClick={onClose} aria-label={t('Close panel')}>
           <Icon name="close" />
         </button>
       </div>
 
       <div className="panel-body" ref={bodyRef}>
-        {tab === 'contents' && (toc.length ? <Toc items={toc} current={current} onGo={onGo} /> : <p className="muted">This book has no table of contents.</p>)}
+        {tab === 'contents' && (toc.length ? <Toc items={toc} current={current} onGo={onGo} /> : <p className="muted">{t('This book has no table of contents.')}</p>)}
         {tab === 'search' && <SearchTab key={String(ready)} ready={ready} search={search} stopSearch={stopSearch} onGo={onGo} />}
         {tab === 'notes' && (
           <>
-            {manyColors && <div className="color-filter">Show only <ColorDots label="Show only" value={color} onPick={(name) => setColor(name === color ? null : name)} /></div>}
-            {marks.length === 0 && <p className="muted">Press the bookmark button, or select text in the book to highlight and comment on it.</p>}
+            {manyColors && <div className="color-filter">{t('Show only')} <ColorDots label={t('Show only')} value={color} onPick={(name) => setColor(name === color ? null : name)} /></div>}
+            {marks.length === 0 && <p className="muted">{t('Press the bookmark button, or select text in the book to highlight and comment on it.')}</p>}
             <ul className="notes">{places.map(card)}</ul>
           </>
         )}
@@ -89,7 +90,7 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
 
       {(tab === 'notes' || tab === 'thoughts') && notes.length > 0 && (
         <div className="panel-bottom">
-          <button type="button" className="btn btn-small" onClick={onExport}><Icon name="download" size={15} /> Export notes</button>
+          <button type="button" className="btn btn-small" onClick={onExport}><Icon name="download" size={15} /> {t('Export notes')}</button>
         </div>
       )}
     </aside>

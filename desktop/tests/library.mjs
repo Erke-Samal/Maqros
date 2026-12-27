@@ -171,3 +171,25 @@ test('the words come again', { timeout: 60000 }, async (t) => {
   await app.run(`byText('a', 'All words').click(); await until(() => $$('.word').length === 2);`);
   assert.equal(await app.run(`return byText('a', 'Review 2') ?? null`), null);
 });
+
+test('the window speaks the language of the system, then the one I pick', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  const russian = { env: { LC_ALL: 'ru_RU.UTF-8', LANGUAGE: 'ru' } };
+  let app = await open(dir, russian);
+  const heading = () => app.run(`await until(() => $('h1')); return [document.documentElement.lang, $('h1').firstChild.textContent.trim()]`);
+  const shot = (name) => process.env.SHOTS && app.screenshot(path.join(process.env.SHOTS, name));
+  assert.deepEqual(await heading(), ['ru', 'Все книги']);
+  await app.add(path.join(samples, BOOKS[0]));
+  await shot('ru.png');
+  await app.run(`const list = $('.side-language select');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, 'kk');
+    list.dispatchEvent(new Event('change', { bubbles: true })); await until(() => document.documentElement.lang === 'kk');`);
+  assert.deepEqual(await heading(), ['kk', 'Барлық кітаптар']);
+  assert.ok(await app.run(`return $('.side-bottom').scrollWidth <= $('.side-bottom').clientWidth`)); // long words fit
+  await app.run(`await sleep(1500)`); // WebKit writes localStorage to the disk a little later
+  await app.close();
+  app = await open(dir, russian);
+  assert.deepEqual(await heading(), ['kk', 'Барлық кітаптар']);
+  await app.run(`await click('a[href="/words"]'); await until(() => byText('.empty h2', 'Әзірге сөз жоқ'));`);
+  await shot('kk.png');
+});

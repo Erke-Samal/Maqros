@@ -7,6 +7,7 @@ import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
+import { t } from '../i18n/index.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import Lookup from '../reader/Lookup.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
@@ -32,7 +33,7 @@ function PageBox({ page, pages, onGo }) {
   }
   return (
     <form className="page-box" onSubmit={go}>
-      <input inputMode="numeric" value={draft ?? page} onFocus={(e) => { setDraft(String(page)); e.target.select(); }} onChange={(e) => setDraft(e.target.value)} onBlur={() => setDraft(null)} aria-label="Page number" />
+      <input inputMode="numeric" value={draft ?? page} onFocus={(e) => { setDraft(String(page)); e.target.select(); }} onChange={(e) => setDraft(e.target.value)} onBlur={() => setDraft(null)} aria-label={t('Page number')} />
       / {pages}
     </form>
   );
@@ -90,7 +91,7 @@ export default function ReaderPage() {
   const { fixed } = book;
   const page = (place?.section.current ?? 0) + 1;
   const tocLabel = place?.tocItem?.label?.trim();
-  const chapter = fixed ? `Page ${page}` : tocLabel;
+  const chapter = fixed ? t('Page {page}', { page }) : tocLabel;
   const bookmark = place && notes.find((n) => n.kind === 'bookmark' && book.isHere(n.position));
 
   const putNote = (saved) =>
@@ -139,7 +140,7 @@ export default function ReaderPage() {
       putNote(note);
       setComment(null);
       if (card) await openInAnki(note.id);
-      else toast(text ? 'Comment saved' : 'Highlighted');
+      else toast(text ? t('Comment saved') : t('Highlighted'));
     } catch (err) {
       toast(err.message);
     }
@@ -235,15 +236,15 @@ export default function ReaderPage() {
     <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paperName}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={paperName === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
-          <span><Icon name="close" size={14} /> Show the menu (Esc)</span>
+          <span><Icon name="close" size={14} /> {t('Show the menu (Esc)')}</span>
         </button>
       )}
       {focus && <div className="focus-line"><span style={{ width: `${(place?.fraction ?? 0) * 100}%` }} /></div>}
       <header className="reader-bar">
-        <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : '/library'} className="btn btn-flat btn-icon" aria-label="Back to my library"><Icon name="back" /></Link>
+        <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : '/library'} className="btn btn-flat btn-icon" aria-label={t('Back to my library')}><Icon name="back" /></Link>
         {book.canGoBack && (
-          <button type="button" className="btn btn-flat btn-small" onClick={goBack} title="Back to the place before the jump (Alt ←)">
-            <Icon name="undo" size={16} /> Return
+          <button type="button" className="btn btn-flat btn-small" onClick={goBack} title={t('Back to the place before the jump (Alt ←)')}>
+            <Icon name="undo" size={16} /> {t('Return')}
           </button>
         )}
         <div className="reader-title">
@@ -256,21 +257,21 @@ export default function ReaderPage() {
           disabled={!place}
           onClick={toggleBookmark}
           aria-pressed={Boolean(bookmark)}
-          aria-label="Bookmark this page"
-          title="Bookmark this page"
+          aria-label={t('Bookmark this page')}
+          title={t('Bookmark this page')}
         >
           <Icon name="bookmark" filled={Boolean(bookmark)} />
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-label="Find in the book" title="Find in the book (Ctrl F)" onClick={() => setTab(tab === 'search' ? null : 'search')}>
+        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={t('Find in the book (Ctrl F)')} onClick={() => setTab(tab === 'search' ? null : 'search')}>
           <Icon name="search" />
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-label="Only the book" title="Only the book (F)" onClick={toggleFocus}>
+        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Only the book')} title={t('Only the book (F)')} onClick={toggleFocus}>
           <Icon name="expand" />
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-expanded={showSettings} aria-label="Text and page settings" title="Text and page settings" onClick={() => setShowSettings(!showSettings)}>
+        <button type="button" className="btn btn-flat btn-icon" aria-expanded={showSettings} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setShowSettings(!showSettings)}>
           Aa
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label="Contents and notes" title="Contents and notes" onClick={() => setTab(tab ? null : 'contents')}>
+        <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
         {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} habits={habits} onHabits={changeHabits} onZoom={zoom} fixed={fixed} />}
@@ -308,7 +309,7 @@ export default function ReaderPage() {
       </div>
 
       <footer className="reader-bar">
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goLeft()} aria-label="Previous page"><Icon name="back" /></button>
+        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goLeft()} aria-label={t('Previous page')}><Icon name="back" /></button>
         <input
           type="range"
           min="0"
@@ -317,15 +318,15 @@ export default function ReaderPage() {
           value={place?.fraction ?? 0}
           disabled={!place}
           onChange={(e) => book.view.current?.goToFraction(Number(e.target.value))}
-          aria-label="Place in the book"
+          aria-label={t('Place in the book')}
         />
-        {fixed ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {minutes} min left in chapter</span>}</output>}
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label="Next page"><Icon name="next" /></button>
+        {fixed ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
+        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label={t('Next page')}><Icon name="next" /></button>
       </footer>
 
       {rest.due && hasRoom && (
-        <button type="button" className="rest-note" title="Click to hide" onClick={rest.hide}>
-          You have been reading for {habits.break} minutes. Look out of the window for a moment
+        <button type="button" className="rest-note" title={t('Click to hide')} onClick={rest.hide}>
+          {t('You have been reading for {minutes} minutes. Look out of the window for a moment', { minutes: habits.break })}
         </button>
       )}
 
@@ -339,19 +340,19 @@ export default function ReaderPage() {
             menu.style.left = `${Math.max(Math.min(selection.x, window.innerWidth - half), half)}px`;
           }}
         >
-          <ColorDots label="Highlight" onPick={(color) => { highlight(color); book.clearSelection(); }} />
-          <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); }}>Comment</button>
-          {isApp && <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); }}>Card</button>}
+          <ColorDots label={t('Highlight')} onPick={(color) => { highlight(color); book.clearSelection(); }} />
+          <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); }}>{t('Comment')}</button>
+          {isApp && <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); }}>{t('Card')}</button>}
           <button
             type="button"
             onClick={() => {
-              copyText(selection.quote).then(() => toast('Copied'), () => toast('Could not copy'));
+              copyText(selection.quote).then(() => toast(t('Copied')), () => toast(t('Could not copy')));
               book.clearSelection();
             }}
           >
-            Copy
+            {t('Copy')}
           </button>
-          <button type="button" onClick={() => { setLookup(selection); book.clearSelection(); }}>Translate</button>
+          <button type="button" onClick={() => { setLookup(selection); book.clearSelection(); }}>{t('Translate')}</button>
         </div>
       )}
 
@@ -360,15 +361,15 @@ export default function ReaderPage() {
       {exporting && <ExportDialog book={book.ebook} notes={notes} onClose={() => setExporting(false)} />}
 
       {comment && (
-        <Dialog title={comment.card ? 'Anki card' : 'Comment'} onClose={() => setComment(null)}>
+        <Dialog title={comment.card ? t('Anki card') : t('Comment')} onClose={() => setComment(null)}>
           <form onSubmit={(e) => { e.preventDefault(); addHighlight(comment); }}>
             <blockquote style={{ borderColor: colorOf(comment) }}>{comment.quote.length > 300 ? `${comment.quote.slice(0, 300)}…` : comment.quote}</blockquote>
-            <textarea autoFocus rows="4" maxLength={5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label={comment.card ? 'Question' : 'Your comment'} placeholder={comment.card ? 'Question. The quote is the answer' : 'Your comment'} />
-            <ColorDots label="Color" value={comment.color} onPick={(color) => setComment({ ...comment, color })} />
+            <textarea autoFocus rows="4" maxLength={5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label={comment.card ? t('Question') : t('Your comment')} placeholder={comment.card ? t('Question. The quote is the answer') : t('Your comment')} />
+            <ColorDots label={t('Color')} value={comment.color} onPick={(color) => setComment({ ...comment, color })} />
             <div className="dialog-actions">
-              <button type="button" className="btn" onClick={() => setComment(null)}>Cancel</button>
-              {comment.card && <button type="button" className="btn" onClick={() => addHighlight({ ...comment, card: false })}>Only save</button>}
-              <button type="submit" className="btn btn-primary">{comment.card ? 'Open in Anki' : 'Save'}</button>
+              <button type="button" className="btn" onClick={() => setComment(null)}>{t('Cancel')}</button>
+              {comment.card && <button type="button" className="btn" onClick={() => addHighlight({ ...comment, card: false })}>{t('Only save')}</button>}
+              <button type="submit" className="btn btn-primary">{comment.card ? t('Open in Anki') : t('Save')}</button>
             </div>
           </form>
         </Dialog>

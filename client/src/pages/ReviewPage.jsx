@@ -9,13 +9,14 @@ import PageHeader from '../components/PageHeader.jsx';
 import Sentence from '../components/Sentence.jsx';
 import { useApp } from '../context/AppContext.js';
 import './words.css';
+import { t } from '../i18n/index.js';
 
 const ANSWERS = ['Again', 'Hard', 'Good', 'Easy'];
 
 function when(days) {
-  if (days === 0) return 'today';
-  if (days < 60) return `${days} d`;
-  return days < 730 ? `${Math.round(days / 30.4)} mo` : `${(days / 365).toFixed(1)} y`;
+  if (days === 0) return t('today');
+  if (days < 60) return t('{number} d', { number: days });
+  return days < 730 ? t('{number} mo', { number: Math.round(days / 30.4) }) : t('{number} y', { number: (days / 365).toFixed(1) });
 }
 
 export default function ReviewPage() {
@@ -78,12 +79,12 @@ export default function ReviewPage() {
 
   return (
     <section>
-      <PageHeader title="Review" count={cards.length || undefined}>
-        <Link className="btn" to="/words">All words</Link>
+      <PageHeader title={t('Review')} count={cards.length || undefined}>
+        <Link className="btn" to="/words">{t('All words')}</Link>
       </PageHeader>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your words" />}
-      {status === 'ready' && !card && <EmptyState icon="check" title="Done for today" text="The words come back just before you forget them." />}
+      {status === 'ready' && !card && <EmptyState icon="check" title={t('Done for today')} text={t('The words come back just before you forget them.')} />}
 
       {card && (
         <article className="review" key={`${word.id} ${cards.length}`}>
@@ -91,18 +92,18 @@ export default function ReviewPage() {
           {word.sentence && <p className="review-sentence" lang={word.lang || undefined} dir="auto"><Sentence text={word.sentence} word={word.word} /></p>}
           {open && (
             <div className="review-answer" aria-live="polite">
-              {word.translation || article ? <p dir="auto">{word.translation || article.text}</p> : <p className="muted">No translation yet</p>}
+              {word.translation || article ? <p dir="auto">{word.translation || article.text}</p> : <p className="muted">{t('No translation yet')}</p>}
               {word.ebookId && word.position && <Link to={`/read/${word.ebookId}?at=${encodeURIComponent(word.position)}`}>{word.bookTitle}</Link>}
             </div>
           )}
           <div className="review-buttons">
             {open
               ? ANSWERS.map((name, i) => (
-                <button key={name} type="button" className={i === 2 ? 'btn btn-primary' : 'btn'} title={`${name}: ${i + 1}`} onClick={() => answer(i + 1)}>
-                  {name} <small>{when(card.days[i])}</small>
+                <button key={name} type="button" className={i === 2 ? 'btn btn-primary' : 'btn'} title={`${t(name)}: ${i + 1}`} onClick={() => answer(i + 1)}>
+                  {t(name)} <small>{when(card.days[i])}</small>
                 </button>
               ))
-              : <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>Show the answer</button>}
+              : <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>{t('Show the answer')}</button>}
           </div>
         </article>
       )}

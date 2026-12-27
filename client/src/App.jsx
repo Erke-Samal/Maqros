@@ -4,6 +4,7 @@ import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { isApp, onLink, quit } from '#api/platform.js';
 import { hasReview } from '#api/reviewApi.js';
+import { getLanguage, setTexts, t } from './i18n/index.js';
 import { applyMode, getMode } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
@@ -29,6 +30,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [question, setQuestion] = useState(null); // { title, text, action, onYes }
   const [mode, setMode] = useState(getMode);
+  const [language, setLanguage] = useState(getLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   const toastTimer = useRef();
 
@@ -43,7 +45,7 @@ export default function App() {
     getMe().then(setUser).catch(() => setUser(null));
     setUnauthorizedHandler(() => {
       setUser(null);
-      toast('Your session expired, please log in again');
+      toast(t('Your session expired, please log in again'));
     });
   }, [toast]);
 
@@ -55,11 +57,20 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  useEffect(() => onLink((path) => (path ? navigate(path) : toast('This link does not open a book'))), [navigate, toast]);
+  useEffect(() => onLink((path) => (path ? navigate(path) : toast(t('This link does not open a book')))), [navigate, toast]);
 
   useEffect(() => {
     applyMode(mode);
   }, [mode]);
+
+  setTexts(language); // before the pages are drawn
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  function changeLanguage(code) {
+    localStorage.setItem('language', code);
+    setLanguage(code);
+  }
 
   function toggleMode() {
     const next = mode === 'dark' ? 'light' : 'dark';
@@ -93,10 +104,10 @@ export default function App() {
       <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : ''}`}>
         {!plain && (
           <>
-            <Sidebar user={user} mode={mode} onToggleMode={toggleMode} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar user={user} mode={mode} onToggleMode={toggleMode} language={language} onLanguage={changeLanguage} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
             <div className="backdrop" onClick={() => setMenuOpen(false)} />
             <div className="topbar">
-              <button type="button" className="btn btn-flat btn-icon" aria-label="Menu" onClick={() => setMenuOpen(true)}>
+              <button type="button" className="btn btn-flat btn-icon" aria-label={t('Menu')} onClick={() => setMenuOpen(true)}>
                 <Icon name="menu" />
               </button>
               <strong>Maqros</strong>
@@ -127,7 +138,7 @@ export default function App() {
             <p>{question.text}</p>
             <div className="dialog-actions">
               <button type="button" className="btn" onClick={() => setQuestion(null)}>
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"

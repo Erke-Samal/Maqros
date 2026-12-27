@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { login, register } from '#api/authApi.js';
+import { t } from '../i18n/index.js';
 
 const FIELDS = [
   { name: 'name', label: 'Your name', onlyRegister: true, required: true, autoComplete: 'name' },
@@ -36,12 +37,12 @@ export default function LoginPage({ onLoggedIn }) {
   return (
     <section className="login">
       <img src="/book.svg" alt="" width="64" height="64" />
-      <h1>{isRegister ? 'Create account' : 'Maqros'}</h1>
-      <p className="login-lead">Read EPUB, PDF, DjVu, FB2, MOBI and CBZ in the browser. Keep your notes next to the text.</p>
+      <h1>{isRegister ? t('Create account') : 'Maqros'}</h1>
+      <p className="login-lead">{t('Read EPUB, PDF, DjVu, FB2, MOBI and CBZ in the browser. Keep your notes next to the text.')}</p>
       <form className="form" onSubmit={handleSubmit}>
         {FIELDS.filter((f) => isRegister || !f.onlyRegister).map(({ label, onlyRegister, ...input }) => (
           <label key={input.name}>
-            {label}
+            {t(label)}
             <input
               autoComplete={input.name === 'password' ? (isRegister ? 'new-password' : 'current-password') : 'off'}
               {...input}
@@ -53,13 +54,13 @@ export default function LoginPage({ onLoggedIn }) {
         ))}
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" className="btn btn-primary btn-big" disabled={sending}>
-          {sending ? 'Wait…' : isRegister ? 'Create account' : 'Log in'}
+          {sending ? t('Wait…') : isRegister ? t('Create account') : t('Log in')}
         </button>
       </form>
       <button type="button" className="btn btn-flat" onClick={() => setIsRegister(!isRegister)}>
-        {isRegister ? 'I already have an account' : 'Create a new account'}
+        {isRegister ? t('I already have an account') : t('Create a new account')}
       </button>
-      <p className="muted">Demo: demo@maqros.app / maqros123</p>
+      <p className="muted">{t('Demo: demo@maqros.app / maqros123')}</p>
     </section>
   );
 }

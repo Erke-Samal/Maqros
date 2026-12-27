@@ -10,6 +10,7 @@ import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import TextResults from '../components/TextResults.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
+import { t } from '../i18n/index.js';
 import { inspectBook } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
 import { useBooksFolder } from '../reader/useBooksFolder.js';
@@ -84,10 +85,10 @@ export default function LibraryPage() {
   }, [ebooks]);
 
   async function uploadOne(file) {
-    if (!isBookFile(file.name)) throw new Error('this format is not supported');
-    if (file.size > MAX_MB * 1024 * 1024) throw new Error(`more than ${MAX_MB} MB`);
+    if (!isBookFile(file.name)) throw new Error(t('this format is not supported'));
+    if (file.size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
     const info = await inspectBook(file).catch(() => {
-      throw new Error('the file is broken or protected');
+      throw new Error(t('the file is broken or protected'));
     });
     const ebook = await uploadEbook(file, info);
     if (info.cover) await uploadCover(ebook.id, info.cover).catch(() => {}); // the book is already saved
@@ -108,14 +109,14 @@ export default function LibraryPage() {
     setUploading(null);
     setFailed(errors);
     const added = files.length - errors.length;
-    if (added) toast(added === 1 ? 'Added to your library' : `${added} books added`);
+    if (added) toast(t('{count} books added', { count: added }));
   }
 
   async function remove(ebook) {
     try {
       await deleteEbook(ebook.id);
       setEbooks((prev) => prev.filter((b) => b.id !== ebook.id));
-      toast('Book deleted');
+      toast(t('Book deleted'));
     } catch (err) {
       toast(err.message);
     }
@@ -166,15 +167,15 @@ export default function LibraryPage() {
         upload([...e.dataTransfer.files]);
       }}
     >
-      <PageHeader title={shelf.title} count={status === 'ready' ? shown.length : undefined}>
-        <SearchField value={search} onChange={setSearch} placeholder="Search my books" />
+      <PageHeader title={t(shelf.title)} count={status === 'ready' ? shown.length : undefined}>
+        <SearchField value={search} onChange={setSearch} placeholder={t('Search my books')} />
         {canChooseFolder && (
-          <button type="button" className="btn btn-flat btn-icon" aria-label="Books folder" title="Books folder" onClick={() => setChoosing(true)}>
+          <button type="button" className="btn btn-flat btn-icon" aria-label={t('Books folder')} title={t('Books folder')} onClick={() => setChoosing(true)}>
             <Icon name="folder" size={18} />
           </button>
         )}
         <button type="button" className="btn btn-primary" disabled={Boolean(uploading)} onClick={() => inputRef.current.click()}>
-          <Icon name="upload" size={16} /> {uploading ? 'Uploading…' : 'Add books'}
+          <Icon name="upload" size={16} /> {uploading ? t('Uploading…') : t('Add books')}
         </button>
         <input
           ref={inputRef}
@@ -189,24 +190,24 @@ export default function LibraryPage() {
         />
       </PageHeader>
 
-      {dragging && <div className="drop-hint"><Icon name="upload" size={40} /> Drop the books here</div>}
+      {dragging && <div className="drop-hint"><Icon name="upload" size={40} /> {t('Drop the books here')}</div>}
       {uploading && (
         <p className="uploading" role="status">
-          <span className="spinner" /> {uploading.total > 1 && `${uploading.number} of ${uploading.total}: `}{uploading.name}
+          <span className="spinner" /> {uploading.total > 1 && `${uploading.number} / ${uploading.total}: `}{uploading.name}
         </p>
       )}
       {failed.length > 0 && (
         <div className="failed" role="alert">
-          <strong>Not added</strong>
+          <strong>{t('Not added')}</strong>
           <ul>{failed.map((f) => <li key={f.name}>{f.name}: {f.reason}</li>)}</ul>
-          <button type="button" className="btn btn-flat btn-small btn-icon" onClick={() => setFailed([])} aria-label="Hide"><Icon name="close" size={16} /></button>
+          <button type="button" className="btn btn-flat btn-small btn-icon" onClick={() => setFailed([])} aria-label={t('Hide')}><Icon name="close" size={16} /></button>
         </div>
       )}
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
       {status === 'ready' && ebooks.length === 0 && !uploading && (
-        <EmptyState icon="library" title="Your library is empty" text={`Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to ${MAX_MB} MB each.${isApp ? '' : ' Only you can see your files.'}`}>
-          <button type="button" className="btn btn-primary btn-big" onClick={() => inputRef.current.click()}>Choose files</button>
+        <EmptyState icon="library" title={t('Your library is empty')} text={`${t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to {size} MB each.', { size: MAX_MB })}${isApp ? '' : ` ${t('Only you can see your files.')}`}`}>
+          <button type="button" className="btn btn-primary btn-big" onClick={() => inputRef.current.click()}>{t('Choose files')}</button>
         </EmptyState>
       )}
 
@@ -214,32 +215,32 @@ export default function LibraryPage() {
         <Link to={`/read/${current.id}`} className="continue">
           <Cover book={current} />
           <span className="continue-info">
-            <span className="continue-label">Continue reading</span>
+            <span className="continue-label">{t('Continue reading')}</span>
             <strong>{current.title}</strong>
             <span className="muted">{current.author}</span>
             <span className="progress"><span style={{ width: percent(current) }} /></span>
-            <span className="muted">{percent(current)} read</span>
+            <span className="muted">{t('{percent} read', { percent: percent(current) })}</span>
           </span>
-          <span className="btn btn-primary">Open</span>
+          <span className="btn btn-primary">{t('Open')}</span>
         </Link>
       )}
 
       {onShelf.length > 1 && (
         <div className="filters">
-          <div className="segmented" role="group" aria-label="Format">
+          <div className="segmented" role="group" aria-label={t('Format')}>
             {['all', ...formats].map((name) => (
-              <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? 'All' : name}</button>
+              <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? t('All') : name}</button>
             ))}
           </div>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-            <option value="recent">Last opened</option>
-            <option value="title">By title</option>
-            <option value="progress">Most read</option>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('Sort')}>
+            <option value="recent">{t('Last opened')}</option>
+            <option value="title">{t('By title')}</option>
+            <option value="progress">{t('Most read')}</option>
           </select>
         </div>
       )}
       {ebooks.length > 0 && shown.length === 0 && !(text && inText) && (
-        <EmptyState icon="library" title={onShelf.length ? 'Nothing found' : 'This shelf is empty'} text={onShelf.length ? 'Try another word or format.' : shelf.empty} />
+        <EmptyState icon="library" title={onShelf.length ? t('Nothing found') : t('This shelf is empty')} text={onShelf.length ? t('Try another word or format.') : t(shelf.empty ?? '')} />
       )}
 
       <ul className="shelf-grid">
@@ -258,26 +259,26 @@ export default function LibraryPage() {
               type="button"
               className={`fav fav-star${book.favorite ? ' on' : ''}`}
               aria-pressed={book.favorite}
-              aria-label={`Favorite: ${book.title}`}
-              title="Favorite"
+              aria-label={t('Favorite: {title}', book)}
+              title={t('Favorite')}
               onClick={() => toggleFavorite(book)}
             >
               <Icon name="star" size={16} filled={book.favorite} />
             </button>
             <div className="book-tools">
-              <button type="button" className="fav" aria-label={`Edit ${book.title}`} title="Edit title" onClick={() => setEditing({ id: book.id, title: book.title, author: book.author ?? '' })}>
+              <button type="button" className="fav" aria-label={t('Edit {title}', book)} title={t('Edit title')} onClick={() => setEditing({ id: book.id, title: book.title, author: book.author ?? '' })}>
                 <Icon name="edit" size={16} />
               </button>
               <button
                 type="button"
                 className="fav"
-                aria-label={`Delete ${book.title}`}
-                title="Delete"
+                aria-label={t('Delete {title}', book)}
+                title={t('Delete')}
                 onClick={() =>
                   confirm({
-                    title: 'Delete this book?',
-                    text: `“${book.title}” and all its bookmarks, comments and thoughts will be deleted.${folder ? ' The file moves to “.deleted” in your books folder.' : ''}`,
-                    action: 'Delete',
+                    title: t('Delete this book?'),
+                    text: `${t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book)}${folder ? ` ${t('The file moves to “.deleted” in your books folder.')}` : ''}`,
+                    action: t('Delete'),
                     onYes: () => remove(book),
                   })
                 }
@@ -296,13 +297,13 @@ export default function LibraryPage() {
       )}
 
       {editing && (
-        <Dialog title="Edit book" onClose={() => setEditing(null)}>
+        <Dialog title={t('Edit book')} onClose={() => setEditing(null)}>
           <form onSubmit={saveDetails}>
-            <label>Title<input autoFocus required maxLength={300} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
-            <label>Author<input maxLength={300} value={editing.author} onChange={(e) => setEditing({ ...editing, author: e.target.value })} /></label>
+            <label>{t('Title')}<input autoFocus required maxLength={300} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
+            <label>{t('Author')}<input maxLength={300} value={editing.author} onChange={(e) => setEditing({ ...editing, author: e.target.value })} /></label>
             <div className="dialog-actions">
-              <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary">Save</button>
+              <button type="button" className="btn" onClick={() => setEditing(null)}>{t('Cancel')}</button>
+              <button type="submit" className="btn btn-primary">{t('Save')}</button>
             </div>
           </form>
         </Dialog>

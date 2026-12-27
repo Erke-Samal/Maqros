@@ -82,6 +82,7 @@ command.
 | Books folder | the folder button in the library: the books become ordinary files with readable names in a folder you choose, and every book you put there is added. The notes stay in the folder above |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
+| Language | English, Қазақша or Русский, at the bottom of the sidebar. At first it is the language of the system |
 | Links | "Open in the book" in the notes for Obsidian opens the app at that place |
 | `Ctrl Q` | closes the app |
 

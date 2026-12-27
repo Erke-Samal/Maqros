@@ -173,6 +173,10 @@ The app reads StarDict and dictd dictionaries (`core/src/dictionary.rs`). They a
 own, because they are big and can be added again. Articles are kept as plain text, so a dictionary can't put its own HTML into
 the page. A word that is not in the dictionary is found by its stem ("rabbits" → "rabbit"), or by the longest common beginning.
 
+The texts of the interface are in `client/src/i18n/`. The English text is the key: `t('{count} words', { count })`, so a text
+without a translation is simply English. The core and the server answer in English, `message()` translates that on the page.
+`client/test/i18n.test.js` fails if a page uses a text that Russian or Kazakh does not have.
+
 Words come again in "Review" (`core/src/review.rs`), the days are counted by FSRS (`rs-fsrs`). Only the answers are saved, a row
 is never changed, and the next day is counted from all of them. So the answers of two devices can be put together later.
 Only whole days are counted: an answer late in the evening and the next one in the morning are one day apart.

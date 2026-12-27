@@ -69,7 +69,9 @@ export async function openApp({ dataDir, args = [], env = {} }) {
   const [port, nativePort] = [await freePort(), await freePort()];
   const dirs = Object.fromEntries(['DATA', 'CONFIG', 'CACHE', 'STATE'].map((name) => [`XDG_${name}_HOME`, path.join(dataDir, 'xdg', name.toLowerCase())]));
   const appEnv = {
-    ...process.env, ...await (place ??= startPlace()), ...dirs, PATH: `${process.env.PATH}:${cargoBin}`, MAQROS_DATA_DIR: dataDir, ...env,
+    ...process.env, ...await (place ??= startPlace()), ...dirs, PATH: `${process.env.PATH}:${cargoBin}`, MAQROS_DATA_DIR: dataDir,
+    LC_ALL: 'C.UTF-8', LANGUAGE: 'en', // the tests look for the English texts
+    ...env,
   };
   const driver = spawn('tauri-driver', ['--port', port, '--native-port', nativePort], {
     env: appEnv,

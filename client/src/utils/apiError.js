@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { message as translated } from '../i18n/index.js';
+
 // error with a status like in http and what is wrong with every field ({ fields: { title: '...' } })
 export class ApiError extends Error {
   constructor(message, status, fields) {
-    super(message);
+    super(translated(message));
     this.status = status;
-    this.fields = fields || {};
+    this.fields = Object.fromEntries(Object.entries(fields || {}).map(([name, text]) => [name, translated(text)]));
   }
 }

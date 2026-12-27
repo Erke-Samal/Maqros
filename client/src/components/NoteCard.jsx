@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { deleteNote, setNoteColor, updateNote } from '#api/libraryApi.js';
+import { t } from '../i18n/index.js';
 import { formatDate } from '../utils/format.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import { colorOf } from '../reader/colors.js';
@@ -47,7 +48,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
     <li className={`note note-${note.kind}${focused ? ' note-focused' : ''}`} id={`note-${note.id}`}>
       <p className="note-meta">
         <Icon name={{ bookmark: 'bookmark', highlight: 'comment', thought: 'note' }[note.kind]} size={14} />
-        <span>{(showBook && note.bookTitle) || note.chapter || (note.kind === 'thought' ? 'Thought' : 'Bookmark')}</span>
+        <span>{(showBook && note.bookTitle) || note.chapter || (note.kind === 'thought' ? t('Thought') : t('Bookmark'))}</span>
         <time>{formatDate(note.createdAt)}</time>
       </p>
       {note.quote && <blockquote style={{ borderColor: colorOf(note) }}>{note.quote}</blockquote>}
@@ -56,10 +57,10 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
         note.text && <p className="note-text">{note.text}</p>
       ) : (
         <form onSubmit={save}>
-          <textarea autoFocus rows="4" maxLength={5000} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Note text" />
+          <textarea autoFocus rows="4" maxLength={5000} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={t('Note text')} />
           <div className="note-actions">
-            <button type="submit" className="btn btn-primary btn-small">Save</button>
-            <button type="button" className="btn btn-small" onClick={() => setDraft(null)}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-small">{t('Save')}</button>
+            <button type="button" className="btn btn-small" onClick={() => setDraft(null)}>{t('Cancel')}</button>
           </div>
         </form>
       )}
@@ -67,16 +68,16 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
       {draft === null && !note.saving && (
         <div className="note-actions">
           {onGo && note.position && (
-            <button type="button" className="btn btn-flat btn-small" onClick={() => onGo(note)}>Go to page</button>
+            <button type="button" className="btn btn-flat btn-small" onClick={() => onGo(note)}>{t('Go to page')}</button>
           )}
           <button type="button" className="btn btn-flat btn-small" onClick={() => setDraft(note.text ?? '')}>
-            {note.text ? 'Edit' : 'Comment'}
+            {note.text ? t('Edit') : t('Comment')}
           </button>
-          <button type="button" className="btn btn-flat btn-small" onClick={() => setExporting(true)}>Export</button>
-          <button type="button" className="btn btn-flat btn-small btn-icon" onClick={remove} aria-label="Delete note" title="Delete">
+          <button type="button" className="btn btn-flat btn-small" onClick={() => setExporting(true)}>{t('Export')}</button>
+          <button type="button" className="btn btn-flat btn-small btn-icon" onClick={remove} aria-label={t('Delete note')} title={t('Delete')}>
             <Icon name="trash" size={15} />
           </button>
-          {note.kind === 'highlight' && <ColorDots label="Color" value={note.color} onPick={changeColor} />}
+          {note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={changeColor} />}
         </div>
       )}
       {exporting && <ExportDialog note={note} onClose={() => setExporting(false)} />}

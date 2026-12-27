@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// the English text is the key, so the code stays readable and a missing translation is simply English
+import kk from './kk.js';
+import ru from './ru.js';
+
+export const LANGUAGES = { en: 'English', kk: 'Қазақша', ru: 'Русский' };
+const LOCALES = { en: 'en-GB', kk: 'kk', ru: 'ru' }; // en-GB: 27 Dec 2026
+const TEXTS = {
+  en: {
+    '{count} books added': { one: 'Added to your library', other: '{count} books added' },
+    '{count} books are still being prepared for the search.': { one: 'One book is still being prepared for the search.', other: '{count} books are still being prepared for the search.' },
+    '{count} results': { one: '{count} result', other: '{count} results' },
+    '{count} words': { one: '{count} word', other: '{count} words' },
+  },
+  kk,
+  ru,
+};
+
+export let language = 'en';
+let plural;
+
+// what the reader picked, otherwise the first language of the system that is here
+export function getLanguage() {
+  const wanted = [localStorage.getItem('language'), ...navigator.languages.map((name) => name.toLowerCase().split('-')[0])];
+  return wanted.find((code) => LANGUAGES[code]) ?? 'en';
+}
+
+export function setTexts(code) {
+  language = code;
+  plural = new Intl.PluralRules(code);
+}
+
+export const locale = () => LOCALES[language];
+
+// t('{count} words', { count: 5 }). a text with a count has several forms: 1 слово, 2 слова, 5 слов
+export function t(text, values = {}) {
+  let found = TEXTS[language][text] ?? text;
+  if (typeof found === 'object') found = found[plural.select(values.count)] ?? found.other;
+  return found.replace(/\{(\w+)\}/g, (all, name) => (name === 'count' && typeof values.count === 'number' ? values.count.toLocaleString(locale()) : values[name] ?? all));
+}
+
+// messages of the core and of the server are finished English sentences: "there is no such folder: /books"
+export function message(text) {
+  if (TEXTS[language][text]) return t(text);
+  for (const key of Object.keys(TEXTS[language])) {
+    const [start, end, more] = key.split(/\{\w+\}/);
+    if (end === undefined || more !== undefined || start.length + end.length < 10) continue;
+    if (text.length > start.length + end.length && text.startsWith(start) && text.endsWith(end)) {
+      return t(key, { [key.match(/\{(\w+)\}/)[1]]: text.slice(start.length, text.length - end.length) });
+    }
+  }
+  return text;
+}

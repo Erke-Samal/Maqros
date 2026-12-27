@@ -4,6 +4,7 @@ import { createWord } from '#api/wordsApi.js';
 import { isApp, openUrl } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.js';
+import { t } from '../i18n/index.js';
 import { getTarget, googleUrl, languageName, languageOptions, saveTarget, translate } from './translator.js';
 import './lookup.css';
 
@@ -78,15 +79,15 @@ export default function Lookup({ what, ebookId, onClose }) {
   const place = what.y < window.innerHeight / 2 ? { top: what.below + 10 } : { bottom: window.innerHeight - what.y + 10 };
 
   return (
-    <section className="lookup" style={{ left, ...place }} aria-label="Translation">
+    <section className="lookup" style={{ left, ...place }} aria-label={t('Translation')}>
       <header>
-        <strong>{whole ? 'Paragraph' : what.quote.length > 60 ? `${what.quote.slice(0, 60)}…` : what.quote}</strong>
-        {canSpeak && <button type="button" className="btn btn-flat btn-small" onClick={speak}>Listen</button>}
-        <button type="button" className="btn btn-flat btn-icon btn-small" aria-label="Close translation" onClick={onClose}><Icon name="close" size={15} /></button>
+        <strong>{whole ? t('Paragraph') : what.quote.length > 60 ? `${what.quote.slice(0, 60)}…` : what.quote}</strong>
+        {canSpeak && <button type="button" className="btn btn-flat btn-small" onClick={speak}>{t('Listen')}</button>}
+        <button type="button" className="btn btn-flat btn-icon btn-small" aria-label={t('Close translation')} onClick={onClose}><Icon name="close" size={15} /></button>
       </header>
 
       {articles.length > 0 && (
-        <div className="lookup-articles" aria-label="Dictionaries">
+        <div className="lookup-articles" aria-label={t('Dictionaries')}>
           {articles.map((article, i) => (
             <article key={i} dir="auto">
               <b>{article.word}</b>
@@ -98,30 +99,30 @@ export default function Lookup({ what, ebookId, onClose }) {
       )}
 
       <div className="lookup-text" aria-live="polite">
-        {state.status === 'loading' && <p className="muted">{state.part > 0 && state.part < 1 ? `Loading the language, only once: ${Math.round(state.part * 100)}%` : 'Translating…'}</p>}
+        {state.status === 'loading' && <p className="muted">{state.part > 0 && state.part < 1 ? t('Loading the language, only once: {percent}%', { percent: Math.round(state.part * 100) }) : t('Translating…')}</p>}
         {state.status === 'error' && <p className="form-error">{state.error}</p>}
         {state.status === 'ready' && <p>{state.text}</p>}
         {(state.status === 'none' || state.status === 'error') && (
-          <a href={googleUrl(text, to)} target="_blank" rel="noopener noreferrer" onClick={openOutside}>Open in Google Translate</a>
+          <a href={googleUrl(text, to)} target="_blank" rel="noopener noreferrer" onClick={openOutside}>{t('Open in Google Translate')}</a>
         )}
       </div>
 
       <div className="lookup-row">
         <label>
-          {lang ? `${languageName(lang)} to` : 'To'}
+          {lang ? t('{language} to', { language: languageName(lang) }) : t('To')}
           <select value={to} onChange={(e) => { setTo(e.target.value); saveTarget(e.target.value); }}>
-            {languageOptions.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            {languageOptions().map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </label>
         {what.paragraph && what.paragraph !== what.quote && (
-          <button type="button" className="btn btn-flat btn-small" onClick={() => setWhole(!whole)}>{whole ? 'Only my words' : 'Whole paragraph'}</button>
+          <button type="button" className="btn btn-flat btn-small" onClick={() => setWhole(!whole)}>{whole ? t('Only my words') : t('Whole paragraph')}</button>
         )}
       </div>
 
       {isWord && (
         <form className="lookup-row" onSubmit={save}>
-          <input value={own} maxLength={500} onChange={(e) => setOwn(e.target.value)} placeholder="Translation" aria-label="Translation to save" disabled={saved} />
-          <button type="submit" className="btn btn-primary btn-small" disabled={saved || state.status === 'loading'}>{saved ? 'Saved' : 'Save word'}</button>
+          <input value={own} maxLength={500} onChange={(e) => setOwn(e.target.value)} placeholder={t('Translation')} aria-label={t('Translation to save')} disabled={saved} />
+          <button type="submit" className="btn btn-primary btn-small" disabled={saved || state.status === 'loading'}>{saved ? t('Saved') : t('Save word')}</button>
         </form>
       )}
     </section>

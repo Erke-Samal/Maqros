@@ -4,16 +4,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadCover } from '#api/libraryApi.js';
 import { addFile, canChooseFolder, getBooksFolder, getNewFiles, isNewFile, readNewFile } from '#api/folderApi.js';
 import { MAX_MB } from '#api/platform.js';
+import { t } from '../i18n/index.js';
 import { inspectBook } from './engine.js';
 
 const LOOK_EVERY = 5000;
 const refused = new Set(); // the message about a broken file is shown once, not every five seconds
 
 async function addOne({ name, size }) {
-  if (size > MAX_MB * 1024 * 1024) throw new Error(`more than ${MAX_MB} MB`);
+  if (size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
   if (!(await isNewFile(name))) return;
   const info = await inspectBook(await readNewFile(name)).catch(() => {
-    throw new Error('the file is broken or protected');
+    throw new Error(t('the file is broken or protected'));
   });
   const book = await addFile(name, info);
   if (info.cover) await uploadCover(book.id, info.cover).catch(() => {}); // the book is already added
@@ -52,7 +53,7 @@ export function useBooksFolder(events) {
         if (fresh.length && !stopped) latest.current.onFile(null);
       } catch (err) {
         const key = `${folder} ${err.message}`;
-        if (!stopped && !refused.has(key)) latest.current.onFail({ name: 'Books folder', reason: err.message });
+        if (!stopped && !refused.has(key)) latest.current.onFail({ name: t('Books folder'), reason: err.message });
         refused.add(key);
       }
       if (!stopped) timer = setTimeout(look, LOOK_EVERY);

@@ -96,9 +96,11 @@ main > section { padding: 0 28px 48px; }
 .side-item:hover { background: var(--hover); }
 .side-item.active { background: var(--pressed); font-weight: 600; }
 .side-item.active .icon { color: var(--primary); }
-.side-bottom { display: grid; gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
+.side-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
 .side-user { display: flex; align-items: center; gap: 8px; padding-left: 8px; }
 .side-user span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-language { display: flex; align-items: center; gap: 6px; padding-left: 10px; }
+.side-language select { flex: 1; min-width: 0; min-height: 30px; padding: 2px 6px; border: 0; background: none; font-size: 13px; font-weight: 600; cursor: pointer; }
 .side-row { display: flex; justify-content: space-between; }
 
 .page-header {

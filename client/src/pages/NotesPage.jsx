@@ -8,6 +8,7 @@ import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
+import { t } from '../i18n/index.js';
 
 const KINDS = [
   ['all', 'All'],
@@ -45,26 +46,26 @@ export default function NotesPage() {
 
   return (
     <section>
-      <PageHeader title="Notes & thoughts" count={status === 'ready' ? shown.length : undefined}>
-        <SearchField value={search} onChange={setSearch} placeholder="Search notes" />
+      <PageHeader title={t('Notes & thoughts')} count={status === 'ready' ? shown.length : undefined}>
+        <SearchField value={search} onChange={setSearch} placeholder={t('Search notes')} />
         <button type="button" className="btn" disabled={!notes.length} onClick={() => setExporting(true)}>
-          <Icon name="download" size={14} /> Export
+          <Icon name="download" size={14} /> {t('Export')}
         </button>
       </PageHeader>
 
       <ThoughtForm onSaved={(note) => setNotes((prev) => [note, ...prev])} />
 
       <div className="filters">
-        <div className="segmented" role="group" aria-label="Kind">
+        <div className="segmented" role="group" aria-label={t('Kind')}>
           {KINDS.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>
+            <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{t(label)}</button>
           ))}
         </div>
       </div>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your notes" />}
       {status === 'ready' && shown.length === 0 && (
-        <EmptyState icon="note" title={notes.length ? 'Nothing found' : 'No notes yet'} text={!notes.length && 'Write a thought above, or open a book and select some text.'} />
+        <EmptyState icon="note" title={notes.length ? t('Nothing found') : t('No notes yet')} text={!notes.length && t('Write a thought above, or open a book and select some text.')} />
       )}
       <ul className="notes notes-wide">
         {shown.map((note) => (

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { isApp } from '#api/platform.js';
+import { t } from '../i18n/index.js';
 
 export default function AboutPage() {
   return (
@@ -7,13 +7,12 @@ export default function AboutPage() {
       <img src="/book.svg" alt="" width="80" height="80" />
       <h1>Maqros</h1>
       <p>
-        I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF,
-        DjVu, FB2, MOBI, AZW3 and CBZ in one place{isApp ? '' : ', in the browser'}, with the same bookmarks, search and notes.
+        {t('I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF, DjVu, FB2, MOBI, AZW3 and CBZ in one place, with the same bookmarks, search and notes.')}
       </p>
       <p className="muted">
-        Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and djvu-rs (MIT).
+        {t('Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and djvu-rs (MIT).')}
       </p>
-      <Link to="/library" className="btn btn-primary">Open the library</Link>
+      <Link to="/library" className="btn btn-primary">{t('Open the library')}</Link>
     </section>
   );
 }

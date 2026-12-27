@@ -1,12 +1,13 @@
+import { t } from '../i18n/index.js';
 import { PAPERS } from './settings.js';
 
 function Choice({ label, value, options, onChange }) {
   return (
     <div className="field">
-      {label}
-      <div className="segmented" role="group" aria-label={label}>
+      {t(label)}
+      <div className="segmented" role="group" aria-label={t(label)}>
         {options.map(([id, text]) => (
-          <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{text}</button>
+          <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{t(text)}</button>
         ))}
       </div>
     </div>
@@ -20,7 +21,7 @@ const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from
 function Hour({ label, value, hours, onChange }) {
   return (
     <label>
-      {label}
+      {t(label)}
       <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
         {hours.map((h) => <option key={h} value={h}>{h}:00</option>)}
       </select>
@@ -42,26 +43,26 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
     <div className="popover">
-      <div className="papers" role="group" aria-label="Paper">
+      <div className="papers" role="group" aria-label={t('Paper')}>
         {Object.entries(PAPERS).map(([id, paper]) => (
           <button key={id} type="button" aria-pressed={settings.paper === id} style={{ background: paper.bg, color: paper.fg }} onClick={() => set('paper')(id)}>
-            <span>Aa</span> {paper.label}
+            <span>Aa</span> {t(paper.label)}
           </button>
         ))}
-        <button type="button" aria-pressed={settings.paper === 'auto'} onClick={() => set('paper')('auto')} title="Light by day, sepia in the evening, dark at night">
-          <span className="paper-auto" /> Auto
+        <button type="button" aria-pressed={settings.paper === 'auto'} onClick={() => set('paper')('auto')} title={t('Light by day, sepia in the evening, dark at night')}>
+          <span className="paper-auto" /> {t('Auto')}
         </button>
       </div>
       <div className="field">
-        {fixed ? 'Zoom' : 'Text size'}
+        {fixed ? t('Zoom') : t('Text size')}
         <div className="stepper">
-          <button type="button" className="btn btn-small" onClick={() => onZoom(-1)} aria-label={fixed ? 'Zoom out' : 'Smaller text'}>−</button>
-          <output>{Number.isFinite(percent) ? `${Math.round(percent)}%` : 'Auto'}</output>
-          <button type="button" className="btn btn-small" onClick={() => onZoom(1)} aria-label={fixed ? 'Zoom in' : 'Bigger text'}>+</button>
+          <button type="button" className="btn btn-small" onClick={() => onZoom(-1)} aria-label={fixed ? t('Zoom out') : t('Smaller text')}>−</button>
+          <output>{Number.isFinite(percent) ? `${Math.round(percent)}%` : t('Auto')}</output>
+          <button type="button" className="btn btn-small" onClick={() => onZoom(1)} aria-label={fixed ? t('Zoom in') : t('Bigger text')}>+</button>
           {fixed && (
-            <div className="segmented" role="group" aria-label="Fit">
-              <button type="button" aria-pressed={settings.zoom === 'fit-page'} onClick={() => set('zoom')('fit-page')}>Page</button>
-              <button type="button" aria-pressed={settings.zoom === 'fit-width'} onClick={() => set('zoom')('fit-width')}>Width</button>
+            <div className="segmented" role="group" aria-label={t('Fit')}>
+              <button type="button" aria-pressed={settings.zoom === 'fit-page'} onClick={() => set('zoom')('fit-page')}>{t('Page')}</button>
+              <button type="button" aria-pressed={settings.zoom === 'fit-width'} onClick={() => set('zoom')('fit-width')}>{t('Width')}</button>
             </div>
           )}
         </div>
@@ -75,7 +76,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
           {settings.align !== 'justify' && (
             <label className="switch">
               <input type="checkbox" checked={settings.hyphens} onChange={(e) => set('hyphens')(e.target.checked)} />
-              Divide long words
+              {t('Divide long words')}
             </label>
           )}
           <Choice label="Layout" value={settings.flow} onChange={set('flow')} options={[['paginated', 'Pages'], ['scrolled', 'Scroll']]} />
@@ -84,7 +85,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       {fixed && (
         <label className="switch">
           <input type="checkbox" checked={settings.crop} onChange={(e) => set('crop')(e.target.checked)} />
-          Cut empty margins
+          {t('Cut empty margins')}
         </label>
       )}
       {(fixed || settings.flow === 'paginated') && (
@@ -92,10 +93,10 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       )}
       <label className="switch">
         <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />
-        Only for this book
+        {t('Only for this book')}
       </label>
       <details className="more">
-        <summary>More</summary>
+        <summary>{t('More')}</summary>
         <Choice label="Remind me to rest" value={habits.break} onChange={(minutes) => onHabits({ ...habits, break: minutes })} options={[[0, 'Off'], [25, '25 min'], [45, '45 min']]} />
         {settings.paper === 'auto' && (
           <div className="hours">
@@ -105,7 +106,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
         )}
         <dl className="keys">
           {KEYS.map(([key, what]) => (
-            <div key={key}><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>
+            <div key={key}><dt><kbd>{key}</kbd></dt><dd>{t(what)}</dd></div>
           ))}
         </dl>
       </details>

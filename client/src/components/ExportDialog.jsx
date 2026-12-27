@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { getAnkiDeck } from '#api/libraryApi.js';
 import { isApp, openInAnki, saveFile } from '#api/platform.js';
 import { useApp } from '../context/AppContext.js';
+import { t } from '../i18n/index.js';
 import { downloadAll, downloadBook, downloadNote, getVault, safeName, sendAll, sendBook, sendNote, setVault } from '../utils/obsidian.js';
 import Dialog from './Dialog.jsx';
 import Icon from './Icon.jsx';
@@ -31,37 +32,37 @@ export default function ExportDialog({ note, book, notes, onClose }) {
   const toAnki = async () => saveFile(`${safeName(book?.title ?? 'Maqros')}.apkg`, await getAnkiDeck(book?.id));
 
   return (
-    <Dialog title={note ? 'Export this note' : 'Export notes'} onClose={onClose}>
+    <Dialog title={note ? t('Export this note') : t('Export notes')} onClose={onClose}>
       <div className="export">
         <button type="button" disabled={busy} onClick={() => run(toObsidian)}>
           <Icon name="send" />
-          <span><b>Open in Obsidian</b>The app on this computer opens with the note inside</span>
+          <span><b>{t('Open in Obsidian')}</b>{t('The app on this computer opens with the note inside')}</span>
         </button>
         <button type="button" disabled={busy} onClick={() => run(toFile)}>
           <Icon name="download" />
-          <span><b>Download Markdown</b>A .md file for any editor</span>
+          <span><b>{t('Download Markdown')}</b>{t('A .md file for any editor')}</span>
         </button>
         {isApp && note?.kind === 'highlight' && (
           <button type="button" disabled={busy} onClick={() => run(() => openInAnki(note.id))}>
             <Icon name="books" />
-            <span><b>Open in Anki</b>{note.text ? 'Your comment is the question, the quote is the answer' : 'The quote is on the front of the card'}</span>
+            <span><b>{t('Open in Anki')}</b>{note.text ? t('Your comment is the question, the quote is the answer') : t('The quote is on the front of the card')}</span>
           </button>
         )}
         {!note && (
           <button type="button" disabled={busy || !hasQuotes} onClick={() => run(toAnki)}>
             <Icon name="books" />
             <span>
-              <b>Download Anki cards</b>
-              {hasQuotes ? 'Your comment is the question, the quote is the answer' : 'Highlight some text first, quotes become cards'}
+              <b>{t('Download Anki cards')}</b>
+              {hasQuotes ? t('Your comment is the question, the quote is the answer') : t('Highlight some text first, quotes become cards')}
             </span>
           </button>
         )}
       </div>
       <label className="export-vault">
-        Obsidian vault
+        {t('Obsidian vault')}
         <input
           value={vault}
-          placeholder="the one opened last"
+          placeholder={t('the one opened last')}
           onChange={(e) => {
             setVaultText(e.target.value);
             setVault(e.target.value);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import { t } from '../i18n/index.js';
 
 const MAX_RESULTS = 300;
 
@@ -55,12 +56,12 @@ export default function SearchTab({ ready, search, stopSearch, onGo }) {
     <>
       <form className="search book-search" role="search" onSubmit={handleSubmit}>
         <Icon name="search" size={16} />
-        <input type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} disabled={!ready} placeholder={ready ? 'Find in the book, then Enter' : 'The book is opening…'} aria-label="Find in the book" />
+        <input type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} disabled={!ready} placeholder={ready ? t('Find in the book, then Enter') : t('The book is opening…')} aria-label={t('Find in the book')} />
       </form>
-      {progress !== null && <div className="progress" role="progressbar" aria-label="Searching"><span style={{ width: `${progress * 100}%` }} /></div>}
+      {progress !== null && <div className="progress" role="progressbar" aria-label={t('Searching')}><span style={{ width: `${progress * 100}%` }} /></div>}
       <p className="muted search-count" role="status">
-        {(count > 0 || done) && `${count >= MAX_RESULTS ? `First ${count}` : count} result${count === 1 ? '' : 's'}`}
-        {done && count === 0 && '. A scanned book without a text layer can’t be searched.'}
+        {(count > 0 || done) && (count >= MAX_RESULTS ? t('First {count} results', { count }) : t('{count} results', { count }))}
+        {done && count === 0 && `. ${t('A scanned book without a text layer can’t be searched.')}`}
       </p>
       {groups.map((group, i) => (
         <section key={i} className="found">

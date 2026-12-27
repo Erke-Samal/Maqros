@@ -1,3 +1,5 @@
+import { locale } from '../i18n/index.js';
+
 // always the same color for the same text, used for drawn covers
 export function textHue(text) {
   let sum = 0;
@@ -6,5 +8,5 @@ export function textHue(text) {
 }
 
 export function formatDate(iso) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }

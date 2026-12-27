@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { isRealTitle, titleFromFile } from '../utils/bookFiles.js';
 
 // loads public/foliate.js once, only when somebody opens or uploads a book
@@ -11,7 +12,7 @@ export function loadEngine() {
     script.onload = () => resolve(window.foliate);
     script.onerror = () => {
       loading = undefined; // next click tries again
-      reject(new Error('Could not load the reader'));
+      reject(new Error(t('Could not load the reader')));
     };
     document.head.append(script);
   });
@@ -44,7 +45,7 @@ async function shrinkCover(blob) {
 export async function inspectBook(file) {
   const { openBook } = await loadEngine();
   const book = await openBook(file);
-  if (!book.sections?.length) throw new Error('no pages');
+  if (!book.sections?.length) throw new Error(t('no pages'));
   const title = toText(book.metadata?.title).trim();
   const info = {
     title: isRealTitle(title) ? title : titleFromFile(file.name),

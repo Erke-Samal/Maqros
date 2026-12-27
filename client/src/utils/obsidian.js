@@ -1,6 +1,7 @@
 // notes -> markdown -> Obsidian. no plugin needed: Obsidian opens links like obsidian://new?file=...&content=...
 // docs: https://help.obsidian.md/Extending+Obsidian/Obsidian+URI
 import { bookLink, copyText, openUrl, saveFile } from '#api/platform.js';
+import { t } from '../i18n/index.js';
 
 const FOLDER = 'Maqros';
 
@@ -19,13 +20,13 @@ const DOTS = { yellow: '🟡', green: '🟢', blue: '🔵', pink: '🌸' }; // O
 
 export function noteToMarkdown(note) {
   const parts = [];
-  if (note.kind === 'bookmark') parts.push(`🔖 Bookmark${note.chapter ? `: ${note.chapter}` : ''}`);
+  if (note.kind === 'bookmark') parts.push(`🔖 ${t('Bookmark')}${note.chapter ? `: ${note.chapter}` : ''}`);
   else if (note.kind === 'highlight') parts.push([DOTS[note.color], note.chapter && `*${note.chapter}*`].filter(Boolean).join(' '));
   else if (note.chapter) parts.push(`*${note.chapter}*`);
   if (note.quote) parts.push(quoteLines(note.quote));
   if (note.text) parts.push(note.text);
   if (note.ebookId && note.position) {
-    parts.push(`[Open in the book](${bookLink(note.ebookId, note.position)})`);
+    parts.push(`[${t('Open in the book')}](${bookLink(note.ebookId, note.position)})`);
   }
   return parts.filter(Boolean).join('\n\n');
 }
@@ -43,7 +44,7 @@ export function bookToMarkdown({ title, author }, notes) {
   head.push('tags:', '  - book', '---', '', `# ${title}`);
   const body = SECTIONS.map(([kind, name]) => {
     const list = notes.filter((n) => n.kind === kind).reverse(); // oldest first, like in the book
-    return list.length ? `## ${name}\n\n${list.map(noteToMarkdown).join('\n\n---\n\n')}` : '';
+    return list.length ? `## ${t(name)}\n\n${list.map(noteToMarkdown).join('\n\n---\n\n')}` : '';
   }).filter(Boolean);
   return `${head.join('\n')}\n\n${body.join('\n\n')}\n`;
 }
@@ -60,7 +61,7 @@ function launch(url) {
     const fail = () => {
       clearTimeout(timer);
       window.removeEventListener('blur', done);
-      reject(new Error('Obsidian did not open. Is it installed? Markdown works without it'));
+      reject(new Error(t('Obsidian did not open. Is it installed? Markdown works without it')));
     };
     const timer = setTimeout(fail, 2500);
     window.addEventListener('blur', done);

@@ -1,6 +1,6 @@
 // marks in books made of pictures (pdf, djvu). foliate-js draws highlights only in epub-like books,
 // so here the text layer of a page is searched for the quote and painted with the CSS Highlight API
-
+import { t } from '../i18n/index.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
 
 const MARKS_CSS = `${Object.entries(COLORS).map(([name, color]) => `::highlight(note-${name}) { background: ${color}66; }`).join('\n')}
@@ -77,6 +77,6 @@ export async function* searchPages(book, query) {
       const end = at + word.length;
       items.push({ target: index, excerpt: { pre: text.slice(Math.max(0, at - 45), at), match: text.slice(at, end), post: text.slice(end, end + 45) } });
     }
-    yield { progress: (index + 1) / total, label: `Page ${index + 1}`, items };
+    yield { progress: (index + 1) / total, label: t('Page {page}', { page: index + 1 }), items };
   }
 }
