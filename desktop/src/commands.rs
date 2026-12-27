@@ -3,11 +3,12 @@
 // (async) = not on the main thread, so the window never waits for the disk
 use crate::catalogs::{Catalogs, Download, Page};
 use crate::finder::{self, Finder};
+use crate::translator::{Translator, Usage};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
     FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, Result, ReviewCard, Search, Stats,
-    Stroke, SyncInfo, Word, books_in, calibre_books,
+    Stroke, SyncInfo, Translation, Word, books_in, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -529,6 +530,59 @@ async fn found_cover(app: AppHandle, number: u64) -> Result<Response> {
 }
 
 #[command(async)]
+fn has_translator(shelf: State<Shelf>) -> Result<bool> {
+    Ok(shelf.lock().translator_key()?.is_some())
+}
+
+/// A wrong key is not kept. No key = forget the old one.
+#[command]
+async fn set_translator_key(app: AppHandle, key: Option<String>) -> Result<Option<Usage>> {
+    slowly(app, move |app| {
+        let shelf = app.state::<Shelf>();
+        let Some(key) = key else {
+            shelf.lock().set_translator_key(None)?;
+            return Ok(None);
+        };
+        let key = maqros_core::translator_key(&key)?;
+        let usage = app.state::<Translator>().usage(key)?;
+        shelf.lock().set_translator_key(Some(key))?;
+        Ok(Some(usage))
+    })
+    .await
+}
+
+#[command]
+async fn translator_usage(app: AppHandle) -> Result<Option<Usage>> {
+    slowly(app, move |app| {
+        let key = app.state::<Shelf>().lock().translator_key()?;
+        key.map(|key| app.state::<Translator>().usage(&key)).transpose()
+    })
+    .await
+}
+
+/// A text that was translated before does not go to the translator again. 503 = there is no key.
+#[command]
+async fn translate(app: AppHandle, texts: Vec<String>, from: String, to: String) -> Result<Vec<Translation>> {
+    slowly(app, move |app| {
+        let shelf = app.state::<Shelf>();
+        let mut found = shelf.lock().translations(&texts, &to)?;
+        let mut missing: Vec<String> =
+            texts.iter().zip(&found).filter(|(_, old)| old.is_none()).map(|(text, _)| text.clone()).collect();
+        missing.sort();
+        missing.dedup();
+        if !missing.is_empty() {
+            let key = shelf.lock().translator_key()?;
+            let key = key.ok_or_else(|| Error::new(503, "there is no key for the translator"))?;
+            app.state::<Translator>()
+                .translate(&key, &missing, &from, &to, |done| shelf.lock().keep_translations(&done, &to))?;
+            found = shelf.lock().translations(&texts, &to)?;
+        }
+        found.into_iter().collect::<Option<Vec<_>>>().ok_or_else(|| Error::new(500, "the translation is lost"))
+    })
+    .await
+}
+
+#[command(async)]
 fn read_download(catalogs: State<Catalogs>, number: usize, from: u64, to: u64) -> Result<Response> {
     maqros_core::read_bytes(&catalogs.file(number)?, from, to).map(Response::new)
 }
@@ -868,6 +922,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         find_details,
         found_about,
         found_cover,
+        has_translator,
+        set_translator_key,
+        translator_usage,
+        translate,
         download_book,
         read_download,
         add_download,

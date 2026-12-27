@@ -3,7 +3,7 @@ https://github.com/johnfactotum/foliate-js (MIT), commit 78914aef4466eb960965702
 Only the files needed for EPUB, PDF, MOBI, FB2 and CBZ. Inside: PDF.js (Apache 2.0), zip.js (BSD-3), fflate (MIT).
 
 My changes:
-- paginator.js: no 100 ms pause after every page, and a chapter that did not open no longer blocks the next page.
+- paginator.js: no 100 ms pause after every page, and a chapter that did not open no longer blocks the next page. A chapter that starts on a new page no longer gets an empty column before its title in WebKit.
   `scrollOn` moves the text by itself.
   The empty edges between two chapters are not reported as a place, so the progress no longer jumps there and back.
 - pdf.js: closes a book the way PDF.js 6 does it. `book.drawPage` can draw a page instead of PDF.js (`../pdf-pages.js`).

@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.translation { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+.translation header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 4px; }
+.translation select { min-width: 0; padding: 4px 8px; background: transparent; color: inherit; }
+.translation header .btn { color: inherit; }
+.translation-note { margin: 12px 24px; }
+.translation-note a { color: inherit; }
+.translation-text { position: relative; flex: 1; padding: 8px 7% 60vh; overflow: auto; font-family: Literata, Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; user-select: text; }
+/* what is on the page now is dark, the rest is only near */
+.translation-text p { max-width: 720px; margin: 0 auto 0.8em; opacity: 0.45; cursor: pointer; }
+.translation-text .now { opacity: 1; }
+.translation-text .heading { font-size: 1.25em; font-weight: 700; }
+@media (max-width: 800px) {
+  .reader-body:has(> .translation) { flex-direction: column; }
+  .translation { border-left: 0; border-top: 1px solid var(--line); }
+}

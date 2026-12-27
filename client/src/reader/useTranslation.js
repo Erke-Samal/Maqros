@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// translates the chapter a little ahead of the reader: a page that nobody opens costs nothing
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { hasTranslator, translateMany } from '#api/translatorApi.js';
+import { languageOf, readParagraphs } from './sentences.js';
+
+const AHEAD = 2500; // letters after the page that is open
+const PAUSE = 400; // pages that are only flipped through are not translated
+
+// the first and the last paragraph on the screen
+export function findSeen(paragraphs, range) {
+  const compare = (node, offset) => {
+    try {
+      return range.comparePoint(node, offset);
+    } catch {
+      return null; // the chapter has just been closed
+    }
+  };
+  const first = paragraphs.findIndex(({ last }) => compare(last, last.length) >= 0 && compare(last, last.length) !== null);
+  const end = paragraphs.findLastIndex(({ first: node }) => compare(node, 0) <= 0 && compare(node, 0) !== null);
+  return first < 0 || end < first ? null : [first, end];
+}
+
+// numbers of the paragraphs that should be ready now
+export function wantedNow(paragraphs, [first, end], ahead = AHEAD) {
+  let last = end;
+  for (let letters = 0; last + 1 < paragraphs.length && letters < ahead; last++) letters += paragraphs[last + 1].text.length;
+  return paragraphs.slice(first, last + 1);
+}
+
+// place = where the book is open, lang = what the book says about itself.
+// gives { status, error, paragraphs, seen, done: Map(text -> translation), again }
+export function useTranslation({ place, lang, to }) {
+  const [hasKey, setHasKey] = useState(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState({ to, done: new Map() });
+  const asked = useRef(new Set());
+  const done = ready.to === to ? ready.done : null;
+
+  useEffect(() => {
+    hasTranslator().then(setHasKey, (err) => setError(err.message));
+  }, []);
+
+  const doc = place?.range?.startContainer.ownerDocument;
+  const paragraphs = useMemo(() => (doc ? readParagraphs(doc) : []), [doc]);
+  const seen = useMemo(() => (paragraphs.length ? findSeen(paragraphs, place.range) : null), [paragraphs, place]);
+  const from = useMemo(() => {
+    const own = lang?.toLowerCase().split(/[-_]/)[0] ?? '';
+    const real = languageOf(paragraphs.map((one) => one.text).join(' ').slice(0, 5000), own);
+    return real === own ? own : ''; // a book can be wrong about its language, then the translator looks itself
+  }, [paragraphs, lang]);
+  const same = from === to;
+
+  useEffect(() => {
+    if (!hasKey || !seen || same) return;
+    const timer = setTimeout(async () => {
+      const key = (text) => `${to} ${text}`;
+      const texts = [...new Set(wantedNow(paragraphs, seen).map((one) => one.text))].filter((text) => !asked.current.has(key(text)));
+      if (!texts.length) return;
+      for (const text of texts) asked.current.add(key(text));
+      try {
+        const answers = await translateMany(texts, from, to);
+        setError('');
+        setReady((old) => ({ to, done: new Map([...(old.to === to ? old.done : []), ...texts.map((text, i) => [text, answers[i].text])]) }));
+      } catch (err) {
+        for (const text of texts) asked.current.delete(key(text));
+        setError(err.message);
+      }
+    }, PAUSE);
+    return () => clearTimeout(timer);
+  }, [hasKey, paragraphs, seen, same, from, to, attempt]);
+
+  // another language and back: what was translated for it is asked again, the app remembers it
+  useEffect(() => () => asked.current.clear(), [to]);
+
+  const status = hasKey === null ? 'loading' : !hasKey ? 'none' : same ? 'same' : 'ready';
+  return { status, error, doc, paragraphs, seen, done: done ?? new Map(), again: () => { setError(''); setAttempt((n) => n + 1); } };
+}

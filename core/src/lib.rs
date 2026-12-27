@@ -20,6 +20,7 @@ mod search;
 mod stats;
 mod stems;
 mod sync;
+mod translations;
 mod words;
 
 pub use books::{Book, NewBook};
@@ -37,4 +38,5 @@ pub use review::{NoteCard, ReviewCard};
 pub use search::{FoundBook, Hit, Piece, Search};
 pub use stats::{BookTime, Day, Stats};
 pub use sync::SyncInfo;
+pub use translations::{Translation, translator_key};
 pub use words::{NewWord, Word};

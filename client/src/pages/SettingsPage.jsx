@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hasDictionaries } from '#api/dictionaryApi.js';
 import { isApp } from '#api/platform.js';
+import { canTranslateChapters } from '#api/translatorApi.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
+import TranslatorKey from '../components/TranslatorKey.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, message, t } from '../i18n/index.js';
@@ -173,6 +175,13 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
           </label>
           <Rest settings={settings} habits={habits} onHabits={changeHabits} />
         </section>
+
+        {canTranslateChapters && (
+          <section>
+            <h2>{t('Translation')}</h2>
+            <TranslatorKey />
+          </section>
+        )}
 
         <section>
           <h2>{t('Books and notes')}</h2>

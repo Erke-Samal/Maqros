@@ -205,6 +205,20 @@ const setStylesImportant = (el, styles) => {
     for (const [k, v] of Object.entries(styles)) style.setProperty(k, v, 'important')
 }
 
+// Maqros: a chapter that asks for a new page already has one. WebKit gives it an empty column before the title
+const removeFirstBreak = doc => {
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === 3) {
+            if (node.data.trim()) return
+            continue
+        }
+        if (/^(img|svg|video|hr|table)$/i.test(node.localName)) return
+        if (!/^(auto|avoid)/.test(doc.defaultView.getComputedStyle(node).breakBefore))
+            setStylesImportant(node, { 'break-before': 'auto' })
+    }
+}
+
 class View {
     #observer = new ResizeObserver(() => this.expand())
     #element = document.createElement('div')
@@ -259,6 +273,7 @@ class View {
                 this.#iframe.style.display = 'block'
                 const { vertical, rtl } = getDirection(doc)
                 const background = getBackground(doc)
+                removeFirstBreak(doc) // Maqros
                 this.#iframe.style.display = 'none'
 
                 this.#vertical = vertical

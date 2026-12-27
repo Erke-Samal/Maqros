@@ -77,13 +77,17 @@ series is taken from the file while the book is being indexed, but never over wh
 Books can be copied out of a calibre library (`core/src/calibre.rs`). Its database is opened only for reading, and a path
 from it that leads out of its folder is refused. The page gets a list and names a book only by its number in it.
 
-The app goes to the internet in `desktop/src/catalogs.rs`, for the OPDS catalogs that the reader has added, and in
-`desktop/src/finder.rs`, for covers and descriptions from openlibrary.org when the reader asks for them. The second one gives the
-page only a list, a text and a picture: a book is a checked key there, a cover is a number, and a redirect can lead only to
-openlibrary.org or archive.org. `core/src/opds.rs` reads the answers (OPDS 1 is XML, OPDS 2 is JSON) and has no network inside. The page never names an
-address: it gets numbers of links, and the app remembers what they mean. Every redirect is checked too. A link to another
-site, or to another port, goes on only after the reader agrees, a cover from another site is simply not shown, and a
-password goes only to the site it was written for.
+The app goes to the internet in three places, and only when the reader asks for it.
+
+- `desktop/src/catalogs.rs`: the OPDS catalogs that the reader has added. `core/src/opds.rs` reads the answers (OPDS 1 is
+  XML, OPDS 2 is JSON) and has no network inside. The page never names an address: it gets numbers of links, and the app
+  remembers what they mean. Every redirect is checked too. A link to another site, or to another port, goes on only after
+  the reader agrees, a cover from another site is simply not shown, and a password goes only to the site it was written for.
+- `desktop/src/finder.rs`: covers and descriptions from openlibrary.org. The page gets only a list, a text and a picture: a
+  book is a checked key there, a cover is a number, and a redirect can lead only to openlibrary.org or archive.org.
+- `desktop/src/translator.rs`: DeepL with the key of the reader. The page can write the key but never read it, and it doesn't
+  go into the synced files. `core/src/translations.rs` keeps every translated paragraph under the hash of its text and
+  language, so opening a chapter again costs nothing.
 
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.

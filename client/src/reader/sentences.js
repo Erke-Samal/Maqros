@@ -53,20 +53,11 @@ export function cutSentences(parts, lang) {
   return sentences;
 }
 
-// a page of a pdf has no paragraphs, there a word can be divided at the end of a line
-export function readSentences(doc, lang, fixed) {
-  const root = (fixed && doc.querySelector('.textLayer')) || doc.body;
-  if (!root) return [];
-  const sentences = [];
+// the pieces of text of every block, one after another: { block, parts: [{ text, node }] }
+function* readBlocks(root, whole) {
   let parts = [];
   let block = null;
-  const flush = () => {
-    if (parts.some((part) => part.node)) {
-      for (const sentence of cutSentences(parts, lang)) sentences.push(fixed ? { ...sentence, text: sentence.text.replace(/(\p{L})- (?=\p{Ll})/gu, '$1') } : sentence);
-    }
-    parts = [];
-  };
-  const walker = doc.createTreeWalker(root, 5 /* elements and text */);
+  const walker = root.ownerDocument.createTreeWalker(root, 5 /* elements and text */);
   while (walker.nextNode()) {
     const node = walker.currentNode;
     if (node.nodeType === 1) {
@@ -76,13 +67,39 @@ export function readSentences(doc, lang, fixed) {
     const parent = node.parentElement;
     if (!node.data || parent.closest(SILENT)) continue;
     if (NOTE_MARK.test(node.data) && parent.closest('sup, a') && parent.closest('sup, a').textContent.length < 7) continue;
-    const box = fixed ? root : parent.closest(BLOCKS);
-    if (box !== block) flush();
+    const box = whole ? root : parent.closest(BLOCKS);
+    if (box !== block) {
+      if (parts.some((part) => part.node)) yield { block, parts };
+      parts = [];
+    }
     block = box;
     parts.push({ text: node.data, node });
   }
-  flush();
+  if (parts.some((part) => part.node)) yield { block, parts };
+}
+
+// a page of a pdf has no paragraphs, there a word can be divided at the end of a line
+export function readSentences(doc, lang, fixed) {
+  const root = (fixed && doc.querySelector('.textLayer')) || doc.body;
+  if (!root) return [];
+  const sentences = [];
+  for (const { parts } of readBlocks(root, fixed)) {
+    for (const sentence of cutSentences(parts, lang)) sentences.push(fixed ? { ...sentence, text: sentence.text.replace(/(\p{L})- (?=\p{Ll})/gu, '$1') } : sentence);
+  }
   return sentences;
+}
+
+// the paragraphs of a chapter for a translator: { text, first, last, heading }, first and last are nodes
+export function readParagraphs(doc) {
+  if (!doc.body) return [];
+  const paragraphs = [];
+  for (const { block, parts } of readBlocks(doc.body)) {
+    const text = withoutHyphens(parts.map((part) => part.text).join('')).replace(/\s+/g, ' ').trim();
+    if (!/\p{L}/u.test(text)) continue;
+    const real = parts.filter((part) => part.node && part.text.trim());
+    paragraphs.push({ text, first: real[0].node, last: real.at(-1).node, heading: /^h\d$/.test(block?.localName) });
+  }
+  return paragraphs;
 }
 
 const ALPHABETS = {

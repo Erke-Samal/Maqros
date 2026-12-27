@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import BesideDialog from '../components/BesideDialog.jsx';
 import { useApp } from '../context/AppContext.js';
 import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId } from '#api/libraryApi.js';
+import { canTranslateChapters } from '#api/translatorApi.js';
 import { copyText, isApp, openInAnki, paintBars, quit } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
@@ -16,10 +17,11 @@ import CutLayer from '../reader/CutLayer.jsx';
 import Footnote from '../reader/Footnote.jsx';
 import Lookup from '../reader/Lookup.jsx';
 import PenLayer from '../reader/PenLayer.jsx';
+import TranslationPane from '../reader/TranslationPane.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
-import { LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
+import { familyOf, LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
 import { canSpeak } from '../reader/speech.js';
@@ -124,6 +126,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = the text is a question, picture = { jpeg, url } instead of the quote
   const [cutting, setCutting] = useState(false); // the reader draws a rectangle on the page
   const [drawing, setDrawing] = useState(false); // the pen is in the hand
+  const [translating, setTranslating] = useState(false); // the translation of the chapter is beside it
   const [auto, setAuto] = useState(false); // the book moves by itself
   const rulerRef = useRef(null);
 
@@ -492,7 +495,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onDraw={mayDraw ? toggleDrawing : undefined} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onDraw={mayDraw ? toggleDrawing : undefined} onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setShowSettings(false); } : undefined} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
       </header>
 
       <div className="reader-body">
@@ -525,6 +528,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           {drawing && mayDraw && <PenLayer getPages={book.openPages} getBox={() => book.view.current?.renderer} ink={ink} onClose={toggleDrawing} />}
           {cutting && <CutLayer hint={fixed ? t('Draw a rectangle around the formula or the picture') : t('Press a picture')} onCut={cutOut} />}
         </div>
+        {translating && !fixed && <TranslationPane view={book.view} place={place} lang={book.lang} settings={settings} family={familyOf(settings.font)} onClose={() => setTranslating(false)} />}
         {tab && (
           <ReaderPanel
             tab={tab}

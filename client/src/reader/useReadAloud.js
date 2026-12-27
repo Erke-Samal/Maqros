@@ -20,7 +20,7 @@ function rangeOf(doc, { start, end }) {
 // two pages of a pdf can be open, one of them can be hidden on a narrow screen
 const openDocs = (book) => book.renderer.getContents().map(({ doc }) => doc).filter((doc) => doc?.body && doc.defaultView?.frameElement?.getClientRects().length);
 
-function mark(doc, range) {
+export function markRange(doc, range) {
   const { CSS: css, Highlight } = doc.defaultView ?? {};
   if (!Highlight) return; // an old browser: only the voice
   if (!range) return css.highlights.delete('speech');
@@ -144,11 +144,11 @@ export function useReadAloud({ view, waits, rate, lang, onError }) {
         const range = rangeOf(now.doc, now);
         await show(book, now, range);
         if (stopped) return;
-        mark(now.doc, range);
+        markRange(now.doc, range);
         marked = now.doc;
         const ended = await speak(now.text, languageOf(now.text, latest.current.lang), rate);
         if (stopped) return;
-        mark(now.doc, null);
+        markRange(now.doc, null);
         if (!ended) return setState('paused'); // something else has begun to speak
         if (Date.now() > until.current) return setState('off');
         if (!isSeen(book, now)) continue;
@@ -174,7 +174,7 @@ export function useReadAloud({ view, waits, rate, lang, onError }) {
     });
     return () => {
       stopped = true;
-      if (marked) mark(marked, null);
+      if (marked) markRange(marked, null);
       silence();
     };
   }, [speaks, rate, view]);

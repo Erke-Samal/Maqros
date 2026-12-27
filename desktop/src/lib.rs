@@ -4,6 +4,7 @@ mod commands;
 mod finder;
 #[cfg(mobile)]
 mod system;
+mod translator;
 #[cfg(desktop)]
 mod voice;
 
@@ -17,6 +18,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent, http};
 use tauri_plugin_deep_link::DeepLinkExt;
+use translator::Translator;
 
 const SYNC_EVERY: Duration = Duration::from_secs(30);
 const PAGE_SAVES: Duration = Duration::from_millis(500);
@@ -117,6 +119,7 @@ pub fn run() {
             app.manage(voice::Voice::default());
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Finder::new());
+            app.manage(Translator::new());
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));
             listen_to_links(app.handle())?;

@@ -7,7 +7,7 @@
 .settings .papers, .settings .sample, .settings .keys { width: 100%; }
 .settings .keys { padding-top: 0; border: 0; font-size: 14px; }
 .settings .own-fonts { margin-top: -8px; }
-.settings-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .look-colors { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px; }
 .look-colors button { width: 28px; height: 28px; border: 0; border-radius: 50%; cursor: pointer; }
 .look-colors button[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 3px; }

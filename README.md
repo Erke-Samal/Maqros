@@ -41,7 +41,7 @@ has to be hosted.
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, highlights in four colors, comments |
 | Footnotes | in a small window next to the number, the page stays |
-| Languages | translation of a word or a paragraph next to the text, saved words with their sentence |
+| Languages | translation of a word or a paragraph next to the text, saved words with their sentence. In the app a whole chapter can be read next to its translation, with your own key of DeepL |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
 | Finding a book | words of the title, author, series or genre in any order, and fields: `author:tolkien year:1950-1970 -genre:fantasy is:unread`, also with Russian and Kazakh names. A search can be saved, then it stands among the shelves |
 | Shelves | in the app a book can stand on several own shelves, books of a series go in their order. A calibre library can be imported |
@@ -96,6 +96,7 @@ command.
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Covers and descriptions | Edit a book → Find the cover and the description, or Select → Find covers for many books. Only the title and the author go to openlibrary.org, and only when you press the button. A cover can take a minute |
+| Translation | Settings → Translation: a key of the [DeepL API](https://www.deepl.com/pro-api), a free one is enough. Then `Aa`, More, “Translation of the chapter”. Only the page that is open and a little after it go to DeepL, and a paragraph is never paid for twice. The key is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
 | Learning from books | Question under a note, or Card in the menu of a selection: the question comes in the same review, the quote is the answer. The cut button in the reader takes a formula or a drawing from the page, then the picture is the answer. Link under a note joins it with notes of other books |
