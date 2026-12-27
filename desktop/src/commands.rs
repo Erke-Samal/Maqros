@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
-use maqros_core::{Book, Error, FoundBook, Library, NewBook, NewNote, NewWord, Note, Result, Search, Stats, Word};
+use maqros_core::{
+    Book, Error, FoundBook, Library, NewBook, NewFile, NewNote, NewWord, Note, Result, Search, Stats, Word,
+};
 use percent_encoding::percent_decode_str;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::ipc::{Invoke, InvokeBody, Request, Response};
@@ -133,6 +135,50 @@ fn read_part(shelf: State<Shelf>, id: &str, from: u64, to: u64) -> Result<Respon
 #[command(async)]
 fn set_cover(shelf: State<Shelf>, request: Request) -> Result<()> {
     shelf.lock().set_cover(&header(&request, "x-id")?, bytes(&request)?)
+}
+
+fn folder_name(shelf: &Library) -> Option<String> {
+    shelf.books_folder().map(|folder| folder.to_string_lossy().into_owned())
+}
+
+#[command(async)]
+fn books_folder(shelf: State<Shelf>) -> Option<String> {
+    folder_name(&shelf.lock())
+}
+
+/// The page can not name a folder, only the reader chooses it in the window of the system.
+#[command(async)]
+fn choose_books_folder(app: AppHandle, shelf: State<Shelf>) -> Result<Option<String>> {
+    if let Some(folder) = app.dialog().file().blocking_pick_folder() {
+        let folder = folder.into_path().map_err(|error| Error::new(400, error.to_string()))?;
+        shelf.lock().set_books_folder(Some(&folder))?;
+    }
+    Ok(folder_name(&shelf.lock()))
+}
+
+#[command(async)]
+fn reset_books_folder(shelf: State<Shelf>) -> Result<()> {
+    shelf.lock().set_books_folder(None)
+}
+
+#[command(async)]
+fn new_files(shelf: State<Shelf>) -> Result<Vec<NewFile>> {
+    shelf.lock().new_files()
+}
+
+#[command(async)]
+fn is_new_file(shelf: State<Shelf>, name: &str) -> Result<bool> {
+    shelf.lock().is_new(name)
+}
+
+#[command(async)]
+fn read_new_file(shelf: State<Shelf>, name: &str) -> Result<Response> {
+    shelf.lock().read_new_file(name).map(Response::new)
+}
+
+#[command(async)]
+fn add_file(shelf: State<Shelf>, name: &str, title: &str, author: Option<&str>) -> Result<Book> {
+    shelf.lock().add_file(name, title, author)
 }
 
 #[command(async)]
@@ -275,6 +321,13 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         find_in_books,
         read_part,
         set_cover,
+        books_folder,
+        choose_books_folder,
+        reset_books_folder,
+        new_files,
+        is_new_file,
+        read_new_file,
+        add_file,
         notes,
         add_note,
         edit_note,

@@ -4,8 +4,7 @@ use crate::{Error, Result};
 use rusqlite::{OptionalExtension, Row, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::fs;
 use std::path::PathBuf;
 use uuid::{Uuid, uuid};
 
@@ -26,6 +25,8 @@ pub struct Book {
     pub favorite: bool,
     pub created_at: String,
     pub has_cover: bool,
+    #[serde(skip)] // the page does not need to know where the files are
+    pub(crate) file: Option<String>,
 }
 
 pub struct NewBook {
@@ -36,7 +37,7 @@ pub struct NewBook {
 
 const SELECT_BOOK: &str = "
   SELECT b.id, b.title, b.author, b.format, b.size_bytes, s.position, COALESCE(s.progress, 0) AS progress, b.favorite,
-         strftime('%Y-%m-%dT%H:%M:%fZ', b.created_at / 1000.0, 'unixepoch') AS created_at, b.has_cover
+         strftime('%Y-%m-%dT%H:%M:%fZ', b.created_at / 1000.0, 'unixepoch') AS created_at, b.has_cover, b.file
   FROM books b
   LEFT JOIN reading_state s ON s.book_id = b.id AND s.device_id =
     (SELECT device_id FROM reading_state WHERE book_id = b.id ORDER BY updated_at DESC, device_id LIMIT 1)
@@ -54,6 +55,7 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
         favorite: row.get("favorite")?,
         created_at: row.get("created_at")?,
         has_cover: row.get("has_cover")?,
+        file: row.get("file")?,
     })
 }
 
@@ -82,7 +84,7 @@ pub(crate) fn detect_format(data: &[u8], name: &str) -> Option<&'static str> {
     }
 }
 
-fn clean(text: &str) -> Option<String> {
+pub(crate) fn clean(text: &str) -> Option<String> {
     let text = text.trim_end_matches(|c: char| c.is_whitespace() || c == ';' || c == ',').trim_start();
     let text: String = text.chars().take(300).collect();
     (!text.is_empty()).then_some(text)
@@ -103,31 +105,13 @@ impl Library {
             return Err(Error::new(409, "this book is already in your library"));
         }
 
-        let path = self.book_path(&id, format);
+        let (title, author) = (clean(&new.title), new.author.as_deref().and_then(clean));
+        let title = title.as_deref().unwrap_or("Untitled");
+        let (path, file) = self.new_place(&id, format, title, author.as_deref())?;
         write_file(&path, data)?;
-        // the row of a deleted book comes back to life as a new book
-        let added = self.db.execute(
-            "INSERT INTO books (id, sha256, file_name, title, author, format, size_bytes, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
-             ON CONFLICT (id) DO UPDATE SET file_name = excluded.file_name, title = excluded.title,
-               author = excluded.author, format = excluded.format, favorite = 0, has_cover = 0,
-               created_at = excluded.created_at, updated_at = excluded.updated_at, deleted_at = NULL",
-            params![
-                id,
-                hex(&sha256),
-                new.file_name,
-                clean(&new.title).unwrap_or_else(|| "Untitled".into()),
-                new.author.as_deref().and_then(clean),
-                format,
-                data.len() as u64,
-                now()
-            ],
-        );
-        if let Err(error) = added {
-            drop(remove_file(&path)); // the first error is the important one
-            return Err(error.into());
-        }
-        self.book(&id)
+        let size = data.len() as u64;
+        self.add_row(&new.file_name, title, author.as_deref(), format, size, &sha256, file.as_deref())
+            .inspect_err(|_| drop(remove_file(&path))) // the first error is the important one
     }
 
     /// Last opened first.
@@ -183,6 +167,21 @@ impl Library {
     /// The notes go with the book, the words and the reading time stay.
     pub fn delete_book(&mut self, id: &str) -> Result<()> {
         let book = self.book(id)?;
+        // first the file: if it stayed in the folder, it would become a new book again
+        let away = match (&self.folder, &book.file) {
+            (Some(_), Some(file)) => self.put_away(file)?,
+            _ => None,
+        };
+        if let Err(error) = self.delete_rows(id) {
+            if let Some((from, to)) = away {
+                drop(fs::rename(to, from)); // the first error is the important one
+            }
+            return Err(error);
+        }
+        self.remove_files(id, &book.format)
+    }
+
+    fn delete_rows(&mut self, id: &str) -> Result<()> {
         let time = now();
         let change = self.db.transaction()?;
         change.execute("UPDATE books SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1", params![id, time])?;
@@ -191,8 +190,7 @@ impl Library {
             params![id, time],
         )?;
         change.execute("DELETE FROM reading_state WHERE book_id = ?1", [id])?;
-        change.commit()?;
-        self.remove_files(id, &book.format)
+        Ok(change.commit()?)
     }
 
     /// Bytes from..to, `to` is not included. Big PDF files are read this way.
@@ -202,11 +200,7 @@ impl Library {
         if from >= to {
             return Err(Error::new(416, "this file has no such bytes"));
         }
-        let mut file = File::open(self.book_path(id, &book.format))?;
-        file.seek(SeekFrom::Start(from))?;
-        let mut data = vec![0; (to - from) as usize];
-        file.read_exact(&mut data)?;
-        Ok(data)
+        self.read_bytes(&book, from, to)
     }
 
     pub fn cover(&self, id: &str) -> Result<Vec<u8>> {
@@ -227,16 +221,24 @@ impl Library {
     }
 
     // only for ids from the database: an id from the window could be "../../something"
-    fn book_path(&self, id: &str, format: &str) -> PathBuf {
+    pub(crate) fn own_path(&self, id: &str, format: &str) -> PathBuf {
         self.dir.join("books").join(format!("{id}.{format}"))
+    }
+
+    pub(crate) fn book_path(&self, book: &Book) -> PathBuf {
+        match (&self.folder, &book.file) {
+            (Some(folder), Some(file)) => folder.join(file),
+            _ => self.own_path(&book.id, &book.format),
+        }
     }
 
     fn cover_path(&self, id: &str) -> PathBuf {
         self.dir.join("covers").join(format!("{id}.jpg"))
     }
 
+    /// Only what is inside the folder of the app.
     pub(crate) fn remove_files(&self, id: &str, format: &str) -> Result<()> {
-        remove_file(&self.book_path(id, format))?;
+        remove_file(&self.own_path(id, format))?;
         remove_file(&self.cover_path(id))
     }
 }

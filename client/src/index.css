@@ -410,6 +410,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .dialog-body { padding: 22px; }
 .dialog-body h2 { margin-bottom: 12px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.dialog p + p { margin-top: 10px; }
+.folder-path { overflow-wrap: anywhere; }
 .dialog form { display: grid; gap: 12px; }
 
 .toast {

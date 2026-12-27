@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// the site keeps the books on the server, only the app can keep them in a folder
+export const canChooseFolder = false;
+export const getBooksFolder = async () => null;
+export const chooseBooksFolder = async () => null;
+export const resetBooksFolder = async () => {};
+export const getNewFiles = async () => [];
+export const isNewFile = async () => false;
+export const readNewFile = async () => null;
+export const addFile = async () => null;

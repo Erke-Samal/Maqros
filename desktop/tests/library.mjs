@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // node --test desktop/tests/library.mjs, after `npm run build:app` and `cargo build -p maqros --features tauri/custom-protocol`
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { BOOKS, open, samples, tempDir } from './page.mjs';
 
@@ -34,6 +36,51 @@ test('the library in the window', { timeout: 90000 }, async (t) => {
   app = await open(dir);
   assert.deepEqual(await shelf(), before);
   assert.equal((await app.run(`await until(() => titles().length); return titles()`)).length, 5);
+});
+
+test('books as files in a folder', { timeout: 90000 }, async (t) => {
+  const dir = tempDir(t);
+  const folder = tempDir(t);
+  let app = await open(dir);
+  await app.add(path.join(samples, BOOKS[1]));
+  await app.run(`await click('[aria-label="Books folder"]'); await until(() => /inside Maqros/.test($('dialog').innerText)); byText('dialog button', 'Close').click();`);
+  await app.close();
+
+  // the window of the system can't be clicked from a test, so the folder is written into the database
+  const db = new DatabaseSync(path.join(dir, 'maqros.db'));
+  db.prepare("INSERT INTO settings VALUES ('local.books-folder', ?, 0)").run(fs.realpathSync(folder));
+  db.close();
+  const old = new Date(Date.now() - 60000);
+  const put = (from, name) => {
+    fs.cpSync(from, path.join(folder, name));
+    fs.utimesSync(path.join(folder, name), old, old);
+  };
+  put(path.join(samples, BOOKS[0]), 'alice.epub');
+  fs.writeFileSync(path.join(folder, 'broken.pdf'), '%PDF-nothing');
+  fs.utimesSync(path.join(folder, 'broken.pdf'), old, old);
+  app = await open(dir);
+  await app.run(`await until(() => titles().length === 2 && $('.failed') && !$('.uploading'), 15000);`);
+  assert.match(await app.run(`return $('.failed').innerText`), /broken\.pdf/);
+
+  // one more while the library is open, and it can be read
+  fs.mkdirSync(path.join(folder, 'comics'));
+  put(path.join(samples, BOOKS[5]), 'comics/pictures.cbz');
+  await app.run(`await until(() => titles().length === 3, 15000);`);
+  await app.read(await app.run(`return titles().find((title) => title.startsWith('Alice') && !title.includes('llustr'))`));
+  await app.toShelf();
+
+  // a book added with the button gets a readable name
+  await app.add(path.join(samples, BOOKS[2]));
+  const names = fs.readdirSync(folder);
+  assert.ok(names.some((name) => /Sherlock Holmes.*\.mobi$/.test(name)), names.join());
+
+  await app.run(`await click('[aria-label^="Delete"][aria-label*="Sherlock"]'); await until(() => /\\.deleted/.test($('dialog').innerText));
+    byText('dialog button', 'Delete').click(); await until(() => titles().length === 3);`);
+  assert.equal(fs.readdirSync(path.join(folder, '.deleted')).length, 1);
+  await app.run(`await click('[aria-label="Books folder"]'); await until(() => $('.folder-path')); byText('dialog button', 'Keep inside Maqros').click();
+    await until(() => /inside Maqros\\. They/.test($('dialog').innerText));`);
+  assert.equal(fs.readdirSync(path.join(dir, 'books')).length, 3);
+  assert.ok(fs.existsSync(path.join(folder, 'alice.epub')));
 });
 
 test('a file that is not a book gives a message and changes nothing', { timeout: 60000 }, async (t) => {

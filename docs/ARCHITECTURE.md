@@ -45,6 +45,12 @@ use it too.
 
 An id of a book in the app is a UUID, because later the libraries of two devices have to be joined.
 
+The books can also live in a folder of the reader (`core/src/folder.rs`). Then `books.file` is the path inside that folder.
+While the library is open, the page asks every five seconds for files that are not in the database, reads the title with
+the same code as for "Add books" and gives them back to the core. The page can only name files from the last answer, and
+the folder itself is chosen in the window of the system, so a page can never read any other file. A renamed book is found
+by its content. A deleted book moves to `.deleted` in the folder.
+
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.
 

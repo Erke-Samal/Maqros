@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The books as ordinary files in a folder that the reader has chosen. A new file there becomes a book.
+use crate::books::{BOOK_IDS, Book, detect_format, hex};
+use crate::db::{Library, PART, now, remove_file};
+use crate::{Error, Result};
+use rusqlite::{OptionalExtension, params};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::collections::HashSet;
+use std::fs::{self, File};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+use uuid::Uuid;
+
+pub(crate) const SETTING: &str = "local.books-folder";
+/// Deleted books wait here, a file of the reader is never destroyed.
+const DELETED: &str = ".deleted";
+/// More is not a folder with books, it is a whole disk.
+const MAX_ENTRIES: usize = 50_000;
+/// A file that is still being copied changes all the time.
+const COPIED_AFTER: Duration = Duration::from_secs(3);
+const ENDINGS: [&str; 11] =
+    [".epub", ".pdf", ".djvu", ".djv", ".fb2", ".fb2.zip", ".fbz", ".mobi", ".azw3", ".azw", ".cbz"];
+
+/// A file in the folder that is not in the library.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct NewFile {
+    pub name: String,
+    pub size: u64,
+}
+
+struct Entry {
+    file: NewFile,
+    changed: SystemTime,
+}
+
+fn is_book(name: &str) -> bool {
+    let name = name.to_lowercase();
+    ENDINGS.iter().any(|ending| name.ends_with(ending))
+}
+
+/// All book files, also in the folders inside. Hidden ones belong to other programs, links could lead in a circle.
+fn scan(folder: &Path) -> Result<Vec<Entry>> {
+    let mut files = Vec::new();
+    let mut waiting = vec![(folder.to_path_buf(), String::new())];
+    let mut seen = 0;
+    while let Some((dir, before)) = waiting.pop() {
+        let entries = match fs::read_dir(&dir) {
+            Err(error) if !before.is_empty() && error.kind() != ErrorKind::Interrupted => continue, // a closed folder inside
+            entries => entries?,
+        };
+        for entry in entries {
+            seen += 1;
+            if seen > MAX_ENTRIES {
+                return Err(Error::new(400, "there are too many files in this folder, choose one only for books"));
+            }
+            let entry = entry?;
+            let Ok(name) = entry.file_name().into_string() else { continue };
+            let Ok(info) = entry.metadata() else { continue }; // it was deleted just now
+            if name.starts_with('.') {
+                continue;
+            }
+            let name = format!("{before}{name}");
+            if info.is_dir() {
+                waiting.push((entry.path(), format!("{name}/")));
+            } else if info.is_file() && is_book(&name) {
+                files.push(Entry { file: NewFile { name, size: info.len() }, changed: info.modified()? });
+            }
+        }
+    }
+    files.sort_by(|a, b| a.file.name.cmp(&b.file.name));
+    Ok(files)
+}
+
+fn sha256(path: &Path) -> Result<Vec<u8>> {
+    let mut hash = Sha256::new();
+    let mut file = File::open(path)?;
+    let mut part = vec![0; 1 << 20];
+    loop {
+        match file.read(&mut part)? {
+            0 => return Ok(hash.finalize().to_vec()),
+            size => hash.update(&part[..size]),
+        }
+    }
+}
+
+/// "Author - Title", with nothing that Windows, Android or a cloud would not take.
+fn readable_name(title: &str, author: Option<&str>) -> String {
+    let full = match author {
+        Some(author) => format!("{author} - {title}"),
+        None => title.to_owned(),
+    };
+    let clean: String =
+        full.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
+    let mut name = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    // a name has at most 255 bytes, and a letter can take up to 4 of them
+    while name.len() > 180 {
+        name.pop();
+    }
+    let name = name.trim_matches(|c: char| c == '.' || c.is_whitespace());
+    let first = name.split('.').next().unwrap_or_default().trim_end().to_uppercase();
+    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&first.as_str())
+        || (first.len() == 4 && (first.starts_with("COM") || first.starts_with("LPT")));
+    if name.is_empty() || reserved { format!("Book {name}").trim_end().to_owned() } else { name.to_owned() }
+}
+
+/// "Title.epub", or "Title (2).epub" when there is such a file already.
+fn free_name(folder: &Path, name: &str, ending: &str) -> String {
+    (1..)
+        .map(|n| if n == 1 { format!("{name}.{ending}") } else { format!("{name} ({n}).{ending}") })
+        .find(|file| fs::symlink_metadata(folder.join(file)).is_err())
+        .expect("one of the numbers is free")
+}
+
+fn ending(format: &str) -> &str {
+    if format == "fbz" { "fb2.zip" } else { format }
+}
+
+/// Copies and reads the copy again: after that the first file can be deleted.
+fn copy(from: &Path, to: &Path) -> Result<()> {
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    let part = to.with_file_name(format!("{PART}{name}.part"));
+    let write = || {
+        let mut file = File::create(&part)?;
+        std::io::copy(&mut File::open(from)?, &mut file)?;
+        file.flush()?;
+        file.sync_all()?;
+        if sha256(from)? != sha256(&part)? {
+            return Err(Error::new(500, format!("the copy of {name} is damaged")));
+        }
+        fs::rename(&part, to)?;
+        #[cfg(unix)] // the new name must be on the disk too
+        File::open(to.parent().unwrap_or(to))?.sync_all()?;
+        Ok(())
+    };
+    write().inspect_err(|_| drop(fs::remove_file(&part)))
+}
+
+impl Library {
+    /// None = the books are inside the folder of the app.
+    pub fn books_folder(&self) -> Option<&Path> {
+        self.folder.as_deref()
+    }
+
+    /// Where a new book is written, and its name for the database.
+    pub(crate) fn new_place(
+        &self,
+        id: &str,
+        format: &str,
+        title: &str,
+        author: Option<&str>,
+    ) -> Result<(PathBuf, Option<String>)> {
+        let Some(folder) = &self.folder else { return Ok((self.own_path(id, format), None)) };
+        self.check_folder()?;
+        let name = free_name(folder, &readable_name(title, author), ending(format));
+        Ok((folder.join(&name), Some(name)))
+    }
+
+    /// The disk with the folder can be taken away.
+    fn check_folder(&self) -> Result<&Path> {
+        let folder = self.folder.as_deref().ok_or_else(|| Error::new(400, "no folder is chosen"))?;
+        if !folder.is_dir() {
+            return Err(Error::new(410, format!("the folder with the books is not there: {}", folder.display())));
+        }
+        Ok(folder)
+    }
+
+    /// All books go to the new folder, None = back into the app. A folder of the reader is never emptied,
+    /// so the files stay in the old one. Everything or nothing.
+    pub fn set_books_folder(&mut self, folder: Option<&Path>) -> Result<()> {
+        let folder = folder.map(|folder| self.good_folder(folder)).transpose()?;
+        if folder == self.folder {
+            return Ok(());
+        }
+        let books = self.books()?;
+        let mut copies = Vec::new();
+        let result = self.copy_books(&books, folder.as_deref(), &mut copies).and_then(|names| {
+            let change = self.db.transaction()?;
+            for (book, name) in books.iter().zip(&names) {
+                change.execute("UPDATE books SET file = ?2 WHERE id = ?1", params![book.id, name])?;
+            }
+            match &folder {
+                Some(folder) => change.execute(
+                    "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+                     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                    params![SETTING, folder.to_str(), now()],
+                )?,
+                None => change.execute("DELETE FROM settings WHERE key = ?1", [SETTING])?,
+            };
+            Ok(change.commit()?)
+        });
+        if let Err(error) = result {
+            for file in copies {
+                drop(fs::remove_file(file)); // the first error is the important one
+            }
+            return Err(error);
+        }
+        let was_inside = self.folder.is_none();
+        self.folder = folder;
+        self.ignored.clear();
+        if was_inside {
+            for book in &books {
+                // a book that could not be copied is still only here
+                if self.book_path(&self.book(&book.id)?).is_file() {
+                    remove_file(&self.own_path(&book.id, &book.format))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn good_folder(&self, folder: &Path) -> Result<PathBuf> {
+        let folder = folder.canonicalize()?;
+        let own = self.dir.canonicalize()?;
+        if folder.starts_with(&own) || own.starts_with(&folder) {
+            return Err(Error::new(400, "choose a folder only for books"));
+        }
+        if folder.to_str().is_none() {
+            return Err(Error::new(400, "the name of this folder can't be read"));
+        }
+        Ok(folder)
+    }
+
+    /// The new names. A file that is already in the folder is taken as it is, without a second copy.
+    fn copy_books(
+        &self,
+        books: &[Book],
+        folder: Option<&Path>,
+        copies: &mut Vec<PathBuf>,
+    ) -> Result<Vec<Option<String>>> {
+        let here = folder.map(scan).transpose()?.unwrap_or_default();
+        let mut taken = HashSet::new();
+        let mut names = Vec::new();
+        for book in books {
+            let from = self.book_path(book);
+            if !from.is_file() {
+                names.push(None); // it is lost already, the other books must not wait for it
+                continue;
+            }
+            let Some(folder) = folder else {
+                let to = self.own_path(&book.id, &book.format);
+                copy(&from, &to)?;
+                copies.push(to);
+                names.push(None);
+                continue;
+            };
+            let size = fs::metadata(&from)?.len();
+            let mut same = None;
+            for entry in here.iter().filter(|entry| entry.file.size == size && !taken.contains(&entry.file.name)) {
+                if sha256(&folder.join(&entry.file.name))? == sha256(&from)? {
+                    same = Some(entry.file.name.clone());
+                    break;
+                }
+            }
+            let name = match same {
+                Some(name) => name,
+                None => {
+                    let name =
+                        free_name(folder, &readable_name(&book.title, book.author.as_deref()), ending(&book.format));
+                    let to = folder.join(&name);
+                    copy(&from, &to)?;
+                    copies.push(to);
+                    name
+                }
+            };
+            taken.insert(name.clone());
+            names.push(Some(name));
+        }
+        Ok(names)
+    }
+
+    /// Files that are not in the library yet. They are not read here, so it is fast.
+    pub fn new_files(&mut self) -> Result<Vec<NewFile>> {
+        if self.folder.is_none() {
+            return Ok(Vec::new());
+        }
+        let entries = scan(self.check_folder()?)?;
+        let mut known = std::collections::HashMap::new();
+        {
+            let mut books = self.db.prepare_cached(
+                "SELECT file, id, size_bytes FROM books WHERE deleted_at IS NULL AND file IS NOT NULL",
+            )?;
+            let rows = books.query_map([], |row| Ok((row.get::<_, String>(0)?, (row.get(1)?, row.get(2)?))))?;
+            for row in rows {
+                let (file, book): (String, (String, u64)) = row?;
+                known.insert(file, book);
+            }
+        }
+        let mut new = Vec::new();
+        for Entry { file, changed } in entries {
+            // a time in the future is a wrong clock, not a file that is being copied
+            if changed.elapsed().is_ok_and(|time| time < COPIED_AFTER) {
+                continue;
+            }
+            match known.get(&file.name) {
+                Some((_, size)) if *size == file.size => {}
+                // another program changed the file, for example its title. it is still the same book with its notes
+                Some((id, _)) => {
+                    self.db.execute("UPDATE books SET size_bytes = ?2 WHERE id = ?1", params![id, file.size])?;
+                }
+                None if self.ignored.contains(&file) => {}
+                None => new.push(file),
+            }
+        }
+        self.found = new.iter().cloned().collect();
+        Ok(new)
+    }
+
+    /// The window can ask only for a file from the last answer of `new_files`.
+    fn found_file(&self, name: &str) -> Result<(PathBuf, NewFile)> {
+        let file =
+            self.found.iter().find(|file| file.name == name).ok_or_else(|| Error::new(404, "no such new file"))?;
+        Ok((self.check_folder()?.join(name), file.clone()))
+    }
+
+    /// false = it is a book from the library: it got a new name, or it is a second copy.
+    pub fn is_new(&mut self, name: &str) -> Result<bool> {
+        let (path, file) = self.found_file(name)?;
+        let id = Uuid::new_v5(&BOOK_IDS, &sha256(&path)?).to_string();
+        let Ok(book) = self.book(&id) else { return Ok(true) };
+        if self.book_path(&book).is_file() {
+            self.ignored.insert(file);
+        } else {
+            self.db
+                .execute("UPDATE books SET file = ?2, size_bytes = ?3 WHERE id = ?1", params![id, name, file.size])?;
+        }
+        Ok(false)
+    }
+
+    pub fn read_new_file(&self, name: &str) -> Result<Vec<u8>> {
+        Ok(fs::read(self.found_file(name)?.0)?)
+    }
+
+    /// The file stays where it is, only the library learns about it.
+    pub fn add_file(&mut self, name: &str, title: &str, author: Option<&str>) -> Result<Book> {
+        let (path, _) = self.found_file(name)?;
+        let mut start = Vec::new();
+        File::open(&path)?.take(4096).read_to_end(&mut start)?;
+        let format = detect_format(&start, name).ok_or_else(|| Error::new(400, "this is not a book"))?;
+        let size = fs::metadata(&path)?.len();
+        let sha256 = sha256(&path)?;
+        let base = name.rsplit('/').next().unwrap_or(name);
+        self.add_row(base, title, author, format, size, &sha256, Some(name))
+    }
+
+    /// Out of the way, but not destroyed. Gives the new place, to take it back after an error.
+    pub(crate) fn put_away(&self, file: &str) -> Result<Option<(PathBuf, PathBuf)>> {
+        let folder = self.check_folder()?;
+        let from = folder.join(file);
+        if !from.is_file() {
+            return Ok(None);
+        }
+        let deleted = folder.join(DELETED);
+        fs::create_dir_all(&deleted)?;
+        let base = file.rsplit('/').next().unwrap_or(file);
+        let (name, ending) = base.rsplit_once('.').unwrap_or((base, ""));
+        let to = deleted.join(free_name(&deleted, name, ending));
+        fs::rename(&from, &to)?;
+        Ok(Some((from, to)))
+    }
+
+    /// Bytes from..to of the file of a book.
+    pub(crate) fn read_bytes(&self, book: &Book, from: u64, to: u64) -> Result<Vec<u8>> {
+        let path = self.book_path(book);
+        let mut file = File::open(&path).map_err(|error| match error.kind() {
+            ErrorKind::NotFound => Error::new(410, format!("the file of this book is not there: {}", path.display())),
+            _ => error.into(),
+        })?;
+        file.seek(SeekFrom::Start(from))?;
+        let mut data = vec![0; (to - from) as usize];
+        file.read_exact(&mut data)?;
+        Ok(data)
+    }
+
+    /// Only for one's own rows: the hash as it is written in the database.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn add_row(
+        &mut self,
+        file_name: &str,
+        title: &str,
+        author: Option<&str>,
+        format: &str,
+        size: u64,
+        sha256: &[u8],
+        file: Option<&str>,
+    ) -> Result<Book> {
+        let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();
+        let here: Option<bool> = self
+            .db
+            .query_row("SELECT deleted_at IS NULL FROM books WHERE id = ?1", [&id], |row| row.get(0))
+            .optional()?;
+        if here == Some(true) {
+            return Err(Error::new(409, "this book is already in your library"));
+        }
+        // the row of a deleted book comes back to life as a new book
+        self.db.execute(
+            "INSERT INTO books (id, sha256, file_name, title, author, format, size_bytes, file, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+             ON CONFLICT (id) DO UPDATE SET file_name = excluded.file_name, title = excluded.title,
+               author = excluded.author, format = excluded.format, size_bytes = excluded.size_bytes, favorite = 0,
+               has_cover = 0, file = excluded.file, created_at = excluded.created_at,
+               updated_at = excluded.updated_at, deleted_at = NULL",
+            params![
+                id,
+                hex(sha256),
+                file_name,
+                crate::books::clean(title).unwrap_or_else(|| "Untitled".into()),
+                author.and_then(crate::books::clean),
+                format,
+                size,
+                file,
+                now()
+            ],
+        )?;
+        self.book(&id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::readable_name;
+
+    #[test]
+    fn a_name_that_every_system_takes() {
+        for (title, author, name) in [
+            ("Абай жолы", Some("Мұхтар Әуезов"), "Мұхтар Әуезов - Абай жолы"),
+            ("What? A/B: \"C\"", None, "What A B C"),
+            ("../../etc/passwd", None, "etc passwd"),
+            ("...", None, "Book"),
+            ("con", None, "Book con"),
+            ("The end.", None, "The end"),
+        ] {
+            assert_eq!(readable_name(title, author), name);
+        }
+        let long = readable_name(&"ң".repeat(300), None);
+        assert!(long.len() <= 180 && long.starts_with('ң'));
+    }
+}

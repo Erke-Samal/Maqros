@@ -78,6 +78,7 @@ command.
 | | |
 | --- | --- |
 | Your books | `~/.local/share/app.maqros.reader`, copy this folder to have a backup |
+| Books folder | the folder button in the library: the books become ordinary files with readable names in a folder you choose, and every book you put there is added. The notes stay in the folder above |
 | Links | "Open in the book" in the notes for Obsidian opens the app at that place |
 | `Ctrl Q` | closes the app |
 

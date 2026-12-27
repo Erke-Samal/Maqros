@@ -114,6 +114,9 @@ fn read_book(dir: &Path, book: &OldBook) -> Result<(Vec<u8>, &'static str)> {
 impl Library {
     /// All or nothing. What is already here is not changed, what was deleted here does not come back.
     pub fn import(&mut self, dir: &Path) -> Result<ImportReport> {
+        if self.books_folder().is_some() {
+            return Err(Error::new(400, "keep the books inside Maqros first, then import"));
+        }
         let data: Data = serde_json::from_slice(&fs::read(dir.join("data.json"))?)
             .map_err(|error| Error::new(400, format!("data.json: {error}")))?;
         if data.version != 1 {

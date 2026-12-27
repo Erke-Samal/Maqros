@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+use crate::folder::{NewFile, SETTING};
 use crate::{Error, Result};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -8,13 +10,21 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 1] = [include_str!("../migrations/001_start.sql")];
+const MIGRATIONS: [&str; 2] =
+    [include_str!("../migrations/001_start.sql"), include_str!("../migrations/002_folder.sql")];
+
+/// A file that is not complete yet.
+pub(crate) const PART: &str = ".maqros-";
 
 /// `maqros.db`, `device-id`, `books/<id>.<format>` and `covers/<id>.jpg` in one folder.
+/// The books can also be in a folder of the reader, see folder.rs.
 pub struct Library {
     pub(crate) db: Connection,
     pub(crate) dir: PathBuf,
     pub(crate) device_id: String,
+    pub(crate) folder: Option<PathBuf>,
+    pub(crate) found: HashSet<NewFile>,
+    pub(crate) ignored: HashSet<NewFile>,
 }
 
 impl Library {
@@ -28,7 +38,16 @@ impl Library {
         db.pragma_update(None, "synchronous", "NORMAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
 
-        let library = Library { db, dir: dir.into(), device_id: device_id(dir)? };
+        let folder: Option<String> =
+            db.query_row("SELECT value FROM settings WHERE key = ?1", [SETTING], |row| row.get(0)).optional()?;
+        let library = Library {
+            db,
+            dir: dir.into(),
+            device_id: device_id(dir)?,
+            folder: folder.map(PathBuf::from),
+            found: HashSet::new(),
+            ignored: HashSet::new(),
+        };
         library.clean_up()?;
         Ok(library)
     }
@@ -41,6 +60,12 @@ impl Library {
                 if path.extension().is_some_and(|ext| ext == "part") {
                     fs::remove_file(path)?;
                 }
+            }
+        }
+        // in the folder of the reader only our own ones, and it can be on a disk that is not here now
+        for entry in self.folder.iter().filter_map(|folder| fs::read_dir(folder).ok()).flatten().flatten() {
+            if entry.file_name().to_str().is_some_and(|name| name.starts_with(PART) && name.ends_with(".part")) {
+                fs::remove_file(entry.path())?;
             }
         }
         let mut deleted = self.db.prepare("SELECT id, format FROM books WHERE deleted_at IS NOT NULL")?;
@@ -86,7 +111,8 @@ pub(crate) fn now() -> i64 {
 
 /// The file is there completely or not at all, even when the light goes out.
 pub(crate) fn write_file(path: &Path, data: &[u8]) -> Result<()> {
-    let part = path.with_extension("part");
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let part = path.with_file_name(format!("{PART}{name}.part"));
     let write = || {
         let mut file = File::create(&part)?;
         file.write_all(data)?;

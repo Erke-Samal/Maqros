@@ -5,12 +5,15 @@ import { coverUrl, deleteEbook, getEbooks, updateEbook, uploadCover, uploadEbook
 import BookCover from '../components/BookCover.jsx';
 import Dialog from '../components/Dialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import FolderDialog from '../components/FolderDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import TextResults from '../components/TextResults.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import { inspectBook } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
+import { useBooksFolder } from '../reader/useBooksFolder.js';
+import { canChooseFolder } from '#api/folderApi.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
@@ -51,6 +54,7 @@ export default function LibraryPage() {
   const [dragging, setDragging] = useState(false);
   const [waiting, setWaiting] = useState(0); // books without an index for the search
   const [inText, setInText] = useState(false); // the search found something inside the books
+  const [choosing, setChoosing] = useState(false); // the dialog about the folder
   const inputRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -65,6 +69,12 @@ export default function LibraryPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const { folder, loadFolder } = useBooksFolder({
+    onAdd: load,
+    onFile: setUploading,
+    onFail: (file) => setFailed((prev) => [...prev, file]),
+  });
 
   // the text of new books is read in the background
   const books = useRef([]);
@@ -158,6 +168,11 @@ export default function LibraryPage() {
     >
       <PageHeader title={shelf.title} count={status === 'ready' ? shown.length : undefined}>
         <SearchField value={search} onChange={setSearch} placeholder="Search my books" />
+        {canChooseFolder && (
+          <button type="button" className="btn btn-flat btn-icon" aria-label="Books folder" title="Books folder" onClick={() => setChoosing(true)}>
+            <Icon name="folder" size={18} />
+          </button>
+        )}
         <button type="button" className="btn btn-primary" disabled={Boolean(uploading)} onClick={() => inputRef.current.click()}>
           <Icon name="upload" size={16} /> {uploading ? 'Uploading…' : 'Add books'}
         </button>
@@ -261,7 +276,7 @@ export default function LibraryPage() {
                 onClick={() =>
                   confirm({
                     title: 'Delete this book?',
-                    text: `“${book.title}” and all its bookmarks, comments and thoughts will be deleted.`,
+                    text: `“${book.title}” and all its bookmarks, comments and thoughts will be deleted.${folder ? ' The file moves to “.deleted” in your books folder.' : ''}`,
                     action: 'Delete',
                     onYes: () => remove(book),
                   })
@@ -275,6 +290,10 @@ export default function LibraryPage() {
       </ul>
 
       {canSearchText && text && <TextResults query={text} books={ebooks} waiting={waiting} onFound={setInText} />}
+
+      {choosing && (
+        <FolderDialog folder={folder} onChanged={async () => { await loadFolder(); await load(); }} onClose={() => setChoosing(false)} />
+      )}
 
       {editing && (
         <Dialog title="Edit book" onClose={() => setEditing(null)}>
