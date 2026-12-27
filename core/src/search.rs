@@ -10,7 +10,7 @@ use std::ops::Range;
 use std::path::Path;
 
 /// Add one when the text is cut or the stems are made in another way: all books are indexed again.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 const TABLES: &str = "
   CREATE TABLE books (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, lang TEXT NOT NULL);

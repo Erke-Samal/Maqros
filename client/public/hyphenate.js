@@ -10,6 +10,8 @@ const LANGUAGES = new Set(['be', 'bg', 'ca', 'da', 'de', 'el', 'en', 'en-gb', 'e
 const AT_END = { en: 3, 'en-gb': 3, et: 3, pt: 3, sk: 3 }; // the fewest letters on the next line, for others 2
 const AT_START = 2;
 
+const RTL = new Set(['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'sd', 'ug', 'ckb', 'dv']);
+
 const base = (lang) => lang.toLowerCase().split(/[-_]/)[0];
 
 /* which language */
@@ -18,6 +20,11 @@ const base = (lang) => lang.toLowerCase().split(/[-_]/)[0];
 const LETTERS = [
   ['kk', /[қғұһ]/gi], ['uk', /[їєґ]/gi], ['be', /ў/gi], ['ru', /[ыэё]/gi], ['bg', /ъ/gi],
 ];
+// signs that only one language or a few of them have, the first that fits. fa, ur = letters that Arabic doesn't have
+const SIGNS = [
+  ['ka', /\p{Script=Georgian}/gu], ['el', /\p{Script=Greek}/gu], ['he', /\p{Script=Hebrew}/gu], ['th', /\p{Script=Thai}/gu], ['ko', /\p{Script=Hangul}/gu],
+];
+const ARABIC = [['ur', /[ٹڈڑں]/g], ['fa', /[پچژگ]/g]];
 const WORDS = {
   en: 'the and of to that was with his you for', de: 'der die und das ist nicht ein ich mit den', fr: 'les des est une dans que qui pas pour et',
   es: 'el los las una que por con del para y', it: 'il che di non per una sono della gli è', pt: 'não uma que os com para do da em ao',
@@ -30,10 +37,15 @@ export function detectLanguage(text) {
   const count = (regex) => text.match(regex)?.length ?? 0;
   const cyrillic = count(/\p{Script=Cyrillic}/gu);
   const latin = count(/\p{Script=Latin}/gu);
-  if (cyrillic + latin < 200) {
-    if (count(/\p{Script=Georgian}/gu) > 200) return 'ka';
-    return count(/\p{Script=Greek}/gu) > 200 ? 'el' : null;
-  }
+  const least = Math.max(200, cyrillic, latin);
+  const found = SIGNS.find(([, regex]) => count(regex) > least)?.[0];
+  if (found) return found;
+  const arabic = count(/\p{Script=Arabic}/gu);
+  if (arabic > least) return ARABIC.find(([, regex]) => count(regex) > arabic / 100)?.[0] ?? 'ar';
+  const kana = count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu);
+  const han = count(/\p{Script=Han}/gu);
+  if (han + kana > least) return kana > han / 10 ? 'ja' : 'zh';
+  if (cyrillic + latin < 200) return null;
   if (cyrillic > latin) return LETTERS.find(([, regex]) => count(regex) > cyrillic / 100)?.[0] ?? null;
 
   const words = text.toLowerCase().match(/\p{L}+/gu);
@@ -49,8 +61,11 @@ export function detectLanguage(text) {
 export function bookLanguage(tag, text) {
   const found = detectLanguage(text);
   if (!found || (tag && base(tag) === found)) return tag || null;
+  if (tag && isRtl(tag) && isRtl(found)) return tag; // one script, many languages
   return found;
 }
+
+export const isRtl = (lang) => RTL.has(base(lang));
 
 /* dividing words */
 

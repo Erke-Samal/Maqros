@@ -354,9 +354,10 @@ export default function ReaderPage() {
       </div>
 
       <footer className="reader-bar">
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goLeft()} aria-label={t('Previous page')}><Icon name="back" /></button>
+        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goLeft()} aria-label={book.rtl ? t('Next page') : t('Previous page')}><Icon name="back" /></button>
         <input
           type="range"
+          dir={book.rtl ? 'rtl' : undefined}
           min="0"
           max="1"
           step="any"
@@ -366,7 +367,7 @@ export default function ReaderPage() {
           aria-label={t('Place in the book')}
         />
         {paged ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label={t('Next page')}><Icon name="next" /></button>
+        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>
       </footer>
 
       {rest.due && hasRoom && (

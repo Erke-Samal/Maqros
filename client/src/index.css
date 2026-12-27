@@ -286,6 +286,8 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent);
 .note-actions { display: flex; flex-wrap: wrap; gap: 2px; margin: 6px 0 0 -8px; }
 .note form .note-actions { gap: 8px; margin: 8px 0 4px; }
 .note-actions .btn-icon { margin-left: auto; }
+/* texts of a book: Arabic and Hebrew start at the right edge, also when the program is in English */
+blockquote, .note-text, .found button, .in-text article a, .word p { unicode-bidi: plaintext; text-align: start; }
 blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c211; font-family: Georgia, serif; }
 
 /* ---------- reader ---------- */
@@ -329,7 +331,7 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .book-search { width: auto; margin-bottom: 10px; }
 .search-count { min-height: 20px; margin: 8px 2px; }
 .found h3 { position: sticky; top: -12px; margin: 0; padding: 8px 2px 4px; background: var(--window); color: var(--muted); font-size: 12px; }
-.found button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: none; text-align: left; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.found button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: none; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
 .found button:hover { background: var(--hover); }
 .in-text { margin-top: 32px; max-width: 760px; }
 .in-text h2 { margin: 0 0 6px; font-size: 17px; }

@@ -536,6 +536,25 @@ test('own font and own colors stay after a restart', { timeout: 60000 }, async (
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'own-pdf.png'));
 });
 
+test('an arabic book goes from right to left, a chinese one is found in both writings', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  const app = await open(dir);
+  const file = (name, text) => { fs.writeFileSync(path.join(dir, name), `${text}\n\n`.repeat(200)); return path.join(dir, name); };
+  await app.add(file('arabic.txt', 'ذهبت إلى المكتبة لقراءة كتاب عن علم الفلك.'), file('chinese.txt', '我們明天去圖書館看天文學的書。'));
+  await app.read('arabic');
+  const PLACE = `const range = $('.reader input[type=range]'); const turned = async (action) => { const old = Number(range.value); action(); await until(() => Number(range.value) !== old); return Math.sign(range.value - old); };
+    const key = (name) => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));`;
+  const book = await app.run(`${PLACE} const { doc } = view().renderer.getContents()[0];
+    return { lang: doc.documentElement.lang, dir: doc.documentElement.dir, slider: getComputedStyle(range).direction,
+      left: await turned(() => key('ArrowLeft')), right: await turned(() => key('ArrowRight')), next: await turned(() => $('[aria-label="Next page"]').click()), last: $('.reader > footer').lastElementChild.ariaLabel };`);
+  assert.deepEqual(book, { lang: 'ar', dir: 'rtl', slider: 'rtl', left: 1, right: -1, next: 1, last: 'Previous page' });
+  assert.equal(typeof await app.select(), 'string');
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'arabic.png'));
+  await app.toShelf();
+  const found = await app.run(`return until(async () => { const books = await core('find_in_books', { text: '图书馆', bookId: null, limit: 3 }); return books.length && books[0].hits[0].excerpt.find((piece) => piece.found).text; }, 20000);`);
+  assert.equal(found, '圖書館');
+});
+
 test('a book of 200 MB', { timeout: 90000 }, async (t) => {
   const app = await open(tempDir(t));
   // a real pdf, then 200 MB that no page uses, then its end again

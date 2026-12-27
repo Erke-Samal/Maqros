@@ -57,7 +57,22 @@ fn signs_without_spaces_are_found_as_they_stand() {
     assert!(!finds("zh", "书馆图在这里", "图书馆"));
     assert!(finds("ja", "図書館で本を読みました", "読み"));
     assert!(finds("ko", "도서관에서 책을 읽었다", "도서관"));
+    assert!(finds("ja", "ファイルシステムの設計", "システム"));
     assert!(finds("th", "ผมอ่านหนังสือในห้องสมุด", "หนังสือ"));
+}
+
+#[test]
+fn one_sign_in_different_writing_is_one_sign() {
+    for (lang, text, query) in [
+        ("zh", "他喜歡天文學。", "天文学"),
+        ("zh", "他喜欢天文学。", "天文學"),
+        ("ja", "帝國圖書館にて", "図書館"),
+        ("ja", "ｶﾞｲﾄﾞﾌﾞｯｸを買う", "ガイドブック"),
+        ("ja", "ＮＨＫのニュース", "nhk"),
+    ] {
+        assert!(finds(lang, text, query), "{lang}: {query} in {text}");
+    }
+    assert!(!finds("zh", "他喜歡文學。", "天文学"));
 }
 
 #[test]

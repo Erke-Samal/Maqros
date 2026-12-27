@@ -236,4 +236,5 @@ it must stay open under the same license.
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT
 (folders `foliate-js`, `pdfium`, `djvu` and `marked` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
-the license is at the top of every file in `client/public/hyphen`.
+the license is at the top of every file in `client/public/hyphen`. The table of Chinese signs `core/src/han.txt` is made from
+[OpenCC](https://github.com/BYVoid/OpenCC), Apache 2.0.

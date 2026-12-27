@@ -4,7 +4,7 @@ import { makeBook } from './foliate-js/view.js';
 import { Overlayer } from './foliate-js/overlayer.js';
 import { findMarks, readText } from './book-text.js';
 import { cropper } from './crop.js';
-import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
+import { bookLanguage, hyphenateDocument, isRtl, loadHyphenator } from './hyphenate.js';
 import { isNoteLink, readNote } from './footnote.js';
 import { pdfPages } from './pdf-pages.js';
 import { findQuote, letters } from './quote.js';
@@ -134,9 +134,12 @@ async function languageOf(book) {
   return bookLanguage(typeof tag === 'string' ? tag : '', text) ?? '';
 }
 
+// call it before the book is shown: the language says from which side the pages go
 // returns { lang, prepare(doc) }. a book without rules for its language stays as it is
 async function preparePages(book) {
   const lang = await languageOf(book).catch(() => '');
+  if (lang) book.metadata = { ...book.metadata, language: lang };
+  if (isRtl(lang) && book.dir !== 'ltr') book.dir = 'rtl'; // only an epub can say it itself, and many don't
   const hyphenate = await Promise.resolve(loadHyphenator(lang)).catch(() => null);
   return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
 }

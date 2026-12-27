@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cuts a text into words and leaves only the part that doesn't change: читал, читала, читать -> чита.
 use rust_stemmers::{Algorithm, Stemmer};
+use std::collections::HashMap;
+use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
+
+/// 圖書館, 図書館 and 图书馆 are one word: every sign is changed to the simplified one.
+static HAN: LazyLock<HashMap<char, char>> = LazyLock::new(|| {
+    let lines = include_str!("han.txt").lines().filter(|line| !line.starts_with('#'));
+    let pairs = lines.flat_map(str::split_whitespace);
+    pairs.filter_map(|pair| pair.chars().next().zip(pair.chars().nth(1))).collect()
+});
 
 pub(crate) struct Token {
     pub stem: String,
@@ -19,11 +28,12 @@ pub(crate) fn tokens(text: &str, lang: &str) -> Vec<Token> {
     let mut words = text.unicode_word_indices().peekable();
     while let Some((start, word)) = words.next() {
         let end = start + word.len();
-        if word.chars().all(is_hangul) {
-            // 도서관에서 = in the library. there are no spaces before the endings, so every sign is a word
-            for (at, sign) in word.char_indices() {
+        if word.chars().all(is_hangul) || word.chars().all(is_katakana) {
+            // 도서관에서 = in the library. there are no spaces before the endings, so every sign is a word.
+            // the same with スマートフォン, 図 and other signs are cut by unicode_word_indices itself
+            for (at, sign) in word.grapheme_indices(true) {
                 let start = start + at;
-                tokens.push(Token { stem: sign.into(), start, end: start + sign.len_utf8() });
+                tokens.push(Token { stem: rule.stem(sign, &lang), start, end: start + sign.len() });
             }
             continue;
         }
@@ -56,6 +66,11 @@ pub(crate) fn drops_endings(lang: &str) -> bool {
 
 fn is_hangul(sign: char) -> bool {
     ('\u{AC00}'..='\u{D7A3}').contains(&sign)
+}
+
+/// Also the narrow ones: ｽﾏｰﾄ.
+fn is_katakana(sign: char) -> bool {
+    matches!(sign, '\u{30A0}'..='\u{30FF}' | '\u{3099}' | '\u{309A}' | '\u{FF66}'..='\u{FF9F}')
 }
 
 enum Rule {
@@ -115,10 +130,16 @@ impl Rule {
         };
         // without soft hyphens, stress marks (за́мок) and vowels that Arabic and Hebrew usually don't write
         let word: String = word
+            .chars()
+            .flat_map(|c| {
+                let other_width = matches!(c, '\u{FF01}'..='\u{FFEF}'); // ＡＢＣ and ｶﾅ
+                std::iter::once(c).nfkc().filter(move |_| other_width).chain((!other_width).then_some(c))
+            })
+            .collect::<String>()
             .to_lowercase()
             .nfc()
             .filter(|c| !matches!(c, '\u{AD}' | '\u{300}'..='\u{36F}' | '\u{591}'..='\u{5C7}' | '\u{64B}'..='\u{652}' | '\u{670}'))
-            .map(|c| if c == 'ё' { 'е' } else { c })
+            .map(|c| if c == 'ё' { 'е' } else { HAN.get(&c).copied().unwrap_or(c) })
             .collect();
         let stem = match self {
             Rule::Snowball(stemmer) => stemmer.stem(&word).into_owned(),
