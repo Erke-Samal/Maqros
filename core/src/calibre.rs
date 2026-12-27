@@ -10,8 +10,10 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 /// calibre keeps one book in several formats. The first one that is there is taken: text that fits any screen, then pages.
-const BEST: [&str; 14] =
-    ["epub", "kepub", "fb2", "fbz", "azw3", "mobi", "azw", "prc", "pdf", "djvu", "cbz", "md", "txt", "html"];
+const BEST: [&str; 20] = [
+    "epub", "kepub", "fb2", "fbz", "azw3", "mobi", "azw", "prc", "docx", "odt", "rtf", "pdf", "djvu", "cbz", "cbr",
+    "cb7", "cbt", "md", "txt", "html",
+];
 const MAX_COVER: u64 = 30 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
@@ -144,10 +146,12 @@ impl Library {
     /// A copy of the book with its title, author, series and tags. A book that is here already only gets what the reader
     /// did not write yet, so the same library can be imported again.
     pub fn add_from_calibre(&mut self, from: &CalibreBook) -> Result<FromCalibre> {
-        let file = from
-            .file
-            .as_deref()
-            .ok_or_else(|| Error::new(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, MD, HTML"))?;
+        let file = from.file.as_deref().ok_or_else(|| {
+            Error::new(
+                400,
+                "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML",
+            )
+        })?;
         let file_name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let start = first_bytes(file)?;
         let new = NewBook { file_name, title: from.name.clone(), author: from.author.clone() };

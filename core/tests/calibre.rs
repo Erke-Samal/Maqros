@@ -37,7 +37,7 @@ fn calibre(folder: &Path) {
          INSERT INTO series VALUES (1, 'Хроники');
          INSERT INTO books_series_link VALUES (1, 1, 1);
          INSERT INTO data VALUES (1, 1, 'PDF', 1, 'Dune'), (2, 1, 'EPUB', 1, 'Dune'), (3, 1, 'FB2', 1, 'gone'),
-           (4, 2, 'TXT', 1, 'Plain'), (5, 3, 'DOCX', 1, 'Word'), (6, 4, 'PDF', 1, 'secret');",
+           (4, 2, 'TXT', 1, 'Plain'), (5, 3, 'LIT', 1, 'Word'), (6, 4, 'PDF', 1, 'secret');",
     )
     .unwrap();
     for (name, data) in [
@@ -45,7 +45,7 @@ fn calibre(folder: &Path) {
         ("Herbert/Dune (1)/Dune.epub", "PK\x03\x04 dune"),
         ("Herbert/Dune (1)/cover.jpg", "a cover"),
         ("A/Plain (2)/Plain.txt", "some words"),
-        ("A/Word (3)/Word.docx", "PK\x03\x04 word"),
+        ("A/Word (3)/Word.lit", "ITOLITLS"),
     ] {
         fs::create_dir_all(folder.join(name).parent().unwrap()).unwrap();
         fs::write(folder.join(name), data).unwrap();

@@ -13,7 +13,7 @@ export default function Welcome({ look, onLook, language, onLanguage, onFiles, o
     <div className="empty welcome">
       <Icon name="library" size={56} />
       <h2>{t('Your library is empty')}</h2>
-      <p>{t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown or HTML, up to {size} MB each.', { size: MAX_MB })}{!isApp && ` ${t('Only you can see your files.')}`}</p>
+      <p>{t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, TXT, Markdown, HTML and comics (CBZ, CBR, CB7, CBT), up to {size} MB each.', { size: MAX_MB })}{!isApp && ` ${t('Only you can see your files.')}`}</p>
       <div className="welcome-ways">
         <button type="button" className="btn btn-primary btn-big" onClick={onFiles}>{t('Choose files')}</button>
         {onFolder && <button type="button" className="btn btn-big" onClick={onFolder}>{t('Add a whole folder')}</button>}

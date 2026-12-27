@@ -84,7 +84,14 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
 }
 
 /// Everything that a file in the library can be. The format is a part of the path, so there is nothing else.
-pub(crate) const FORMATS: [&str; 10] = ["epub", "pdf", "djvu", "fb2", "fbz", "mobi", "cbz", "txt", "md", "html"];
+pub(crate) const FORMATS: [&str; 16] = [
+    "epub", "pdf", "djvu", "fb2", "fbz", "mobi", "cbz", "cbr", "cb7", "cbt", "docx", "odt", "rtf", "txt", "md", "html",
+];
+
+/// Many .cbr are a zip with another name, and the other way round.
+fn is_comic(name: &str) -> bool {
+    [".cbz", ".cbr", ".cb7", ".cbt"].iter().any(|ending| name.ends_with(ending))
+}
 
 /// The first bytes say what the file really is. epub, cbz and fb2.zip are all zip inside, and a text has no sign
 /// at all, only there the name decides.
@@ -97,13 +104,25 @@ pub(crate) fn detect_format(data: &[u8], name: &str) -> Option<&'static str> {
     } else if data.get(60..68) == Some(b"BOOKMOBI") {
         Some("mobi") // .mobi and .azw3
     } else if data.starts_with(b"PK\x03\x04") {
-        if name.ends_with(".cbz") {
+        if is_comic(&name) {
             Some("cbz")
+        } else if name.ends_with(".docx") {
+            Some("docx")
+        } else if name.ends_with(".odt") {
+            Some("odt")
         } else if name.ends_with(".fb2.zip") || name.ends_with(".fbz") {
             Some("fbz")
         } else {
             Some("epub")
         }
+    } else if data.starts_with(b"Rar!\x1a\x07") {
+        is_comic(&name).then_some("cbr")
+    } else if data.starts_with(b"7z\xbc\xaf\x27\x1c") {
+        is_comic(&name).then_some("cb7")
+    } else if data.get(257..262) == Some(b"ustar") {
+        is_comic(&name).then_some("cbt")
+    } else if data.starts_with(b"{\\rtf") {
+        Some("rtf")
     } else if data[..data.len().min(2000)].windows(12).any(|part| part == b"<FictionBook") {
         Some("fb2")
     } else {
@@ -155,8 +174,12 @@ impl Library {
         sha256: &[u8],
         put: impl FnOnce(&Path) -> Result<()>,
     ) -> Result<Book> {
-        let format = detect_format(start, &new.file_name)
-            .ok_or_else(|| Error::new(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, MD, HTML"))?;
+        let format = detect_format(start, &new.file_name).ok_or_else(|| {
+            Error::new(
+                400,
+                "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML",
+            )
+        })?;
         let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();
         if self.find_book(&id)?.is_some() {
             return Err(Error::new(409, "this book is already in your library"));

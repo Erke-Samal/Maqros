@@ -21,11 +21,13 @@ const DELETED: &str = ".deleted";
 const MAX_ENTRIES: usize = 50_000;
 /// A file that is still being copied changes all the time.
 const COPIED_AFTER: Duration = Duration::from_secs(3);
-const ENDINGS: [&str; 11] =
-    [".epub", ".pdf", ".djvu", ".djv", ".fb2", ".fb2.zip", ".fbz", ".mobi", ".azw3", ".azw", ".cbz"];
-/// Such a file can be a note, a license or a page of a program, so in the folder it does not become a book by itself.
+const ENDINGS: [&str; 14] = [
+    ".epub", ".pdf", ".djvu", ".djv", ".fb2", ".fb2.zip", ".fbz", ".mobi", ".azw3", ".azw", ".cbz", ".cbr", ".cb7",
+    ".cbt",
+];
+/// Such a file can be a note, a letter, a license or a page of a program, so in the folder it does not become a book by itself.
 /// The reader adds it by hand, after that it is a book like the others.
-const TEXTS: [&str; 6] = [".txt", ".md", ".markdown", ".html", ".htm", ".xhtml"];
+const TEXTS: [&str; 9] = [".docx", ".odt", ".rtf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml"];
 
 /// A file in the folder that is not in the library.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]

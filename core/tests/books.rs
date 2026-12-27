@@ -78,7 +78,8 @@ fn a_book_from_a_file_is_the_same_as_from_bytes() {
 fn the_first_bytes_decide_and_inside_zip_the_name() {
     let (_dir, mut library) = empty();
     let azw3 = [&[0; 60][..], b"BOOKMOBI"].concat();
-    let files: [(&str, &[u8], &str); 10] = [
+    let tar = [&[b'a'; 257][..], b"ustar\x0000"].concat();
+    let files: [(&str, &[u8], &str); 18] = [
         ("a.txt", b"%PDF-1.7", "pdf"),
         ("a.azw3", &azw3, "mobi"),
         ("a.FB2.zip", b"PK\x03\x04 1", "fbz"),
@@ -89,11 +90,20 @@ fn the_first_bytes_decide_and_inside_zip_the_name() {
         ("a.markdown", b"# Title", "md"),
         ("a.htm", b"<p>Words", "html"),
         ("utf16.txt", b"\xff\xfeA\x00", "txt"),
+        ("zip.cbr", b"PK\x03\x04 4", "cbz"),
+        ("a.cbr", b"Rar!\x1a\x07\x01\x00", "cbr"),
+        ("rar.cbz", b"Rar!\x1a\x07\x00", "cbr"),
+        ("a.cb7", b"7z\xbc\xaf\x27\x1c", "cb7"),
+        ("a.CBT", &tar, "cbt"),
+        ("a.DOCX", b"PK\x03\x04 5", "docx"),
+        ("a.odt", b"PK\x03\x04 6", "odt"),
+        ("a.rtf", b"{\\rtf1 Words}", "rtf"),
     ];
     for (name, data, format) in files {
         assert_eq!(add(&mut library, name, "T", data).unwrap().format, format, "{name}");
     }
     assert_eq!(status(add(&mut library, "virus.epub", "T", b"MZ not a book")), 400);
+    assert_eq!(status(add(&mut library, "programs.rar", "T", b"Rar!\x1a\x07\x01\x00 2")), 400);
     assert_eq!(status(add(&mut library, "empty.epub", "T", b"")), 400);
     assert_eq!(status(add(&mut library, "virus.txt", "T", b"MZ\x00\x00")), 400);
     assert_eq!(status(add(&mut library, "empty.txt", "T", b"")), 400);

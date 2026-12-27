@@ -3,7 +3,7 @@ name = "maqros"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Book reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ"
+description = "Book reader for EPUB, PDF, DjVu, FB2, MOBI, DOCX and comics"
 publish = false
 
 [lib]

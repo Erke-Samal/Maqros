@@ -12,13 +12,19 @@ const myBook = (req) => findMine(ebooks.findById, req.params.id, req.user, "book
 // only there the name decides
 function detectFormat(data, name) {
   const text = (from, to) => data.subarray(from, to).toString("latin1");
+  const isComic = /\.cb[zr7t]$/i.test(name); // many .cbr are a zip with another name
   if (text(0, 5) === "%PDF-") return "pdf";
   if (text(0, 8) === "AT&TFORM") return "djvu";
   if (text(60, 68) === "BOOKMOBI") return "mobi"; // .mobi and .azw3
   if (text(0, 4) === "PK\x03\x04") {
-    if (/\.cbz$/i.test(name)) return "cbz";
+    if (isComic) return "cbz";
+    if (/\.(docx|odt)$/i.test(name)) return name.slice(name.lastIndexOf(".") + 1).toLowerCase();
     return /\.(fb2\.zip|fbz)$/i.test(name) ? "fbz" : "epub";
   }
+  if (text(0, 6) === "Rar!\x1a\x07") return isComic ? "cbr" : null;
+  if (text(0, 6) === "7z\xbc\xaf\x27\x1c") return isComic ? "cb7" : null;
+  if (text(257, 262) === "ustar") return isComic ? "cbt" : null;
+  if (text(0, 5) === "{\\rtf") return "rtf";
   if (text(0, 2000).includes("<FictionBook")) return "fb2";
   const utf16 = ["\xff\xfe", "\xfe\xff"].includes(text(0, 2)); // two bytes for a letter, so zeros are normal there
   if (!utf16 && data.subarray(0, 4096).includes(0)) return null;
@@ -42,7 +48,7 @@ export async function upload(req, res) {
   const data = req.body;
   if (!Buffer.isBuffer(data) || !data.length) throw new HttpError(400, "send the file as application/octet-stream");
   const format = detectFormat(data, String(req.query.name ?? ""));
-  if (!format) throw new HttpError(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, MD, HTML");
+  if (!format) throw new HttpError(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML");
 
   const title = cleanTitle(req.query.title) || "Untitled";
   const author = cleanTitle(req.query.author) || null;

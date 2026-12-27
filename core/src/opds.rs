@@ -16,7 +16,7 @@ const IMAGE: &str = "http://opds-spec.org/image";
 const THUMBNAIL: &str = "http://opds-spec.org/image/thumbnail";
 
 /// A type of a file and its ending. The first one that a book has is the best to read.
-const TYPES: [(&str, &str); 19] = [
+const TYPES: [(&str, &str); 27] = [
     ("application/epub+zip", "epub"),
     ("application/fb2", "fb2"),
     ("application/fb2+xml", "fb2"),
@@ -33,6 +33,14 @@ const TYPES: [(&str, &str); 19] = [
     ("image/x-djvu", "djvu"),
     ("application/vnd.comicbook+zip", "cbz"),
     ("application/x-cbz", "cbz"),
+    ("application/vnd.comicbook-rar", "cbr"),
+    ("application/x-cbr", "cbr"),
+    ("application/x-cb7", "cb7"),
+    ("application/x-cbt", "cbt"),
+    ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+    ("application/vnd.oasis.opendocument.text", "odt"),
+    ("application/rtf", "rtf"),
+    ("text/rtf", "rtf"),
     ("text/markdown", "md"),
     ("text/html", "html"),
     ("text/plain", "txt"),

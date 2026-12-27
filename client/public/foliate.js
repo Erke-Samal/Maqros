@@ -98,6 +98,16 @@ async function openBook(file) {
     const { makeDjVu } = await import('./djvu-book.js');
     return withCrop(await makeDjVu(file), file);
   }
+  const isZip = start.startsWith('PK');
+  // many .cbr are really a zip with another name
+  // and a .cbz can be a rar
+  if (/\.cb[zr7t]$/i.test(file.name) && !(isZip && /z$/i.test(file.name))) {
+    if (isZip) return withCrop(await makeBook(new File([file], 'book.cbz')), file);
+    return withCrop(await (await import('./archive-book.js')).makeArchiveBook(file), file);
+  }
+  if (start.startsWith('{\\rtf') || (isZip && /\.(docx|odt)$/i.test(file.name))) {
+    return (await import('./text-book.js')).makeTextFileBook(file);
+  }
   if (start.startsWith('%PDF-')) await (pdfReady ??= preparePdf());
   let isFb2 = /\.(fb2|fb2\.zip|fbz)$/i.test(file.name);
   if (/\.(txt|md|markdown|x?html?)$/i.test(file.name) && !start.startsWith('%PDF-')) {

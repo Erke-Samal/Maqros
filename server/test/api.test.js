@@ -155,6 +155,13 @@ test("library: formats, big files in parts, edit title", async () => {
     ["a.fb2.zip", zip, "fbz"],
     ["a.cbz", zip, "cbz"],
     ["a.epub", zip, "epub"],
+    ["zip.cbr", Buffer.from("PK\x03\x04 a comic"), "cbz"],
+    ["a.cbr", Buffer.from("Rar!\x1a\x07\x01\x00"), "cbr"],
+    ["a.cb7", Buffer.from("7z\xbc\xaf\x27\x1c", "latin1"), "cb7"],
+    ["a.CBT", Buffer.concat([Buffer.alloc(257, "a"), Buffer.from("ustar\x0000")]), "cbt"],
+    ["a.DOCX", zip, "docx"],
+    ["a.odt", zip, "odt"],
+    ["a.rtf", Buffer.from("{\\rtf1 Words}"), "rtf"],
     ["a.TXT", Buffer.from("Just words"), "txt"],
     ["a.markdown", Buffer.from("# Title"), "md"],
     ["a.htm", Buffer.from("<p>Words"), "html"],
@@ -162,6 +169,7 @@ test("library: formats, big files in parts, edit title", async () => {
   ];
   for (const [name, bytes, format] of files) assert.equal((await send(name, bytes)).body.format, format, name);
   assert.equal((await send("virus.epub", Buffer.from("MZ not a book"))).status, 400);
+  assert.equal((await send("programs.rar", Buffer.from("Rar!\x1a\x07\x01\x00"))).status, 400);
   assert.equal((await send("virus.txt", Buffer.from("MZ\x00\x00"))).status, 400);
 
   // 9 MB = three parts, every byte must come back in the right order

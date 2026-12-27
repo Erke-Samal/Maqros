@@ -3,7 +3,7 @@
 import { t } from '../i18n/index.js';
 import { pdfPlace } from '../reader/pageText.js';
 
-const PAGED = ['pdf', 'djvu', 'cbz'];
+const PAGED = ['pdf', 'djvu', 'cbz', 'cbr', 'cb7', 'cbt'];
 
 export function quoteWithSource(note, book) {
   const page = PAGED.includes(book?.format) ? pdfPlace(note.position)?.page : undefined;

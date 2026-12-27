@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// .txt, .md and .html as a book with chapters. such a file can come from anywhere, so only the tags and attributes
+// .txt, .md, .html, .docx, .odt and .rtf as a book with chapters. such a file can come from anywhere, so only the tags and attributes
 // from the lists below get into the page: no scripts, no styles, nothing from the internet
-import { decode, frontMatter, gutenbergInfo, textToHtml } from './plain-text.js';
+import { decode, frontMatter, gutenbergInfo, textToHtml, titleLevel } from './plain-text.js';
+import { isRtf, rtfToHtml } from './rtf.js';
 
 const LIMIT = 100_000; // letters in one part. the browser lays out a longer one too slowly
 const SHORT = 3000; // a smaller chapter stays on the same page with the next one
@@ -12,6 +13,12 @@ const TAGS = new Set(('a abbr b bdi bdo big blockquote br caption cite code col 
 const DROPPED = new Set(('script style iframe frame frameset object embed applet noscript template svg canvas audio video form input button select '
   + 'textarea dialog head title link meta base').split(' '));
 const ATTRIBUTES = new Set(['title', 'lang', 'dir', 'colspan', 'rowspan', 'alt', 'width', 'height', 'start', 'type']);
+// formulas. a picture of a formula for other programs, <annotation>, is not needed
+const MATH = 'http://www.w3.org/1998/Math/MathML';
+const MATH_TAGS = new Set(('math mrow mi mn mo ms mtext mspace mfrac msqrt mroot mstyle mpadded menclose mfenced msub msup msubsup munder mover munderover '
+  + 'mmultiscripts mprescripts none mtable mtr mtd semantics').split(' '));
+const MATH_ATTRIBUTES = new Set(('display displaystyle mathvariant stretchy largeop movablelimits accent accentunder linethickness width form fence separator '
+  + 'columnalign rowalign columnspan rowspan lspace rspace minsize maxsize dir').split(' '));
 const BLOCKS = 'h1, h2, h3, h4, h5, h6, p, div, ul, ol, dl, table, pre, blockquote, figure, hr, details';
 const HEADINGS = 'h1, h2, h3';
 
@@ -23,6 +30,8 @@ p { margin: 0 0 .7em; }
 h1, h2, h3 { line-height: 1.25; text-indent: 0; }
 .txt h1, .txt h2 { margin: 2em 0 1.2em; text-align: center; }
 img { max-width: 100%; height: auto; }
+math[display=block] { margin: .8em 0; overflow-x: auto; }
+.doc td p, .doc li p { margin: 0; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85em; }
 code, kbd, samp, tt { font-size: .9em; overflow-wrap: anywhere; }
 pre code { font-size: 1em; }
@@ -38,12 +47,29 @@ function safeLink(href) {
   return /^(https?:|mailto:|#.)/i.test(link) ? link : null; // other files are not here
 }
 
+function copyMath(to, from, doc) {
+  for (const node of from.childNodes) {
+    if (node.nodeType === 3) to.append(node.data);
+    if (node.nodeType !== 1 || !MATH_TAGS.has(node.localName)) continue;
+    const copy = doc.createElementNS(MATH, node.localName);
+    for (const { name, value } of node.attributes) if (MATH_ATTRIBUTES.has(name)) copy.setAttribute(name, value);
+    copyMath(copy, node, doc);
+    to.append(copy);
+  }
+}
+
 // a copy with only what is allowed
 function copyInto(to, from, doc) {
   for (const node of from.childNodes) {
     if (node.nodeType === 3) to.append(node.data);
     if (node.nodeType !== 1 || DROPPED.has(node.localName)) continue;
     const name = node.localName;
+    if (name === 'math') {
+      const holder = doc.createElement('div');
+      holder.append(node.cloneNode(true));
+      copyMath(to, holder, doc);
+      continue;
+    }
     const src = name === 'img' ? node.getAttribute('src') ?? '' : '';
     if (name === 'img' && !/^data:image\//i.test(src.trim())) { // a picture in another file, only its words are here
       to.append(node.getAttribute('alt') ?? '');
@@ -61,7 +87,7 @@ function copyInto(to, from, doc) {
     const link = name === 'a' && safeLink(node.getAttribute('href') ?? '');
     if (link) copy.setAttribute('href', link);
     for (const { name: attribute, value } of node.attributes) if (ATTRIBUTES.has(attribute)) copy.setAttribute(attribute, value);
-    if (name === 'center' || /^center$/i.test(node.getAttribute('align') ?? '') || /text-align:\s*center/i.test(node.getAttribute('style') ?? '')) copy.className = 'center';
+    if (name === 'center' || node.className === 'center' || /^center$/i.test(node.getAttribute('align') ?? '') || /text-align:\s*center/i.test(node.getAttribute('style') ?? '')) copy.className = 'center';
     copyInto(copy, node, doc);
     to.append(copy);
   }
@@ -149,8 +175,26 @@ function contents(headings) {
 
 const wordsOf = (element) => element?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 
+// many documents have no real titles, only big or bold lines
+function findTitles(root, doc) {
+  if (root.querySelector(HEADINGS)) return;
+  for (const p of [...root.querySelectorAll('p')]) {
+    const text = wordsOf(p);
+    if (!text || text.length > 90 || p.closest('table, li, blockquote')) continue;
+    const bold = [...p.querySelectorAll('b, strong')].reduce((sum, part) => sum + wordsOf(part).length, 0) >= text.length - 1;
+    const level = titleLevel(text) || (bold && p.className === 'center' ? 2 : 0);
+    if (!level) continue;
+    const title = doc.createElement(`h${level}`);
+    title.append(...p.childNodes);
+    p.replaceWith(title);
+  }
+}
+
 async function read(file, kind) {
+  if (kind === 'doc' && /\.docx$/i.test(file.name)) return (await import('./office.js')).readDocx(file);
+  if (kind === 'doc' && /\.odt$/i.test(file.name)) return (await import('./office.js')).readOdt(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (kind === 'doc') return rtfToHtml(bytes);
   if (kind === 'txt') {
     const text = decode(bytes);
     return { ...gutenbergInfo(text), html: textToHtml(text) };
@@ -166,14 +210,16 @@ async function read(file, kind) {
 
 export async function makeTextFileBook(file) {
   const ending = file.name.toLowerCase().split('.').pop();
-  const kind = /^(md|markdown)$/.test(ending) ? 'md' : /^(html?|xhtml)$/.test(ending) ? 'html' : 'txt';
-  const { html, title, author } = await read(file, kind);
+  const isDocument = /^(docx|odt)$/.test(ending) || isRtf(new Uint8Array(await file.slice(0, 5).arrayBuffer()));
+  const kind = isDocument ? 'doc' : /^(md|markdown)$/.test(ending) ? 'md' : /^(html?|xhtml)$/.test(ending) ? 'html' : 'txt';
+  const { html, title, author, language } = await read(file, kind);
   const source = new DOMParser().parseFromString(html, 'text/html'); // scripts don't run in such a document
 
   const doc = document.implementation.createHTMLDocument('');
   const root = doc.createElement('div');
   copyInto(root, source.body, doc);
   if (kind === 'txt') root.querySelectorAll('p:has(br)').forEach((p) => p.classList.add('lines'));
+  if (kind === 'doc') findTitles(root, doc);
   const blocks = flatten(root, doc);
   if (!blocks.some((block) => block.textContent.trim() || block.matches('img, :has(img)'))) throw new Error('there is no text in this file');
 
@@ -182,7 +228,7 @@ export async function makeTextFileBook(file) {
   const headings = [...top.querySelectorAll(HEADINGS)];
   nameHeadings(headings, new Set([...top.querySelectorAll('[id]')].map((element) => element.id)));
 
-  const lang = source.documentElement.getAttribute('lang') ?? '';
+  const lang = source.documentElement.getAttribute('lang') ?? language ?? '';
   const holder = doc.createElement('html');
   if (lang) holder.lang = lang;
   const opening = holder.outerHTML.split('>', 1)[0];

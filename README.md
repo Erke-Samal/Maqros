@@ -4,7 +4,7 @@
 
 # Maqros
 
-A reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ, with notes for Obsidian and cards for Anki.
+A reader for EPUB, PDF, DjVu, FB2, MOBI, DOCX and comics, with notes for Obsidian and cards for Anki.
 An app for Linux and Android that works without internet, and a website
 
 ![React 19](https://img.shields.io/badge/React_19-20232a?logo=react)
@@ -31,7 +31,7 @@ has to be hosted.
 
 | | |
 | --- | --- |
-| Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown, HTML, up to 150 MB per book on the site |
+| Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, TXT, Markdown, HTML, comics in CBZ, CBR, CB7 and CBT, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day |
 | Page | eight papers from white to black, or your own two colors. Five text styles, five fonts that also have the Kazakh letters, your own TTF and OTF fonts. Own settings for a book, text size, line spacing, one or two pages, zoom for scans |
@@ -45,7 +45,7 @@ has to be hosted.
 | Shelves | in the app a book can stand on several own shelves, books of a series go in their order. A calibre library can be imported |
 | Many books | in the app a whole folder is copied at once. The language, year and genres come from the files, so the library is sorted by category, language or author, and shows books that are there twice. The author, series, language and genres can be changed for several books at once |
 | Catalogs | the app can take books from OPDS catalogs that you add: Project Gutenberg, your calibre at home |
-| Margins | empty edges of PDF, DjVu and CBZ pages can be cut |
+| Margins | empty edges of PDF, DjVu and comic pages can be cut |
 | Notes | one page for all of them, export to Obsidian, Markdown or Anki, a quote can be copied with its author, title and page. In the app a note can have a question, then it comes again in the review, and notes of different books can be linked |
 | Reading time | minutes today, days in a row, last 14 days |
 | Speed | big PDFs open before they are downloaded, the last 5 books stay on the device until logout |
@@ -241,8 +241,8 @@ documentation.
 [AGPL-3.0-or-later](LICENSE): you may use, change and share Maqros. If you give your version to others, also as a website,
 it must stay open under the same license.
 
-Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT
-(folders `foliate-js`, `pdfium`, `djvu` and `marked` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
+Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT,
+libarchive (with libarchive.js, MIT) and mammoth are BSD (folders `foliate-js`, `pdfium`, `djvu`, `marked`, `archive` and `mammoth` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
 the license is at the top of every file in `client/public/hyphen`. The fonts Literata, Lora, PT Serif, Inter and Golos Text are under the SIL
 Open Font License, the texts are in `client/public/fonts-license`. The table of Chinese signs `core/src/han.txt` is made from
 [OpenCC](https://github.com/BYVoid/OpenCC), Apache 2.0.

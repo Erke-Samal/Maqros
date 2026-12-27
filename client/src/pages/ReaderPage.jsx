@@ -16,6 +16,7 @@ import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
 import { loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
+import { isComic } from '../utils/bookFiles.js';
 import { useFontCss } from '../utils/fonts.js';
 import { useBookView } from '../reader/useBookView.js';
 import { useFurther } from '../reader/useFurther.js';
@@ -277,7 +278,7 @@ export default function ReaderPage() {
   const paper = useMemo(() => paperOf(look), [look]);
   useEffect(() => {
     const bar = getComputedStyle(document.querySelector('.reader')).getPropertyValue('--sidebar');
-    const gray = fixed && !(paper.kind === 'sepia' && book.ebook?.format !== 'cbz'); // the same as .reader-stage in the css
+    const gray = fixed && !(paper.kind === 'sepia' && !isComic(book.ebook?.format)); // the same as .reader-stage in the css
     const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
     paintBars(focus ? page : bar, paper.kind === 'dark');
   }, [focus, paper, fixed, book.ebook]);
@@ -285,7 +286,7 @@ export default function ReaderPage() {
   const percent = Math.round((place?.fraction ?? 0) * 100);
 
   return (
-    <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
+    <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {t('Show the menu (Esc)')}</span>

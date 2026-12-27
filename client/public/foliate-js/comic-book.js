@@ -19,7 +19,8 @@ export const makeComicBook = ({ entries, loadBlob, getSize }, file) => {
     const exts = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg', '.jxl', '.avif']
     const files = entries
         .map(entry => entry.filename)
-        .filter(name => exts.some(ext => name.endsWith(ext)))
+        // Maqros: also .JPG, and without the hidden files of a Mac
+        .filter(name => exts.some(ext => name.toLowerCase().endsWith(ext)) && !/(^|\/)(__MACOSX\/|\._)/.test(name))
         .sort(new Intl.Collator([], { numeric: true }).compare)
     if (!files.length) throw new Error('No supported image files in archive')
 

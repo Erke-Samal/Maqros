@@ -39,7 +39,7 @@ export default function LoginPage({ onLoggedIn }) {
     <section className="login">
       <img src="/book.svg" alt="" width="64" height="64" />
       <h1>{isRegister ? t('Create account') : 'Maqros'}</h1>
-      <p className="login-lead">{t('Read EPUB, PDF, DjVu, FB2, MOBI and CBZ in the browser. Keep your notes next to the text.')}</p>
+      <p className="login-lead">{t('Read EPUB, PDF, DjVu, FB2, MOBI, DOCX and comics in the browser. Keep your notes next to the text.')}</p>
       <form className="form" onSubmit={handleSubmit}>
         {FIELDS.filter((f) => isRegister || !f.onlyRegister).map(({ label, onlyRegister, ...input }) => (
           <label key={input.name}>

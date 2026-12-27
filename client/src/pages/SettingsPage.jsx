@@ -165,7 +165,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
           <Choice label="On a wide screen" value={settings.columns} onChange={(columns) => change({ ...settings, columns })} options={[[1, 'One page'], [2, 'Two pages']]} />
           <label className="switch">
             <input type="checkbox" checked={settings.crop} onChange={(e) => change({ ...settings, crop: e.target.checked })} />
-            {t('Cut empty margins of PDF, DjVu and CBZ')}
+            {t('Cut empty margins of PDF, DjVu and comics')}
           </label>
           <Rest settings={settings} habits={habits} onHabits={changeHabits} />
         </section>
