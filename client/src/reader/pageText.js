@@ -1,10 +1,10 @@
 // marks in books made of pictures (pdf, djvu). foliate-js draws highlights only in epub-like books,
 // so here the text layer of a page is searched for the quote and painted with the CSS Highlight API
 
-import { COLORS } from './colors.js';
+import { COLORS, SEARCH_COLOR } from './colors.js';
 
 const MARKS_CSS = `${Object.entries(COLORS).map(([name, color]) => `::highlight(note-${name}) { background: ${color}66; }`).join('\n')}
-::highlight(search) { background: #ff780080; }`;
+::highlight(search) { background: ${SEARCH_COLOR}80; }`;
 
 // all text of the page without spaces: the quote and the page break lines in different places
 function readText(doc) {
@@ -39,9 +39,9 @@ function findRanges(doc, { text, places }, quote) {
   return ranges;
 }
 
-// notes = highlights on this page, query = what the search looks for
+// notes = highlights on this page, words = what the search looks for
 // returns [{ note, range }], so a click can find its note
-export function paintPage(doc, notes, query) {
+export function paintPage(doc, notes, words) {
   const win = doc.defaultView;
   if (!win?.Highlight) return []; // an old browser: no marks, everything else works
   if (!doc.getElementById('marks')) {
@@ -56,7 +56,7 @@ export function paintPage(doc, notes, query) {
     const ranges = marks.filter((mark) => mark.note.color === color).map((mark) => mark.range);
     win.CSS.highlights.set(`note-${color}`, new win.Highlight(...ranges));
   }
-  win.CSS.highlights.set('search', new win.Highlight(...(query ? findRanges(doc, page, query) : [])));
+  win.CSS.highlights.set('search', new win.Highlight(...words.flatMap((word) => findRanges(doc, page, word))));
   return marks;
 }
 

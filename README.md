@@ -37,7 +37,8 @@ has to be hosted.
 | Page | light, sepia or dark paper, own settings for a book, font, text size, line spacing, one or two pages, zoom for scans |
 | Marks | bookmarks, highlights in four colors, comments |
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence |
-| Search | inside the book, also in PDF and in DjVu with a text layer |
+| Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
+| Margins | empty edges of PDF, DjVu and CBZ pages can be cut |
 | Notes | one page for all of them, export to Obsidian, Markdown or Anki |
 | Reading time | minutes today, days in a row, last 14 days |
 | Speed | big PDFs open before they are downloaded, the last 5 books stay on the device until logout |

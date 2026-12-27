@@ -43,3 +43,63 @@ test('a file that is not a book gives a message and changes nothing', { timeout:
   assert.match(text, /letter\.docx/);
   assert.deepEqual(await app.run(`return core('books')`), []);
 });
+
+test('search in the text of all books', { timeout: 120000 }, async (t) => {
+  const dir = tempDir(t);
+  const app = await open(dir);
+  await app.add(...BOOKS.map((name) => path.join(samples, name)));
+  await app.run(`await until(async () => (await core('books_to_index')).length === 0, 40000)`);
+
+  // another form of the word, another format of the book. the comic has only pictures
+  for (const [title, query, word] of [
+    ['Alice', 'rabbits', 'rabbit'], ['Time Machine', 'machines', 'machine'], ['Sherlock', 'detective', 'detective'],
+    ['Calculus', 'differential', 'differenti'], ['geometry', 'axiom', 'axiom'],
+  ]) {
+    const excerpt = await app.run(`type($('input[type=search]'), arguments[1]);
+      const article = await until(() => $$('.in-text article').find((el) => el.querySelector('h3').textContent.includes(arguments[0]) && el.querySelector('mark').textContent.toLowerCase().includes(arguments[2])));
+      const text = article.querySelector('a').textContent;
+      article.querySelector('a').click();
+      await until(() => $('.reader input[type=range]:not(:disabled)'));
+      return text;`, title, query, word);
+    assert.match(excerpt.toLowerCase(), new RegExp(word));
+    const marked = await app.run(`return until(() => {
+      const pages = view().renderer.getContents();
+      const words = pages.flatMap(({ doc }) => [...(doc?.defaultView?.CSS.highlights?.get('search') ?? [])].map(String));
+      if (view().isFixedLayout) return words.length && words.join(' ').toLowerCase();
+      const drawn = pages.some(({ overlayer }) => overlayer?.element.querySelector('rect, path'));
+      return drawn && view().lastLocation?.range.toString().replaceAll('\\u00AD', '').toLowerCase();
+    }, 5000)`);
+    assert.ok(marked.includes(word), `${title}: ${marked.slice(0, 200)}`);
+    await app.toShelf();
+  }
+
+  // the search is still there after the book. "Return" goes from the found place to the page that was open before
+  assert.equal(await app.run(`return $('input[type=search]').value`), 'axiom');
+  await app.run(`type($('input[type=search]'), ''); await until(() => titles().length === 6);`);
+  await app.read(await app.run(`return titles().find((title) => title.startsWith('Alice’s') || title.startsWith("Alice's"))`));
+  const before = await app.run(`await view().goToFraction(0.8); await sleep(1200); return view().lastLocation.fraction;`);
+  await app.toShelf();
+  const [jumped, returned] = await app.run(`type($('input[type=search]'), 'rabbit'); (await until(() => $('.in-text article a'))).click();
+    await until(() => $('.reader input[type=range]:not(:disabled)'));
+    const jumped = view().lastLocation.fraction;
+    (await until(() => $('.reader-bar button[title^="Back to the place"]'))).click();
+    await until(() => view().lastLocation.fraction !== jumped);
+    await sleep(300);
+    return [jumped, view().lastLocation.fraction];`);
+  assert.ok(Math.abs(jumped - before) > 0.05 && Math.abs(returned - before) < 0.02, `${before} → ${jumped} → ${returned}`);
+  await app.toShelf();
+
+  // the marks go away together with the page
+  await app.run(`type($('input[type=search]'), 'rabbit'); (await until(() => $('.in-text article a'))).click();
+    const drawn = () => view()?.renderer?.getContents().some(({ overlayer }) => overlayer?.element.querySelector('rect, path'));
+    await until(drawn);
+    await until(() => $('.reader input[type=range]:not(:disabled)'));
+    for (let i = 0; i < 3; i++) { await view().next(); await sleep(300); }
+    await until(() => !drawn());`);
+  await app.toShelf();
+
+  // a deleted book is not found
+  await app.run(`type($('input[type=search]'), ''); await click('[aria-label^="Delete"][aria-label*="Alice’s"], [aria-label^="Delete"][aria-label*="Alice\\'s"]');
+    (await until(() => byText('dialog button', 'Delete'))).click(); await until(() => titles().length === 5);`);
+  assert.deepEqual((await app.run(`return core('find_in_books', { text: 'dormouse', bookId: null, limit: 3 })`)), []);
+});

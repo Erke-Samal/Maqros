@@ -1,6 +1,7 @@
 // the reading engine is not from npm, so it is loaded as a normal browser module (see src/reader/engine.js)
 import { makeBook } from './foliate-js/view.js';
 import { Overlayer } from './foliate-js/overlayer.js';
+import { findMarks, readText } from './book-text.js';
 import { cropper } from './crop.js';
 import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
 
@@ -113,4 +114,4 @@ async function preparePages(book) {
   return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
 }
 
-window.foliate = { preparePages, openBook, highlight: Overlayer.highlight };
+window.foliate = { preparePages, openBook, readText, findMarks, highlight: Overlayer.highlight };

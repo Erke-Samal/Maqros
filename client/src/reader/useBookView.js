@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';
 import { openUrl } from '#api/platform.js';
-import { COLORS } from './colors.js';
+import { COLORS, SEARCH_COLOR } from './colors.js';
 import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
 import { hitMark, paintPage, searchPages } from './pageText.js';
@@ -25,8 +25,9 @@ function showCursor(doc, visible) {
 
 // connects <foliate-view> (a web component, not React) with React state
 // hostRef = the div where the book goes, startAt = open at this place instead of the last one
+// hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
-export function useBookView({ ebookId, hostRef, startAt, settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -35,6 +36,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
   const viewRef = useRef(null);
   const pagesRef = useRef(new Map()); // pages on the screen now (only fixed): doc -> { index, marks }
   const queryRef = useRef('');
+  const hitRef = useRef(null); // { index, places, words } while the found words are on the screen
   const lastCfi = useRef(null);
 
   // "one page / two pages" in a pdf is chosen when the book is opened, so then it is opened again
@@ -45,6 +47,15 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
   const latest = useRef({});
   latest.current = { settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap };
 
+  const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
+
+  function hideHit() {
+    const { places } = hitRef.current ?? { places: [] };
+    hitRef.current = null;
+    for (const value of places) viewRef.current?.deleteAnnotation({ value });
+    if (viewRef.current?.isFixedLayout) repaint();
+  }
+
   function repaint() {
     const view = viewRef.current;
     for (const [doc, page] of pagesRef.current) {
@@ -53,13 +64,13 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
         continue;
       }
       const cfi = view.getCFI(page.index);
-      page.marks = paintPage(doc, latest.current.highlights.filter((n) => n.position === cfi), queryRef.current);
+      page.marks = paintPage(doc, latest.current.highlights.filter((n) => n.position === cfi), wordsOn(page.index));
     }
   }
 
   useEffect(() => {
     lastCfi.current = null; // another book
-  }, [ebookId, startAt]);
+  }, [ebookId, startAt, hit]);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,10 +94,26 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       setPlace(detail);
       setSelection(null);
       lastCfi.current = detail.cfi;
+      if (hitRef.current?.shown && !isHitHere(detail)) hideHit(); // the page was turned
       if (!Number.isFinite(detail.fraction)) return; // the page has no size yet
       unsaved = detail;
       clearTimeout(timer);
       timer = setTimeout(flush, 800); // not on every page when you flip quickly
+    }
+
+    function isHitHere({ section, range }) {
+      const { index, places } = hitRef.current;
+      if (view.isFixedLayout) return Math.abs(section.current - index) < 2; // two pages can be open
+      if (section.current !== index || !range) return false;
+      return range.intersectsNode(view.resolveNavigation(places[0]).anchor(range.startContainer.ownerDocument).startContainer);
+    }
+
+    // finds the words of a search result in the book
+    async function openHit(book, findMarks) {
+      const [index, ...marks] = hit.split('.').map((part) => part.split('-').map(Number));
+      const { ranges = [], words = [] } = await findMarks(book, index[0], marks);
+      if (!ranges.length && !words.length) return null;
+      return { index: index[0], words, places: ranges.map((range) => view.getCFI(index[0], range)) };
     }
 
     // every chapter (or pdf page) is its own document inside an iframe
@@ -203,7 +230,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       const engine = loadEngine(); // not after the request but together with it
       engine.catch(() => {}); // the error is shown below, by Promise.all
       const ebook = await getEbook(ebookId);
-      const [{ openBook, highlight, preparePages }, file] = await Promise.all([
+      const [{ openBook, highlight, preparePages, findMarks }, file] = await Promise.all([
         engine,
         openBookFile(ebook, { signal: loading.signal, onProgress: (part) => !cancelled && setLoaded(part) }),
       ]);
@@ -227,19 +254,25 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       // a chapter appeared -> draw my highlights on it
       view.addEventListener('create-overlay', () => {
         for (const note of latest.current.highlights) view.addAnnotation({ value: note.position, color: note.color });
+        for (const value of hitRef.current?.places ?? []) view.addAnnotation({ value, color: 'search' });
       });
-      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] }));
+      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] ?? SEARCH_COLOR }));
       view.addEventListener('show-annotation', ({ detail }) => {
         if (hasSelection(detail.range.startContainer.ownerDocument)) return;
-        latest.current.onOpenNote(latest.current.highlights.find((n) => n.position === detail.value));
+        const note = latest.current.highlights.find((n) => n.position === detail.value);
+        if (note) latest.current.onOpenNote(note);
       });
       view.history.addEventListener('index-change', () => setCanGoBack(view.history.canGoBack));
 
       await view.open(book);
       if (cancelled) return close();
       applySettings(view, latest.current.settings);
+      if (hit && !lastCfi.current) hitRef.current = await openHit(book, findMarks).catch(() => null); // the file could change
+      if (cancelled) return;
+      const found = hitRef.current && (hitRef.current.places[0] ?? view.getCFI(hitRef.current.index));
+      if (found && ebook.position) view.history.pushState(ebook.position); // "Back" returns to the page I was reading
       // a link can have a place that is not in this file, then the saved one is opened
-      const start = [lastCfi.current, startAt, ebook.position]
+      const start = [lastCfi.current, found, startAt, ebook.position]
         .find((position) => position && book.sections[view.resolveNavigation(position)?.index]);
       try {
         await view.init({ lastLocation: start });
@@ -247,6 +280,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
         await view.init({}); // the first page
       }
       if (cancelled) return;
+      if (hitRef.current) hitRef.current.shown = true;
       openedColumns.current = columns;
       setState({ status: 'ready', error: '', ebook, toc: book.toc ?? [], fixed: view.isFixedLayout, pages: book.sections.length });
       file.downloadRest?.().catch(() => {}); // the pages still come one by one
@@ -281,10 +315,11 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       host.removeEventListener('wheel', handleWheel);
       window.removeEventListener('pagehide', flush);
       viewRef.current = null;
+      hitRef.current = null;
       openPages.clear();
       close();
     };
-  }, [ebookId, startAt, hostRef, attempt]);
+  }, [ebookId, startAt, hit, hostRef, attempt]);
 
   useEffect(() => {
     if (state.status !== 'ready') return;
@@ -340,6 +375,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
   async function* search(query) {
     const view = viewRef.current;
     if (state.status !== 'ready') return; // the book is still opening
+    hideHit();
     if (view.isFixedLayout) {
       queryRef.current = query;
       repaint();

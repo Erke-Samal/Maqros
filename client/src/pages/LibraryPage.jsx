@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { coverUrl, deleteEbook, getEbooks, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import BookCover from '../components/BookCover.jsx';
@@ -7,9 +7,12 @@ import Dialog from '../components/Dialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
+import TextResults from '../components/TextResults.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import { inspectBook } from '../reader/engine.js';
+import { indexBooks } from '../reader/indexer.js';
 import { isApp, MAX_MB } from '#api/platform.js';
+import { canSearchText } from '#api/searchApi.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
 
 const SORTS = {
@@ -37,13 +40,16 @@ export default function LibraryPage() {
   const [ebooks, setEbooks] = useState([]);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get('q') ?? ''); // after a found place the search is here again
   const [sort, setSort] = useState('recent');
   const [format, setFormat] = useState('all');
   const [uploading, setUploading] = useState(null); // { name, number, total }
   const [failed, setFailed] = useState([]); // [{ name, reason }]
   const [editing, setEditing] = useState(null); // { id, title, author }
   const [dragging, setDragging] = useState(false);
+  const [waiting, setWaiting] = useState(0); // books without an index for the search
+  const [inText, setInText] = useState(false); // the search found something inside the books
   const inputRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -58,6 +64,13 @@ export default function LibraryPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // the text of new books is read in the background
+  const books = useRef([]);
+  books.current = ebooks;
+  useEffect(() => {
+    if (ebooks.length) indexBooks(() => books.current, setWaiting);
+  }, [ebooks]);
 
   async function uploadOne(file) {
     if (!isBookFile(file.name)) throw new Error('this format is not supported');
@@ -209,7 +222,7 @@ export default function LibraryPage() {
           </select>
         </div>
       )}
-      {ebooks.length > 0 && shown.length === 0 && (
+      {ebooks.length > 0 && shown.length === 0 && !(text && inText) && (
         <EmptyState icon="library" title={onShelf.length ? 'Nothing found' : 'This shelf is empty'} text={onShelf.length ? 'Try another word or format.' : shelf.empty} />
       )}
 
@@ -259,6 +272,8 @@ export default function LibraryPage() {
           </li>
         ))}
       </ul>
+
+      {canSearchText && text && <TextResults query={text} books={ebooks} waiting={waiting} onFound={setInText} />}
 
       {editing && (
         <Dialog title="Edit book" onClose={() => setEditing(null)}>

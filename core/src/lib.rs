@@ -7,7 +7,9 @@ mod db;
 mod error;
 mod import;
 mod notes;
+mod search;
 mod stats;
+mod stems;
 mod words;
 
 pub use books::{Book, NewBook};
@@ -15,5 +17,6 @@ pub use db::Library;
 pub use error::{Error, Result};
 pub use import::ImportReport;
 pub use notes::{NewNote, Note};
+pub use search::{FoundBook, Hit, Piece, Search};
 pub use stats::{BookTime, Day, Stats};
 pub use words::{NewWord, Word};

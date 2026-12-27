@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
-use maqros_core::{Book, Error, Library, NewBook, NewNote, NewWord, Note, Result, Stats, Word};
+use maqros_core::{Book, Error, FoundBook, Library, NewBook, NewNote, NewWord, Note, Result, Search, Stats, Word};
 use percent_encoding::percent_decode_str;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::ipc::{Invoke, InvokeBody, Request, Response};
@@ -19,6 +19,19 @@ impl Shelf {
 
     // one failed command must not close the library for the others
     pub fn lock(&self) -> MutexGuard<'_, Library> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Has its own lock: the shelf and the reader don't wait while a book is being indexed.
+pub struct Index(Mutex<Search>);
+
+impl Index {
+    pub fn new(search: Search) -> Self {
+        Index(Mutex::new(search))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Search> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -90,8 +103,26 @@ fn save_progress(shelf: State<Shelf>, id: &str, position: &str, progress: f64) -
 }
 
 #[command(async)]
-fn delete_book(shelf: State<Shelf>, id: &str) -> Result<()> {
-    shelf.lock().delete_book(id)
+fn delete_book(shelf: State<Shelf>, index: State<Index>, id: &str) -> Result<()> {
+    shelf.lock().delete_book(id)?;
+    index.lock().remove(id)
+}
+
+#[command(async)]
+fn books_to_index(shelf: State<Shelf>, index: State<Index>) -> Result<Vec<String>> {
+    let books: Vec<String> = shelf.lock().books()?.into_iter().map(|book| book.id).collect();
+    index.lock().missing(&books)
+}
+
+#[command(async)]
+fn index_book(shelf: State<Shelf>, index: State<Index>, id: &str, lang: &str, sections: Vec<String>) -> Result<()> {
+    shelf.lock().book(id)?; // it could be deleted while its text was read
+    index.lock().add(id, lang, &sections)
+}
+
+#[command(async)]
+fn find_in_books(index: State<Index>, text: &str, book_id: Option<&str>, limit: usize) -> Result<Vec<FoundBook>> {
+    index.lock().find(text, book_id, limit)
 }
 
 #[command(async)]
@@ -239,6 +270,9 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         set_favorite,
         save_progress,
         delete_book,
+        books_to_index,
+        index_book,
+        find_in_books,
         read_part,
         set_cover,
         notes,

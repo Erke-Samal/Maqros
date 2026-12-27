@@ -156,6 +156,13 @@ Long words are divided by `public/hyphenate.js`, because WebKitGTK can't do it. 
 before the page is drawn. A saved place counts letters, so `foliate-js/epubcfi.js` does not count these hyphens. Search reads the
 text without them, and copied text and notes have none.
 
+`public/crop.js` finds the empty margins of PDF, DjVu and CBZ pages, only when the reader asks for it.
+
+The app also searches in the text of all books. The page reads the text (`public/book-text.js`, `reader/indexer.js`, one book at a
+time and never while a book is open), the core keeps it in `search.db` (`core/src/search.rs`). The index has stems, not words, so
+"rabbits" finds "rabbit". Kazakh has no stemmer, there the first five letters are compared. `search.db` can be deleted: it is made
+again from the books. A result remembers the section and the letters, and `findMarks` finds the same letters in the opened book.
+
 In EPUB the place is saved as a CFI, an address inside the document. It stays correct after the text size changes. PDF
 and DjVu save the page, and a highlight is found again by its text and painted with the CSS Highlight API
 (`reader/pageText.js`).

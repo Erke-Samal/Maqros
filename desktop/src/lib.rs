@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod commands;
 
-use commands::{OpenedLink, Shelf};
-use maqros_core::Library;
+use commands::{Index, OpenedLink, Shelf};
+use maqros_core::{Library, Search};
 use std::path::PathBuf;
 use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent, http};
@@ -64,6 +64,7 @@ pub fn run() {
                 None => app.path().app_data_dir()?,
             };
             app.manage(Shelf::new(Library::open(&dir)?));
+            app.manage(Index::new(Search::open(&dir)?));
             listen_to_links(app.handle())?;
             Ok(())
         })

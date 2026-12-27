@@ -67,7 +67,7 @@ export default function ReaderPage() {
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onTap: () => setLookup(null), onMove });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onTap: () => setLookup(null), onMove });
   const { place, selection } = book;
   useEffect(() => setLookup(null), [place?.cfi]); // the page was turned
   // in focus mode only a page with an empty lower edge has a place for the words
@@ -218,7 +218,7 @@ export default function ReaderPage() {
       )}
       {focus && <div className="focus-line"><span style={{ width: `${(place?.fraction ?? 0) * 100}%` }} /></div>}
       <header className="reader-bar">
-        <Link to="/library" className="btn btn-flat btn-icon" aria-label="Back to my library"><Icon name="back" /></Link>
+        <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : '/library'} className="btn btn-flat btn-icon" aria-label="Back to my library"><Icon name="back" /></Link>
         {book.canGoBack && (
           <button type="button" className="btn btn-flat btn-small" onClick={goBack} title="Back to the place before the jump (Alt ←)">
             <Icon name="undo" size={16} /> Return
