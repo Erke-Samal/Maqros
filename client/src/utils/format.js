@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { locale } from '../i18n/index.js';
 
 // always the same color for the same text, used for drawn covers

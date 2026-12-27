@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { app } from "./app.js";
 import { addSampleBooks } from "./sampleBooks.js";
 import { initDb, closeDb, dbKind } from "./db.js";

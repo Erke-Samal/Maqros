@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // login = an HTTP-only cookie with a signed JWT { userId, name } inside
 // JS on the page can't read it, the browser just sends it with every request to the api
 import "dotenv/config";

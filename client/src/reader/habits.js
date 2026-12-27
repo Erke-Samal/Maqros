@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // habits of the reader, the same for all books. saved in the browser like the page settings
 // break = minutes of reading before a reminder, goal = minutes a day, 0 = off
 // evening and night = hours when the "Auto" paper changes

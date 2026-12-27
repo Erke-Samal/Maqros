@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';

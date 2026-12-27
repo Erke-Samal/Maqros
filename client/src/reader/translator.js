@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // translation without leaving the book. first the translator inside Chrome (free, works on this computer),
 // then my server if it has a translator in .env. if both are missing: a link to Google Translate
 import { translateOnServer } from '#api/wordsApi.js';

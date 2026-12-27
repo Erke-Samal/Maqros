@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { t } from '../i18n/index.js';
 import { isRealTitle, titleFromFile } from '../utils/bookFiles.js';
 

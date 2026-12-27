@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // makes an .apkg, the file Anki opens with a double click.
 // inside it is a zip with a small SQLite database (collection.anki2) and a list of pictures (media, empty here)
 import { createHash } from "node:crypto";

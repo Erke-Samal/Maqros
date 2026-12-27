@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // where the reader takes the file of a book from: this device, or the server (a big pdf comes in pieces)
 import { request } from './client.js';
 import { findBook, hasCache, keepBook } from './bookCache.js';

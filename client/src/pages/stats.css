@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 .stats { display: grid; gap: 16px; max-width: 860px; margin-top: 20px; }
 .stat-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .stat-cards > div, .stat-box { padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }

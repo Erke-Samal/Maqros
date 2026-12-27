@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // true when the mouse doesn't move for 2 seconds. used in focus mode to hide the cursor

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Maqros API
 // builds the express app but does not start it, so the tests can use it too
 import fs from "node:fs";

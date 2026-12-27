@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // personal library: books, reading position, notes. the files of the books are in bookFile.js
 import { request, apiUrl } from './client.js';
 import { forgetBook } from './bookCache.js';

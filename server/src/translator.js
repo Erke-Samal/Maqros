@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // the translation service, chosen in .env. the key stays on the server, the browser never sees it
 // DEEPL_KEY           a free or paid DeepL key
 // LIBRETRANSLATE_URL  my own LibreTranslate, no key and the text stays on this computer

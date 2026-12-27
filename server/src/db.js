@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // the only file that knows which database is used
 // DATABASE_URL set -> real postgres (local or Neon) through a pg Pool
 // not set -> PGlite (postgres compiled to wasm), saved in server/.data, nothing to install

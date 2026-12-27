@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 const LANG = /^[a-z]{2,3}$/;
 export const isLang = (value) => typeof value === "string" && LANG.test(value);
 

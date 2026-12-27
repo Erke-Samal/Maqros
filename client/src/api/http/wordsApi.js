@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { request } from './client.js';
 
 export const getWords = () => request('/api/words');

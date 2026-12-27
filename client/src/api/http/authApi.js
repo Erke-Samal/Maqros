@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { clearBooks } from './bookCache.js';
 import { request } from './client.js';
 

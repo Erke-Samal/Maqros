@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // one free book for every format (Project Gutenberg), so the demo library is not empty on the first start
 import fs from "node:fs";
 import * as ebooks from "./models/ebooks.js";

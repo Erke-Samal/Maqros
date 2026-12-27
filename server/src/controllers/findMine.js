@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { HttpError } from "../HttpError.js";
 import { parseId } from "../validators/parseId.js";
 

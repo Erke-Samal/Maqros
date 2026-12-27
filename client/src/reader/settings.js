@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // how the page looks. saved in the browser, because a phone and a laptop need different sizes
 export const PAPERS = {
   light: { label: 'Light', bg: '#ffffff', fg: '#1d1d20', link: '#1c71d8', code: '#0000000a' },

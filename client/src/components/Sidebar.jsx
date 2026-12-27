@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link, NavLink } from 'react-router-dom';
 import { isApp } from '#api/platform.js';
 import { LANGUAGES, t } from '../i18n/index.js';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { HttpError } from "../HttpError.js";
 
 // "/abc", "1.5" or a number that doesn't fit INT -> 400 instead of a postgres error

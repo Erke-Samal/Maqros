@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // npm test: starts the real app on a free port with an empty in-memory postgres
 process.env.NODE_ENV = "test";
 process.env.PGLITE_DIR = "memory://";

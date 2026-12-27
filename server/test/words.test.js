@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // saved words, translation and the update of an old database
 process.env.NODE_ENV = "test";
 process.env.PGLITE_DIR = "memory://";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // the file of a book by pieces (Range), caching and compression
 process.env.NODE_ENV = "test";
 process.env.PGLITE_DIR = "memory://";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // throw new HttpError(404, "book not found") anywhere, the error handler in app.js turns it into json
 export class HttpError extends Error {
   constructor(status, message, fields) {

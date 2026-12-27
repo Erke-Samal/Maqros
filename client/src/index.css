@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* all colors come from two numbers: --hue (green) and --accent-hue (blue) */
 :root {
   --hue: 150;

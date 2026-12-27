@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 .words { display: grid; gap: 10px; max-width: 860px; }
 .word { padding: 12px 14px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
 .word > div { display: flex; align-items: center; gap: 10px; }

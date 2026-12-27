@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import express, { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
 import { MAX_FILE_BYTES } from "../models/ebooks.js";

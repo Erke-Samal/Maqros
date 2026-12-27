@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // reading statistics. its own file = its own process and its own empty database
 process.env.NODE_ENV = "test";
 process.env.PGLITE_DIR = "memory://";
