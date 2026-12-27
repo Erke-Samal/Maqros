@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
@@ -8,9 +9,13 @@ import { hasCatalogs } from '#api/catalogApi.js';
 import { getEbooks } from '#api/libraryApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, setTexts, t } from './i18n/index.js';
-import { applyLook, isDark, loadLook, onSystemMode, saveLook } from './theme.js';
+import { applyLook, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, shownId, themeById, themeOf, withTheme } from './theme.js';
+import { isDarkTheme, THEMES } from './themes.js';
+import { loadHabits, paperNow } from './reader/habits.js';
+import { loadSettings, paperOf } from './reader/settings.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
+import KeyList from './components/KeyList.jsx';
 import QuickJump from './components/QuickJump.jsx';
 import Icon from './components/Icon.jsx';
 import FetchState from './components/FetchState.jsx';
@@ -19,6 +24,9 @@ import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import { finishAllTrash } from './utils/noteTrash.js';
 import { shelvesOf } from './utils/shelves.js';
+import { actionOf } from './utils/keys.js';
+import { isPlainClick, melt, watchMarks } from './utils/moves.js';
+import { closeBook, openBook } from './utils/openBook.js';
 import useBack from './utils/useBack.js';
 
 // the library is here at once, the other pages come right after it, so the first screen does not wait for them
@@ -35,6 +43,11 @@ const PAGES = {
 };
 const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.values(PAGES).map(lazy);
 
+const paperOfBook = (id) => {
+  const settings = loadSettings(id);
+  return paperOf(settings.paper === 'auto' ? { ...settings, paper: paperNow(loadHabits()) } : settings).bg;
+};
+
 export default function App({ firstLanguage }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -48,6 +61,7 @@ export default function App({ firstLanguage }) {
   const [shelves, setShelves] = useState([]); // in the sidebar, the pages with the list of books send it
   const [due, setDue] = useState(0); // cards for the review of today
   const [jumping, setJumping] = useState(false); // Ctrl K
+  const [keysOpen, setKeysOpen] = useState(false); // the list of the keys
   useBack(menuOpen, () => setMenuOpen(false));
   const menuButton = useRef(null);
   const toastTimer = useRef();
@@ -129,7 +143,7 @@ export default function App({ firstLanguage }) {
   useEffect(() => {
     const show = () => {
       applyLook(look);
-      if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--sidebar'), isDark(look));
+      if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--sidebar'), isDarkTheme(themeOf(look)));
     };
     show();
     return onSystemMode(show);
@@ -147,16 +161,36 @@ export default function App({ firstLanguage }) {
     Promise.all([getReview(), getNoteReview()]).then(([words, notes]) => setDue(words.length + notes.length), () => {});
   }, [loggedIn, reading, location.pathname]);
 
+  const actions = {
+    palette: () => setJumping(true),
+    help: () => setKeysOpen(true),
+    settings: () => navigate('/settings'),
+    library: () => navigate('/library'),
+    theme: () => {
+      const next = nextTheme(look);
+      changeLook(next);
+      const theme = themeOf(next);
+      toast(theme.label ? t(theme.label) : theme.name || t('My theme'));
+    },
+  };
+  const latest = useRef(actions);
+  useEffect(() => {
+    latest.current = actions;
+  });
   useEffect(() => {
     if (!loggedIn) return;
     const onKey = (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== 'KeyK' || document.querySelector('dialog[open]')) return;
+      const act = latest.current[actionOf(e)];
+      if (!act || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      // a letter is written into the field, only Ctrl or Alt makes a key of it
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       e.preventDefault();
-      setJumping(true);
+      act();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [loggedIn]);
+  useEffect(watchMarks, []);
 
   setTexts(language); // before the pages are drawn
   useEffect(() => {
@@ -174,7 +208,39 @@ export default function App({ firstLanguage }) {
 
   function changeLook(next) {
     saveLook(next);
-    setLook(next);
+    // another theme melts in, a slider of the own theme moves at once
+    if (shownId(next) === shownId(look) && next.eink === look.eink) return setLook(next);
+    melt(() => {
+      flushSync(() => setLook(next));
+      applyLook(next);
+    });
+  }
+
+  const commands = !jumping ? [] : [
+    ...[...Object.entries(THEMES).map(([id, theme]) => ({ id, name: t(theme.label) })), ...look.own.map(({ id, name }) => ({ id, name: name || t('My theme') }))]
+      .map(({ id, name }) => ({ id, icon: isDarkTheme(themeById(look, id)) ? 'moon' : 'sun', title: t('Theme: {name}', { name }), more: shownId(look) === id ? t('on now') : '', run: () => changeLook(withTheme(look, id)) })),
+    { id: 'next-theme', icon: 'next', title: t('Next theme'), key: 'theme', run: actions.theme },
+    { id: 'own-theme', icon: 'edit', title: t('Make my own theme from this one'), run: () => { changeLook(ownFrom(look, t('My theme'))); navigate('/settings'); } },
+    { id: 'motion', icon: 'play', title: look.motion ? t('Switch the animations off') : t('Switch the animations on'), run: () => changeLook({ ...look, motion: !look.motion }) },
+    { id: 'help', icon: 'info', title: t('All the keys'), key: 'help', run: actions.help },
+    { id: 'change-keys', icon: 'gear', title: t('Change the keys'), run: () => navigate('/settings?tab=keys') },
+  ];
+
+  // a link to a book: it opens from its cover. a link from the book to the library: it goes back to its place
+  function onLinkClick(e) {
+    const link = e.target.closest('a[href]');
+    if (!link || !isPlainClick(e) || link.closest('[role="checkbox"]')) return;
+    const id = link.pathname.match(/^\/read\/([^/]+)$/)?.[1];
+    if (id && !reading) {
+      const cover = link.querySelector('.cover') ?? link.closest('.book, .continue, .book-top')?.querySelector('.cover');
+      e.preventDefault();
+      PAGES.Reader(); // its code is loaded while the cover moves
+      openBook(cover, paperOfBook(id), () => navigate(link.pathname + link.search + link.hash));
+    } else if (reading && /^\/library/.test(link.pathname) && link.closest('.reader-bar')) {
+      const last = location.pathname.split('/')[2];
+      e.preventDefault();
+      closeBook(() => [...document.querySelectorAll(`a[href="/read/${CSS.escape(last)}"] .cover`)].find((one) => one.getBoundingClientRect().width), paperOfBook(last), () => navigate(link.pathname + link.search + link.hash));
+    }
   }
 
   function answer(yes) {
@@ -194,7 +260,7 @@ export default function App({ firstLanguage }) {
     }
   }
 
-  const shared = useMemo(() => ({ user, toast, confirm: setQuestion, onBooks }), [user, toast, onBooks]);
+  const shared = useMemo(() => ({ user, toast, confirm: setQuestion, onBooks, look }), [user, toast, onBooks, look]);
 
   const forLook = { look, onLook: changeLook, language, onLanguage: changeLanguage };
 
@@ -220,7 +286,7 @@ export default function App({ firstLanguage }) {
           </>
         )}
 
-        <main inert={menuOpen}>
+        <main inert={menuOpen} onClickCapture={onLinkClick}>
           <Suspense fallback={<FetchState status="loading" what="the page" />}>
             <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
@@ -241,7 +307,16 @@ export default function App({ firstLanguage }) {
           </Suspense>
         </main>
 
-        {jumping && loggedIn && <QuickJump onClose={() => setJumping(false)} />}
+        {jumping && loggedIn && <QuickJump commands={commands} onClose={() => setJumping(false)} />}
+        {keysOpen && (
+          <Dialog title={t('All the keys')} className="dialog-wide" onClose={() => setKeysOpen(false)}>
+            <KeyList />
+            <div className="dialog-actions">
+              <button type="button" className="btn" onClick={() => { setKeysOpen(false); navigate('/settings?tab=keys'); }}>{t('Change the keys')}</button>
+              <button type="button" className="btn btn-primary" onClick={() => setKeysOpen(false)}>{t('Close')}</button>
+            </div>
+          </Dialog>
+        )}
         {question && (
           <Dialog title={question.title} onClose={() => answer(false)}>
             <p>{question.text}</p>

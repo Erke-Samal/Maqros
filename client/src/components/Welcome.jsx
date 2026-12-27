@@ -5,9 +5,8 @@ import { Link } from 'react-router-dom';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { LANGUAGES, t } from '../i18n/index.js';
-import { Choice } from '../reader/ReaderSettings.jsx';
 import Drawing from './Drawing.jsx';
-import StyleChoice from './StyleChoice.jsx';
+import ThemeChoice from './ThemeChoice.jsx';
 
 export default function Welcome({ look, onLook, language, onLanguage, onFiles, onFolder, onCalibre }) {
   return (
@@ -26,14 +25,13 @@ export default function Welcome({ look, onLook, language, onLanguage, onFiles, o
         </div>
       )}
       <div className="welcome-look">
-        <StyleChoice look={look} onLook={onLook} />
+        <ThemeChoice look={look} onLook={onLook} />
         <div className="field">
           {t('Language')}
           <div className="segmented" role="group" aria-label={t('Language')}>
             {Object.entries(LANGUAGES).map(([code, name]) => <button key={code} type="button" lang={code} aria-pressed={language === code} onClick={() => onLanguage(code)}>{name}</button>)}
           </div>
         </div>
-        <Choice label="Theme" value={look.mode} onChange={(mode) => onLook({ ...look, mode })} options={[['auto', 'Like the system'], ['light', 'Light'], ['dark', 'Dark']]} />
       </div>
     </div>
   );

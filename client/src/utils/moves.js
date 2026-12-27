@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// motion that css cannot do alone. all of it is off on electronic ink and when the system asks for less motion
-export const isStill = () => document.documentElement.hasAttribute('data-eink') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+// motion that css cannot do alone. only transform and opacity are moved, the graphics card does it without the page.
+// all of it is off on electronic ink, when the reader switched it off, and when the system asks for less motion
+export const isStill = () => {
+  const root = document.documentElement;
+  return root.hasAttribute('data-eink') || root.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+};
 
+const SOFT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const WAIT = 400; // ms, a slow page is shown without waiting for its cover
 
-// the new page is drawn when something new is found by the selector
-const drawn = (selector) => new Promise((resolve) => {
+// something new is found by the selector, or it takes too long
+const drawn = (selector, find = () => document.querySelector(selector)) => new Promise((resolve) => {
   const until = Date.now() + WAIT;
-  const look = () => (document.querySelector(selector) || Date.now() > until ? resolve() : setTimeout(look, 16));
+  const look = () => {
+    const found = find();
+    if (found || Date.now() > until) resolve(found);
+    else setTimeout(look, 16);
+  };
   setTimeout(look, 16);
 });
 
 // the pressed cover grows into the cover of the page of the book. go = change the page
-// a book itself is opened without it: the picture of the old page takes time, and the text would be measured under it
 export function growCover(link, go) {
   const cover = link?.querySelector('.cover');
   if (!cover || !document.startViewTransition || isStill()) return go();
@@ -25,11 +33,72 @@ export function growCover(link, go) {
   });
 }
 
+// one look melts into another one
+export function melt(change) {
+  if (!document.startViewTransition || isStill() || document.visibilityState === 'hidden') return change();
+  document.startViewTransition(change);
+}
+
 // a page of a book moves a little to the side when it is turned. forward = to the next one
 export function shiftPage(element, forward, rtl) {
   if (!element?.animate || isStill()) return;
-  const from = (forward ? 1 : -1) * (rtl ? -1 : 1) * 18;
-  element.animate([{ transform: `translateX(${from}px)`, opacity: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' });
+  const from = (forward ? 1 : -1) * (rtl ? -1 : 1) * 22;
+  element.animate([{ transform: `translateX(${from}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 210, easing: SOFT });
+}
+
+// a window that React has just removed fades away: a copy of it stays for a moment
+export function fadeOut(element) {
+  if (!element?.isConnected || isStill()) return;
+  const box = element.getBoundingClientRect();
+  if (!box.width) return;
+  const copy = element.cloneNode(true);
+  copy.inert = true;
+  copy.classList.add('ghost');
+  copy.querySelectorAll('[id]').forEach((one) => one.removeAttribute('id'));
+  if (element.matches('dialog')) {
+    const scroll = element.scrollTop;
+    // two layers: glass inside a layer that fades would lose what is behind it
+    const shade = Object.assign(document.createElement('div'), { className: 'ghost-shade', inert: true });
+    Object.assign(copy.style, { position: 'fixed', margin: 0, left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, maxHeight: 'none' });
+    document.body.append(shade, copy);
+    copy.scrollTop = scroll;
+    const how = { duration: 130, easing: 'ease-out', fill: 'forwards' };
+    shade.animate([{ opacity: 1 }, { opacity: 0 }], how);
+    copy.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.985 }], how).finished.finally(() => { shade.remove(); copy.remove(); });
+  } else {
+    const parent = element.parentNode;
+    parent.append(copy); // the same place and the same rules
+    copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px) scale(0.985)' }], { duration: 120, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => copy.remove());
+  }
+}
+
+// the mark of the chosen button slides from the old button to the new one. it is ::before of the button, see index.css
+export function watchMarks() {
+  if (typeof MutationObserver === 'undefined') return () => {};
+  const isOn = (value) => value !== null && value !== 'false';
+  const observer = new MutationObserver((records) => {
+    if (isStill()) return;
+    const groups = new Map();
+    for (const { target, attributeName, oldValue } of records) {
+      const group = target.closest('.segmented, .tabs, .sidebar');
+      const now = isOn(target.getAttribute(attributeName));
+      if (!group || now === isOn(oldValue)) continue;
+      groups.set(group, { ...groups.get(group), [now ? 'to' : 'from']: target });
+    }
+    for (const { from, to } of groups.values()) {
+      if (!from || !to || from === to) continue;
+      const a = from.getBoundingClientRect();
+      const b = to.getBoundingClientRect();
+      if (!a.width || !b.width) continue;
+      const zoom = b.width / to.offsetWidth || 1;
+      to.animate(
+        [{ transform: `translate(${(a.left - b.left) / zoom}px, ${(a.top - b.top) / zoom}px) scale(${a.width / b.width}, 1)` }, { transform: 'none' }],
+        { duration: 240, easing: SOFT, pseudoElement: '::before' },
+      );
+    }
+  });
+  observer.observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['aria-pressed', 'aria-current'] });
+  return () => observer.disconnect();
 }
 
 // a click that must open a new window or tab is left to the browser

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';
 import { getRecognized } from '#api/recognizerApi.js';
+import { ACTIONS, actionOf } from '../utils/keys.js';
 import { openUrl } from '#api/platform.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
 import { cutElement, cutPage } from './cut.js';
@@ -309,10 +310,17 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (!view?.renderer || e.defaultPrevented || e.target.closest?.('input, textarea, select, dialog')) return;
       if (e.currentTarget === document && !latest.current.active) return; // two books are open, the key is for the other one
       if (latest.current.onKey(e)) return e.preventDefault();
+      const action = actionOf(e);
+      if (action === 'prev') return turnSide(-1);
+      if (action === 'next') return turnSide(1);
+      if (action && !ACTIONS[action].book && e.currentTarget !== document) {
+        // a key of the whole program was pressed inside the page of the book, the program does not hear it from there
+        e.preventDefault();
+        const { key, code, ctrlKey, metaKey, altKey, shiftKey } = e;
+        return window.dispatchEvent(new KeyboardEvent('keydown', { key, code, ctrlKey, metaKey, altKey, shiftKey, cancelable: true }));
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'ArrowLeft') turnSide(-1);
-      else if (e.key === 'ArrowRight') turnSide(1);
-      else if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !e.target.closest?.('button, a'))) {
+      if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !e.target.closest?.('button, a'))) {
         e.preventDefault();
         if (!scrollPage(1)) turn(1);
       } else if (e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {

@@ -2,53 +2,68 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hasStyle, PAPERS, STYLES, DEFAULTS, bookCss } from '../src/reader/settings.js';
-import { cleanLook, COLORS, LOOK, withStyle } from '../src/theme.js';
+import { cleanLook, LOOK, themeOf } from '../src/theme.js';
+import { cleanOwn, derive, readerTheme, THEMES } from '../src/themes.js';
+import { contrast, worst } from '../src/utils/colors.js';
 import { FONTS, renamed } from '../src/utils/fonts.js';
-
-const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
-function hsl(h, s, l) {
-  const a = s * Math.min(l, 1 - l);
-  return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min((n + h / 30) % 12 - 3, 9 - (n + h / 30) % 12, 1)));
-}
-const light = (color) => color.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-function contrast(a, b) {
-  const [low, high] = [light(a), light(b)].sort((x, y) => x - y);
-  return (high + 0.05) / (low + 0.05);
-}
 
 test('letters are readable on every paper', () => {
   for (const [name, { bg, fg, link }] of Object.entries(PAPERS)) {
-    assert.ok(contrast(rgb(bg), rgb(fg)) >= 7, `${name}: ${contrast(rgb(bg), rgb(fg))}`);
-    assert.ok(contrast(rgb(bg), rgb(link)) >= 4.5, `${name}, link: ${contrast(rgb(bg), rgb(link))}`);
+    assert.ok(contrast(bg, fg) >= 7, `${name}: ${contrast(bg, fg)}`);
+    assert.ok(contrast(bg, link) >= 4.5, `${name}, link: ${contrast(bg, link)}`);
   }
 });
 
-test('buttons and links are readable in every color', () => {
-  for (const [name, { hue, light: l }] of Object.entries(COLORS)) {
-    assert.ok(contrast(hsl(hue, 0.78, l / 100), [1, 1, 1]) >= 4.5, `${name}, button`);
-    for (const back of ['#f4f4f6', '#f3ecdf']) assert.ok(contrast(hsl(hue, 0.78, (l - 3) / 100), rgb(back)) >= 4.5, `${name}, link on ${back}`);
-    for (const back of ['#2a2a2f', '#302a24']) assert.ok(contrast(hsl(hue, 0.6, 0.68), rgb(back)) >= 4.5, `${name}, link on ${back}`);
+const readable = (theme, name, flat) => {
+  const { backs, vars } = flat ? readerTheme(theme, flat) : derive(theme);
+  for (const key of ['--text', '--muted', '--accent-text', '--danger']) assert.ok(worst(vars[key], backs) >= 4.5, `${name}, ${key}: ${worst(vars[key], backs)}`);
+  assert.ok(contrast(vars['--on'], vars['--accent']) >= 4.5, `${name}, button`);
+};
+
+test('every theme is readable, also around every paper of a book', () => {
+  for (const [name, theme] of Object.entries(THEMES)) {
+    readable(theme, name);
+    for (const [paper, colors] of Object.entries(PAPERS)) readable(theme, `${name} + ${paper}`, colors);
   }
 });
 
-test('a look from an old version or a damaged one is usable', () => {
+test('an own theme with bad colors is still readable', () => {
+  for (const [bg, text, accent] of [['#ffffff', '#ffffff', '#ffffff'], ['#000000', '#000000', '#000000'], ['#777777', '#777777', '#777777'], ['#ffff00', '#ffffff', '#ff00ff']]) {
+    for (const glass of [0, 100]) readable({ bg, text, accent, r: 8, glass }, `${bg} ${glass}`);
+  }
+});
+
+test('a damaged look is usable', () => {
   assert.deepEqual(cleanLook({}, null), LOOK);
-  assert.equal(cleanLook({}, 'dark').mode, 'dark');
-  assert.equal(cleanLook({ mode: 'light' }, 'dark').mode, 'light');
-  assert.deepEqual(cleanLook({ style: 'x', color: 'constructor', size: 900, font: 'x', back: 1, veil: null, extra: 1 }, null), LOOK);
+  assert.equal(LOOK.theme, 'paper');
+  assert.deepEqual(cleanLook({ theme: 'constructor', night: 5, auto: 'x', own: 'x', size: 900, font: 'x', back: 1, veil: null, motion: 0, extra: 1 }, null), LOOK);
+  // a theme that was deleted
+  assert.equal(cleanLook({ theme: 'own-1', own: [] }, null).theme, 'paper');
+});
+
+test('own themes are checked one by one', () => {
+  const good = { id: 'own-1', name: 'Mine', bg: '#102030', text: '#ffffff', accent: '#ff0000', r: 6, glass: 20, serif: true };
+  const list = cleanOwn([good, good, null, { ...good, id: 'paper' }, { ...good, id: 'own-2', bg: 'red;}' }, { ...good, id: 'own-3', r: 900, glass: 'x', name: 5 }]);
+  assert.deepEqual(list, [good, { ...good, id: 'own-3', r: 24, glass: 0, name: '' }]);
+  assert.equal(cleanLook({ theme: 'own-1', own: [good] }, null).theme, 'own-1');
 });
 
 test('the program of an old reader does not change by itself', () => {
-  const old = { mode: 'light', color: 'pink', back: 'plain', veil: 'normal', font: 'lora', size: 115, eink: false };
-  assert.deepEqual(cleanLook(old, null), { ...old, style: 'strict' });
-  assert.deepEqual(cleanLook({ ...old, back: 'warm' }, null), { ...old, style: 'warm' });
-  assert.equal(cleanLook({}, 'dark').color, 'blue');
-});
-
-test('a color picked by hand stays when the style changes', () => {
-  assert.equal(withStyle(LOOK, 'strict').color, 'blue');
-  assert.equal(withStyle({ ...LOOK, color: 'pink' }, 'strict').color, 'pink');
-  assert.deepEqual(withStyle(withStyle(LOOK, 'strict'), 'warm'), LOOK);
+  const rest = { back: 'plain', veil: 'normal', font: 'lora', size: 115, eink: false };
+  const old = { mode: 'light', color: 'pink', ...rest };
+  const look = cleanLook(old, null);
+  assert.deepEqual({ ...rest, ...look }, look);
+  assert.equal(themeOf(look).bg, '#ffffff');
+  assert.equal(themeOf(look).accent, '#b61673');
+  assert.equal(themeOf(cleanLook({ ...old, back: 'warm' }, null)).bg, '#fbf7ef');
+  assert.equal(themeOf(cleanLook({}, 'dark')).bg, '#1c1c1f');
+  assert.equal(cleanLook({ style: 'warm', mode: 'light', color: 'green' }, null).theme, 'paper');
+  assert.equal(cleanLook({ style: 'strict', mode: 'light', color: 'blue' }, null).theme, 'strict');
+  // like the system: both sides stay
+  const auto = cleanLook({ style: 'warm', mode: 'auto', color: 'green' }, null);
+  assert.deepEqual([auto.auto, auto.theme, themeOf(auto, true).bg, themeOf(auto, false).bg], [true, 'paper', '#1f1b17', THEMES.paper.bg]);
+  // the second time nothing more happens
+  assert.deepEqual(cleanLook(auto, 'dark'), auto);
 });
 
 test('a style is only a set of the usual settings', () => {

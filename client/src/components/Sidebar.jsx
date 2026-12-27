@@ -4,7 +4,9 @@ import { hasCatalogs } from '#api/catalogApi.js';
 import { hasReview } from '#api/reviewApi.js';
 import { isApp } from '#api/platform.js';
 import { t } from '../i18n/index.js';
+import { combosOf } from '../utils/keys.js';
 import Icon from './Icon.jsx';
+import { Caps, useKeys } from './KeyList.jsx';
 
 function Item({ to, icon, label, count }) {
   return (
@@ -32,6 +34,7 @@ const shelfPath = (name) => `/library?${new URLSearchParams({ shelf: name })}`; 
 
 // shelves = own shelves of the reader, due = cards that wait for the review
 export default function Sidebar({ user, shelves, due, onJump, onLogout, onNavigate }) {
+  const keys = useKeys();
   return (
     // any click on a link closes the panel on a phone
     <aside className="sidebar" onClick={(e) => e.target.closest('a') && onNavigate()}>
@@ -40,7 +43,7 @@ export default function Sidebar({ user, shelves, due, onJump, onLogout, onNaviga
         Maqros
       </Link>
 
-      <button type="button" className="side-jump" onClick={onJump}><Icon name="search" size={16} /> <span>{t('Quick jump')}</span> <kbd>Ctrl K</kbd></button>
+      <button type="button" className="side-jump" onClick={onJump}><Icon name="search" size={16} /> <span>{t('Quick jump')}</span> {combosOf('palette', keys)[0] && <Caps combo={combosOf('palette', keys)[0]} />}</button>
 
       <nav aria-label={t('Main')}>
         <h2>{t('Library')}</h2>

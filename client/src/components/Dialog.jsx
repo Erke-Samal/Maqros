@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useRef } from 'react';
 import useBack from '../utils/useBack.js';
+import useLeave from '../utils/useLeave.js';
 
 // browser <dialog>: Esc, focus and the dark background already work
-export default function Dialog({ title, onClose, children }) {
+export default function Dialog({ title, onClose, className = '', children }) {
   const ref = useRef(null);
   useBack(true, onClose);
+  useLeave(ref);
   useEffect(() => {
     const dialog = ref.current;
     const before = document.activeElement;
@@ -19,7 +21,7 @@ export default function Dialog({ title, onClose, children }) {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={`dialog ${className}`}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault(); // React removes the dialog itself

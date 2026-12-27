@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { message, t } from '../i18n/index.js';
 import { FONTS } from '../utils/fonts.js';
+import useLeave from '../utils/useLeave.js';
 import Recognizer from './Recognizer.jsx';
 import { hasStyle, PAPERS, STYLES } from './settings.js';
 
@@ -97,19 +98,6 @@ function Hour({ label, value, hours, onChange }) {
   );
 }
 
-const KEYS = [
-  ['← →  Space', 'turn pages'],
-  ['Ctrl F', 'find in the book'],
-  ['+  −', 'zoom or text size'],
-  ['B', 'bookmark'],
-  ['H', 'mark the selected text with the last color'],
-  ['F', 'only the book'],
-  ['R', 'reading ruler'],
-  ['A', 'the book moves by itself'],
-  ['P', 'draw on the page, in a PDF, DjVu or comic'],
-  ['S', 'read aloud, from the selected words or from the top'],
-];
-
 export function Papers({ settings, onChange }) {
   const set = (paper) => onChange({ ...settings, paper });
   return (
@@ -193,22 +181,14 @@ export function Rest({ settings, habits, onHabits }) {
   );
 }
 
-export function Keys() {
-  return (
-    <dl className="keys">
-      {KEYS.map(([key, what]) => (
-        <div key={key}><dt><kbd>{key}</kbd></dt><dd>{t(what)}</dd></div>
-      ))}
-    </dl>
-  );
-}
-
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
 export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
+  const box = useRef(null);
+  useLeave(box);
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
-    <div className="popover">
+    <div className="popover" ref={box}>
       <Papers settings={settings} onChange={onChange} />
       <div className="field">
         {fixed ? t('Zoom') : t('Text size')}

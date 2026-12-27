@@ -3,6 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import BesideDialog from '../components/BesideDialog.jsx';
 import { useApp } from '../context/AppContext.js';
+import { themeOf } from '../theme.js';
+import { readerTheme } from '../themes.js';
+import { actionOf, withKey } from '../utils/keys.js';
+import { bookIsReady } from '../utils/openBook.js';
 import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId } from '#api/libraryApi.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import { copyText, isApp, openInAnki, paintBars, quit } from '#api/platform.js';
@@ -109,7 +113,7 @@ export default function ReaderPage() {
 
 // isCopy = the same book is open on the other side, and the place of that one is remembered
 function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, onBeside, onClose, news, onNews, focus, setFocus, habits, setHabits }) {
-  const { toast } = useApp();
+  const { toast, look: theme } = useApp();
   const readerRef = useRef(null);
   const [choosing, setChoosing] = useState(false); // the book for the other side
   const hostRef = useRef(null);
@@ -335,35 +339,33 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
 
   const lines = fixed ? 72 : Math.round(settings.size * 0.16 * LINES[settings.spacing] * 2.4); // two lines and a bit
 
-  // letters, zoom and Ctrl+F. true = this key is mine, the browser must not use it
+  // the keys of a book, see utils/keys.js. true = this key is mine, the browser must not use it
   function handleKey(e) {
-    const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
-      if (isApp && e.code === 'KeyQ') finishAllTrash().then(quit);
-      else if (key === 'f') showTab('search');
-      else if (drawing && e.code === 'KeyZ') ink.undo();
-      else if (key === '=' || key === '+') zoom(1);
-      else if (key === '-') zoom(-1);
-      else return false;
+      if (isApp && e.code === 'KeyQ') return (finishAllTrash().then(quit), true);
+      if (drawing && e.code === 'KeyZ') return (ink.undo(), true);
+    }
+    const act = {
+      find: () => showTab('search'),
+      bigger: () => zoom(1),
+      smaller: () => zoom(-1),
+      back: book.canGoBack && goBack,
+      focus: toggleFocus,
+      ruler: () => changeHabits({ ...habits, ruler: !habits.ruler }),
+      auto: toggleAuto,
+      aloud: canSpeak && book.status === 'ready' && toggleAloud,
+      draw: mayDraw && toggleDrawing,
+      mark: selection && (() => {
+        highlight(lastColor());
+        book.clearSelection();
+      }),
+      bookmark: place && toggleBookmark,
+    }[actionOf(e)];
+    if (act) {
+      act();
       return true;
     }
-    if (e.altKey && e.key === 'ArrowLeft' && book.canGoBack) {
-      goBack();
-      return true;
-    }
-    if (e.altKey) return false;
-    if (key === '+' || key === '=') zoom(1);
-    else if (key === '-') zoom(-1);
-    else if (e.code === 'KeyF') toggleFocus(); // code and not key: works with the Russian layout too
-    else if (e.code === 'KeyR') changeHabits({ ...habits, ruler: !habits.ruler });
-    else if (e.code === 'KeyA') toggleAuto();
-    else if (e.code === 'KeyS' && canSpeak && book.status === 'ready') toggleAloud();
-    else if (e.code === 'KeyP' && mayDraw) toggleDrawing();
-    else if (e.code === 'KeyH' && selection) {
-      highlight(lastColor());
-      book.clearSelection();
-    } else if (e.code === 'KeyB' && place) toggleBookmark();
-    else if (e.key === 'Escape') {
+    if (e.key === 'Escape') {
       if (cutting || drawing) {
         setCutting(false);
         setDrawing(false);
@@ -397,6 +399,13 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setTab(null);
     setSmall(null);
   });
+
+  // the cover that opened over the window goes away when the first page is drawn under it
+  useEffect(() => {
+    if (book.status === 'loading') return;
+    const frame = requestAnimationFrame(() => requestAnimationFrame(bookIsReady));
+    return () => cancelAnimationFrame(frame);
+  }, [book.status]);
 
   // the panel is gone together with the focus, the book gets it
   const stageRef = useRef(null);
@@ -497,7 +506,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const percent = Math.round((place?.fraction ?? 0) * 100);
 
   return (
-    <div ref={readerRef} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
+    <div ref={readerRef} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(themeOf(theme), paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {t('Show the menu (Esc)')}</span>
@@ -509,7 +518,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           <button type="button" className="btn btn-flat btn-icon" onClick={onClose} aria-label={t('Close this book')} title={t('Close this book')}><Icon name="close" /></button>
         ) : <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : '/library'} className="btn btn-flat btn-icon" aria-label={t('Back to my library')}><Icon name="back" /></Link>}
         {book.canGoBack && (
-          <button type="button" className="btn btn-flat btn-small" onClick={goBack} aria-label={t('Return')} title={t('Back to the place before the jump (Alt ←)')}>
+          <button type="button" className="btn btn-flat btn-small" onClick={goBack} aria-label={t('Return')} title={withKey(t('Back to the place before the jump'), 'back')}>
             <Icon name="undo" size={16} /> <span className="only-wide">{t('Return')}</span>
           </button>
         )}
@@ -524,11 +533,11 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           onClick={toggleBookmark}
           aria-pressed={Boolean(bookmark)}
           aria-label={t('Bookmark this page')}
-          title={t('Bookmark this page')}
+          title={withKey(t('Bookmark this page'), 'bookmark')}
         >
           <Icon name="bookmark" filled={Boolean(bookmark)} />
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={t('Find in the book (Ctrl F)')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
+        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={withKey(t('Find in the book'), 'find')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
           <Icon name="search" />
         </button>
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
@@ -571,13 +580,14 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
             </>
           )}
           <div ref={hostRef} className="reader-host" />
+          {bookmark && <span className="ribbon" aria-hidden="true" />}
           {habits.ruler && <div ref={rulerRef} className="ruler" style={{ '--lines': `${lines}px` }} />}
           {auto && (
             <div className="auto-bar" role="group" aria-label={t('The book moves by itself')}>
               <button type="button" aria-label={t('Slower')} title={t('Slower')} onClick={() => setPace(PACE.step)}>−</button>
               <output title={t('Time for one screen')}>{t('{seconds} s', { seconds: habits.pace })}</output>
               <button type="button" aria-label={t('Faster')} title={t('Faster')} onClick={() => setPace(-PACE.step)}>+</button>
-              <button type="button" aria-label={t('Stop')} title={t('Stop (A)')} onClick={() => setAuto(false)}><Icon name="close" size={16} /></button>
+              <button type="button" aria-label={t('Stop')} title={withKey(t('Stop'), 'auto')} onClick={() => setAuto(false)}><Icon name="close" size={16} /></button>
             </div>
           )}
           {aloud.on && (
@@ -586,7 +596,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
               <button type="button" aria-label={t('Slower')} title={t('Slower')} onClick={() => setVoice(-VOICE.step)}>−</button>
               <output title={t('Speed')}>{habits.voice}×</output>
               <button type="button" aria-label={t('Faster')} title={t('Faster')} onClick={() => setVoice(VOICE.step)}>+</button>
-              <button type="button" aria-label={t('Stop')} title={t('Stop (S)')} onClick={aloud.stop}><Icon name="close" size={16} /></button>
+              <button type="button" aria-label={t('Stop')} title={withKey(t('Stop'), 'aloud')} onClick={aloud.stop}><Icon name="close" size={16} /></button>
             </div>
           )}
           {drawing && mayDraw && <PenLayer getPages={book.openPages} getBox={() => book.view.current?.renderer} ink={ink} onClose={toggleDrawing} />}

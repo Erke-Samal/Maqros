@@ -8,16 +8,17 @@ import { canTranslateChapters } from '#api/translatorApi.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import OwnVoices from '../components/OwnVoices.jsx';
 import Translators from '../components/Translators.jsx';
-import StyleChoice from '../components/StyleChoice.jsx';
+import ThemeChoice, { ThemeEditor } from '../components/ThemeChoice.jsx';
+import { KeyEditor } from '../components/KeyList.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, message, t } from '../i18n/index.js';
 import { loadHabits, paperNow, saveHabits } from '../reader/habits.js';
-import { Choice, Keys, Papers, Rest, TextLook } from '../reader/ReaderSettings.jsx';
+import { Choice, Papers, Rest, TextLook } from '../reader/ReaderSettings.jsx';
 import { DEFAULTS, familyOf, LINES, loadSettings, OWN_FONT, paperOf, PARAGRAPHS, saveSettings } from '../reader/settings.js';
 import { getTarget, languageOptions, saveTarget } from '../reader/translator.js';
 import { useFonts } from '../reader/useFonts.js';
-import { COLORS, deletePicture, hasPicture, LOOK, savePicture, SIZES } from '../theme.js';
+import { deletePicture, hasPicture, LOOK, savePicture, SIZES } from '../theme.js';
 import { FONTS, useFontCss } from '../utils/fonts.js';
 import { getVault, setVault } from '../utils/obsidian.js';
 import './settings.css';
@@ -68,20 +69,16 @@ function Look({ look, onLook }) {
   return (
     <section>
       <h2>{t('Look')}</h2>
-      <StyleChoice look={look} onLook={onLook} />
+      <ThemeChoice look={look} onLook={onLook} />
+      <ThemeEditor look={look} onLook={onLook} />
+      <label className="switch">
+        <input type="checkbox" checked={look.motion} onChange={(e) => set('motion')(e.target.checked)} />
+        {t('Animations')}
+      </label>
       <label className="switch">
         <input type="checkbox" checked={look.eink} onChange={(e) => set('eink')(e.target.checked)} />
         {t('Electronic ink: black and white, bigger buttons, nothing moves')}
       </label>
-      <Choice label="Theme" value={look.mode} onChange={set('mode')} options={[['auto', 'Like the system'], ['light', 'Light'], ['dark', 'Dark']]} />
-      <div className="field">
-        {t('Color')}
-        <div className="look-colors" role="group" aria-label={t('Color')}>
-          {Object.entries(COLORS).map(([id, { label, hue, light }]) => (
-            <button key={id} type="button" aria-pressed={look.color === id} aria-label={t(label)} title={t(label)} style={{ background: `hsl(${hue} 78% ${light}%)` }} onClick={() => set('color')(id)} />
-          ))}
-        </div>
-      </div>
       {mine && <Choice label="Background" value={look.back} onChange={set('back')} options={[['plain', 'Plain'], ['picture', 'My picture']]} />}
       {mine && look.back === 'picture' && (
         <Choice label="The picture is" value={look.veil} onChange={set('veil')} options={[['faint', 'Faint'], ['normal', 'Normal'], ['clear', 'Clear']]} />
@@ -104,6 +101,7 @@ function Look({ look, onLook }) {
 const TABS = [
   { id: 'look', label: 'Look' },
   { id: 'reading', label: 'Reading' },
+  { id: 'keys', label: 'Keys' },
   { id: 'languages', label: 'Languages and voices' },
   { id: 'books', label: 'Books and notes' },
 ];
@@ -150,11 +148,11 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
           className="btn btn-flat"
           onClick={() => confirm({
             title: t('Reset the look?'),
-            text: t('Colors, fonts and sizes of the program and of the books become as they were at first. Your books, notes, fonts and picture stay.'),
+            text: t('Colors, fonts and sizes of the program and of the books become as they were at first. Your books, notes, themes, fonts and picture stay.'),
             action: t('Reset'),
             calm: true,
             onYes: () => {
-              onLook(LOOK);
+              onLook({ ...LOOK, own: look.own });
               change(DEFAULTS);
             },
           })}
@@ -188,10 +186,17 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
               <Rest settings={settings} habits={habits} onHabits={changeHabits} />
             </section>
             <section>
-              <h2>{t('Keys in a book')}</h2>
-              <Keys />
+              <h2>{t('Keys')}</h2>
+              <Link to="/settings?tab=keys" className="btn btn-small">{t('See and change the keys')}</Link>
             </section>
           </>
+        )}
+
+        {tab === 'keys' && (
+          <section>
+            <h2>{t('Keys')}</h2>
+            <KeyEditor />
+          </section>
         )}
 
         {tab === 'languages' && (

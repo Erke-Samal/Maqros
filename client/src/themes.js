@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// a theme is a few numbers, all the other colors of the program are counted from them
+import { alpha, brightness, contrast, HEX, hsl, mix, reach } from './utils/colors.js';
+
+// r = roundness of corners, glass = how clear the panels are, in %. serif = headings in a font of books
+export const THEMES = {
+  paper: { label: 'Paper', bg: '#f9f4ea', text: '#2d2720', accent: '#1f6b49', r: 12, glass: 0, serif: true },
+  strict: { label: 'Strict', bg: '#ffffff', text: '#232326', accent: '#1264a3', r: 10, glass: 0, serif: false },
+  glass: { label: 'Glass', bg: '#0b0d17', text: '#f5f6fa', accent: '#a9c4ff', r: 16, glass: 80, serif: false, glows: ['#4a5cff', '#a04bf0', '#0f9fb1'] },
+  night: { label: 'Night', bg: '#0b0c0e', text: '#f4f4f6', accent: '#ff7a5e', r: 11, glass: 0, serif: false },
+  forest: { label: 'Forest', bg: '#101a15', text: '#e8efe9', accent: '#6fcf97', r: 12, glass: 0, serif: true },
+  sunset: { label: 'Sunset', bg: '#1c1016', text: '#fbede6', accent: '#ffa25e', r: 14, glass: 55, serif: true, glows: ['#d0552f', '#8f3468', '#2b5a76'] },
+};
+
+export const glowsOf = ({ accent, glows }) => glows ?? [accent, mix(accent, '#b25cff', 0.6), mix(accent, '#0fa3b1', 0.6)];
+export const isDarkTheme = (theme) => brightness(theme.bg) < 0.2;
+// how strong the colors behind the glass are. bright clouds would eat the letters
+export const glowPower = (theme) => (theme.glass / 100) * (isDarkTheme(theme) ? 0.62 : 0.34);
+
+// light runs along the edge of a piece of glass: bright at the upper left corner, weaker at the lower right one, and a
+// soft shine under the upper edge. shadows and not a border, because a border would scroll away inside a long menu
+const glassEdge = (dark, glass) => [
+  `inset 1.5px 1.5px 1px -1px ${alpha('#ffffff', dark ? 0.2 + 0.45 * glass : 0.95)}`,
+  `inset -1.5px -1.5px 1px -1px ${alpha('#ffffff', dark ? 0.1 + 0.28 * glass : 0.8)}`,
+  `inset 0 0 0 1px ${alpha('#ffffff', dark ? 0.07 : 0.35)}`,
+  `inset 0 22px 28px -26px ${alpha('#ffffff', dark ? 0.55 * glass : 0.9)}`,
+  `inset 0 0 18px ${alpha('#ffffff', dark ? 0.05 * glass : 0.25)}`,
+  ...(dark ? [] : ['0 0 0 1px #0000000f']),
+].join(', ');
+
+// flat = the bars of a book: there is no colored background behind them
+export function derive(theme, flat = false) {
+  const { bg, r } = theme;
+  const dark = isDarkTheme(theme);
+  const glass = theme.glass / 100;
+  const solid = mix(bg, '#ffffff', dark ? 0.08 : 0.6);
+  const side = mix(bg, theme.text, dark ? 0.045 : 0.04);
+  const clouds = glass && !flat ? glowsOf(theme).map((glow) => mix(bg, glow, glowPower(theme))) : [];
+  const backs = [bg, solid, side, ...clouds];
+  const text = reach(theme.text, backs, 4.5);
+  const pressed = backs.map((back) => mix(back, text, 0.11));
+  const accentText = reach(theme.accent, backs, 4.5);
+  return {
+    dark,
+    backs,
+    vars: {
+      '--window': bg,
+      '--sidebar': side,
+      '--solid': solid,
+      '--card': glass && !flat ? alpha('#ffffff', dark ? 0.075 : 0.5) : solid,
+      '--text': text,
+      '--muted': reach(mix(text, bg, 0.38), [...backs, ...pressed], 4.5),
+      '--line': alpha(text, 0.11),
+      '--hover': alpha(text, 0.055),
+      '--pressed': alpha(text, 0.1),
+      '--accent': theme.accent,
+      '--accent-text': accentText,
+      '--on': contrast('#ffffff', theme.accent) >= 4.5 ? '#ffffff' : reach('#111111', [theme.accent], 4.5),
+      '--danger': reach(dark ? '#ff938c' : '#b3261e', backs, 4.5),
+      '--knob': dark ? alpha('#ffffff', 0.14) : solid,
+      '--shadow': dark ? '0 1px 3px #00000080, 0 6px 18px #00000059' : `0 1px 2px ${alpha(mix(text, '#000000', 0.3), 0.14)}, 0 6px 18px ${alpha(mix(text, '#000000', 0.3), 0.11)}`,
+      '--r-s': `${Math.min(4, r)}px`,
+      '--r-m': `${Math.round(r * 0.8)}px`,
+      '--r-l': `${Math.round(r * 1.3)}px`,
+      '--title-font': theme.serif ? 'var(--book-font)' : 'initial',
+      '--title-weight': theme.serif ? 600 : 700,
+      // what lies over the page: menus, windows, messages
+      '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.38 * glass) : bg,
+      '--panel': glass ? alpha(solid, 1 - 0.7 * glass) : side,
+      '--blur': glass ? `blur(${Math.round(10 + 20 * glass)}px) saturate(1.8)` : 'none',
+      '--edge': glass ? glassEdge(dark, glass) : dark ? 'inset 0 1px #ffffff1f, 0 0 0 1px #ffffff14' : `0 0 0 1px ${alpha(text, 0.11)}`,
+      '--lift': dark ? '0 2px 6px #00000059, 0 28px 64px -12px #000000b3' : `0 2px 6px ${alpha(text, 0.1)}, 0 24px 56px -14px ${alpha(text, 0.32)}`,
+      '--pill': glass ? alpha('#24262e', 0.74) : '#2e2e32',
+    },
+  };
+}
+
+// colors of the bars around a book: the paper is from the settings of the book, the rest is from the theme
+export const readerTheme = (theme, paper) => derive({ ...theme, bg: paper.bg, text: paper.fg, glows: undefined }, true);
+
+// ---------- themes of the reader ----------
+export const MOST_OWN = 30;
+const between = (value, low, high, usual) => (Number.isFinite(value) ? Math.min(high, Math.max(low, Math.round(value))) : usual);
+
+export function cleanOwn(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  return list.filter((one) => {
+    const good = typeof one?.id === 'string' && one.id.startsWith('own-') && !seen.has(one.id) && [one.bg, one.text, one.accent].every((color) => typeof color === 'string' && HEX.test(color));
+    if (good) seen.add(one.id);
+    return good;
+  }).slice(0, MOST_OWN).map((one) => ({
+    id: one.id,
+    name: typeof one.name === 'string' ? one.name.slice(0, 40) : '',
+    bg: one.bg,
+    text: one.text,
+    accent: one.accent,
+    r: between(one.r, 0, 24, 12),
+    glass: between(one.glass, 0, 100, 0),
+    serif: one.serif === true,
+    ...(Array.isArray(one.glows) && one.glows.length === 3 && one.glows.every((glow) => typeof glow === 'string' && HEX.test(glow)) && { glows: one.glows }),
+  }));
+}
+
+// ---------- before the themes there were two styles, a dark mode and seven colors ----------
+const OLD_COLORS = { blue: [206, 36], teal: [178, 25], green: [145, 25], orange: [26, 34], red: [355, 42], pink: [325, 40], purple: [268, 48] };
+const OLD_PAGES = {
+  warm: { light: ['#fbf7ef', '#2d2720'], dark: ['#1f1b17', '#efe7da'] },
+  strict: { light: ['#ffffff', '#232326'], dark: ['#1c1c1f', '#f0f0f2'] },
+};
+
+// the same colors under the new names: nobody's program changes by itself
+export function fromOldStyle({ style, mode, color }) {
+  const usual = style === 'warm' ? 'green' : 'blue';
+  const [hue, light] = OLD_COLORS[color] ?? OLD_COLORS[usual];
+  const make = (kind) => ({
+    id: `own-old-${kind}`, name: '', bg: OLD_PAGES[style][kind][0], text: OLD_PAGES[style][kind][1],
+    accent: kind === 'dark' ? hsl(hue, 0.6, 0.68) : hsl(hue, 0.78, light / 100), r: style === 'warm' ? 12 : 10, glass: 0, serif: style === 'warm',
+  });
+  const own = [];
+  const keep = (theme) => {
+    own.push(theme);
+    return theme.id;
+  };
+  const day = () => ((color ?? usual) === usual ? (style === 'warm' ? 'paper' : 'strict') : keep(make('light')));
+  if (mode === 'dark') return { theme: keep(make('dark')), own };
+  if (mode === 'light') return { theme: day(), own };
+  return { theme: day(), night: keep(make('dark')), auto: true, own };
+}

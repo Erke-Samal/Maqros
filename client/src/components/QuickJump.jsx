@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Ctrl K: type a few letters and go to a book, a note or a page of the program
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Ctrl K: type a few letters and go to a book, a note or a page of the program, or do something at once
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { getEbooks, getNotes } from '#api/libraryApi.js';
@@ -9,7 +9,10 @@ import { t } from '../i18n/index.js';
 import { findJumps } from '../utils/jumps.js';
 import { withoutTrash } from '../utils/noteTrash.js';
 import Icon from './Icon.jsx';
+import { combosOf } from '../utils/keys.js';
 import useBack from '../utils/useBack.js';
+import useLeave from '../utils/useLeave.js';
+import { Caps } from './KeyList.jsx';
 
 const PLACES = [
   { to: '/library', icon: 'books', label: 'All books' },
@@ -27,7 +30,15 @@ const PLACES = [
   { to: '/about', icon: 'info', label: 'About' },
 ];
 
-export default function QuickJump({ onClose }) {
+const GROUPS = {
+  books: { label: 'Books' },
+  places: { label: 'Go to' },
+  commands: { label: 'Do' },
+  notes: { label: 'Notes' },
+};
+
+// commands = [{ id, icon, title, more, key, run }], key = the action from utils/keys.js
+export default function QuickJump({ commands, onClose }) {
   const navigate = useNavigate();
   const dialog = useRef(null);
   const [text, setText] = useState('');
@@ -35,6 +46,7 @@ export default function QuickJump({ onClose }) {
   const [notes, setNotes] = useState([]);
   const [chosen, setChosen] = useState(0);
   useBack(true, onClose);
+  useLeave(dialog);
 
   useEffect(() => {
     const element = dialog.current;
@@ -53,12 +65,14 @@ export default function QuickJump({ onClose }) {
     books,
     notes,
     places: PLACES.map((place) => ({ ...place, title: t(place.label) })),
-  }), [text, books, notes]);
+    commands,
+  }), [text, books, notes, commands]);
   const current = Math.min(chosen, found.length - 1);
 
   function go(jump) {
     onClose();
-    navigate(jump.to);
+    if (jump.run) jump.run();
+    else navigate(jump.to);
   }
 
   function onKeyDown(e) {
@@ -87,7 +101,7 @@ export default function QuickJump({ onClose }) {
         <input
           autoFocus
           value={text}
-          placeholder={t('A book, a note or a page')}
+          placeholder={t('A book, a page or a command')}
           aria-label={t('Quick jump')}
           role="combobox"
           aria-expanded="true"
@@ -99,14 +113,19 @@ export default function QuickJump({ onClose }) {
       </label>
       <ul id="jumps" role="listbox" aria-label={t('Quick jump')}>
         {found.map((jump, i) => (
-          <li key={`${jump.icon}${jump.to}${jump.id ?? ''}`} id={`jump-${i}`} role="option" aria-selected={i === current} onPointerMove={() => i !== current && setChosen(i)} onClick={() => go(jump)}>
+          <Fragment key={`${jump.group}${jump.to ?? ''}${jump.id ?? ''}`}>
+          {jump.group !== found[i - 1]?.group && <li className="jump-group" role="presentation">{t(GROUPS[jump.group].label)}</li>}
+          <li id={`jump-${i}`} role="option" aria-selected={i === current} onPointerMove={() => i !== current && setChosen(i)} onClick={() => go(jump)}>
             <Icon name={jump.icon} />
             <span>{jump.title}</span>
             {jump.more && <small>{jump.more}</small>}
+            {jump.key && combosOf(jump.key)[0] && <Caps combo={combosOf(jump.key)[0]} />}
           </li>
+          </Fragment>
         ))}
       </ul>
       {!found.length && <p className="muted jump-none">{t('Nothing found')}</p>}
+      <p className="jump-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> {t('choose')}</span><span><kbd>Enter</kbd> {t('open')}</span><span><kbd>Esc</kbd> {t('close')}</span></p>
     </dialog>
   );
 }

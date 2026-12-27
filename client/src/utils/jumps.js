@@ -24,7 +24,7 @@ function best(list, words, count) {
     .map(([, one]) => one);
 }
 
-export function findJumps(text, { books, notes, places }) {
+export function findJumps(text, { books, notes, places, commands = [] }) {
   const words = plain(text).split(/\s+/).filter(Boolean);
   const toBook = (book) => ({ to: `/read/${book.id}`, icon: 'library', title: book.title, more: book.author });
   const toNote = (note) => ({
@@ -34,9 +34,11 @@ export function findJumps(text, { books, notes, places }) {
     more: note.bookTitle,
     to: note.ebookId && note.position ? `/read/${note.ebookId}?at=${encodeURIComponent(note.position)}` : `/notes?note=${note.id}`,
   });
+  const group = (name, list) => list.map((one) => ({ ...one, group: name }));
   return [
-    ...best(books.map(toBook), words, BOOKS),
-    ...best(places, words, places.length),
-    ...(words.length ? best(notes.map(toNote).filter((note) => note.title), words, NOTES) : []),
+    ...group('books', best(books.map(toBook), words, BOOKS)),
+    ...group('places', best(places, words, places.length)),
+    ...group('commands', best(commands, words, commands.length)),
+    ...group('notes', words.length ? best(notes.map(toNote).filter((note) => note.title), words, NOTES) : []),
   ];
 }

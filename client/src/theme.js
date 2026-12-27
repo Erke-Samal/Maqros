@@ -1,51 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// how the program looks on this device. the colors themselves are in index.css
+// how the program looks on this device. the themes themselves are in themes.js
+import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, MOST_OWN, THEMES } from './themes.js';
+import { auroraPicture } from './utils/aurora.js';
 import { fontCss, FONTS } from './utils/fonts.js';
 import { finished, withStore } from './utils/store.js';
 
-// light = lightness of the buttons: white letters on them must stay readable, a green needs to be darker than a blue
-export const COLORS = {
-  blue: { label: 'Blue', hue: 206, light: 36 },
-  teal: { label: 'Teal', hue: 178, light: 25 },
-  green: { label: 'Green', hue: 145, light: 25 },
-  orange: { label: 'Orange', hue: 26, light: 34 },
-  red: { label: 'Red', hue: 355, light: 42 },
-  pink: { label: 'Pink', hue: 325, light: 40 },
-  purple: { label: 'Purple', hue: 268, light: 48 },
-};
 export const SIZES = [90, 100, 115, 130];
 export const VEILS = { faint: 94, normal: 88, clear: 80 }; // how much of the picture the color of the window hides, in %
 
-// warm = paper colors and headings in a font of books, strict = like the other programs of the system. color = its usual one
-export const APP_STYLES = {
-  warm: { label: 'Warm', about: 'Paper, ink and a book font in headings', color: 'green' },
-  strict: { label: 'Strict', about: 'Plain colors and the font of the system', color: 'blue' },
-};
+// theme = the usual one, night = the one for the dark mode of the system when auto is on. own = themes made by the reader
+// eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
+export const LOOK = { theme: 'paper', night: 'night', auto: false, own: [], motion: true, back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
 
-// eink = a screen of electronic ink: black and white, nothing moves
-// mode: 'auto' = like the system. back: 'plain' or 'picture'
-export const LOOK = { style: 'warm', mode: 'auto', color: 'green', back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
-
+const isTheme = (value, { own }) => typeof value === 'string' && (Object.hasOwn(THEMES, value) || own.some(({ id }) => id === value));
+const yesOrNo = (value) => typeof value === 'boolean';
 const known = {
-  style: (value) => Object.hasOwn(APP_STYLES, value),
-  mode: (value) => ['auto', 'light', 'dark'].includes(value),
-  color: (value) => Object.hasOwn(COLORS, value),
+  theme: isTheme,
+  night: isTheme,
+  auto: yesOrNo,
+  own: Array.isArray,
+  motion: yesOrNo,
   back: (value) => ['plain', 'picture'].includes(value),
   veil: (value) => Object.hasOwn(VEILS, value),
   font: (value) => value === 'system' || Object.hasOwn(FONTS, value),
   size: (value) => SIZES.includes(value),
-  eink: (value) => typeof value === 'boolean',
+  eink: yesOrNo,
 };
 
 // anything unknown goes back to the usual value. oldMode = from the versions before the settings page
 export function cleanLook(saved, oldMode) {
-  const wanted = { ...(oldMode && { mode: oldMode }), ...saved };
-  // before the two styles there was one, and "warm" was a background. nobody's program changes by itself
-  if (!wanted.style && Object.keys(wanted).length) {
-    wanted.style = wanted.back === 'warm' ? 'warm' : 'strict';
-    wanted.color ??= 'blue';
+  let wanted = { ...saved };
+  const old = { ...(oldMode && { mode: oldMode }), ...saved };
+  // before the themes there were two styles, and before them one, where "warm" was a background
+  if (!saved?.theme && ['style', 'mode', 'color', 'back'].some((key) => typeof old[key] === 'string')) {
+    const style = ['warm', 'strict'].includes(old.style) ? old.style : old.back === 'warm' ? 'warm' : 'strict';
+    wanted = { ...wanted, ...fromOldStyle({ style, mode: old.mode, color: old.style ? old.color : old.color ?? 'blue' }) };
   }
-  return Object.fromEntries(Object.entries(LOOK).map(([key, usual]) => [key, known[key](wanted[key]) ? wanted[key] : usual]));
+  wanted.own = cleanOwn(wanted.own);
+  return Object.fromEntries(Object.entries(LOOK).map(([key, usual]) => [key, known[key](wanted[key], wanted) ? wanted[key] : usual]));
 }
 
 export function loadLook() {
@@ -60,13 +52,34 @@ export function saveLook(look) {
   localStorage.setItem('look', JSON.stringify(look));
 }
 
-// a color that was picked by hand stays, the usual one changes together with the style
-export function withStyle(look, style) {
-  return { ...look, style, color: look.color === APP_STYLES[look.style].color ? APP_STYLES[style].color : look.color };
+const darkSystem = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+export const themeById = (look, id) => (Object.hasOwn(THEMES, id) ? { id, ...THEMES[id] } : look.own.find((one) => one.id === id)) ?? { id: 'paper', ...THEMES.paper };
+export const shownId = (look, dark = Boolean(darkSystem?.matches)) => (look.auto && dark ? look.night : look.theme);
+// the theme that is on now
+export const themeOf = (look, dark) => themeById(look, shownId(look, dark));
+// picking a theme changes the one that is seen now
+export const withTheme = (look, id) => ({ ...look, [shownId(look) === look.night && look.auto && darkSystem?.matches ? 'night' : 'theme']: id });
+
+// the next one in the list, the themes of the reader are after the ready ones
+export function nextTheme(look) {
+  const all = [...Object.keys(THEMES), ...look.own.map(({ id }) => id)];
+  return withTheme(look, all[(all.indexOf(shownId(look)) + 1) % all.length]);
 }
 
-const darkSystem = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-export const isDark = (look) => !look.eink && (look.mode === 'auto' ? Boolean(darkSystem?.matches) : look.mode === 'dark');
+// a copy of the theme that is on now, the reader changes the copy
+export function ownFrom(look, name) {
+  if (look.own.length >= MOST_OWN) return look;
+  const { bg, text, accent, r, glass, serif, glows } = themeOf(look);
+  const id = `own-${Date.now().toString(36)}`;
+  return withTheme({ ...look, own: [...look.own, { id, name, bg, text, accent, r, glass, serif, glows }] }, id);
+}
+
+export function removeOwn(look, id) {
+  const next = { ...look, own: look.own.filter((one) => one.id !== id) };
+  if (next.theme === id) next.theme = LOOK.theme;
+  if (next.night === id) next.night = LOOK.night;
+  return next;
+}
 
 // the system can change it in the evening while the window is open
 export function onSystemMode(listener) {
@@ -117,20 +130,42 @@ async function applyPicture(wanted) {
   root.style.setProperty('--picture', shown ? `url(${picture})` : '');
 }
 
+let paintTimer;
+let aurora; // address of the painted picture
+let painted; // for which theme the clouds were painted
+
+async function applyAurora(theme, wanted) {
+  const key = wanted ? JSON.stringify([theme.bg, glowsOf(theme), theme.glass]) : '';
+  if (key === painted) return;
+  painted = key;
+  clearTimeout(paintTimer);
+  // the colors are being moved in the editor: not a new picture for every step
+  if (wanted && document.documentElement.style.getPropertyValue('--aurora')) await new Promise((resolve) => { paintTimer = setTimeout(resolve, 90); });
+  if (key !== painted) return;
+  const url = wanted ? await auroraPicture({ bg: theme.bg, glows: glowsOf(theme), power: glowPower(theme) }).catch(() => null) : null;
+  if (key !== painted) return; // another theme was picked meanwhile
+  if (aurora) URL.revokeObjectURL(aurora);
+  aurora = url;
+  document.documentElement.style.setProperty('--aurora', url ? `url(${url})` : '');
+}
+
 export function applyLook(look) {
   const root = document.documentElement;
-  root.dataset.style = look.style;
-  root.dataset.mode = isDark(look) ? 'dark' : 'light';
+  const theme = themeOf(look);
+  const { dark, vars } = derive(theme);
+  root.dataset.mode = dark && !look.eink ? 'dark' : 'light';
   root.dataset.back = look.eink ? 'plain' : look.back;
   root.toggleAttribute('data-eink', look.eink);
-  const { hue, light } = COLORS[look.color];
-  root.style.setProperty('--accent-hue', hue);
-  root.style.setProperty('--accent-light', `${light}%`);
+  root.toggleAttribute('data-glass', theme.glass > 0 && !look.eink);
+  root.toggleAttribute('data-still', !look.motion);
+  // not in the style of the element: electronic ink has its own colors in index.css
+  addStyle('theme', look.eink ? '' : `html:root { ${Object.entries(vars).map(([key, value]) => `${key}: ${value};`).join(' ')} }`);
   root.style.setProperty('--veil', `${VEILS[look.veil]}%`);
   root.style.setProperty('--zoom', look.size / 100);
   loadBookFont();
   applyFont(look.font);
   applyPicture(root.dataset.back === 'picture');
+  applyAurora(theme, theme.glass > 0 && !look.eink && look.back !== 'picture');
 }
 
 // ---------- the picture behind the pages ----------

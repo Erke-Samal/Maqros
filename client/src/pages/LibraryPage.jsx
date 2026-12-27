@@ -81,6 +81,8 @@ const SHELVES = {
 const VIEWS = { covers: true, list: true };
 const COVERS = { medium: true, small: true, large: true };
 
+let isSeen = false; // the shelf comes up one book after another only once, when the program starts
+
 export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const { toast, confirm, onBooks } = useApp();
   const navigate = useNavigate();
@@ -323,6 +325,14 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const groupName = { shelf: group.shelf, series: group.series, category: group.category && t(CATEGORIES[group.category] ?? ''), language: nameOfLanguage(group.language), doubles: group.doubles && t('The same book twice'), search: group.search }[chosen?.[0]];
   const percent = (book) => `${Math.round(book.progress * 100)}%`;
 
+  const [first, setFirst] = useState(!isSeen);
+  useEffect(() => {
+    if (!first || status !== 'ready') return;
+    isSeen = true;
+    const timer = setTimeout(() => setFirst(false), 800);
+    return () => clearTimeout(timer);
+  }, [first, status]);
+
   function open(e, to) {
     if (!isPlainClick(e) || to.startsWith('/read/')) return;
     e.preventDefault();
@@ -473,7 +483,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
 
       {sections.map(([name, list]) => <Fragment key={name ?? 'all'}>
       {name !== null && <h2 className="shelf-heading">{name || t('Nothing is known')} <span className="muted">{list.length}</span></h2>}
-      <ul className={view === 'list' ? 'shelf-list' : `shelf-grid covers-${covers}`}>
+      <ul className={`${view === 'list' ? 'shelf-list' : `shelf-grid covers-${covers}`}${first ? ' shelf-first' : ''}`}>
         {list.map((book) => (
           <li key={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}`}>
             <Link to={`/read/${book.id}`} className="book-link" aria-label={t('Read “{title}”', book)} {...pressing(book, `/read/${book.id}`)}>
