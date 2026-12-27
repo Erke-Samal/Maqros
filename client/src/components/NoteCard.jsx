@@ -25,9 +25,11 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
   }
 
   async function changeColor(color) {
+    onSaved({ ...note, color }); // the page doesn't wait
     try {
       onSaved(await setNoteColor(note.id, color));
     } catch (err) {
+      onSaved(note);
       toast(err.message);
     }
   }
@@ -62,7 +64,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
         </form>
       )}
 
-      {draft === null && (
+      {draft === null && !note.saving && (
         <div className="note-actions">
           {onGo && note.position && (
             <button type="button" className="btn btn-flat btn-small" onClick={() => onGo(note)}>Go to page</button>

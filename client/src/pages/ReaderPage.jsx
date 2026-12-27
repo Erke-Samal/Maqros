@@ -97,20 +97,42 @@ export default function ReaderPage() {
     setNotes((prev) => (prev.some((n) => n.id === saved.id) ? prev.map((n) => (n.id === saved.id ? saved : n)) : [saved, ...prev]));
   const dropNote = (id) => setNotes((prev) => prev.filter((n) => n.id !== id));
 
+  // the note is on the screen at once and is saved after that. note.saving gives the saved one
+  function addAtOnce(data) {
+    const saving = createNote({ ebookId, chapter, ...data });
+    const note = { ...data, chapter, id: `new-${crypto.randomUUID()}`, createdAt: new Date().toISOString(), saving };
+    putNote(note);
+    saving.then(
+      (saved) => setNotes((prev) => prev.map((n) => (n.id === note.id ? saved : n))),
+      (err) => {
+        dropNote(note.id);
+        toast(err.message);
+      },
+    );
+  }
+
   async function toggleBookmark() {
+    if (!bookmark) {
+      addAtOnce({ kind: 'bookmark', position: place.cfi });
+      return;
+    }
+    dropNote(bookmark.id);
+    let saved = bookmark;
     try {
-      if (bookmark) {
-        await deleteNote(bookmark.id);
-        dropNote(bookmark.id);
-      } else {
-        putNote(await createNote({ kind: 'bookmark', ebookId, position: place.cfi, chapter }));
-        toast('Bookmark added');
-      }
+      saved = await (bookmark.saving ?? bookmark);
+      await deleteNote(saved.id);
     } catch (err) {
+      if (!saved.saving) putNote(saved); // it is still there
       toast(err.message);
     }
   }
 
+  function highlight(color) {
+    const { quote, position } = selection;
+    addAtOnce({ kind: 'highlight', quote, position, color });
+  }
+
+  // a comment waits for the answer: with an error the dialog stays open and the text is not lost
   async function addHighlight({ quote, position, text, color, card }) {
     try {
       const note = await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text, color });
@@ -119,7 +141,7 @@ export default function ReaderPage() {
       if (card) await openInAnki(note.id);
       else toast(text ? 'Comment saved' : 'Highlighted');
     } catch (err) {
-      toast(err.message); // the dialog stays open, the text is not lost
+      toast(err.message);
     }
   }
 
@@ -317,7 +339,7 @@ export default function ReaderPage() {
             menu.style.left = `${Math.max(Math.min(selection.x, window.innerWidth - half), half)}px`;
           }}
         >
-          <ColorDots label="Highlight" onPick={(color) => { addHighlight({ ...selection, color }); book.clearSelection(); }} />
+          <ColorDots label="Highlight" onPick={(color) => { highlight(color); book.clearSelection(); }} />
           <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); }}>Comment</button>
           {isApp && <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); }}>Card</button>}
           <button

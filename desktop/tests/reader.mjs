@@ -171,6 +171,39 @@ test('long words are divided, places and copied text do not change', { timeout: 
   }
 });
 
+test('a bookmark and a color are on the screen before they are saved', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, BOOKS[0]));
+  await app.read("Alice's Adventures in Wonderland");
+  await app.run(`await view().goToFraction(0.3); await sleep(300);`);
+  // the disk is slow, or it is full
+  await app.run(`const { fetch } = window;
+    window.disk = { wait: 1500, full: false };
+    window.fetch = async (url, options) => {
+      if (!/(add|delete)_note/.test(String(url))) return fetch(url, options);
+      await sleep(window.disk.wait);
+      if (window.disk.full) return new Response(JSON.stringify({ status: 500, message: 'no space' }), { headers: { 'Content-Type': 'application/json', 'Tauri-Response': 'error' } });
+      return fetch(url, options);
+    };`);
+  const button = `$('[aria-label="Bookmark this page"]')`;
+  const marked = `${button}.getAttribute('aria-pressed') === 'true'`;
+
+  const time = await app.run(`await until(() => !${button}.disabled); const start = performance.now(); ${button}.click(); await until(() => ${marked}); return performance.now() - start;`);
+  assert.ok(time < 300, `the bookmark waited ${time} ms`);
+  assert.equal((await app.run(`return core('notes', { bookId: null })`)).length, 0);
+  // taken away before it was saved
+  await app.run(`${button}.click(); await until(() => !(${marked})); await sleep(4000);`);
+  assert.equal((await app.run(`return core('notes', { bookId: null })`)).length, 0);
+
+  assert.ok(await app.select());
+  await app.run(`$('.selection-menu .dots button').click(); await until(() => view().renderer.getContents().some(({ overlayer }) => overlayer?.element.querySelector('rect, path')), 1000);`);
+  await app.run(`window.disk.wait = 0; await until(async () => (await core('notes', { bookId: null })).length === 1);`);
+
+  // a bookmark that could not be saved goes away with a message
+  await app.run(`window.disk.full = true; ${button}.click(); await until(() => document.body.innerText.includes('no space')); await until(() => !(${marked}));`);
+  assert.equal((await app.run(`window.disk.full = false; return core('notes', { bookId: null })`)).length, 1);
+});
+
 test('a page turned just before closing is not lost', { timeout: 60000 }, async (t) => {
   const dir = tempDir(t);
   let app = await open(dir);
