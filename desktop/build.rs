@@ -29,6 +29,8 @@ const COMMANDS: &[&str] = &[
     "edit_note",
     "delete_note",
     "words",
+    "words_to_review",
+    "review_word",
     "add_word",
     "edit_word",
     "delete_word",

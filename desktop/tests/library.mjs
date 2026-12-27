@@ -150,3 +150,24 @@ test('search in the text of all books', { timeout: 120000 }, async (t) => {
     (await until(() => byText('dialog button', 'Delete'))).click(); await until(() => titles().length === 5);`);
   assert.deepEqual((await app.run(`return core('find_in_books', { text: 'dormouse', bookId: null, limit: 3 })`)), []);
 });
+
+test('the words come again', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.run(`await core('add_word', { word: { word: 'rabbit', lang: 'en', translation: 'қоян', sentence: 'A white rabbit ran by.' } });
+    await core('add_word', { word: { word: 'dormouse', lang: 'en' } });
+    await click('a[href="/words"]'); (await until(() => byText('a', 'Review 2'))).click(); await until(() => $('.review'));
+    window.press = (key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));`);
+  const title = () => app.run(`return $('.review h2')?.textContent ?? null`);
+  assert.equal(await title(), 'rabbit');
+  assert.equal(await app.run(`return $('.review-answer')`), null);
+  await app.run(`press(' '); await until(() => $('.review-answer'));`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'review.png'));
+  assert.equal(await app.run(`return $('.review-answer p').textContent`), 'қоян');
+  await app.run(`press('4'); press('4'); await until(() => $('.review h2').textContent === 'dormouse');`); // two presses, one answer
+  await app.run(`byText('button', 'Show the answer').click(); (await until(() => $('.review-buttons button'))).click(); await until(() => !$('.review-answer'));`);
+  assert.equal(await title(), 'dormouse'); // "Again" = once more today
+  await app.run(`press('Enter'); await until(() => $('.review-answer')); press('4'); await until(() => $('.empty'));`);
+  assert.equal(await app.run(`return $('.empty h2').textContent`), 'Done for today');
+  await app.run(`byText('a', 'All words').click(); await until(() => $$('.word').length === 2);`);
+  assert.equal(await app.run(`return byText('a', 'Review 2') ?? null`), null);
+});

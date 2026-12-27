@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// only the app has it. the words of the site can be learned in Anki
+export const hasReview = false;
+export const getReview = async () => [];
+export const answerWord = async () => null;

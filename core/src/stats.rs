@@ -34,11 +34,11 @@ pub struct BookTime {
     pub seconds: u64,
 }
 
-const BAD_DAY: &str = "today as YYYY-MM-DD";
+pub(crate) const BAD_DAY: &str = "today as YYYY-MM-DD";
 
 impl Library {
     /// The reader's own date. SQLite counts in UTC, so one day of difference is fine.
-    fn is_today(&self, day: &str) -> Result<bool> {
+    pub(crate) fn is_today(&self, day: &str) -> Result<bool> {
         // date() makes 2026-03-03 from 2026-02-31, and "now" is a date for it too
         let sql = "SELECT COALESCE(date(?1) = ?1 AND abs(julianday(?1) - julianday(date('now'))) <= 1, 0)";
         Ok(self.db.prepare_cached(sql)?.query_row([day], |row| row.get(0))?)

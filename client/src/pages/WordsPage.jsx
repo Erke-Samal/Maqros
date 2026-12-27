@@ -2,22 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hasDictionaries } from '#api/dictionaryApi.js';
 import { saveFile } from '#api/platform.js';
+import { getReview, hasReview } from '#api/reviewApi.js';
 import { deleteWord, getWordDeck, getWords, updateWord } from '#api/wordsApi.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
+import Sentence from '../components/Sentence.jsx';
 import { useApp } from '../context/AppContext.js';
 import { languageName } from '../reader/translator.js';
 import './words.css';
-
-// the sentence with my word in bold
-function Sentence({ text, word }) {
-  const at = text.toLowerCase().indexOf(word.toLowerCase());
-  if (at < 0) return text;
-  return <>{text.slice(0, at)}<b>{text.slice(at, at + word.length)}</b>{text.slice(at + word.length)}</>;
-}
 
 function WordRow({ word, onSaved, onDelete }) {
   const { toast } = useApp();
@@ -56,11 +51,13 @@ export default function WordsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [book, setBook] = useState('');
+  const [toReview, setToReview] = useState(0);
   const [choosing, setChoosing] = useState(false); // the dialog with the dictionaries
 
   const load = useCallback(async () => {
     try {
       setWords(await getWords());
+      setToReview((await getReview()).length);
       setStatus('ready');
     } catch (err) {
       setError(err.message);
@@ -75,6 +72,7 @@ export default function WordsPage() {
     try {
       await deleteWord(id);
       setWords((prev) => prev.filter((w) => w.id !== id));
+      setToReview((await getReview()).length);
     } catch (err) {
       toast(err.message);
     }
@@ -94,6 +92,7 @@ export default function WordsPage() {
         <button type="button" className="btn" disabled={!words.length} onClick={() => getWordDeck().then((deck) => saveFile('Maqros words.apkg', deck)).catch((err) => toast(err.message))}>
           <Icon name="download" size={14} /> Anki
         </button>
+        {hasReview && toReview > 0 && <Link className="btn btn-primary" to="/words/review">Review {toReview}</Link>}
       </PageHeader>
 
       {choosing && <DictionariesDialog onClose={() => setChoosing(false)} />}

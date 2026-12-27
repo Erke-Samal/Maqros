@@ -3,6 +3,7 @@ import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { isApp, onLink, quit } from '#api/platform.js';
+import { hasReview } from '#api/reviewApi.js';
 import { applyMode, getMode } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
@@ -11,6 +12,7 @@ import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
+import ReviewPage from './pages/ReviewPage.jsx';
 import WordsPage from './pages/WordsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
@@ -111,6 +113,7 @@ export default function App() {
               <Route path="/read/:ebookId" element={priv(<ReaderPage key={location.key} />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
               <Route path="/words" element={priv(<WordsPage />)} />
+              {hasReview && <Route path="/words/review" element={priv(<ReviewPage />)} />}
               <Route path="/stats" element={priv(<StatsPage />)} />
               <Route path="/login" element={isApp ? <Navigate to="/library" replace /> : <LoginPage onLoggedIn={setUser} />} />
               <Route path="/about" element={<AboutPage />} />

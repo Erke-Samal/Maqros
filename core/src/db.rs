@@ -10,8 +10,11 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 2] =
-    [include_str!("../migrations/001_start.sql"), include_str!("../migrations/002_folder.sql")];
+const MIGRATIONS: [&str; 3] = [
+    include_str!("../migrations/001_start.sql"),
+    include_str!("../migrations/002_folder.sql"),
+    include_str!("../migrations/003_reviews.sql"),
+];
 
 /// A file that is not complete yet.
 pub(crate) const PART: &str = ".maqros-";

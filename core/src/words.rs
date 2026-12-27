@@ -82,7 +82,7 @@ impl Library {
         Ok(words.query_map([book_id], to_word)?.collect::<rusqlite::Result<_>>()?)
     }
 
-    fn word(&self, id: &str) -> Result<Word> {
+    pub(crate) fn word(&self, id: &str) -> Result<Word> {
         let mut word = self.db.prepare_cached(&format!("{SELECT_WORD} AND w.id = ?1"))?;
         word.query_row([id], to_word).optional()?.ok_or_else(|| Error::new(404, "word not found"))
     }

@@ -3,7 +3,7 @@
 // (async) = not on the main thread, so the window never waits for the disk
 use maqros_core::{
     Added, Article, Book, Dictionaries, Dictionary, Error, FoundBook, Library, NewBook, NewFile, NewNote, NewWord,
-    Note, Result, Search, Stats, Word,
+    Note, Result, ReviewCard, Search, Stats, Word,
 };
 use percent_encoding::percent_decode_str;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -244,6 +244,16 @@ fn words(shelf: State<Shelf>, book_id: Option<&str>) -> Result<Vec<Word>> {
 }
 
 #[command(async)]
+fn words_to_review(shelf: State<Shelf>, today: &str) -> Result<Vec<ReviewCard>> {
+    shelf.lock().words_to_review(today)
+}
+
+#[command(async)]
+fn review_word(shelf: State<Shelf>, id: &str, today: &str, rating: u8) -> Result<Option<ReviewCard>> {
+    shelf.lock().review_word(id, today, rating)
+}
+
+#[command(async)]
 fn add_word(shelf: State<Shelf>, word: NewWord) -> Result<Word> {
     shelf.lock().add_word(word)
 }
@@ -374,6 +384,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         edit_note,
         delete_note,
         words,
+        words_to_review,
+        review_word,
         add_word,
         edit_word,
         delete_word,

@@ -34,6 +34,8 @@
     "allow-edit-note",
     "allow-delete-note",
     "allow-words",
+    "allow-words-to-review",
+    "allow-review-word",
     "allow-add-word",
     "allow-edit-word",
     "allow-delete-word",
