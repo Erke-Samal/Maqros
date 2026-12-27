@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // DjVu for the reader. foliate-js can't open it, so here a .djvu becomes the same kind of "book" object
 // that foliate-js makes from a pdf: a list of pages, every page is a small html with a picture and text over it
-import { mustCarry, readFile, scriptUrl } from './worker-files.js';
+import { mustCarry, readFile, scriptUrl, startWorker } from './worker-files.js';
 
 const KEEP_PAGES = 12; // a drawn page is ~0.5 MB, a scan of 600 pages would fill the memory
 
@@ -11,31 +11,6 @@ async function carryDecoder() {
     readFile('/djvu/maqros_djvu.js', 'text'), readFile('/djvu/worker.js', 'text'), readFile('/djvu/maqros_djvu_bg.wasm', 'arrayBuffer'),
   ]);
   return { url: scriptUrl(glue + script.replace(/^import .*$/m, 'const init = __wbg_init;')), wasm };
-}
-
-// one decoder in its own thread, it answers questions in the order they came
-function startWorker(url) {
-  const worker = new Worker(url, { type: 'module' });
-  const waiting = new Map();
-  let id = 0;
-  worker.onmessage = ({ data }) => {
-    const { resolve, reject } = waiting.get(data.id);
-    waiting.delete(data.id);
-    if (data.error === undefined) resolve(data.result);
-    else reject(new Error(data.error));
-  };
-  // the decoder itself is broken or not loaded, no answers will come
-  worker.onerror = () => {
-    for (const { reject } of waiting.values()) reject(new Error('The DjVu decoder stopped'));
-    waiting.clear();
-  };
-  return {
-    ask: (job, value, transfer = []) => new Promise((resolve, reject) => {
-      waiting.set(++id, { resolve, reject });
-      worker.postMessage({ id, job, value }, transfer);
-    }),
-    stop: () => worker.terminate(),
-  };
 }
 
 const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -62,7 +37,7 @@ function pageHtml(url, { width, height, words }) {
 export async function makeDjVu(file) {
   // decoding is slow, in a worker the page doesn't freeze. two workers: two pages of a spread at the same time
   const { url, wasm } = mustCarry ? await carryDecoder() : { url: '/djvu/worker.js' };
-  const workers = [startWorker(url), startWorker(url)];
+  const workers = [startWorker(url, 'module'), startWorker(url, 'module')];
   const stop = () => workers.forEach((w) => w.stop());
   const open = async (w) => {
     const bytes = await file.arrayBuffer();

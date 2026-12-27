@@ -50,6 +50,8 @@ function remoteFile(url, name, size, signal, onWhole) {
 
   // when the book is open the rest comes too, then the pages and the search don't wait for the server.
   // piece by piece, and a page that is needed now always goes first
+  let done;
+  const whole = new Promise((resolve) => { done = resolve; });
   async function downloadRest() {
     const parts = [];
     for (let from = 0; from < size; from += REST_PIECE) {
@@ -57,11 +59,12 @@ function remoteFile(url, name, size, signal, onWhole) {
       while (pieces.isBusy());
       parts.push(new Blob([await downloadPiece(url, from, Math.min(from + REST_PIECE, size), signal)]));
     }
-    const whole = new Blob(parts);
-    pieces.replace(whole);
-    await onWhole(whole);
+    const blob = new Blob(parts);
+    pieces.replace(blob);
+    done(blob);
+    await onWhole(blob);
   }
-  return { ...pieces.file, downloadRest };
+  return { ...pieces.file, downloadRest, whole };
 }
 
 export async function openBookFile({ id, userId, format, createdAt, sizeBytes }, { onProgress, signal }) {

@@ -159,7 +159,7 @@ Without settings the database is PGlite, saved in `server/.data`. To use Neon or
 
 React 19, React Router and Vite on the client, Node.js with Express 5 on the server, PostgreSQL with SQL written by
 hand, bcrypt and JWT for login. Books are opened by [foliate-js](https://github.com/johnfactotum/foliate-js),
-[PDF.js](https://mozilla.github.io/pdf.js/) and [djvu-rs](https://github.com/matyushkin/djvu-rs).
+[PDF.js](https://mozilla.github.io/pdf.js/), [PDFium](https://pdfium.googlesource.com/pdfium/) and [djvu-rs](https://github.com/matyushkin/djvu-rs).
 
 The app has the same React pages in a [Tauri](https://tauri.app) window. Instead of the server it has a library in Rust
 with SQLite.
@@ -234,6 +234,6 @@ documentation.
 [AGPL-3.0-or-later](LICENSE): you may use, change and share Maqros. If you give your version to others, also as a website,
 it must stay open under the same license.
 
-Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, djvu-rs and marked are MIT
-(`client/public/foliate-js`, `client/public/djvu`, `client/public/marked`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
+Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT
+(folders `foliate-js`, `pdfium`, `djvu` and `marked` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
 the license is at the top of every file in `client/public/hyphen`.

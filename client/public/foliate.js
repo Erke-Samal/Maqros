@@ -6,6 +6,7 @@ import { findMarks, readText } from './book-text.js';
 import { cropper } from './crop.js';
 import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
 import { isNoteLink, readNote } from './footnote.js';
+import { pdfPages } from './pdf-pages.js';
 import { findQuote, letters } from './quote.js';
 import { mustCarry, readFile, scriptUrl } from './worker-files.js';
 
@@ -24,8 +25,11 @@ function fixPdf(book, file) {
     page.cleanup();
     return items.map((item) => item.str + (item.hasEOL ? ' ' : '')).join('');
   };
+  const pages = pdfPages(file, book.sections.length);
+  book.drawPage = pages.draw;
   const { destroy } = book;
   book.destroy = () => {
+    pages.stop();
     destroy();
     pdf?.then((doc) => doc.loadingTask.destroy());
   };

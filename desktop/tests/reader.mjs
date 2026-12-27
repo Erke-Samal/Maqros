@@ -141,7 +141,9 @@ test('pages without empty margins are bigger, and nothing is cut', { timeout: 60
       });`);
     await app.run(`for (let i = 0; i < 9; i++) { await view().next(); } await sleep(500);`);
     const [before] = await look();
-    await app.run(`await click('[aria-label="Text and page settings"]'); (await until(() => $$('.switch').find((label) => label.textContent === 'Cut empty margins'))).click(); await sleep(1500);`);
+    await app.run(`await click('[aria-label="Text and page settings"]'); (await until(() => $$('.switch').find((label) => label.textContent === 'Cut empty margins'))).click();
+      const width = () => view().renderer.getContents().find(({ doc }) => doc?.querySelector('.textLayer span'))?.doc.defaultView.frameElement.getBoundingClientRect().width;
+      await until(() => width() > arguments[0] * 1.02).catch(() => {}); await sleep(500);`, before.width);
     const [after] = await look();
     assert.ok(after.width > before.width * 1.02, `${format} is bigger: ${before.width} -> ${after.width}`);
     for (let i = 0; i < 5; i++) {
@@ -425,6 +427,70 @@ test('plain text, markdown and a page of html', { timeout: 60000 }, async (t) =>
   await app.run(`const { doc } = view().renderer.getContents()[0]; [...doc.querySelectorAll('a')].find((a) => a.textContent.startsWith('to the')).click();
     await until(() => view().lastLocation.section.current === 1);`);
   assert.equal(await app.run(`return window.hacked ?? '';`), '');
+});
+
+// a small pdf of three pages. the font is only named, as in many old files: every program takes its own
+function pdfWithoutFont() {
+  const page = (content) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F 6 0 R >> >> /Contents ${content} 0 R >>`;
+  const stream = (text) => `<< /Length ${text.length} >>\nstream\n${text}\nendstream`;
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>', page(7), page(8), page(8),
+    '<< /Type /Font /Subtype /TrueType /BaseFont /Arial /Encoding /WinAnsiEncoding >>',
+    stream('BT /F 24 Tf 40 300 Td (Hello) Tj ET'), stream('1 0 0 rg 0 0 150 400 re f')];
+  let pdf = '%PDF-1.4\n';
+  const places = objects.map((object, i) => {
+    const place = pdf.length;
+    pdf += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return place;
+  });
+  const table = pdf.length;
+  return `${pdf}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${places.map((place) => `${String(place).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF`;
+}
+
+test('pages of a pdf are drawn by pdfium, and by pdf.js where it can not', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  const file = path.join(dir, 'fonts.pdf');
+  fs.writeFileSync(file, pdfWithoutFont(), 'latin1');
+  const app = await open(dir);
+  await app.add(path.join(samples, 'calculus-made-easy.pdf'), file);
+  const DRAW = `const draw = (index, size) => view().book.drawPage(index, size); const started = (index) => until(() => draw(index, { width: 60, height: 80 }), 15000);`;
+
+  await app.run(`[...$$('.book-link')].find((a) => a.textContent.includes('Calculus')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
+  const compared = await app.run(`${DRAW} await started(50);
+    // ink in squares of 10x10, because the edges of letters are always a bit different
+    const ink = ({ data, width, height }) => {
+      const squares = new Float64Array(Math.ceil(width / 10) * Math.ceil(height / 10));
+      for (let i = 0; i < data.length; i += 4) squares[Math.floor(i / 4 / width / 10) * Math.ceil(width / 10) + Math.floor((i / 4) % width / 10)] += 255 - data[i];
+      return squares;
+    };
+    const difference = (one, two) => one.reduce((sum, value, i) => sum + Math.abs(value - two[i]), 0) / one.reduce((sum, value) => sum + value, 0);
+    const results = [];
+    for (const index of [12, 60, 130]) {
+      const old = view().book.drawPage;
+      view().book.drawPage = undefined;
+      const canvas = await view().book.getPicture(index, 500);
+      view().book.drawPage = old;
+      const right = ink(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height));
+      const size = { width: canvas.width, height: canvas.height };
+      const picture = await draw(index, size);
+      results.push({ index, same: difference(right, ink(picture)), other: difference(right, ink(await draw(index + 1, size))),
+        clear: picture.data.some((value, i) => i % 4 === 3 && value !== 255) });
+    }
+    return results;`);
+  t.diagnostic(JSON.stringify(compared));
+  for (const { index, same, other, clear } of compared) {
+    assert.equal(clear, false, 'a page is never transparent');
+    assert.ok(same < 0.25 && other > 0.5, `page ${index}: ${same} from pdf.js, ${other} from the next page`);
+  }
+  await app.run(`await view().goTo(60); await sleep(700);`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'pdfium.png'));
+  await app.toShelf();
+
+  await app.run(`[...$$('.book-link')].find((a) => a.textContent.includes('fonts')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
+  const answers = await app.run(`${DRAW} const red = await started(1); await view().goTo(0);
+    const ink = await until(() => { const canvas = view().renderer.getContents().map(({ doc }) => doc?.querySelector('canvas')).find((one) => one?.width); if (!canvas) return;
+      return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 === 0 && value < 100) && 'letters'; });
+    return { red: [...red.data.slice(0, 4)], first: await draw(0, { width: 300, height: 400 }), ink };`);
+  assert.deepEqual(answers, { red: [255, 0, 0, 255], first: null, ink: 'letters' });
 });
 
 test('a book of 200 MB', { timeout: 90000 }, async (t) => {

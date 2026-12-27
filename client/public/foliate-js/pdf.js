@@ -15,7 +15,7 @@ const annotationLayerBuilderCSS = await fetchText(pdfjsPath('annotation_layer_bu
 // WebKitGTK sometimes draws a part of a page in a wrong size when the canvas is on the GPU. this keeps it on the CPU, as fast
 const onCpu = { willReadFrequently: true }
 
-const render = async (page, doc, zoom) => {
+const render = async (page, doc, zoom, drawPage) => {
     const scale = zoom * devicePixelRatio
     doc.documentElement.style.transform = `scale(${1 / devicePixelRatio})`
     doc.documentElement.style.transformOrigin = 'top left'
@@ -28,7 +28,12 @@ const render = async (page, doc, zoom) => {
     canvas.height = viewport.height
     canvas.width = viewport.width
     const canvasContext = canvas.getContext('2d', onCpu)
-    await page.render({ canvasContext, viewport }).promise
+    // Maqros: another program can draw it faster
+    const picture = await drawPage?.(page.pageNumber - 1, { scale, width: canvas.width, height: canvas.height }, doc)
+    // the reader has turned further or changed the size again
+    if (!doc.defaultView || doc.documentElement.style.getPropertyValue('--scale-factor') !== String(scale)) return
+    if (picture) canvasContext.putImageData(picture, 0, 0)
+    else await page.render({ canvasContext, viewport }).promise
     doc.querySelector('#canvas').replaceChildren(doc.adoptNode(canvas))
 
     const container = doc.querySelector('.textLayer')
@@ -69,7 +74,7 @@ const render = async (page, doc, zoom) => {
         .render({ annotations: await page.getAnnotations() })
 }
 
-const renderPage = async (page, getImageBlob) => {
+const renderPage = async (page, getImageBlob, book) => {
     const viewport = page.getViewport({ scale: 1 })
     if (getImageBlob) {
         const canvas = document.createElement('canvas')
@@ -105,7 +110,7 @@ const renderPage = async (page, getImageBlob) => {
         <div class="textLayer"></div>
         <div class="annotationLayer"></div>
     `], { type: 'text/html' }))
-    const onZoom = ({ doc, scale }) => render(page, doc, scale)
+    const onZoom = ({ doc, scale }) => render(page, doc, scale, book.drawPage)
     return { src, onZoom }
 }
 
@@ -155,7 +160,7 @@ export const makePDF = async file => {
         load: async () => {
             const cached = cache.get(i)
             if (cached) return cached
-            const url = await renderPage(await pdf.getPage(i + 1))
+            const url = await renderPage(await pdf.getPage(i + 1), false, book)
             cache.set(i, url)
             return url
         },
@@ -184,7 +189,9 @@ export const makePDF = async file => {
         const canvas = document.createElement('canvas')
         canvas.width = viewport.width
         canvas.height = viewport.height
-        await page.render({ canvasContext: canvas.getContext('2d', onCpu), viewport }).promise
+        const picture = await book.drawPage?.(index, { width: canvas.width, height: canvas.height })
+        if (picture) canvas.getContext('2d', onCpu).putImageData(picture, 0, 0)
+        else await page.render({ canvasContext: canvas.getContext('2d', onCpu), viewport }).promise
         return canvas
     }
     book.destroy = () => pdf.loadingTask.destroy()

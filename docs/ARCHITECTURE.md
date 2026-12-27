@@ -13,7 +13,7 @@ main thing.
 flowchart LR
   subgraph Browser
     UI[React pages] --> Hook[useBookView]
-    Hook --> Engine[foliate-js, PDF.js, djvu-rs]
+    Hook --> Engine[foliate-js, PDF.js, PDFium, djvu-rs]
     UI --> Client[api/http]
   end
   Client -- "JSON, files, cookie" --> Routes
@@ -179,7 +179,7 @@ Example: `PATCH /api/notes/7` with `{ "text": "now I see" }`.
 | --- | --- | --- |
 | EPUB, MOBI, AZW3 | foliate-js | text flows, font and size can change |
 | FB2, FB2.ZIP | foliate-js | very long sections are split into chapters first, otherwise the layout takes half a minute |
-| PDF | PDF.js | page picture with an invisible text layer |
+| PDF | PDF.js opens it and gives the text, PDFium (WebAssembly, in Web Workers) draws | page picture with an invisible text layer |
 | DjVu | djvu-rs, Rust compiled to WebAssembly, in a Web Worker | my adapter adds the text layer and draws the next pages in advance |
 | CBZ | foliate-js | pictures in a zip |
 | TXT, Markdown, HTML | `text-book.js`, marked for Markdown | only the allowed tags get into the page, nothing is loaded from the internet |
@@ -228,6 +228,9 @@ and DjVu save the page, and a highlight is found again by its text and painted w
 
 - A PDF over 4 MB is opened with `Range` requests: PDF.js asks for the bytes of the page it needs, the server reads only
   the parts of `ebook_parts` where they are and answers 206. The rest is downloaded in the background.
+- PDF.js draws the first page of a PDF. In the meantime PDFium starts in two workers, then it draws the pages and the next
+  two in advance (`pdf-pages.js`). A page with a font that is not in the file, or with form fields and drawings on it,
+  stays with PDF.js, and so does the whole book when it is over 150 MB.
 - Two Web Workers decode DjVu, so both pages of a spread are ready together.
 - The last 5 books are kept in the Cache Storage of the browser. Logout deletes them, because books are private.
 - JSON, JS and CSS are sent with gzip or brotli. Book files are compressed already and are sent as they are.
