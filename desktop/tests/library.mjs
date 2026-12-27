@@ -125,6 +125,18 @@ test('two devices with one folder', { timeout: 120000 }, async (t) => {
   const [head, row] = fs.readFileSync(books, 'utf8').split('\n');
   fs.writeFileSync(books, `${head}\n${JSON.stringify({ ...JSON.parse(row), title: 'Alice on the phone', updated_at: Date.now() })}\n`);
   await app.run(`await until(() => titles()[0] === 'Alice on the phone', 40000);`);
+
+  // the book is open here, and there somebody has read further
+  await app.read('Alice on the phone');
+  await app.run(`await sleep(1200)`); // the place is saved
+  const state = books.replace('.books.', '.reading_state.');
+  const [stateHead, stateRow] = fs.readFileSync(state, 'utf8').split('\n');
+  fs.writeFileSync(state, `${stateHead}\n${JSON.stringify({ ...JSON.parse(stateRow), position: 'epubcfi(/6/16!/4/2)', progress: 0.8, updated_at: Date.now() })}\n`);
+  // the wait for the next sync was tested above
+  assert.match(await app.run(`await core('sync_now'); window.dispatchEvent(new Event('maqros-sync')); return (await until(() => $('.further'))).innerText;`), /80%/);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'further.png'));
+  await app.run(`const before = view().lastLocation.fraction; $('.further button').click();
+    await until(() => view().lastLocation.fraction > before + 0.05 && !$('.further') && $('[aria-label=Return]'));`);
 });
 
 test('a file that is not a book gives a message and changes nothing', { timeout: 60000 }, async (t) => {

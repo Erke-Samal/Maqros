@@ -369,4 +369,6 @@ export default {
   'TTF or OTF. Bold and italic files can be added together': 'TTF немесе OTF. Қалың және көлбеу файлдарды бірге қосуға болады',
   'Delete the font {family}': '{family} қарпін жою',
   'this is not a TTF or OTF font': 'бұл TTF немесе OTF қарпі емес',
+  'On another device you have read to {percent}%': 'Басқа құрылғыда {percent}%-ға дейін оқыдыңыз',
+  'Go there': 'Өту',
 };

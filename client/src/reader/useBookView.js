@@ -52,6 +52,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   const queryRef = useRef('');
   const hitRef = useRef(null); // { index, places, words } while the found words are on the screen
   const lastCfi = useRef(null);
+  const saved = useRef(new Set()); // places that this window has saved, others come from another device
 
   // "one page / two pages" and "as text" of a pdf are chosen when the book is opened, so then it is opened again
   const opened = useRef({});
@@ -90,6 +91,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   useEffect(() => {
     lastCfi.current = null; // another book
+    saved.current = new Set();
   }, [ebookId, startAt, hit]);
 
   useEffect(() => {
@@ -108,6 +110,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (!unsaved) return;
       const { cfi, fraction } = unsaved;
       unsaved = null;
+      saved.current.add(cfi);
       saveProgress(ebookId, cfi, Math.min(1, Math.max(0, fraction))).catch(() => {}); // the next page tries again
     }
 
@@ -318,6 +321,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       ]);
       if (cancelled) return;
       let book = await openBook(file);
+      if (ebook.position) saved.current.add(ebook.position);
       const { columns, asText } = latest.current.settings;
       const textBook = asText && ebook.format === 'pdf' ? await openAsText(book, file).catch(() => null) : null;
       const noText = asText && ebook.format === 'pdf' && !textBook;
@@ -496,6 +500,8 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     return width ? doc.defaultView.frameElement.getBoundingClientRect().width / width : 1;
   }
 
+  const isMine = (position) => saved.current.has(position);
+
   function clearSelection() {
     viewRef.current?.deselect();
     setSelection(null);
@@ -541,5 +547,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, search, stopSearch, view: viewRef };
+  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, isMine, search, stopSearch, view: viewRef };
 }

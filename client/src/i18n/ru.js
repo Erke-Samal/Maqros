@@ -369,4 +369,6 @@ export default {
   'TTF or OTF. Bold and italic files can be added together': 'TTF или OTF. Файлы с жирным и курсивом можно добавить вместе',
   'Delete the font {family}': 'Удалить шрифт {family}',
   'this is not a TTF or OTF font': 'это не шрифт TTF или OTF',
+  'On another device you have read to {percent}%': 'На другом устройстве вы дочитали до {percent}%',
+  'Go there': 'Перейти',
 };

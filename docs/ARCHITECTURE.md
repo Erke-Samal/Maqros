@@ -78,6 +78,8 @@ It is the same program: `core`, `desktop` and the pages. Only these things are d
 - `useBack.js`: the Back button closes what was opened last, and only then leaves the page.
 - Android may end the program at any moment, so the place is written when the program goes to the background, and half a
   second later it goes into the sync folder.
+  If the book is open here and a newer place further in the book comes from another device, the reader offers to go there
+  (`client/src/reader/useFurther.js`) and never moves the page by itself.
 
 A book is somebody else's file. It is shown in an iframe without scripts, and the commands of the app are allowed only for
 its own page. `desktop/tests/fixtures/evil.epub` tries to break this.

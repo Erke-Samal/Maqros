@@ -17,6 +17,7 @@ import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
 import { loadSettings, paperOf, saveSettings } from '../reader/settings.js';
 import { useBookView } from '../reader/useBookView.js';
+import { useFurther } from '../reader/useFurther.js';
 import { useFonts } from '../reader/useFonts.js';
 import { useIdle } from '../reader/useIdle.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
@@ -83,6 +84,7 @@ export default function ReaderPage() {
 
   const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove });
   const { place, selection } = book;
+  const { further, hide: hideFurther } = useFurther(ebookId, place, book.isMine);
   useEffect(() => { // the page was turned
     setLookup(null);
     setFootnote(null);
@@ -369,6 +371,14 @@ export default function ReaderPage() {
         {paged ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
         <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>
       </footer>
+
+      {further && (
+        <div className="further" role="status">
+          {t('On another device you have read to {percent}%', { percent: Math.round(further.progress * 100) })}
+          <button type="button" onClick={() => { hideFurther(); goTo(further.position); }}>{t('Go there')}</button>
+          <button type="button" onClick={hideFurther} aria-label={t('Close')} title={t('Close')}><Icon name="close" size={16} /></button>
+        </div>
+      )}
 
       {rest.due && hasRoom && (
         <button type="button" className="rest-note" title={t('Click to hide')} onClick={rest.hide}>
