@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useState } from 'react';
-import { arrangeBook, describeBook, getAbout, hasShelves, updateEbook } from '#api/libraryApi.js';
+import { useEffect, useRef, useState } from 'react';
+import { canFind } from '#api/finderApi.js';
+import { arrangeBook, describeBook, getAbout, hasShelves, updateEbook, uploadCover } from '#api/libraryApi.js';
 import { useApp } from '../context/AppContext.js';
 import { locale, t } from '../i18n/index.js';
+import { shrinkCover } from '../reader/engine.js';
 import { LANGUAGE_CODES, languageCode, languageName } from '../utils/categories.js';
 import { seriesOf, shelvesOf } from '../utils/shelves.js';
 import Dialog from './Dialog.jsx';
+import FindBook from './FindBook.jsx';
 
 // books = the whole library, its shelves and series are offered here
 export default function EditBookDialog({ book, books, onSaved, onClose }) {
@@ -34,6 +37,37 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
     }).catch(() => {});
   }, [book.id]);
 
+  const [open, setOpen] = useState(false); // are the details shown
+  const [cover, setCover] = useState(null); // { status, jpeg, url } of a found cover, it is saved with the rest
+  const choice = useRef(0);
+  useEffect(() => () => cover?.url && URL.revokeObjectURL(cover.url), [cover]);
+
+  // the title and the author are replaced, of the rest only what was empty
+  async function take(found) {
+    const mine = ++choice.current;
+    setTitle(found.title);
+    if (found.author) setAuthor(found.author);
+    setOpen(true);
+    const fill = (more) => {
+      setDetails((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(more).filter(([name, value]) => value && !prev[name])) }));
+      setChanged(true);
+    };
+    fill({ year: found.year, genres: found.genres.join(', ') });
+    setCover(found.cover && { status: 'loading' });
+    found.about.then((about) => mine === choice.current && about && fill({ about }));
+    if (!found.cover) return;
+    try {
+      const jpeg = await shrinkCover(await found.cover);
+      if (mine === choice.current) setCover({ status: 'ready', jpeg, url: URL.createObjectURL(jpeg) });
+    } catch {
+      if (mine === choice.current) setCover({ status: 'error' });
+    }
+  }
+  function keepCover() {
+    choice.current += 1;
+    setCover(null);
+  }
+
   const names = [...new Set([...shelvesOf(books), ...shelves])];
   const withFresh = () => [...new Set([...shelves, fresh.trim()])].filter(Boolean);
   const toggle = (name) => setShelves(shelves.includes(name) ? shelves.filter((other) => other !== name) : [...shelves, name]);
@@ -51,6 +85,10 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
         const { language, year, publisher, genres, about } = details;
         saved = await describeBook(book.id, { language, year: Number(year) || null, publisher, about, genres: genres.split(/[,;]/) });
       }
+      if (cover?.jpeg) {
+        await uploadCover(book.id, cover.jpeg);
+        saved = { ...saved, hasCover: true };
+      }
       onSaved(saved);
     } catch (err) {
       toast(err.fields?.title ?? err.message);
@@ -62,6 +100,15 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
       <form onSubmit={save}>
         <label>{t('Title')}<input autoFocus required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label>{t('Author')}<input maxLength={300} value={author} onChange={(e) => setAuthor(e.target.value)} /></label>
+        {canFind && <FindBook title={title} author={author} onFound={take} />}
+        {cover && (
+          <div className="new-cover" role="status">
+            {cover.url && <img src={cover.url} alt={t('New cover')} />}
+            {cover.status === 'loading' && <span className="muted">{t('The cover is coming, it can take a minute…')}</span>}
+            {cover.status === 'error' && <span className="muted">{t('The cover did not come')}</span>}
+            {cover.status !== 'error' && <button type="button" className="btn btn-flat btn-small" onClick={keepCover}>{t('Leave the cover as it was')}</button>}
+          </div>
+        )}
         {hasShelves && (
           <>
             <div className="series-fields">
@@ -86,7 +133,7 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
                 }}
               />
             </fieldset>
-            <details className="book-details">
+            <details className="book-details" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
               <summary>{t('Language, year, genres, description')}</summary>
               <div className="details-fields">
                 <label>{t('Language')}

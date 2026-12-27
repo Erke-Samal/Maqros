@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod catalogs;
 mod commands;
+mod finder;
 #[cfg(mobile)]
 mod system;
 #[cfg(desktop)]
@@ -8,6 +9,7 @@ mod voice;
 
 use catalogs::Catalogs;
 use commands::{Calibre, Found, Index, OpenedLink, Parcels, Shelf, Words};
+use finder::Finder;
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -114,6 +116,7 @@ pub fn run() {
             #[cfg(desktop)]
             app.manage(voice::Voice::default());
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
+            app.manage(Finder::new());
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));
             listen_to_links(app.handle())?;
@@ -147,10 +150,17 @@ pub fn run() {
                 };
                 responder.respond(
                     match cover {
-                        // a book gets its cover once, when it is added, and a picture never changes
+                        // a picture never changes, but a book can get another cover
                         Ok(jpeg) => answer
                             .header("Content-Type", "image/jpeg")
-                            .header("Cache-Control", "private, max-age=31536000, immutable")
+                            .header(
+                                "Cache-Control",
+                                if id.starts_with("note-") {
+                                    "private, max-age=31536000, immutable"
+                                } else {
+                                    "no-cache"
+                                },
+                            )
                             .body(jpeg),
                         Err(error) => answer.status(error.status).body(Vec::new()),
                     }

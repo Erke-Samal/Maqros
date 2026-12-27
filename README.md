@@ -47,6 +47,7 @@ has to be hosted.
 | Shelves | in the app a book can stand on several own shelves, books of a series go in their order. A calibre library can be imported |
 | Many books | in the app a whole folder is copied at once. The language, year and genres come from the files, so the library is sorted by category, language or author, and shows books that are there twice. The author, series, language and genres can be changed for several books at once |
 | Catalogs | the app can take books from OPDS catalogs that you add: Project Gutenberg, your calibre at home |
+| Covers | the app can find a cover, the author and a description of one book or of many in Open Library |
 | Margins | empty edges of PDF, DjVu and comic pages can be cut |
 | Notes | one page for all of them, export to Obsidian, Markdown or Anki, a quote can be copied with its author, title and page. In the app a note can have a question, then it comes again in the review, and notes of different books can be linked |
 | Reading time | minutes today, days in a row, last 14 days |
@@ -93,7 +94,8 @@ command.
 | Drawing with a pen (`P`) | on the pages of a PDF, DjVu or comic, only in the app. After the first touch of a real pen a finger moves the page and draws nothing. A picture cut out for a card has no lines on it |
 | Reading aloud on Linux | needs `speech-dispatcher` (the app uses the voice chosen there) or `espeak-ng`. Windows, Android and browsers have voices of their own |
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
-| Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. The app goes to the internet only for them. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
+| Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
+| Covers and descriptions | Edit a book → Find the cover and the description, or Select → Find covers for many books. Only the title and the author go to openlibrary.org, and only when you press the button. A cover can take a minute |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
 | Learning from books | Question under a note, or Card in the menu of a selection: the question comes in the same review, the quote is the answer. The cut button in the reader takes a formula or a drawing from the page, then the picture is the answer. Link under a note joins it with notes of other books |
@@ -134,7 +136,7 @@ Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons
 
 ```bash
 npm run build:app && cargo build -p maqros --features tauri/custom-protocol
-node --test desktop/tests/library.mjs      # also reader, link, security, catalogs
+node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder
 node desktop/tests/speed.mjs
 ```
 

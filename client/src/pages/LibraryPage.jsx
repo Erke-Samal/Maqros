@@ -2,12 +2,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
+import { canFind } from '#api/finderApi.js';
 import { arrangeBook, coverUrl, deleteEbook, getEbooks, hasShelves, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import AddToShelfDialog from '../components/AddToShelfDialog.jsx';
 import ArrangeManyDialog from '../components/ArrangeManyDialog.jsx';
 import BookCover from '../components/BookCover.jsx';
 import EditBookDialog from '../components/EditBookDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import FindManyDialog from '../components/FindManyDialog.jsx';
 import FolderDialog from '../components/FolderDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
@@ -267,6 +269,8 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
     return done;
   }
 
+  const [finding, setFinding] = useState(null); // books for which covers and descriptions are looked for
+
   const text = search.trim();
   const names = { nameOfCategory: (key) => t(CATEGORIES[key]), nameOfLanguage };
   const wanted = readSearch(text, names);
@@ -472,6 +476,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
           <button type="button" className="btn btn-flat" onClick={() => setPicked(shown.every((b) => picked.has(b.id)) ? new Set() : new Set(shown.map((b) => b.id)))}>{t('Select all')}</button>
           {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setShelving(true)}><Icon name="library" size={16} /> {t('To a shelf')}</button>}
           {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setArranging(true)}><Icon name="edit" size={16} /> {t('Edit')}</button>}
+          {canFind && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setFinding(ebooks.filter((b) => picked.has(b.id)))}><Icon name="search" size={16} /> {t('Find covers')}</button>}
           <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => forPicked((book) => updateEbook(book.id, { favorite: true }))}><Icon name="star" size={16} /> {t('To favorites')}</button>
           <button type="button" className="btn btn-flat" disabled={!picked.size}
             onClick={() => confirm({
@@ -493,6 +498,8 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
           onCalibre={importCalibre}
         />
       )}
+
+      {finding && <FindManyDialog books={finding} onDone={load} onClose={() => setFinding(null)} />}
 
       {shelving && (
         <AddToShelfDialog

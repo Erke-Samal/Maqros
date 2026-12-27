@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The only place of the app that uses the internet. It asks only the catalogs that the reader has added.
+//! Catalogs of other libraries. It asks only the ones that the reader has added.
 //!
 //! The page can not name an address. It names the number of a link that was in an answer of a catalog.
 //! A link to another site needs a yes from the reader: the error has `host`, and the page asks again with it in `hosts`.

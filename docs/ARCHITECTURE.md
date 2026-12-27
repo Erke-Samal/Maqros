@@ -77,8 +77,10 @@ series is taken from the file while the book is being indexed, but never over wh
 Books can be copied out of a calibre library (`core/src/calibre.rs`). Its database is opened only for reading, and a path
 from it that leads out of its folder is refused. The page gets a list and names a book only by its number in it.
 
-The app goes to the internet in one place only, `desktop/src/catalogs.rs`, and only for the OPDS catalogs that the reader has
-added. `core/src/opds.rs` reads the answers (OPDS 1 is XML, OPDS 2 is JSON) and has no network inside. The page never names an
+The app goes to the internet in `desktop/src/catalogs.rs`, for the OPDS catalogs that the reader has added, and in
+`desktop/src/finder.rs`, for covers and descriptions from openlibrary.org when the reader asks for them. The second one gives the
+page only a list, a text and a picture: a book is a checked key there, a cover is a number, and a redirect can lead only to
+openlibrary.org or archive.org. `core/src/opds.rs` reads the answers (OPDS 1 is XML, OPDS 2 is JSON) and has no network inside. The page never names an
 address: it gets numbers of links, and the app remembers what they mean. Every redirect is checked too. A link to another
 site, or to another port, goes on only after the reader agrees, a cover from another site is simply not shown, and a
 password goes only to the site it was written for.

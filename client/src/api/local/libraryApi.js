@@ -21,7 +21,9 @@ export const suggestDetails = (id, details) => ask('suggest_details', { id, deta
 export const booksToAsk = () => ask('books_to_ask'); // ids of books whose files were not asked yet
 export const getAbout = (id) => ask('about_book', { id }); // the description or null
 export const deleteEbook = (id) => ask('delete_book', { id });
-export const coverUrl = (id) => convertFileSrc(id, 'cover');
+// a new cover needs a new address, otherwise the old picture stays on the screen
+const fresh = new Map();
+export const coverUrl = (id) => `${convertFileSrc(id, 'cover')}${fresh.has(id) ? `?${fresh.get(id)}` : ''}`;
 
 // on a phone the system gives the books straight to the app: the page would send a big one for minutes
 export const pickBooks = isAndroid ? () => ask('pick_books') : null; // [{ number, name, size }]
@@ -34,7 +36,10 @@ export const uploadEbook = (file, { title, author }) =>
   (file.number === undefined
     ? sendBytes('add_book', file, { name: file.name, title, author })
     : ask('add_picked', { number: file.number, title, author }));
-export const uploadCover = (id, jpeg) => sendBytes('set_cover', jpeg, { id });
+export async function uploadCover(id, jpeg) {
+  await sendBytes('set_cover', jpeg, { id });
+  fresh.set(id, Date.now());
+}
 
 export const saveProgress = (id, position, progress) => ask('save_progress', { id, position, progress });
 
