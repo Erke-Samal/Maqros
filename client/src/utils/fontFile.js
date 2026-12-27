@@ -44,6 +44,55 @@ function weightRange(view, table) {
   return null;
 }
 
+// is there a drawing for a letter? only the two kinds of unicode tables that fonts of today have
+function letterCheck(view, table) {
+  const kinds = {};
+  for (let i = 0; i < view.getUint16(table + 2); i++) {
+    const at = table + view.getUint32(table + 4 + i * 8 + 4);
+    const platform = view.getUint16(table + 4 + i * 8);
+    const encoding = view.getUint16(table + 4 + i * 8 + 2);
+    if (platform === 0 || (platform === WINDOWS && [1, 10].includes(encoding))) kinds[view.getUint16(at)] = at;
+  }
+  if (kinds[12]) {
+    const at = kinds[12];
+    return (code) => {
+      for (let i = 0; i < view.getUint32(at + 12); i++) {
+        const group = at + 16 + i * 12;
+        if (code <= view.getUint32(group + 4)) return code >= view.getUint32(group);
+      }
+      return false;
+    };
+  }
+  if (!kinds[4]) return null;
+  const size = view.getUint16(kinds[4] + 6); // two bytes for every segment
+  const ends = kinds[4] + 14;
+  const [starts, deltas, offsets] = [1, 2, 3].map((k) => ends + 2 + size * k);
+  return (code) => {
+    for (let i = 0; i < size; i += 2) {
+      if (code > view.getUint16(ends + i)) continue;
+      const start = view.getUint16(starts + i);
+      if (code < start) return false;
+      const offset = view.getUint16(offsets + i);
+      if (!offset) return ((code + view.getUint16(deltas + i)) & 0xffff) !== 0;
+      return view.getUint16(offsets + i + offset + (code - start) * 2) !== 0;
+    }
+    return false;
+  };
+}
+
+// Kazakh letters that a font with Cyrillic does not have: inside one word they would come from another font.
+// a font without any Cyrillic is fine, there the whole word comes from the other one
+export function missingLetters(buffer) {
+  try {
+    const view = new DataView(buffer);
+    const has = letterCheck(view, tablesOf(view).cmap);
+    if (!has?.('а'.charCodeAt(0))) return '';
+    return [...'әғқңөұүһі'].filter((letter) => !has(letter.charCodeAt(0))).join('');
+  } catch {
+    return ''; // only a hint, the font itself is read by the browser
+  }
+}
+
 // { family, weight: '400' or '100 900', italic }. throws an error when it is not a font
 export function readFont(buffer) {
   try {

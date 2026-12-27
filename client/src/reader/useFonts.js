@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the reader's own fonts. they stay on this device, in the database of the browser
 import { useCallback, useEffect, useState } from 'react';
-import { readFont } from '../utils/fontFile.js';
+import { missingLetters, readFont } from '../utils/fontFile.js';
 import { OWN_FONT } from './settings.js';
 
 const STORE = 'files'; // { key, family, weight, italic, data }
@@ -61,7 +61,7 @@ export function useFonts() {
     };
   }, [version]);
 
-  // returns the name of the family. a file that is not a font stops everything before anything is saved
+  // returns { family, missing }, missing = Kazakh letters that are not in the font. a file that is not a font stops everything before anything is saved
   const addFonts = useCallback(async (files) => {
     const fresh = await Promise.all(files.map(async (file) => {
       const data = await file.arrayBuffer();
@@ -70,7 +70,7 @@ export function useFonts() {
     }));
     await withStore('readwrite', (store) => Promise.all(fresh.map((font) => finished(store.put(font)))));
     setVersion((n) => n + 1);
-    return fresh[0].family;
+    return { family: fresh[0].family, missing: missingLetters(fresh[0].data) };
   }, []);
 
   const deleteFont = useCallback(async (family) => {

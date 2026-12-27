@@ -381,4 +381,5 @@ export default {
   'Import from calibre': 'calibre-ден кітап алу',
   'All these books are here already': 'Бұл кітаптардың бәрі бар',
   'this is not a calibre library, choose the folder with the file metadata.db': 'бұл calibre кітапханасы емес, ішінде metadata.db файлы бар қалтаны таңдаңыз',
+  'This font has no letters {letters}, they are drawn with another font': 'Бұл қаріпте {letters} әріптері жоқ, олар басқа қаріппен салынады',
 };

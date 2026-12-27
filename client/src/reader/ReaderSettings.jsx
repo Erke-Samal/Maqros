@@ -33,12 +33,16 @@ function Colors({ value, onChange }) {
 
 function OwnFonts({ value, fonts, onChange, onAdd, onDelete }) {
   const [error, setError] = useState('');
+  const [missing, setMissing] = useState('');
 
   async function add(files) {
     if (!files.length) return;
     setError('');
+    setMissing('');
     try {
-      onChange(`own:${await onAdd(files)}`);
+      const added = await onAdd(files);
+      setMissing(added.missing);
+      onChange(`own:${added.family}`);
     } catch (err) {
       setError(message(err.message));
     }
@@ -46,6 +50,7 @@ function OwnFonts({ value, fonts, onChange, onAdd, onDelete }) {
 
   async function remove(family) {
     setError('');
+    setMissing('');
     try {
       await onDelete(family);
       if (value === `own:${family}`) onChange('book');
@@ -68,6 +73,7 @@ function OwnFonts({ value, fonts, onChange, onAdd, onDelete }) {
         {t('Add a font')}
         <input type="file" accept=".ttf,.otf" multiple hidden onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
       </label>
+      {missing && <p className="muted" role="status">{t('This font has no letters {letters}, they are drawn with another font', { letters: [...missing].join(' ') })}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );

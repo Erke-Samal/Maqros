@@ -513,10 +513,11 @@ test('own font and own colors stay after a restart', { timeout: 60000 }, async (
     await until(() => $('.own-fonts .error')); return { ...shown(), list: $$('.own-font').length };`);
   assert.deepEqual([bad.faces, bad.list], [[], 0]);
 
-  const mine = await app.run(`${PAGE} add(arguments[0]); await until(() => $('.own-font [aria-pressed=true]') && shown().faces.length); return { ...shown(), list: $$('.own-font').map((one) => one.textContent), error: Boolean($('.own-fonts .error')) };`,
+  const mine = await app.run(`${PAGE} add(arguments[0]); await until(() => $('.own-font [aria-pressed=true]') && shown().faces.length); return { ...shown(), list: $$('.own-font').map((one) => one.textContent), error: Boolean($('.own-fonts .error')), hint: $('.own-fonts .muted')?.textContent };`,
     [font('LiberationSans-Regular.ttf'), font('LiberationSans-Bold.ttf')]);
   assert.match(mine.font, /^MaqrosOwn/);
   assert.deepEqual([mine.list, mine.error], [['Liberation Sans'], false]);
+  assert.match(mine.hint, /no letters ә ғ қ/); // Russian is in this font, Kazakh is not
 
   const colors = await app.run(`${PAGE} ${paint} $$('.papers button').at(-1).click(); await until(() => $('.popover input[type=color]')); paint(0, '#102030'); await sleep(50); paint(1, '#e0d0c0'); await sleep(500);
     return { ...shown(), mode: $('.reader').dataset.mode };`);
