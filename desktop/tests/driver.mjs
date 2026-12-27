@@ -11,6 +11,9 @@ const root = path.resolve(import.meta.dirname, '../..');
 const cargoBin = path.join(os.homedir(), '.cargo', 'bin');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// a test that is stopped from outside must not leave its windows open
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1));
+
 export const APP = process.env.MAQROS_APP ?? path.join(process.env.CARGO_TARGET_DIR ?? path.join(root, 'target'), 'debug', 'maqros');
 
 const freePort = () => new Promise((resolve, reject) => {
@@ -53,6 +56,7 @@ export async function openApp({ dataDir, env = {} }) {
   });
   let failed;
   driver.on('error', (error) => { failed = error; });
+  const gone = new Promise((resolve) => { driver.once('close', resolve).once('error', resolve); });
   const kill = () => { try { process.kill(-driver.pid); } catch { /* closed already */ } };
   process.once('exit', kill);
 
@@ -78,7 +82,7 @@ export async function openApp({ dataDir, env = {} }) {
       async run(js, ...args) {
         const script = `const done = arguments[arguments.length - 1];
           (async (...args) => { ${js} })(...[...arguments].slice(0, -1))
-            .then((value) => done({ value }), (error) => done({ error: String(error?.stack ?? error) }));`;
+            .then((value) => done({ value }), (error) => done({ error: String(error) + ' ' + (error?.stack ?? '') }));`;
         const { value, error } = await ask('POST', `${session}/execute/async`, { script, args });
         if (error) throw new Error(error);
         return value;
@@ -88,6 +92,7 @@ export async function openApp({ dataDir, env = {} }) {
       async close() {
         await ask('DELETE', session).catch(() => {});
         kill();
+        await gone;
       },
     };
   } catch (error) {

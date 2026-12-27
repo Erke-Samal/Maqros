@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// node --test desktop/tests/library.mjs, after `npm run build:app` and `cargo build -p maqros --features tauri/custom-protocol`
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { BOOKS, open, samples, tempDir } from './page.mjs';
+
+test('the library in the window', { timeout: 90000 }, async (t) => {
+  const dir = tempDir(t);
+  let app = await open(dir);
+  const shelf = () => app.run(`return core('books')`);
+
+  await app.add(...BOOKS.map((name) => path.join(samples, name)));
+  assert.equal((await app.run(`return titles()`)).length, 6);
+
+  // the books that have a cover show it
+  const covers = await app.run(`await until(() => $$('.book img').length && $$('.book img').every((img) => img.complete));
+    return $$('.book img').map((img) => img.naturalWidth);`);
+  assert.ok(covers.length >= 4 && covers.every((width) => width > 0), `covers: ${covers}`);
+
+  const found = await app.run(`type($('input[type=search]'), 'time mach'); await until(() => titles().length === 1);
+    const found = titles(); type($('input[type=search]'), ''); await until(() => titles().length === 6); return found;`);
+  assert.match(found[0], /Time Machine/);
+
+  await app.run(`await click('[aria-label^="Favorite: The Time Machine"]'); await until(() => $('.fav-star.on'));`);
+  await app.run(`await click('[aria-label^="Edit The Time Machine"]'); await until(() => $('dialog input'));
+    type($('dialog input'), 'Уақыт машинасы'); await click('dialog [type=submit]'); await until(() => titles().includes('Уақыт машинасы'));`);
+  await app.run(`await click('[aria-label^="Delete"][aria-label*="Calculus"]'); (await until(() => byText('dialog button', 'Delete'))).click();
+    await until(() => titles().length === 5);`);
+
+  const before = await shelf();
+  assert.deepEqual(before.filter((book) => book.favorite).map((book) => book.title), ['Уақыт машинасы']);
+  await app.close();
+  app = await open(dir);
+  assert.deepEqual(await shelf(), before);
+  assert.equal((await app.run(`await until(() => titles().length); return titles()`)).length, 5);
+});
+
+test('a file that is not a book gives a message and changes nothing', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  const text = await app.run(`choose([new File(['hello'], 'letter.docx'), new File(['not a pdf'], 'broken.pdf')]);
+    await until(() => document.body.innerText.includes('broken.pdf') && !$('.uploading')); return document.body.innerText;`);
+  assert.match(text, /letter\.docx/);
+  assert.deepEqual(await app.run(`return core('books')`), []);
+});
