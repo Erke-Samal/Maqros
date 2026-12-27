@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
+import useBack from '../utils/useBack.js';
 
 // browser <dialog>: Esc, focus and the dark background already work
 export default function Dialog({ title, onClose, children }) {
   const ref = useRef(null);
+  useBack(true, onClose);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog.open) dialog.showModal();

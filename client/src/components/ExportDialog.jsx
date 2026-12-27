@@ -36,7 +36,7 @@ export default function ExportDialog({ note, book, notes, onClose }) {
       <div className="export">
         <button type="button" disabled={busy} onClick={() => run(toObsidian)}>
           <Icon name="send" />
-          <span><b>{t('Open in Obsidian')}</b>{t('The app on this computer opens with the note inside')}</span>
+          <span><b>{t('Open in Obsidian')}</b>{t('The app on this device opens with the note inside')}</span>
         </button>
         <button type="button" disabled={busy} onClick={() => run(toFile)}>
           <Icon name="download" />

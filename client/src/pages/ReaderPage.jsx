@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { createNote, deleteNote, getNotes, parseId } from '#api/libraryApi.js';
-import { copyText, isApp, openInAnki, quit } from '#api/platform.js';
+import { copyText, isApp, openInAnki, paintBars, quit } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -20,6 +20,7 @@ import { loadHabits, saveHabits } from '../reader/habits.js';
 import { useAutoPaper } from '../reader/useAutoPaper.js';
 import { useBreak } from '../reader/useBreak.js';
 import { useReadingTime } from '../reader/useReadingTime.js';
+import useBack from '../utils/useBack.js';
 
 // "12 / 1312", type a number and press Enter to go there
 function PageBox({ page, pages, onGo }) {
@@ -37,6 +38,12 @@ function PageBox({ page, pages, onGo }) {
       / {pages}
     </form>
   );
+}
+
+// over the text. after a long press this place belongs to the menu of the system, then under the text and its two handles
+function menuTop({ y, below, finger }) {
+  if (!finger) return Math.max(y - 52, 60);
+  return below + 90 < window.innerHeight ? below + 34 : Math.max(y - 112, 60);
 }
 
 export default function ReaderPage() {
@@ -68,7 +75,7 @@ export default function ReaderPage() {
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onTap: () => setLookup(null), onMove });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, hideCursor: idle, onOpenNote: openNote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove });
   const { place, selection } = book;
   useEffect(() => setLookup(null), [place?.cfi]); // the page was turned
   // in focus mode only a page with an empty lower edge has a place for the words
@@ -179,6 +186,12 @@ export default function ReaderPage() {
     return true;
   }
 
+  useBack(Boolean(lookup || tab || showSettings), () => {
+    if (lookup) return setLookup(null);
+    setTab(null);
+    setShowSettings(false);
+  });
+
   // everything except the page disappears. without full screen permission it still works inside the window
   function toggleFocus() {
     if (focus) return leaveFocus();
@@ -213,6 +226,19 @@ export default function ReaderPage() {
     }
   }
 
+  // two fingers. zoom is already on the page, here it is only remembered
+  function pinch(ratio, zoom) {
+    if (zoom) changeSettings({ ...settings, zoom });
+    else changeSettings({ ...settings, size: Math.min(200, Math.max(70, Math.round((settings.size * ratio) / 10) * 10)) });
+  }
+
+  // a tap on the page first closes what is open over it. true = something was open
+  function closeSmall() {
+    setLookup(null);
+    setShowSettings(false);
+    return Boolean(lookup || showSettings);
+  }
+
   function changeSettings(next) {
     setSettings(saveSettings(next, ebookId));
   }
@@ -230,6 +256,12 @@ export default function ReaderPage() {
   }
 
   const paper = PAPERS[paperName];
+  useEffect(() => {
+    const bar = getComputedStyle(document.querySelector('.reader')).getPropertyValue('--sidebar');
+    const gray = fixed && !(paperName === 'sepia' && book.ebook?.format !== 'cbz'); // the same as .reader-stage in the css
+    const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
+    paintBars(focus ? page : bar, paperName === 'dark');
+  }, [focus, paper, paperName, fixed, book.ebook]);
   const minutes = Math.round(place?.time?.section ?? 0);
   const percent = Math.round((place?.fraction ?? 0) * 100);
 
@@ -244,8 +276,8 @@ export default function ReaderPage() {
       <header className="reader-bar">
         <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : '/library'} className="btn btn-flat btn-icon" aria-label={t('Back to my library')}><Icon name="back" /></Link>
         {book.canGoBack && (
-          <button type="button" className="btn btn-flat btn-small" onClick={goBack} title={t('Back to the place before the jump (Alt ←)')}>
-            <Icon name="undo" size={16} /> {t('Return')}
+          <button type="button" className="btn btn-flat btn-small" onClick={goBack} aria-label={t('Return')} title={t('Back to the place before the jump (Alt ←)')}>
+            <Icon name="undo" size={16} /> <span className="only-wide">{t('Return')}</span>
           </button>
         )}
         <div className="reader-title">
@@ -334,7 +366,7 @@ export default function ReaderPage() {
       {selection && (
         <div
           className="selection-menu"
-          style={{ top: Math.max(selection.y - 52, 60) }}
+          style={{ top: menuTop(selection) }}
           ref={(menu) => {
             if (!menu) return;
             const half = menu.offsetWidth / 2 + 8; // the whole menu stays on the screen
@@ -344,15 +376,17 @@ export default function ReaderPage() {
           <ColorDots label={t('Highlight')} onPick={(color) => { highlight(color); book.clearSelection(); }} />
           <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); }}>{t('Comment')}</button>
           {isApp && <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); }}>{t('Card')}</button>}
-          <button
-            type="button"
-            onClick={() => {
-              copyText(selection.quote).then(() => toast(t('Copied')), () => toast(t('Could not copy')));
-              book.clearSelection();
-            }}
-          >
-            {t('Copy')}
-          </button>
+          {!selection.finger && ( // the menu of the phone has it already
+            <button
+              type="button"
+              onClick={() => {
+                copyText(selection.quote).then(() => toast(t('Copied')), () => toast(t('Could not copy')));
+                book.clearSelection();
+              }}
+            >
+              {t('Copy')}
+            </button>
+          )}
           <button type="button" onClick={() => { setLookup(selection); book.clearSelection(); }}>{t('Translate')}</button>
         </div>
       )}

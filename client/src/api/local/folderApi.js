@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the books as ordinary files in a folder of the reader. null = they are inside the app
-import { ask } from './client.js';
+import { ask, openFile } from './client.js';
 
 export const canChooseFolder = true;
 export const getBooksFolder = () => ask('books_folder');
@@ -19,5 +19,6 @@ export function onSync(load) {
 
 export const getNewFiles = () => ask('new_files'); // [{ name, size }], not in the library yet
 export const isNewFile = (name) => ask('is_new_file', { name }); // false = a book that was renamed or copied
-export const readNewFile = async (name) => new File([await ask('read_new_file', { name })], name.split('/').at(-1));
+export const readNewFile = ({ name, size }) =>
+  openFile(name.split('/').at(-1), size, (from, to) => ask('read_new_file', { name, from, to }));
 export const addFile = (name, { title, author }) => ask('add_file', { name, title, author });

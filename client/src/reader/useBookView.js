@@ -7,6 +7,7 @@ import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
 import { hitMark, paintPage, pdfPlace, searchPages } from './pageText.js';
 import { applySettings, markCentered } from './settings.js';
+import { createTouch, sideOf } from './touch.js';
 
 const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, asText: false, noText: false, pages: 0 };
 
@@ -30,7 +31,7 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap, onMiddle, onPinch }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -50,7 +51,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap };
+  latest.current = { settings, highlights, hideCursor, onOpenNote, onKey, onMove, onTap, onMiddle, onPinch };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -88,6 +89,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     let timer;
     let unsaved = null;
     let lastWheel = 0;
+    let tapUsed = false; // this tap has closed or opened something, so it doesn't turn the page
     const loading = new AbortController(); // a closed reader stops the download
     const host = hostRef.current;
 
@@ -98,6 +100,9 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       unsaved = null;
       saveProgress(ebookId, cfi, Math.min(1, Math.max(0, fraction))).catch(() => {}); // the next page tries again
     }
+
+    // a phone closes a hidden program without a word
+    const flushHidden = () => document.hidden && flush();
 
     function handleRelocate({ detail: engineDetail }) {
       let detail = engineDetail;
@@ -157,19 +162,32 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       doc.addEventListener('wheel', handleWheel, { passive: true });
       doc.addEventListener('pointermove', (e) => latest.current.onMove(e));
       showCursor(doc, !latest.current.hideCursor);
-      doc.addEventListener('pointerdown', () => {
+      let finger = false;
+      let settled;
+      doc.addEventListener('pointerdown', (e) => {
+        finger = e.pointerType === 'touch';
+        tapUsed = hasSelection(doc) || latest.current.onTap();
         setSelection(null);
-        latest.current.onTap();
       });
+      doc.addEventListener('click', handleTap);
+      touch.listen(doc);
       // wait a moment: on pointerup the old selection can still be there
-      doc.addEventListener('pointerup', () => setTimeout(() => readSelection(doc, index)));
+      doc.addEventListener('pointerup', () => setTimeout(() => readSelection(doc, index, finger)));
+      // a long press belongs to the system, no pointerup comes after it. the ends of the selection are moved later too
+      doc.addEventListener('selectionchange', () => {
+        if (!finger) return;
+        clearTimeout(settled);
+        settled = setTimeout(() => (hasSelection(doc) ? readSelection(doc, index, true) : setSelection(null)), 200);
+      });
       if (!view.isFixedLayout) return;
 
       const page = { index, marks: [] };
       pagesRef.current.set(doc, page);
       doc.addEventListener('click', (e) => {
         const note = hitMark(page.marks, e.clientX, e.clientY);
-        if (note && !hasSelection(doc)) latest.current.onOpenNote(note);
+        if (!note || hasSelection(doc)) return;
+        tapUsed = true;
+        latest.current.onOpenNote(note);
       });
       // pdf.js writes the text a bit later than the picture, and again after every zoom
       const layer = doc.querySelector('.textLayer');
@@ -183,7 +201,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       repaint();
     }
 
-    function readSelection(doc, index) {
+    function readSelection(doc, index, finger) {
       const selected = doc.getSelection();
       const quote = withoutHyphens(selected?.toString() ?? '').trim();
       if (!quote || !doc.defaultView) return;
@@ -199,6 +217,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         x: frame.left + (box.left + box.width / 2) * scale,
         y: frame.top + box.top * scale,
         below: frame.top + box.bottom * scale,
+        finger,
         lang: pages.lang,
         ...contextOf(range, doc, view.isFixedLayout),
       });
@@ -213,6 +232,41 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       box.scrollBy({ top: direction * box.clientHeight * 0.85, behavior: 'smooth' });
       return true;
     }
+
+    // only a finger: with a mouse people click in the text for nothing
+    function handleTap(e) {
+      if (e.pointerType !== 'touch' || e.target.closest?.('a')) return;
+      // a tap on a link or on a highlight has its own work, it is known only after all listeners
+      setTimeout(() => {
+        const used = tapUsed;
+        tapUsed = false;
+        if (used || e.defaultPrevented || !view?.renderer || (e.view?.document && hasSelection(e.view.document))) return;
+        const scrolled = !view.isFixedLayout && latest.current.settings.flow === 'scrolled';
+        const side = scrolled ? 0 : sideOf(e, host);
+        if (!side) return latest.current.onMiddle();
+        const direction = view.book.dir === 'rtl' ? -side : side;
+        if (!scrollPage(direction)) turn(direction);
+      });
+    }
+
+    const touch = createTouch({
+      getBox: () => view?.renderer,
+      isFixed: () => view.isFixedLayout,
+      isBusy: () => view.renderer.getContents().some(({ doc }) => doc && hasSelection(doc)),
+      onSwipe: (side) => turn(view.book.dir === 'rtl' ? -side : side),
+      onPinch(ratio, point) {
+        if (!view.isFixedLayout) return latest.current.onPinch(ratio);
+        const box = view.renderer;
+        const page = box.getContents()[0]?.doc?.defaultView.frameElement.parentElement;
+        // smaller than the screen = the whole page
+        const whole = page.offsetWidth * ratio <= box.clientWidth && page.offsetHeight * ratio <= box.clientHeight;
+        const zoom = whole ? 'fit-page' : Math.round(Math.min(4, Math.max(0.25, currentZoom() * ratio)) * 100) / 100;
+        const { scrollLeft, scrollTop } = box;
+        box.setAttribute('zoom', zoom);
+        box.scrollTo((scrollLeft + point.x) * ratio - point.x, (scrollTop + point.y) * ratio - point.y);
+        latest.current.onPinch(ratio, zoom);
+      },
+    });
 
     async function turn(direction) {
       if (direction > 0) await view.next();
@@ -287,7 +341,9 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       view.addEventListener('show-annotation', ({ detail }) => {
         if (hasSelection(detail.range.startContainer.ownerDocument)) return;
         const note = latest.current.highlights.find((n) => markOf(n) === detail.value);
-        if (note) latest.current.onOpenNote(note);
+        if (!note) return;
+        tapUsed = true;
+        latest.current.onOpenNote(note);
       });
       view.history.addEventListener('index-change', () => setCanGoBack(view.history.canGoBack));
 
@@ -332,7 +388,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     });
     document.addEventListener('keydown', handleKey);
     host.addEventListener('wheel', handleWheel, { passive: true });
+    host.addEventListener('click', handleTap);
+    touch.listen(host);
     window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flushHidden);
 
     const openPages = pagesRef.current;
     return () => {
@@ -341,7 +400,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       flush();
       document.removeEventListener('keydown', handleKey);
       host.removeEventListener('wheel', handleWheel);
+      host.removeEventListener('click', handleTap);
+      touch.stop(host);
       window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', flushHidden);
       viewRef.current = null;
       hitRef.current = null;
       foundRef.current = [];

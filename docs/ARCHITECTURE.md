@@ -62,6 +62,23 @@ The app looks twice a minute, when its window gets the focus, and once more when
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.
 
+### On a phone
+
+It is the same program: `core`, `desktop` and the pages. Only these things are different.
+
+- What only Android can do is in `SystemPlugin.kt` (`desktop/gen/android`), `desktop/src/system.rs` calls it: the window for a
+  folder, the window for books, the color around the page.
+- A page on Android can't send bytes, only text, and that is slow. So the system copies a chosen book, the page gets it
+  only for the title and the cover, and the core puts the copy into the library. The page knows only the number of a chosen book, not
+  its address. Small things, like a cover, still go as text in parts.
+- A phone gives a program little memory, so a book goes to the page in pieces. From a big PDF or CBZ the page asks only for
+  the pieces it needs, not for the whole file.
+- `client/src/reader/touch.js` decides what a finger means: a swipe, a tap at the side or in the middle, two fingers. It has
+  no DOM inside, so it is tested without a phone.
+- `useBack.js`: the Back button closes what was opened last, and only then leaves the page.
+- Android may end the program at any moment, so the place is written when the program goes to the background, and half a
+  second later it goes into the sync folder.
+
 A book is somebody else's file. It is shown in an iframe without scripts, and the commands of the app are allowed only for
 its own page. `desktop/tests/fixtures/evil.epub` tries to break this.
 
@@ -248,6 +265,7 @@ server/src              routes, controllers, models, validators, middleware
 server/db               schema.sql, seed.sql, migrations
 core                    the library of the app in Rust: SQLite, files, Anki decks, import
 desktop                 the window of the app (Tauri), its commands and tests
+desktop/gen/android     the same for Android
 samples                 one free book per format
 ```
 

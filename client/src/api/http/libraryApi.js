@@ -15,6 +15,9 @@ export async function deleteEbook(id) {
 }
 export const coverUrl = (id) => apiUrl(`/api/ebooks/${id}/cover`);
 
+export const pickBooks = null; // the page chooses files by itself
+export const readPicked = async (file) => file;
+
 export const uploadEbook = (file, { title, author }) =>
   request(`/api/ebooks?${new URLSearchParams({ name: file.name, title, author })}`, {
     method: 'POST',

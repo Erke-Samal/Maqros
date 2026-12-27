@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
+use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, Dictionaries, Dictionary, Error, FoundBook, Library, NewBook, NewFile, NewNote, NewWord,
     Note, Result, ReviewCard, Search, Stats, SyncInfo, Word,
 };
 use percent_encoding::percent_decode_str;
+use serde::Serialize;
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::ipc::{Invoke, InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow, command};
@@ -69,12 +74,36 @@ impl OpenedLink {
     }
 }
 
-// files travel as plain bytes, and what belongs to them in the headers
-fn bytes<'a>(request: &'a Request) -> Result<&'a [u8]> {
-    match request.body() {
-        InvokeBody::Raw(data) => Ok(data),
-        InvokeBody::Json(_) => Err(Error::new(400, "bytes are expected")),
+/// Files on their way from the page, by number. On Android a page can send only text, so a file comes in parts,
+/// and then the command that needs it names its number.
+#[derive(Default)]
+pub struct Parcels(Mutex<HashMap<u32, Vec<u8>>>);
+
+impl Parcels {
+    fn lock(&self) -> MutexGuard<'_, HashMap<u32, Vec<u8>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+#[command(async)]
+fn add_part(parcels: State<Parcels>, parcel: u32, first: bool, base64: &str) -> Result<()> {
+    let part = BASE64_STANDARD.decode(base64).map_err(|_| Error::new(400, "wrong base64"))?;
+    let mut parcels = parcels.lock();
+    let whole = parcels.entry(parcel).or_default();
+    if first {
+        whole.clear(); // an old one that nobody took
+    }
+    whole.extend(part);
+    Ok(())
+}
+
+// files travel as plain bytes where it is possible, and what belongs to them in the headers
+fn bytes<'a>(request: &'a Request, parcels: &Parcels) -> Result<Cow<'a, [u8]>> {
+    if let InvokeBody::Raw(data) = request.body() {
+        return Ok(Cow::Borrowed(data));
+    }
+    let parcel = header(request, "x-parcel")?.parse().ok().and_then(|number| parcels.lock().remove(&number));
+    parcel.map(Cow::Owned).ok_or_else(|| Error::new(400, "bytes are expected"))
 }
 
 fn header(request: &Request, name: &str) -> Result<String> {
@@ -94,13 +123,85 @@ fn book(shelf: State<Shelf>, id: &str) -> Result<Book> {
 }
 
 #[command(async)]
-fn add_book(shelf: State<Shelf>, request: Request) -> Result<Book> {
+fn add_book(shelf: State<Shelf>, parcels: State<Parcels>, request: Request) -> Result<Book> {
     let new = NewBook {
         file_name: header(&request, "x-name")?,
         title: header(&request, "x-title")?,
         author: Some(header(&request, "x-author")?),
     };
-    shelf.lock().add_book(new, bytes(&request)?)
+    shelf.lock().add_book(new, &bytes(&request, &parcels)?)
+}
+
+#[derive(Serialize)]
+struct PickedBook {
+    number: usize,
+    name: String,
+    size: u64,
+}
+
+/// Android: the page can not send a big file fast, so the reader chooses the books here. The page gets only numbers.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn pick_books(app: AppHandle) -> Result<Vec<PickedBook>> {
+    #[cfg(mobile)]
+    {
+        let books = app.state::<crate::system::System>().pick_books()?;
+        let books = books.into_iter().enumerate();
+        Ok(books.map(|(number, book)| PickedBook { number, name: book.name, size: book.size }).collect())
+    }
+    #[cfg(desktop)]
+    Err(only_mobile())
+}
+
+/// Copies the book out of the other program. Gives its size.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn take_picked(app: AppHandle, number: usize) -> Result<u64> {
+    #[cfg(mobile)]
+    {
+        let (path, _) = app.state::<crate::system::System>().take_book(&app, number)?;
+        Ok(std::fs::metadata(path)?.len())
+    }
+    #[cfg(desktop)]
+    Err(only_mobile())
+}
+
+/// A part of the taken book: the page finds the title and the cover in it.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn read_picked(app: AppHandle, number: usize, from: u64, to: u64) -> Result<Response> {
+    #[cfg(mobile)]
+    {
+        let (path, _) = app.state::<crate::system::System>().picked_book(&app, number)?;
+        maqros_core::read_bytes(&path, from, to).map(Response::new)
+    }
+    #[cfg(desktop)]
+    Err(only_mobile())
+}
+
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn add_picked(
+    app: AppHandle,
+    shelf: State<Shelf>,
+    number: usize,
+    title: String,
+    author: Option<String>,
+) -> Result<Book> {
+    #[cfg(mobile)]
+    {
+        let (path, file_name) = app.state::<crate::system::System>().picked_book(&app, number)?;
+        let added = shelf.lock().add_book_from(NewBook { file_name, title, author }, &path);
+        drop(crate::system::forget_books(&app));
+        added
+    }
+    #[cfg(desktop)]
+    Err(only_mobile())
+}
+
+#[cfg(desktop)]
+fn only_mobile() -> Error {
+    Error::new(400, "only on a phone")
 }
 
 #[command(async)]
@@ -146,11 +247,21 @@ fn dictionaries(words: State<Words>) -> Result<Vec<Dictionary>> {
     words.lock().list()
 }
 
+#[cfg(desktop)]
+fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
+    let folder = app.dialog().file().blocking_pick_folder();
+    folder.map(|folder| folder.into_path().map_err(|error| Error::new(400, error.to_string()))).transpose()
+}
+
+#[cfg(mobile)]
+fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
+    app.state::<crate::system::System>().pick_folder()
+}
+
 /// null = the reader closed the window without a folder.
 #[command(async)]
 fn add_dictionaries(app: AppHandle, words: State<Words>) -> Result<Option<Added>> {
-    let Some(folder) = app.dialog().file().blocking_pick_folder() else { return Ok(None) };
-    let folder = folder.into_path().map_err(|error| Error::new(400, error.to_string()))?;
+    let Some(folder) = pick_folder(&app)? else { return Ok(None) };
     words.lock().add_folder(&folder).map(Some)
 }
 
@@ -170,8 +281,8 @@ fn read_part(shelf: State<Shelf>, id: &str, from: u64, to: u64) -> Result<Respon
 }
 
 #[command(async)]
-fn set_cover(shelf: State<Shelf>, request: Request) -> Result<()> {
-    shelf.lock().set_cover(&header(&request, "x-id")?, bytes(&request)?)
+fn set_cover(shelf: State<Shelf>, parcels: State<Parcels>, request: Request) -> Result<()> {
+    shelf.lock().set_cover(&header(&request, "x-id")?, &bytes(&request, &parcels)?)
 }
 
 fn folder_name(shelf: &Library) -> Option<String> {
@@ -186,8 +297,7 @@ fn books_folder(shelf: State<Shelf>) -> Option<String> {
 /// The page can not name a folder, only the reader chooses it in the window of the system.
 #[command(async)]
 fn choose_books_folder(app: AppHandle, shelf: State<Shelf>) -> Result<Option<String>> {
-    if let Some(folder) = app.dialog().file().blocking_pick_folder() {
-        let folder = folder.into_path().map_err(|error| Error::new(400, error.to_string()))?;
+    if let Some(folder) = pick_folder(&app)? {
         shelf.lock().set_books_folder(Some(&folder))?;
     }
     Ok(folder_name(&shelf.lock()))
@@ -209,8 +319,8 @@ fn is_new_file(shelf: State<Shelf>, name: &str) -> Result<bool> {
 }
 
 #[command(async)]
-fn read_new_file(shelf: State<Shelf>, name: &str) -> Result<Response> {
-    shelf.lock().read_new_file(name).map(Response::new)
+fn read_new_file(shelf: State<Shelf>, name: &str, from: u64, to: u64) -> Result<Response> {
+    shelf.lock().read_new_file(name, from, to).map(Response::new)
 }
 
 #[command(async)]
@@ -289,6 +399,7 @@ fn words_deck(shelf: State<Shelf>) -> Result<Response> {
 }
 
 /// Gives one quote to Anki, or to another program that opens .apkg files.
+#[cfg(desktop)]
 #[command(async)]
 fn open_card(app: AppHandle, shelf: State<Shelf>, note_id: &str) -> Result<()> {
     let card = shelf.lock().quote_card(note_id)?;
@@ -306,16 +417,32 @@ fn open_card(app: AppHandle, shelf: State<Shelf>, note_id: &str) -> Result<()> {
     app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|error| failed(&error))
 }
 
-/// The page only offers a name, the place is chosen by the reader. false = the reader changed their mind.
+/// Another program can't read the files of this one on a phone, so the reader saves the card and opens it.
+#[cfg(mobile)]
 #[command(async)]
-fn save_file(app: AppHandle, request: Request) -> Result<bool> {
-    let data = bytes(&request)?;
-    let Some(place) = app.dialog().file().set_file_name(header(&request, "x-name")?).blocking_save_file() else {
-        return Ok(false);
-    };
-    let place = place.into_path().map_err(|error| Error::new(400, error.to_string()))?;
-    std::fs::write(place, data)?;
+fn open_card(app: AppHandle, shelf: State<Shelf>, note_id: &str) -> Result<()> {
+    let card = shelf.lock().quote_card(note_id)?;
+    save(&app, "card.apkg".into(), &card).map(drop)
+}
+
+/// false = the reader changed their mind.
+fn save(app: &AppHandle, name: String, data: &[u8]) -> Result<bool> {
+    let Some(place) = app.dialog().file().set_file_name(name).blocking_save_file() else { return Ok(false) };
+    #[cfg(desktop)]
+    std::fs::write(place.into_path().map_err(|error| Error::new(400, error.to_string()))?, data)?;
+    #[cfg(mobile)]
+    {
+        use std::io::Write;
+        use tauri_plugin_fs::{FsExt, OpenOptions};
+        app.fs().open(place, OpenOptions::new().write(true).truncate(true).clone())?.write_all(data)?;
+    }
     Ok(true)
+}
+
+/// The page only offers a name, the place is chosen by the reader.
+#[command(async)]
+fn save_file(app: AppHandle, parcels: State<Parcels>, request: Request) -> Result<bool> {
+    save(&app, header(&request, "x-name")?, &bytes(&request, &parcels)?)
 }
 
 // a book can contain any link, also file:///home/..., and it must not start programs
@@ -339,6 +466,15 @@ fn copy_text(app: AppHandle, text: String) -> Result<()> {
 #[command]
 fn opened_link(link: State<OpenedLink>) -> Option<String> {
     link.take()
+}
+
+/// The bars of a phone around the page. On a computer the window has none.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn paint_bars(app: AppHandle, color: &str, dark: bool) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().paint_bars(color, dark)?;
+    Ok(())
 }
 
 /// Ctrl+Q, the same as the cross of the window.
@@ -371,7 +507,12 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         books,
         book,
+        add_part,
         add_book,
+        pick_books,
+        take_picked,
+        read_picked,
+        add_picked,
         edit_book,
         set_favorite,
         save_progress,
@@ -413,6 +554,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         open_url,
         copy_text,
         opened_link,
+        paint_bars,
         close_window,
         goodbye
     ]

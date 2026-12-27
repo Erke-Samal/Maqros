@@ -4,8 +4,8 @@ import init, { Book } from './maqros_djvu.js';
 
 let book;
 const jobs = {
-  async open(bytes) {
-    await init();
+  async open({ bytes, wasm }) {
+    await init(wasm && { module_or_path: wasm });
     book = Book.open(new Uint8Array(bytes));
     return { count: book.count(), contents: JSON.parse(book.contents()) };
   },

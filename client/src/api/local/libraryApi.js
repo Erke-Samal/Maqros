@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // personal library: books, reading position, notes. the files of the books are in bookFile.js
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { ask, sendBytes } from './client.js';
+import { isAndroid } from '../../utils/device.js';
+import { ask, openFile, sendBytes } from './client.js';
 
 // the id from the address of the page
 export const parseId = String;
@@ -13,7 +14,17 @@ export const updateEbook = (id, { favorite, title, author }) =>
 export const deleteEbook = (id) => ask('delete_book', { id });
 export const coverUrl = (id) => convertFileSrc(id, 'cover');
 
-export const uploadEbook = (file, { title, author }) => sendBytes('add_book', file, { name: file.name, title, author });
+// on a phone the system gives the books straight to the app: the page would send a big one for minutes
+export const pickBooks = isAndroid ? () => ask('pick_books') : null; // [{ number, name, size }]
+export async function readPicked({ number, name }) {
+  const size = await ask('take_picked', { number }); // a cloud may not know the size before
+  return openFile(name, size, (from, to) => ask('read_picked', { number, from, to }));
+}
+
+export const uploadEbook = (file, { title, author }) =>
+  (file.number === undefined
+    ? sendBytes('add_book', file, { name: file.name, title, author })
+    : ask('add_picked', { number: file.number, title, author }));
 export const uploadCover = (id, jpeg) => sendBytes('set_cover', jpeg, { id });
 
 export const saveProgress = (id, position, progress) => ask('save_progress', { id, position, progress });

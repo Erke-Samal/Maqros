@@ -13,7 +13,7 @@ const refused = new Set(); // the message about a broken file is shown once, not
 async function addOne({ name, size }) {
   if (size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
   if (!(await isNewFile(name))) return;
-  const info = await inspectBook(await readNewFile(name)).catch(() => {
+  const info = await inspectBook(await readNewFile({ name, size })).catch(() => {
     throw new Error(t('the file is broken or protected'));
   });
   const book = await addFile(name, info);

@@ -23,8 +23,12 @@ export const bookLink = (id, at) =>
 
 export const openInAnki = async () => {}; // the button is only in the app
 
+export const paintBars = () => {}; // a browser paints its own
+
 export const quit = async () => {}; // a tab is closed by the browser
 
 export const copyText = (text) => navigator.clipboard.writeText(text);
+
+export const onBack = () => () => {}; // a browser goes to the last page by itself
 
 export const onLink = () => () => {}; // a link to the site is opened by the browser

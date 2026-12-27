@@ -123,7 +123,7 @@ export default {
   'Export notes': 'Жазбаларды экспорттау',
   'Export this note': 'Жазбаны экспорттау',
   'Open in Obsidian': 'Obsidian-да ашу',
-  'The app on this computer opens with the note inside': 'Осы компьютердегі бағдарлама дайын жазбамен ашылады',
+  'The app on this device opens with the note inside': 'Осы құрылғыдағы бағдарлама дайын жазбамен ашылады',
   'Download Markdown': 'Markdown жүктеп алу',
   'A .md file for any editor': 'Кез келген редакторға арналған .md файлы',
   'Open in Anki': 'Anki-де ашу',

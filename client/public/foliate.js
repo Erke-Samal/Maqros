@@ -5,6 +5,7 @@ import { findMarks, readText } from './book-text.js';
 import { cropper } from './crop.js';
 import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
 import { findQuote, letters } from './quote.js';
+import { mustCarry, readFile, scriptUrl } from './worker-files.js';
 
 // a pdf can have broken links in its table of contents. one bad link must not stop the whole book
 function fixPdf(book, file) {
@@ -34,9 +35,10 @@ const PDFJS = new URL('./foliate-js/vendor/pdfjs/', import.meta.url).href;
 let pdfReady;
 async function preparePdf() {
   await import('./foliate-js/pdf.js');
-  const { getDocument } = window.pdfjsLib;
+  const { getDocument, GlobalWorkerOptions } = window.pdfjsLib;
+  if (mustCarry) GlobalWorkerOptions.workerSrc = scriptUrl(await readFile(GlobalWorkerOptions.workerSrc, 'text'));
   window.pdfjsLib.getDocument = (options) => getDocument({
-    disableAutoFetch: true, wasmUrl: `${PDFJS}wasm/`, iccUrl: `${PDFJS}iccs/`, ...options,
+    disableAutoFetch: true, useWorkerFetch: !mustCarry, wasmUrl: `${PDFJS}wasm/`, iccUrl: `${PDFJS}iccs/`, ...options,
   });
 }
 

@@ -32,5 +32,6 @@ test('the commands of the page exist, and the window is allowed to use them', ()
     [...fs.readFileSync(path.join(api, 'local', file), 'utf8').matchAll(/(?:ask|sendBytes)\('(\w+)'/g)].map(([, name]) => name));
   const allowed = JSON.parse(fs.readFileSync(path.join(root, 'desktop/capabilities/main.json'))).permissions;
   const asPermission = (name) => `allow-${name.replaceAll('_', '-')}`;
-  assert.deepEqual([...new Set(used)].map(asPermission).sort(), [...allowed].sort());
+  const button = ['core:app:allow-register-listener', 'core:app:allow-remove-listener']; // Back of a phone
+  assert.deepEqual([...new Set(used)].map(asPermission).concat(button).sort(), [...allowed].sort());
 });

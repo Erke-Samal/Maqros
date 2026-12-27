@@ -3,7 +3,12 @@
 const COMMANDS: &[&str] = &[
     "books",
     "book",
+    "add_part",
     "add_book",
+    "pick_books",
+    "take_picked",
+    "read_picked",
+    "add_picked",
     "edit_book",
     "set_favorite",
     "save_progress",
@@ -45,6 +50,7 @@ const COMMANDS: &[&str] = &[
     "open_url",
     "copy_text",
     "opened_link",
+    "paint_bars",
     "close_window",
     "goodbye",
 ];

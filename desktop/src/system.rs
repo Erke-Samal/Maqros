@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// what only Android can do. the other half is SystemPlugin.kt in gen/android
+use maqros_core::{Error, Result};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
+use tauri::{AppHandle, Manager, Wry};
+
+pub struct System {
+    android: PluginHandle<Wry>,
+    books: Mutex<Vec<PickedBook>>, // the last choice of the reader
+}
+
+#[derive(Clone, Deserialize)]
+pub struct PickedBook {
+    uri: String,
+    pub name: String,
+    pub size: u64,
+}
+
+#[derive(Deserialize)]
+struct PickedBooks {
+    books: Vec<PickedBook>,
+}
+
+#[derive(Serialize)]
+struct Copy<'a> {
+    uri: &'a str,
+    to: &'a Path,
+}
+
+#[derive(Deserialize)]
+struct Picked {
+    path: Option<PathBuf>,
+}
+
+#[derive(Serialize)]
+struct Bars<'a> {
+    color: &'a str,
+    dark: bool,
+}
+
+impl System {
+    /// None = the reader changed their mind, or did not let Maqros work with files.
+    pub fn pick_folder(&self) -> Result<Option<PathBuf>> {
+        self.ask::<Picked>("pick", ()).map(|picked| picked.path)
+    }
+
+    pub fn pick_books(&self) -> Result<Vec<PickedBook>> {
+        let books = self.ask::<PickedBooks>("pickBooks", ())?.books;
+        self.books.lock().unwrap_or_else(PoisonError::into_inner).clone_from(&books);
+        Ok(books)
+    }
+
+    /// The copy of a chosen book and its name. There is one copy at a time, `take_book` makes it.
+    pub fn picked_book(&self, app: &AppHandle, number: usize) -> Result<(PathBuf, String)> {
+        let books = self.books.lock().unwrap_or_else(PoisonError::into_inner);
+        let book = books.get(number).ok_or_else(|| Error::new(404, "no such chosen book"))?;
+        Ok((picked_folder(app)?.join(number.to_string()), book.name.clone()))
+    }
+
+    pub fn take_book(&self, app: &AppHandle, number: usize) -> Result<(PathBuf, String)> {
+        let (path, name) = self.picked_book(app, number)?;
+        forget_books(app)?;
+        fs::create_dir_all(picked_folder(app)?)?;
+        let uri = self.books.lock().unwrap_or_else(PoisonError::into_inner)[number].uri.clone();
+        self.ask::<serde_json::Value>("copyBook", Copy { uri: &uri, to: &path })?;
+        Ok((path, name))
+    }
+
+    pub fn paint_bars(&self, color: &str, dark: bool) -> Result<()> {
+        self.ask::<serde_json::Value>("paintBars", Bars { color, dark }).map(drop)
+    }
+
+    fn ask<T: serde::de::DeserializeOwned>(&self, command: &str, args: impl Serialize) -> Result<T> {
+        self.android.run_mobile_plugin(command, args).map_err(|error| Error::new(400, error.to_string()))
+    }
+}
+
+fn picked_folder(app: &AppHandle) -> Result<PathBuf> {
+    Ok(app.path().app_cache_dir().map_err(|error| Error::new(500, error.to_string()))?.join("picked"))
+}
+
+/// The copies in the cache are not needed after the book is added.
+pub fn forget_books(app: &AppHandle) -> Result<()> {
+    let folder = picked_folder(app)?;
+    if folder.is_dir() { Ok(fs::remove_dir_all(folder)?) } else { Ok(()) }
+}
+
+pub fn init() -> TauriPlugin<Wry> {
+    Builder::new("system")
+        .setup(|app, api| {
+            let android = api.register_android_plugin("app.maqros.reader", "SystemPlugin")?;
+            app.manage(System { android, books: Mutex::default() });
+            drop(forget_books(app)); // the program was closed while it added a book
+            Ok(())
+        })
+        .build()
+}

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use crate::db::{Library, now, remove_file, write_file};
+use crate::folder::{first_bytes, read_bytes, sha256, take};
 use crate::{Error, Result};
 use rusqlite::{OptionalExtension, Row, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use uuid::{Uuid, uuid};
 
 /// Never change it: ids of all books are made from it.
@@ -97,10 +98,26 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 impl Library {
     /// First the file, then the row, so there is never a book without a file.
     pub fn add_book(&mut self, new: NewBook, data: &[u8]) -> Result<Book> {
-        let format = detect_format(data, &new.file_name)
+        self.add(new, data, data.len() as u64, &Sha256::digest(data), |path| write_file(path, data))
+    }
+
+    /// The same for a file on the disk, it is never in memory as a whole. The file moves into the library.
+    pub fn add_book_from(&mut self, new: NewBook, from: &Path) -> Result<Book> {
+        let size = fs::metadata(from)?.len();
+        self.add(new, &first_bytes(from)?, size, &sha256(from)?, |path| take(from, path))
+    }
+
+    fn add(
+        &mut self,
+        new: NewBook,
+        start: &[u8],
+        size: u64,
+        sha256: &[u8],
+        put: impl FnOnce(&Path) -> Result<()>,
+    ) -> Result<Book> {
+        let format = detect_format(start, &new.file_name)
             .ok_or_else(|| Error::new(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ"))?;
-        let sha256 = Sha256::digest(data);
-        let id = Uuid::new_v5(&BOOK_IDS, &sha256).to_string();
+        let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();
         if self.find_book(&id)?.is_some() {
             return Err(Error::new(409, "this book is already in your library"));
         }
@@ -108,9 +125,8 @@ impl Library {
         let (title, author) = (clean(&new.title), new.author.as_deref().and_then(clean));
         let title = title.as_deref().unwrap_or("Untitled");
         let (path, file) = self.new_place(&id, format, title, author.as_deref())?;
-        write_file(&path, data)?;
-        let size = data.len() as u64;
-        self.add_row(&new.file_name, title, author.as_deref(), format, size, &sha256, file.as_deref(), false)
+        put(&path)?;
+        self.add_row(&new.file_name, title, author.as_deref(), format, size, sha256, file.as_deref(), false)
             .inspect_err(|_| drop(remove_file(&path))) // the first error is the important one
     }
 
@@ -204,11 +220,7 @@ impl Library {
     /// Bytes from..to, `to` is not included. Big PDF files are read this way.
     pub fn read_part(&self, id: &str, from: u64, to: u64) -> Result<Vec<u8>> {
         let book = self.book(id)?;
-        let to = to.min(book.size_bytes);
-        if from >= to {
-            return Err(Error::new(416, "this file has no such bytes"));
-        }
-        self.read_bytes(&book, from, to)
+        read_bytes(&self.book_path(&book), from, to.min(book.size_bytes))
     }
 
     pub fn cover(&self, id: &str) -> Result<Vec<u8>> {

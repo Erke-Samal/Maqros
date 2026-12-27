@@ -5,7 +5,7 @@
 # Maqros
 
 A reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ, with notes for Obsidian and cards for Anki.
-An app for Linux that needs no internet, and a website
+An app for Linux and Android that needs no internet, and a website
 
 ![React 19](https://img.shields.io/badge/React_19-20232a?logo=react)
 ![Express 5](https://img.shields.io/badge/Express_5-333?logo=express)
@@ -94,6 +94,27 @@ To move a library from the site: stop the server, copy the folder `server/.data`
 node server/scripts/export.js <copy of .data> <new folder> --email <your email>
 cargo run --release -p maqros-core --bin maqros-import -- <new folder> ~/.local/share/app.maqros.reader
 ```
+
+### Android
+
+The same app for Android 7 and newer with a fresh Android System WebView. It needs the Android SDK and NDK, see
+[the Tauri guide](https://tauri.app/start/prerequisites/#android):
+
+```bash
+rustup target add aarch64-linux-android
+cargo tauri android build --apk --target aarch64
+```
+
+To sign the apk, put the path of your key and its password (`storeFile`, `password`, alias `maqros`) into
+`desktop/gen/android/keystore.properties`. This file and the key never go to git.
+
+| | |
+| --- | --- |
+| Turn the page | swipe, or touch the left or the right side |
+| Only the book | touch the middle, once more brings the bars back |
+| Size | two fingers: bigger letters in a book with text, zoom in PDF, DjVu and comics |
+| Mark, translate | hold a word |
+| Books folder, sync | Android asks for access to all files, only when you choose a folder. Without a folder it is not needed |
 
 Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons in the real window, they need
 `cargo install tauri-driver` and WebKitWebDriver:
@@ -199,6 +220,7 @@ then in Render choose New, Blueprint and this repository, and paste the database
 - highlights in PDF and DjVu are found again by their text, so a repeated phrase is marked in its first place
 - a PDF as text has no links inside the text, and complex tables and pages full of formulas can lose their order. The usual view is one click away
 - books with DRM don't open
+- the Android version was tested only on a virtual phone
 - there is no email confirmation and no limit of login attempts yet
 
 ## AI help

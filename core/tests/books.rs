@@ -54,6 +54,27 @@ fn six_formats_and_the_same_bytes_back() {
 }
 
 #[test]
+fn a_book_from_a_file_is_the_same_as_from_bytes() {
+    let (dir, mut library) = empty();
+    let picked = dir.path().join("0"); // only NewBook knows the real name
+    let new = |name: &str| NewBook { file_name: name.into(), title: "T".into(), author: None };
+    for (name, format) in SAMPLES {
+        let data = sample(name);
+        fs::write(&picked, &data).unwrap();
+        let book = library.add_book_from(new(name), &picked).unwrap();
+        assert_eq!((book.format.as_str(), book.size_bytes), (format, data.len() as u64));
+        assert!(library.read_part(&book.id, 0, book.size_bytes).unwrap() == data, "{name}");
+        assert!(!picked.exists(), "the file moves");
+        assert_eq!(status(add(&mut library, name, "T", &data)), 409); // the same id
+        fs::write(&picked, &data).unwrap();
+        assert_eq!(status(library.add_book_from(new(name), &picked)), 409);
+    }
+    fs::write(&picked, b"MZ not a book").unwrap();
+    assert_eq!(status(library.add_book_from(new("virus.epub"), &picked)), 400);
+    assert_eq!(files(&dir, "books").len(), 6);
+}
+
+#[test]
 fn the_first_bytes_decide_and_inside_zip_the_name() {
     let (_dir, mut library) = empty();
     let azw3 = [&[0; 60][..], b"BOOKMOBI"].concat();

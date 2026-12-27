@@ -61,6 +61,8 @@ export class FixedLayout extends HTMLElement {
     #center
     #side
     #zoom
+    #turn = 0 // number of the last asked spread, older ones that still load are dropped
+    #drop
     #crop = null // index -> promise of [left, top, right, bottom], parts of the page
     constructor() {
         super()
@@ -72,6 +74,7 @@ export class FixedLayout extends HTMLElement {
             height: 100%;
             display: flex;
             justify-content: center;
+            justify-content: safe center; /* the left side of a big page can be reached */
             align-items: center;
             overflow: auto;
         }`)
@@ -200,21 +203,27 @@ export class FixedLayout extends HTMLElement {
         }
     }
     async #showSpread({ left, right, center, side }) {
+        // an iframe that is taken away never loads, so nobody may wait for it
+        this.#drop?.()
+        const dropped = new Promise(resolve => this.#drop = resolve)
         this.#root.replaceChildren()
         this.#left = null
         this.#right = null
         this.#center = null
+        const frames = await Promise.race([dropped,
+            Promise.all((center ? [center] : [left, right]).map(page => this.#createFrame(page)))])
+        if (!frames) return false
         if (center) {
-            this.#center = await this.#createFrame(center)
+            this.#center = frames[0]
             this.#side = 'center'
             this.#render()
         } else {
-            this.#left = await this.#createFrame(left)
-            this.#right = await this.#createFrame(right)
+            [this.#left, this.#right] = frames
             this.#side = this.#left.blank ? 'right'
                 : this.#right.blank ? 'left' : side
             this.#render()
         }
+        return true
     }
     #goLeft() {
         if (this.#center || this.#left?.blank) return
@@ -305,11 +314,12 @@ export class FixedLayout extends HTMLElement {
             return
         }
         this.#index = index
+        const turn = ++this.#turn
         const spread = this.#spreads[index]
         if (spread.center) {
             const index = this.book.sections.indexOf(spread.center)
             const src = await spread.center?.load?.()
-            await this.#showSpread({ center: { index, src } })
+            if (turn !== this.#turn || !await this.#showSpread({ center: { index, src } })) return
         } else {
             const indexL = this.book.sections.indexOf(spread.left)
             const indexR = this.book.sections.indexOf(spread.right)
@@ -317,7 +327,7 @@ export class FixedLayout extends HTMLElement {
             const srcR = await spread.right?.load?.()
             const left = { index: indexL, src: srcL }
             const right = { index: indexR, src: srcR }
-            await this.#showSpread({ left, right, side })
+            if (turn !== this.#turn || !await this.#showSpread({ left, right, side })) return
         }
         this.#reportLocation(reason)
     }

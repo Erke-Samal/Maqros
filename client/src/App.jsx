@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
-import { isApp, onLink, quit } from '#api/platform.js';
+import { isApp, onLink, paintBars, quit } from '#api/platform.js';
 import { hasReview } from '#api/reviewApi.js';
 import { getLanguage, setTexts, t } from './i18n/index.js';
 import { applyMode, getMode } from './theme.js';
@@ -18,6 +18,7 @@ import WordsPage from './pages/WordsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import useBack from './utils/useBack.js';
 
 // the reader is loaded only when a book is opened
 const ReaderPage = lazy(() => import('./pages/ReaderPage.jsx'));
@@ -32,6 +33,7 @@ export default function App() {
   const [mode, setMode] = useState(getMode);
   const [language, setLanguage] = useState(getLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
+  useBack(menuOpen, () => setMenuOpen(false));
   const toastTimer = useRef();
 
   const toast = useCallback((text) => {
@@ -59,9 +61,14 @@ export default function App() {
 
   useEffect(() => onLink((path) => (path ? navigate(path) : toast(t('This link does not open a book')))), [navigate, toast]);
 
+  // the reader takes the whole window, a guest has nothing to see in the sidebar
+  const reading = location.pathname.startsWith('/read/');
+  const plain = !user || reading;
+
   useEffect(() => {
     applyMode(mode);
-  }, [mode]);
+    if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--sidebar'), mode === 'dark');
+  }, [mode, reading]);
 
   setTexts(language); // before the pages are drawn
   useEffect(() => {
@@ -95,9 +102,6 @@ export default function App() {
     if (user === undefined) return <FetchState status="loading" what="your account" />;
     return user ? page : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   };
-
-  // the reader takes the whole window, a guest has nothing to see in the sidebar
-  const plain = !user || location.pathname.startsWith('/read/');
 
   return (
     <AppContext.Provider value={shared}>

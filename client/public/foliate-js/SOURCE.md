@@ -9,4 +9,5 @@ My changes:
 - fixed-layout.js: shows a page without its empty margins. pdf.js and comic-book.js give a small picture to find them.
 
 PDF.js in vendor/pdfjs is newer than in foliate-js: version 6.5.438 from the npm package pdfjs-dist, with its wasm decoders.
+It is the `legacy` build: a phone can have an older browser inside than a computer.
 The two css files are from the tag v6.5.438 on GitHub.

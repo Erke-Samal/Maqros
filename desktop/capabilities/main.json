@@ -6,9 +6,16 @@
     "main"
   ],
   "permissions": [
+    "core:app:allow-register-listener",
+    "core:app:allow-remove-listener",
     "allow-books",
     "allow-book",
+    "allow-add-part",
     "allow-add-book",
+    "allow-pick-books",
+    "allow-take-picked",
+    "allow-read-picked",
+    "allow-add-picked",
     "allow-edit-book",
     "allow-set-favorite",
     "allow-save-progress",
@@ -50,6 +57,7 @@
     "allow-open-url",
     "allow-copy-text",
     "allow-opened-link",
+    "allow-paint-bars",
     "allow-close-window",
     "allow-goodbye"
   ]

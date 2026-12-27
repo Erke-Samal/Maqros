@@ -81,7 +81,8 @@ fn a_new_file_becomes_a_book() {
     assert_eq!(new_names(&mut library), ["Physics/new.pdf"]);
 
     assert!(library.is_new("Physics/new.pdf").unwrap());
-    assert_eq!(library.read_new_file("Physics/new.pdf").unwrap(), b"%PDF-new");
+    assert_eq!(library.read_new_file("Physics/new.pdf", 0, u64::MAX).unwrap(), b"%PDF-new");
+    assert_eq!(library.read_new_file("Physics/new.pdf", 5, 7).unwrap(), b"ne");
     let book = library.add_file("Physics/new.pdf", "New", Some("Me")).unwrap();
     assert_eq!((book.title.as_str(), book.format.as_str(), book.size_bytes), ("New", "pdf", 8));
     assert_eq!(text(&library, &book.id), "%PDF-new");
@@ -98,7 +99,7 @@ fn the_window_reads_only_new_books_of_the_folder() {
     library.new_files().unwrap();
     let outside = dir.path().join("maqros.db");
     for name in ["a.txt", "../a.pdf", "/etc/passwd", outside.to_str().unwrap()] {
-        assert_eq!(status(library.read_new_file(name)), 404, "{name}");
+        assert_eq!(status(library.read_new_file(name, 0, 9)), 404, "{name}");
         assert_eq!(status(library.is_new(name)), 404, "{name}");
         assert_eq!(status(library.add_file(name, "T", None)), 404, "{name}");
     }

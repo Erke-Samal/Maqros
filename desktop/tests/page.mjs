@@ -71,7 +71,7 @@ export async function open(dataDir, ...args) {
     // opens a book from the shelf and waits for its first page
     read: (title) => run(`(await until(() => $$('.book-link').find((a) => a.querySelector('.book-title').textContent === arguments[0]))).click();
       await until(() => $('.reader input[type=range]:not(:disabled)'));`, title),
-    toShelf: () => run(`if ($('.reader-bar')) await click('.reader-bar a'); await until(() => $('.shelf-grid'));`),
+    toShelf: () => run(`if ($('.reader-bar')) await click('.reader-bar a'); await until(() => $('.shelf-grid') && !$('.library .empty[role=status]'));`),
 
     // selects a word on the page that is on the screen and lets the button of the mouse go
     // the text of a pdf comes a bit later than its picture. null = there are no words

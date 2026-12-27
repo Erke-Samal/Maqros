@@ -123,7 +123,7 @@ export default {
   'Export notes': 'Экспорт заметок',
   'Export this note': 'Экспорт заметки',
   'Open in Obsidian': 'Открыть в Obsidian',
-  'The app on this computer opens with the note inside': 'Программа на этом компьютере откроется с готовой заметкой',
+  'The app on this device opens with the note inside': 'Программа на этом устройстве откроется с готовой заметкой',
   'Download Markdown': 'Скачать Markdown',
   'A .md file for any editor': 'Файл .md для любого редактора',
   'Open in Anki': 'Открыть в Anki',

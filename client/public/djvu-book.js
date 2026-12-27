@@ -1,10 +1,20 @@
 // DjVu for the reader. foliate-js can't open it, so here a .djvu becomes the same kind of "book" object
 // that foliate-js makes from a pdf: a list of pages, every page is a small html with a picture and text over it
+import { mustCarry, readFile, scriptUrl } from './worker-files.js';
+
 const KEEP_PAGES = 12; // a drawn page is ~0.5 MB, a scan of 600 pages would fill the memory
 
+// on Android: both scripts of the decoder in one, and its wasm
+async function carryDecoder() {
+  const [glue, script, wasm] = await Promise.all([
+    readFile('/djvu/maqros_djvu.js', 'text'), readFile('/djvu/worker.js', 'text'), readFile('/djvu/maqros_djvu_bg.wasm', 'arrayBuffer'),
+  ]);
+  return { url: scriptUrl(glue + script.replace(/^import .*$/m, 'const init = __wbg_init;')), wasm };
+}
+
 // one decoder in its own thread, it answers questions in the order they came
-function startWorker() {
-  const worker = new Worker('/djvu/worker.js', { type: 'module' });
+function startWorker(url) {
+  const worker = new Worker(url, { type: 'module' });
   const waiting = new Map();
   let id = 0;
   worker.onmessage = ({ data }) => {
@@ -50,11 +60,12 @@ function pageHtml(url, { width, height, words }) {
 
 export async function makeDjVu(file) {
   // decoding is slow, in a worker the page doesn't freeze. two workers: two pages of a spread at the same time
-  const workers = [startWorker(), startWorker()];
+  const { url, wasm } = mustCarry ? await carryDecoder() : { url: '/djvu/worker.js' };
+  const workers = [startWorker(url), startWorker(url)];
   const stop = () => workers.forEach((w) => w.stop());
   const open = async (w) => {
     const bytes = await file.arrayBuffer();
-    return w.ask('open', bytes, [bytes]);
+    return w.ask('open', { bytes, wasm }, [bytes]);
   };
   const [{ count, contents }] = await Promise.all(workers.map(open)).catch((error) => {
     stop();

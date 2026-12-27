@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.maqros.reader
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.provider.Settings
+import androidx.activity.result.ActivityResult
+import androidx.core.view.WindowCompat
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+import java.io.IOException
+import kotlin.concurrent.thread
+
+@InvokeArg
+class Bars {
+    lateinit var color: String
+    var dark = false
+}
+
+@InvokeArg
+class Copy {
+    lateinit var uri: String
+    lateinit var to: String
+}
+
+/**
+ * What Maqros needs from Android itself, see system.rs.
+ *
+ * A folder: the reader chooses it, and the core gets its path. Syncthing changes the books folder by itself, so Maqros
+ * needs the ordinary files in it. Android gives them only to a program that may work with all files, and it asks the
+ * reader about that before the first folder.
+ *
+ * Books: the reader chooses them one by one, no permission is needed. They can also be in a cloud.
+ */
+@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "files")])
+class SystemPlugin(private val activity: Activity) : Plugin(activity) {
+    /** The place around the page, under the clock and the buttons of the system, gets the color of the page. */
+    @Command
+    fun paintBars(invoke: Invoke) {
+        val bars = invoke.parseArgs(Bars::class.java)
+        activity.runOnUiThread {
+            activity.window.decorView.setBackgroundColor(Color.parseColor(bars.color))
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+                isAppearanceLightStatusBars = !bars.dark
+                isAppearanceLightNavigationBars = !bars.dark
+            }
+            invoke.resolve()
+        }
+    }
+
+    private fun mayUseFiles() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+        else activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == 0
+
+    @Command
+    fun pick(invoke: Invoke) {
+        if (mayUseFiles()) return choose(invoke)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return requestPermissionForAlias("files", invoke, "allowed")
+        val maqros = Uri.parse("package:${activity.packageName}")
+        startActivityForResult(invoke, Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, maqros), "returned")
+    }
+
+    @PermissionCallback
+    fun allowed(invoke: Invoke) = if (mayUseFiles()) choose(invoke) else give(invoke, null)
+
+    @ActivityCallback
+    fun returned(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) = allowed(invoke)
+
+    private fun choose(invoke: Invoke) =
+        startActivityForResult(invoke, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "chosen")
+
+    @ActivityCallback
+    fun chosen(invoke: Invoke, result: ActivityResult) {
+        val tree = result.data?.data ?: return give(invoke, null)
+        // "primary:Books/Maqros" or "1A2B-3C4D:Books" on a memory card
+        val (disk, path) = DocumentsContract.getTreeDocumentId(tree).split(":", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        if (tree.authority != "com.android.externalstorage.documents") {
+            return invoke.reject("choose a folder in the memory of this device")
+        }
+        val root = if (disk == "primary") Environment.getExternalStorageDirectory() else File("/storage", disk)
+        give(invoke, File(root, path).path)
+    }
+
+    // the type is any: Android does not know fb2 and djvu and would hide them
+    @Command
+    fun pickBooks(invoke: Invoke) {
+        val files = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        startActivityForResult(invoke, files.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), "booksChosen")
+    }
+
+    @ActivityCallback
+    fun booksChosen(invoke: Invoke, result: ActivityResult) = inBackground(invoke) {
+        val several = result.data?.clipData
+        val uris = if (several != null) List(several.itemCount) { several.getItemAt(it).uri } else listOfNotNull(result.data?.data)
+        val books = JSArray()
+        uris.forEach { books.put(describe(it)) }
+        JSObject().put("books", books)
+    }
+
+    private fun describe(uri: Uri): JSObject {
+        val book = JSObject().put("uri", uri.toString()).put("name", uri.lastPathSegment ?: "").put("size", 0L)
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        activity.contentResolver.query(uri, columns, null, null, null)?.use {
+            if (it.moveToFirst()) {
+                if (!it.isNull(0)) book.put("name", it.getString(0))
+                if (!it.isNull(1)) book.put("size", it.getLong(1))
+            }
+        }
+        return book
+    }
+
+    @Command
+    fun copyBook(invoke: Invoke) {
+        val copy = invoke.parseArgs(Copy::class.java)
+        inBackground(invoke) {
+            val from = activity.contentResolver.openInputStream(Uri.parse(copy.uri)) ?: throw IOException("the file is gone")
+            from.use { file -> File(copy.to).outputStream().use { file.copyTo(it, 1 shl 20) } }
+            JSObject()
+        }
+    }
+
+    // the window must not wait for a disk or a cloud
+    private fun inBackground(invoke: Invoke, work: () -> JSObject) {
+        thread {
+            try {
+                invoke.resolve(work())
+            } catch (error: Exception) {
+                invoke.reject(error.message ?: "the file can not be read")
+            }
+        }
+    }
+
+    private fun give(invoke: Invoke, path: String?) = invoke.resolve(JSObject().put("path", path))
+}

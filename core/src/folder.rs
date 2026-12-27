@@ -74,16 +74,31 @@ fn scan(folder: &Path) -> Result<Vec<Entry>> {
     Ok(files)
 }
 
-fn sha256(path: &Path) -> Result<Vec<u8>> {
+pub(crate) fn sha256(path: &Path) -> Result<Vec<u8>> {
+    write_and_hash(path, &mut std::io::sink())
+}
+
+/// The bytes are read once for both.
+fn write_and_hash(from: &Path, to: &mut impl Write) -> Result<Vec<u8>> {
     let mut hash = Sha256::new();
-    let mut file = File::open(path)?;
+    let mut file = File::open(from)?;
     let mut part = vec![0; 1 << 20];
     loop {
         match file.read(&mut part)? {
             0 => return Ok(hash.finalize().to_vec()),
-            size => hash.update(&part[..size]),
+            size => {
+                hash.update(&part[..size]);
+                to.write_all(&part[..size])?;
+            }
         }
     }
+}
+
+/// Enough to know the format.
+pub(crate) fn first_bytes(path: &Path) -> Result<Vec<u8>> {
+    let mut start = Vec::new();
+    File::open(path)?.take(4096).read_to_end(&mut start)?;
+    Ok(start)
 }
 
 /// "Author - Title", with nothing that Windows, Android or a cloud would not take.
@@ -119,23 +134,40 @@ fn ending(format: &str) -> &str {
 }
 
 /// Copies and reads the copy again: after that the first file can be deleted.
-fn copy(from: &Path, to: &Path) -> Result<()> {
+pub(crate) fn copy(from: &Path, to: &Path) -> Result<()> {
     let name = to.file_name().unwrap_or_default().to_string_lossy();
     let part = to.with_file_name(format!("{PART}{name}.part"));
     let write = || {
         let mut file = File::create(&part)?;
-        std::io::copy(&mut File::open(from)?, &mut file)?;
-        file.flush()?;
+        let hash = write_and_hash(from, &mut file)?;
         file.sync_all()?;
-        if sha256(from)? != sha256(&part)? {
+        if hash != sha256(&part)? {
             return Err(Error::new(500, format!("the copy of {name} is damaged")));
         }
         fs::rename(&part, to)?;
-        #[cfg(unix)] // the new name must be on the disk too
-        File::open(to.parent().unwrap_or(to))?.sync_all()?;
-        Ok(())
+        name_to_disk(to)
     };
     write().inspect_err(|_| drop(fs::remove_file(&part)))
+}
+
+/// The new name must be on the disk too, not only the bytes.
+fn name_to_disk(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    File::open(path.parent().unwrap_or(path))?.sync_all()?;
+    Ok(())
+}
+
+/// A big file on the same disk moves at once, to another disk it must be copied.
+pub(crate) fn take(from: &Path, to: &Path) -> Result<()> {
+    File::options().write(true).open(from)?.sync_all()?;
+    match fs::rename(from, to) {
+        Ok(()) => name_to_disk(to),
+        Err(error) if error.kind() == ErrorKind::CrossesDevices => {
+            copy(from, to)?;
+            Ok(fs::remove_file(from)?)
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 impl Library {
@@ -342,16 +374,16 @@ impl Library {
         Ok(false)
     }
 
-    pub fn read_new_file(&self, name: &str) -> Result<Vec<u8>> {
-        Ok(fs::read(self.found_file(name)?.0)?)
+    /// Bytes from..to, `to` is not included.
+    pub fn read_new_file(&self, name: &str, from: u64, to: u64) -> Result<Vec<u8>> {
+        let (path, file) = self.found_file(name)?;
+        read_bytes(&path, from, to.min(file.size))
     }
 
     /// The file stays where it is, only the library learns about it.
     pub fn add_file(&mut self, name: &str, title: &str, author: Option<&str>) -> Result<Book> {
         let (path, _) = self.found_file(name)?;
-        let mut start = Vec::new();
-        File::open(&path)?.take(4096).read_to_end(&mut start)?;
-        let format = detect_format(&start, name).ok_or_else(|| Error::new(400, "this is not a book"))?;
+        let format = detect_format(&first_bytes(&path)?, name).ok_or_else(|| Error::new(400, "this is not a book"))?;
         let size = fs::metadata(&path)?.len();
         let sha256 = sha256(&path)?;
         let base = name.rsplit('/').next().unwrap_or(name);
@@ -372,19 +404,6 @@ impl Library {
         let to = deleted.join(free_name(&deleted, name, ending));
         fs::rename(&from, &to)?;
         Ok(Some((from, to)))
-    }
-
-    /// Bytes from..to of the file of a book.
-    pub(crate) fn read_bytes(&self, book: &Book, from: u64, to: u64) -> Result<Vec<u8>> {
-        let path = self.book_path(book);
-        let mut file = File::open(&path).map_err(|error| match error.kind() {
-            ErrorKind::NotFound => Error::new(410, format!("the file of this book is not there: {}", path.display())),
-            _ => error.into(),
-        })?;
-        file.seek(SeekFrom::Start(from))?;
-        let mut data = vec![0; (to - from) as usize];
-        file.read_exact(&mut data)?;
-        Ok(data)
     }
 
     /// Only for one's own rows: the hash as it is written in the database.
@@ -433,6 +452,21 @@ impl Library {
         )?;
         self.book(&id)
     }
+}
+
+/// Bytes from..to of a file, `to` is not included.
+pub fn read_bytes(path: &Path, from: u64, to: u64) -> Result<Vec<u8>> {
+    if from >= to {
+        return Err(Error::new(416, "this file has no such bytes"));
+    }
+    let mut file = File::open(path).map_err(|error| match error.kind() {
+        ErrorKind::NotFound => Error::new(410, format!("the file of this book is not there: {}", path.display())),
+        _ => error.into(),
+    })?;
+    file.seek(SeekFrom::Start(from))?;
+    let mut data = vec![0; (to - from) as usize];
+    file.read_exact(&mut data)?;
+    Ok(data)
 }
 
 #[cfg(test)]

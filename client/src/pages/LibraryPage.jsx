@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { coverUrl, deleteEbook, getEbooks, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
+import { coverUrl, deleteEbook, getEbooks, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import BookCover from '../components/BookCover.jsx';
 import Dialog from '../components/Dialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -88,7 +88,8 @@ export default function LibraryPage() {
   async function uploadOne(file) {
     if (!isBookFile(file.name)) throw new Error(t('this format is not supported'));
     if (file.size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
-    const info = await inspectBook(file).catch(() => {
+    const book = pickBooks ? await readPicked(file) : file;
+    const info = await inspectBook(book).catch(() => {
       throw new Error(t('the file is broken or protected'));
     });
     const ebook = await uploadEbook(file, info);
@@ -111,6 +112,15 @@ export default function LibraryPage() {
     setFailed(errors);
     const added = files.length - errors.length;
     if (added) toast(t('{count} books added', { count: added }));
+  }
+
+  async function choose() {
+    if (!pickBooks) return inputRef.current.click();
+    try {
+      await upload(await pickBooks());
+    } catch (err) {
+      toast(err.message);
+    }
   }
 
   async function remove(ebook) {
@@ -175,7 +185,7 @@ export default function LibraryPage() {
             <Icon name="folder" size={18} />
           </button>
         )}
-        <button type="button" className="btn btn-primary" disabled={Boolean(uploading)} onClick={() => inputRef.current.click()}>
+        <button type="button" className="btn btn-primary" disabled={Boolean(uploading)} onClick={choose}>
           <Icon name="upload" size={16} /> {uploading ? t('Uploading…') : t('Add books')}
         </button>
         <input
@@ -208,7 +218,7 @@ export default function LibraryPage() {
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
       {status === 'ready' && ebooks.length === 0 && !uploading && (
         <EmptyState icon="library" title={t('Your library is empty')} text={`${t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to {size} MB each.', { size: MAX_MB })}${isApp ? '' : ` ${t('Only you can see your files.')}`}`}>
-          <button type="button" className="btn btn-primary btn-big" onClick={() => inputRef.current.click()}>{t('Choose files')}</button>
+          <button type="button" className="btn btn-primary btn-big" onClick={choose}>{t('Choose files')}</button>
         </EmptyState>
       )}
 

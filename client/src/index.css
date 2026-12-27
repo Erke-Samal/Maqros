@@ -288,7 +288,7 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent);
 blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c211; font-family: Georgia, serif; }
 
 /* ---------- reader ---------- */
-.reader { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--text); }
+.reader { position: fixed; inset: 0; touch-action: pan-x pan-y; display: flex; flex-direction: column; background: var(--paper); color: var(--text); }
 .reader-bar { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--sidebar); }
 .reader-title { flex: 1; min-width: 0; text-align: center; line-height: 1.25; }
 .reader-title > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -298,6 +298,7 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .reader-focus .reader-bar { display: none; }
 .focus-exit { position: absolute; top: 0; left: calc(50% - 130px); width: 260px; z-index: 12; height: 40px; border: 0; background: none; opacity: 0; cursor: pointer; animation: hint 3s; transition: opacity 0.2s; }
 .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; }
+@media (hover: none) { .focus-exit { animation: none; } } /* there a tap in the middle does it */
 .focus-exit span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 99px; background: #2e2e32; color: #fff; font-size: 13px; }
 @keyframes hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .focus-line { position: absolute; inset: auto 0 0; z-index: 5; height: 2px; pointer-events: none; }
@@ -378,6 +379,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   position: fixed;
   z-index: 15;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
   translate: -50% 0;
   max-width: calc(100vw - 16px);
   border-radius: 10px;
@@ -411,7 +415,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .dialog::backdrop { background: #0000007a; }
 .dialog-body { padding: 22px; }
 .dialog-body h2 { margin-bottom: 12px; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .dialog p + p { margin-top: 10px; }
 .dialog .switch { display: flex; margin: 14px 0 6px; }
 .dictionaries { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; max-height: 40vh; overflow: auto; list-style: none; }

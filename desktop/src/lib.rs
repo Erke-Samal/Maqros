@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod commands;
+#[cfg(mobile)]
+mod system;
 
-use commands::{Index, OpenedLink, Shelf, Words};
+use commands::{Index, OpenedLink, Parcels, Shelf, Words};
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -11,6 +13,7 @@ use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent, http};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 const SYNC_EVERY: Duration = Duration::from_secs(30);
+const PAGE_SAVES: Duration = Duration::from_millis(500);
 
 /// The last page is saved a moment after it was turned, so the page first sends what it still has
 /// and then says goodbye. A page that hangs is closed anyway.
@@ -26,6 +29,7 @@ fn close(window: WebviewWindow) {
 }
 
 /// The program was started again, with a link or without it: the window that is already open comes forward.
+#[cfg(desktop)]
 fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         drop(window.unminimize());
@@ -33,7 +37,8 @@ fn show(app: &AppHandle) {
     }
 }
 
-/// The books folder is compared with the library twice a minute, and at once when the reader comes back to the window.
+/// The books folder is compared with the library twice a minute, and at once when the reader
+/// comes to the window or leaves it: a phone may stop the app soon after that.
 struct Look(Mutex<Sender<()>>);
 
 fn sync_in_background(app: &AppHandle) {
@@ -48,8 +53,10 @@ fn sync_in_background(app: &AppHandle) {
             {
                 drop(window.eval("window.dispatchEvent(new Event('maqros-sync'))"));
             }
-            if looks.recv_timeout(SYNC_EVERY) == Err(RecvTimeoutError::Disconnected) {
-                return;
+            match looks.recv_timeout(SYNC_EVERY) {
+                Ok(()) => std::thread::sleep(PAGE_SAVES), // the place of the page that the reader leaves goes along
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
             }
         }
     });
@@ -75,10 +82,15 @@ fn listen_to_links(app: &AppHandle) -> Result<(), tauri_plugin_deep_link::Error>
     Ok(())
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        // the first plugin, so a second start ends before it opens anything
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+    let builder = tauri::Builder::default();
+    // the first plugin, so a second start ends before it opens anything
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)));
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_fs::init()).plugin(system::init());
+    builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -90,6 +102,7 @@ pub fn run() {
                 None => app.path().app_data_dir()?,
             };
             app.manage(Shelf::new(Library::open(&dir)?));
+            app.manage(Parcels::default());
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));
             listen_to_links(app.handle())?;
@@ -122,7 +135,7 @@ pub fn run() {
                     close(window);
                 }
             }
-            WindowEvent::Focused(true) => {
+            WindowEvent::Focused(_) => {
                 if let Some(look) = window.try_state::<Look>() {
                     drop(look.0.lock().map(|look| look.send(())));
                 }

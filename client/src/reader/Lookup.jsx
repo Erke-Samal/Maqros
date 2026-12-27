@@ -18,7 +18,7 @@ export default function Lookup({ what, ebookId, onClose }) {
   const [whole, setWhole] = useState(false); // the whole paragraph instead of the selected words
   const [state, setState] = useState({ status: 'loading' });
   const [own, setOwn] = useState(''); // my own translation of a word
-  const [articles, setArticles] = useState([]); // from the dictionaries on this computer
+  const [articles, setArticles] = useState([]); // from the dictionaries on this device
   const [saved, setSaved] = useState(false);
 
   const text = whole ? what.paragraph : what.quote;

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { onBackButtonPress } from '@tauri-apps/api/app';
+import { isAndroid } from '../../utils/device.js';
 import { ask, sendBytes } from './client.js';
 
 export const isApp = true;
@@ -16,9 +18,34 @@ export const openUrl = (url) => ask('open_url', { url });
 export const bookLink = (id, at) =>
   `maqros://read/${id}?at=${encodeURIComponent(at).replaceAll('(', '%28').replaceAll(')', '%29')}`;
 
+export const paintBars = (color, dark) => ask('paint_bars', { color, dark }).catch(() => {}); // only for beauty
+
 export const quit = () => ask('close_window');
 
 export const copyText = (text) => ask('copy_text', { text });
+
+// the Back button of the phone closes what was opened last. when nothing is open, the system does its own thing
+const opened = [];
+let button = Promise.resolve(null);
+
+export function onBack(close) {
+  if (!isAndroid) return () => {};
+  opened.push(close);
+  listenToButton();
+  return () => {
+    opened.splice(opened.indexOf(close), 1);
+    listenToButton();
+  };
+}
+
+function listenToButton() {
+  button = button.then(async (listener) => {
+    if (opened.length && !listener) return onBackButtonPress(() => opened.at(-1)?.());
+    if (opened.length || !listener) return listener;
+    await listener.unregister();
+    return null;
+  }).catch(() => null);
+}
 
 // "Open in the book" from Obsidian. open gets the address of the page, or null when the link is not mine
 export function onLink(open) {

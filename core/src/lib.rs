@@ -20,7 +20,7 @@ pub use books::{Book, NewBook};
 pub use db::Library;
 pub use dictionary::{Added, Article, Dictionaries, Dictionary};
 pub use error::{Error, Result};
-pub use folder::NewFile;
+pub use folder::{NewFile, read_bytes};
 pub use import::ImportReport;
 pub use notes::{NewNote, Note};
 pub use review::ReviewCard;
