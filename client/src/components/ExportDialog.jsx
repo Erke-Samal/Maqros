@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { getAnkiDeck } from '#api/libraryApi.js';
-import { saveFile } from '#api/platform.js';
+import { isApp, openInAnki, saveFile } from '#api/platform.js';
 import { useApp } from '../context/AppContext.js';
 import { downloadAll, downloadBook, downloadNote, getVault, safeName, sendAll, sendBook, sendNote, setVault } from '../utils/obsidian.js';
 import Dialog from './Dialog.jsx';
@@ -41,6 +41,12 @@ export default function ExportDialog({ note, book, notes, onClose }) {
           <Icon name="download" />
           <span><b>Download Markdown</b>A .md file for any editor</span>
         </button>
+        {isApp && note?.kind === 'highlight' && (
+          <button type="button" disabled={busy} onClick={() => run(() => openInAnki(note.id))}>
+            <Icon name="books" />
+            <span><b>Open in Anki</b>{note.text ? 'Your comment is the question, the quote is the answer' : 'The quote is on the front of the card'}</span>
+          </button>
+        )}
         {!note && (
           <button type="button" disabled={busy || !hasQuotes} onClick={() => run(toAnki)}>
             <Icon name="books" />

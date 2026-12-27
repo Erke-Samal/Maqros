@@ -2,6 +2,7 @@
 // node --test desktop/tests/reader.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { BOOKS, open, samples, tempDir } from './page.mjs';
@@ -51,6 +52,37 @@ test('six formats: open, turn, highlight, search, words, decks', { timeout: 1200
     assert.deepEqual(words.map((one) => [one.word, one.translation]), [[word, 'сөз']]);
     assert.deepEqual(decks, ['PK', 'PK']); // zip
   });
+});
+
+test('a card from the selection goes to Anki, Alt and the left arrow go back', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  // instead of the program that opens files on this computer
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'gio'), `#!/bin/sh\ncp "$2" "${dir}/opened.apkg"\n`, { mode: 0o755 });
+  const app = await open(dir, { env: { PATH: `${bin}:${process.env.PATH}:${os.homedir()}/.cargo/bin` } });
+  await app.add(path.join(samples, BOOKS[0]));
+  await app.read("Alice's Adventures in Wonderland");
+  await app.run(`for (let i = 0; i < 6; i++) { await click('[aria-label="Next page"]'); await sleep(150); }`);
+  const word = await app.select();
+  const menu = await app.run(`await sleep(100); const { left, right } = $('.selection-menu').getBoundingClientRect(); return left >= 0 && right <= innerWidth;`);
+  assert.ok(menu, 'the whole menu is on the screen');
+  await app.run(`byText('.selection-menu button', 'Card').click();
+    const field = await until(() => $('.dialog textarea'));
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'Why?');
+    field.dispatchEvent(new Event('input', { bubbles: true })); await sleep(50);
+    byText('.dialog button', 'Open in Anki').click(); await until(() => !$('.dialog'));`);
+  const [note] = await app.run(`return core('notes')`);
+  assert.deepEqual([note.quote, note.text], [word, 'Why?']);
+  const file = path.join(dir, 'opened.apkg');
+  for (let i = 0; i < 100 && !fs.existsSync(file); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(fs.readFileSync(file).subarray(0, 2).toString(), 'PK');
+
+  await app.run(`await click('[aria-label="Contents and notes"]'); const last = await until(() => $$('.toc button').at(-1)); await sleep(500);
+    const range = $('.reader input[type=range]'); const from = Number(range.value);
+    last.click(); await until(() => range.value - from > 0.5 && $('.reader-bar [title^="Back to the place"]'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    await until(() => Math.abs(range.value - from) < 0.001);`);
 });
 
 const KAZAKH = 'Қазақстан Республикасының Ұлттық кітапханасы мемлекеттік бағдарламаларға сәйкес оқырмандарға қызмет көрсетеді, сондай-ақ ғылыми-зерттеу жұмыстарын жүргізеді. ';

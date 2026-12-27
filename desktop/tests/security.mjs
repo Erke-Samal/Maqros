@@ -13,7 +13,7 @@ test('a book can not use the commands of the app', { timeout: 60000 }, async (t)
   await app.read('Evil');
   const page = await app.run(`await sleep(500);
     const { doc } = view().renderer.getContents()[0];
-    const text = doc.body.textContent;
+    const text = doc.body.textContent.replaceAll('\\u00ad', ''); // without the hyphens of the app
     for (const id of ['js', 'blank', 'file', 'top', 'form']) { doc.getElementById(id)?.click(); await sleep(150); }
     await sleep(500);
     return { text, path: location.pathname, hacked: window.hacked ?? '', notes: (await core('notes')).length };`);

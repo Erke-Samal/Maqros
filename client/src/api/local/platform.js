@@ -7,6 +7,9 @@ export const MAX_MB = 1000; // the whole file is in memory while it is added
 // a window of the system asks where to save. closing it is not an error
 export const saveFile = async (name, content) => sendBytes('save_file', new Blob([content]), { name });
 
+// only the app can start Anki, on the site a deck is downloaded
+export const openInAnki = (noteId) => ask('open_card', { noteId });
+
 export const openUrl = (url) => ask('open_url', { url });
 
 // ( and ) would end a markdown link too early

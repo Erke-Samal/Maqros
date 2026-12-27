@@ -27,6 +27,7 @@
     "allow-stats",
     "allow-quotes-deck",
     "allow-words-deck",
+    "allow-open-card",
     "allow-save-file",
     "allow-open-url",
     "allow-copy-text",

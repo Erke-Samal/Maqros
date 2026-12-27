@@ -21,6 +21,8 @@ export async function openUrl(url) {
 export const bookLink = (id, at) =>
   `${window.location.origin}/read/${id}?at=${encodeURIComponent(at).replaceAll('(', '%28').replaceAll(')', '%29')}`;
 
+export const openInAnki = async () => {}; // the button is only in the app
+
 export const quit = async () => {}; // a tab is closed by the browser
 
 export const copyText = (text) => navigator.clipboard.writeText(text);

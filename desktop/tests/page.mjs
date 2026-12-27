@@ -48,8 +48,10 @@ const HELPERS = `
   const view = () => $('foliate-view');
 `;
 
+// the last argument can be { env }
 export async function open(dataDir, ...args) {
-  const app = await openApp({ dataDir, args });
+  const { env } = typeof args.at(-1) === 'object' ? args.pop() : {};
+  const app = await openApp({ dataDir, args, env });
   opened.push([dataDir, app]);
   const run = (js, ...args) => app.run(HELPERS + js, ...args);
   if (!args.length) await run(`await until(() => $('.library') && !$('.library [role=status]'));`);

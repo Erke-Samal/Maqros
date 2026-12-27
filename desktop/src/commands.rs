@@ -5,7 +5,7 @@ use maqros_core::{Book, Error, Library, NewBook, NewNote, NewWord, Note, Result,
 use percent_encoding::percent_decode_str;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::ipc::{Invoke, InvokeBody, Request, Response};
-use tauri::{AppHandle, State, WebviewWindow, command};
+use tauri::{AppHandle, Manager, State, WebviewWindow, command};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -164,6 +164,24 @@ fn words_deck(shelf: State<Shelf>) -> Result<Response> {
     shelf.lock().words_deck().map(Response::new)
 }
 
+/// Gives one quote to Anki, or to another program that opens .apkg files.
+#[command(async)]
+fn open_card(app: AppHandle, shelf: State<Shelf>, note_id: &str) -> Result<()> {
+    let card = shelf.lock().quote_card(note_id)?;
+    let failed = |error: &dyn std::fmt::Display| Error::new(500, format!("Anki did not open: {error}"));
+    // Anki reads the file later, so it stays here until the next card
+    let dir = app.path().app_cache_dir().map_err(|error| failed(&error))?;
+    std::fs::create_dir_all(&dir)?;
+    let file = dir.join("card.apkg");
+    std::fs::write(&file, card)?;
+    // without KDE and GNOME xdg-open takes the card for a simple zip, gio looks at the name of the file
+    #[cfg(target_os = "linux")]
+    if std::process::Command::new("gio").arg("open").arg(&file).status().is_ok_and(|status| status.success()) {
+        return Ok(());
+    }
+    app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|error| failed(&error))
+}
+
 /// The page only offers a name, the place is chosen by the reader. false = the reader changed their mind.
 #[command(async)]
 fn save_file(app: AppHandle, request: Request) -> Result<bool> {
@@ -235,6 +253,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         stats,
         quotes_deck,
         words_deck,
+        open_card,
         save_file,
         open_url,
         copy_text,

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { createNote, deleteNote, getNotes, parseId } from '#api/libraryApi.js';
-import { copyText, isApp, quit } from '#api/platform.js';
+import { copyText, isApp, openInAnki, quit } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -54,7 +54,7 @@ export default function ReaderPage() {
   const [exporting, setExporting] = useState(false);
   const [lookup, setLookup] = useState(null); // selected text that is being translated
   const [focus, setFocus] = useState(false); // only the book, no bars
-  const [comment, setComment] = useState(null); // { quote, position, text, color } while the dialog is open
+  const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = it goes to Anki
 
   const highlights = useMemo(() => notes.filter((n) => n.kind === 'highlight'), [notes]);
 
@@ -111,11 +111,13 @@ export default function ReaderPage() {
     }
   }
 
-  async function addHighlight({ quote, position, text, color }) {
+  async function addHighlight({ quote, position, text, color, card }) {
     try {
-      putNote(await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text, color }));
+      const note = await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text, color });
+      putNote(note);
       setComment(null);
-      toast(text ? 'Comment saved' : 'Highlighted');
+      if (card) await openInAnki(note.id);
+      else toast(text ? 'Comment saved' : 'Highlighted');
     } catch (err) {
       toast(err.message); // the dialog stays open, the text is not lost
     }
@@ -130,6 +132,10 @@ export default function ReaderPage() {
       else if (key === '=' || key === '+') zoom(1);
       else if (key === '-') zoom(-1);
       else return false;
+      return true;
+    }
+    if (e.altKey && e.key === 'ArrowLeft' && book.canGoBack) {
+      goBack();
       return true;
     }
     if (e.altKey) return false;
@@ -192,6 +198,8 @@ export default function ReaderPage() {
     saveHabits(next);
   }
 
+  const goBack = () => book.view.current?.history.back();
+
   function goTo(target) {
     book.view.current?.goTo(target);
     if (window.innerWidth < 800) setTab(null); // on a phone the panel covers the book
@@ -212,7 +220,7 @@ export default function ReaderPage() {
       <header className="reader-bar">
         <Link to="/library" className="btn btn-flat btn-icon" aria-label="Back to my library"><Icon name="back" /></Link>
         {book.canGoBack && (
-          <button type="button" className="btn btn-flat btn-small" onClick={() => book.view.current?.history.back()} title="Back to the place before the jump">
+          <button type="button" className="btn btn-flat btn-small" onClick={goBack} title="Back to the place before the jump (Alt ←)">
             <Icon name="undo" size={16} /> Return
           </button>
         )}
@@ -302,10 +310,16 @@ export default function ReaderPage() {
       {selection && (
         <div
           className="selection-menu"
-          style={{ left: Math.min(Math.max(selection.x, 180), window.innerWidth - 180), top: Math.max(selection.y - 52, 60) }}
+          style={{ top: Math.max(selection.y - 52, 60) }}
+          ref={(menu) => {
+            if (!menu) return;
+            const half = menu.offsetWidth / 2 + 8; // the whole menu stays on the screen
+            menu.style.left = `${Math.max(Math.min(selection.x, window.innerWidth - half), half)}px`;
+          }}
         >
           <ColorDots label="Highlight" onPick={(color) => { addHighlight({ ...selection, color }); book.clearSelection(); }} />
           <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); }}>Comment</button>
+          {isApp && <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); }}>Card</button>}
           <button
             type="button"
             onClick={() => {
@@ -324,14 +338,15 @@ export default function ReaderPage() {
       {exporting && <ExportDialog book={book.ebook} notes={notes} onClose={() => setExporting(false)} />}
 
       {comment && (
-        <Dialog title="Comment" onClose={() => setComment(null)}>
+        <Dialog title={comment.card ? 'Anki card' : 'Comment'} onClose={() => setComment(null)}>
           <form onSubmit={(e) => { e.preventDefault(); addHighlight(comment); }}>
             <blockquote style={{ borderColor: colorOf(comment) }}>{comment.quote.length > 300 ? `${comment.quote.slice(0, 300)}…` : comment.quote}</blockquote>
-            <textarea autoFocus rows="4" maxLength={5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label="Your comment" placeholder="Your comment" />
+            <textarea autoFocus rows="4" maxLength={5000} value={comment.text} onChange={(e) => setComment({ ...comment, text: e.target.value })} aria-label={comment.card ? 'Question' : 'Your comment'} placeholder={comment.card ? 'Question. The quote is the answer' : 'Your comment'} />
             <ColorDots label="Color" value={comment.color} onPick={(color) => setComment({ ...comment, color })} />
             <div className="dialog-actions">
               <button type="button" className="btn" onClick={() => setComment(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary">Save</button>
+              {comment.card && <button type="button" className="btn" onClick={() => addHighlight({ ...comment, card: false })}>Only save</button>}
+              <button type="submit" className="btn btn-primary">{comment.card ? 'Open in Anki' : 'Save'}</button>
             </div>
           </form>
         </Dialog>

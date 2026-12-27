@@ -3,6 +3,7 @@
 //! database (collection.anki2) and a list of pictures (media, empty here).
 use crate::db::{Library, now};
 use crate::{Error, Result};
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use rusqlite::{Connection, MAIN_DB, params};
 use serde_json::{Map, Value, json};
 use sha1::{Digest, Sha1};
@@ -84,6 +85,17 @@ fn deck_settings() -> Value {
 
 fn html(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>")
+}
+
+/// The name of the book. A click on it in Anki opens the page in Maqros.
+fn source(name: &str, book_id: Option<String>, position: Option<String>) -> String {
+    match (book_id, position) {
+        (Some(id), Some(place)) => {
+            let place = utf8_percent_encode(&place, NON_ALPHANUMERIC);
+            format!("<a href=\"maqros://read/{id}?at={place}\">{}</a>", html(name))
+        }
+        _ => html(name),
+    }
 }
 
 /// One note in Anki. `cards` = how many of the card types it has.
@@ -183,16 +195,27 @@ impl Library {
         if let Some(id) = book_id {
             self.book(id)?;
         }
+        self.quotes(book_id, None)
+    }
+
+    /// Only one card. Anki knows it by its guid, so later the whole deck doesn't add it again.
+    pub fn quote_card(&self, note_id: &str) -> Result<Vec<u8>> {
+        self.quotes(None, Some(note_id))
+    }
+
+    fn quotes(&self, book_id: Option<&str>, note_id: Option<&str>) -> Result<Vec<u8>> {
         let mut quotes = self.db.prepare_cached(
-            "SELECT n.anki_guid, n.created_at, n.quote, n.text, n.chapter, b.title, b.anki_deck, b.sha256
+            "SELECT n.anki_guid, n.created_at, n.quote, n.text, n.chapter, n.position, n.book_id, b.title, b.anki_deck, b.sha256
              FROM notes n JOIN books b ON b.id = n.book_id
              WHERE n.kind = 'highlight' AND n.deleted_at IS NULL AND (?1 IS NULL OR n.book_id = ?1)
+               AND (?2 IS NULL OR n.id = ?2)
              ORDER BY n.created_at, n.rowid",
         )?;
-        let quotes = quotes.query_map([book_id], |row| {
+        let quotes = quotes.query_map([book_id, note_id], |row| {
             let (quote, text): (String, Option<String>) = (row.get("quote")?, row.get("text")?);
             let (title, chapter): (String, Option<String>) = (row.get("title")?, row.get("chapter")?);
-            let source = html(&chapter.map_or(title.clone(), |chapter| format!("{title} · {chapter}")));
+            let name = chapter.map_or(title.clone(), |chapter| format!("{title} · {chapter}"));
+            let source = source(&name, row.get("book_id")?, row.get("position")?);
             let sha256: String = row.get("sha256")?;
             Ok(Card {
                 guid: row.get("anki_guid")?,
@@ -215,7 +238,7 @@ impl Library {
 
     pub fn words_deck(&self) -> Result<Vec<u8>> {
         let mut words = self.db.prepare_cached(
-            "SELECT w.anki_guid, w.created_at, w.word, w.translation, w.sentence, b.title
+            "SELECT w.anki_guid, w.created_at, w.word, w.translation, w.sentence, w.position, b.id AS book_id, b.title
              FROM words w LEFT JOIN books b ON b.id = w.book_id AND b.deleted_at IS NULL
              WHERE w.deleted_at IS NULL ORDER BY w.created_at, w.rowid",
         )?;
@@ -238,7 +261,13 @@ impl Library {
                 deck: WORD_MODEL + 1,
                 deck_name: "Maqros::Words".into(),
                 cards: if gap.is_empty() { 1 } else { 2 },
-                fields: vec![html(&word), html(&text("translation")?), full, gap, html(&text("title")?)],
+                fields: vec![
+                    html(&word),
+                    html(&text("translation")?),
+                    full,
+                    gap,
+                    source(&text("title")?, row.get("book_id")?, row.get("position")?),
+                ],
             })
         })?;
         let words = words.collect::<rusqlite::Result<Vec<_>>>()?;

@@ -22,6 +22,7 @@ const COMMANDS: &[&str] = &[
     "stats",
     "quotes_deck",
     "words_deck",
+    "open_card",
     "save_file",
     "open_url",
     "copy_text",

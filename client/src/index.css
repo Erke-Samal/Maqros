@@ -371,8 +371,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   z-index: 15;
   display: flex;
   translate: -50% 0;
+  max-width: calc(100vw - 16px);
   border-radius: 10px;
-  overflow: hidden;
+  overflow: auto hidden;
   background: #2e2e32;
   color: #fff;
   box-shadow: var(--shadow);

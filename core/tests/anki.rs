@@ -47,8 +47,10 @@ fn a_comment_is_the_question_and_every_book_has_a_deck() {
     let db = open(library.quotes_deck(None).unwrap());
     let cards = fields(&db);
     assert_eq!(cards.len(), 3);
-    assert_eq!(cards[0], ["What is<br>compared?", "a &lt; b &amp;&amp; c", "C++ · Chapter 1"]);
-    assert_eq!(cards[1], ["Только цитата", "C++ · Chapter 1", ""]);
+    // a click on the name of the book opens the page
+    let source = format!(r#"<a href="maqros://read/{}?at=epubcfi%28%2F6%2F4%29">C++ · Chapter 1</a>"#, cpp.id);
+    assert_eq!(cards[0], ["What is<br>compared?", "a &lt; b &amp;&amp; c", &source]);
+    assert_eq!(cards[1], ["Только цитата", &source, ""]);
     let decks = json(&db, "decks");
     let mut names: Vec<_> = decks.as_object().unwrap().values().map(|deck| deck["name"].as_str().unwrap()).collect();
     names.sort();
@@ -82,6 +84,24 @@ fn anki_knows_the_cards_again() {
     let second = open(library.quotes_deck(None).unwrap());
     assert_eq!(column::<String>(&second, "SELECT guid FROM notes ORDER BY id"), guids);
     assert_eq!(column::<i64>(&second, "SELECT DISTINCT did FROM cards"), [QUOTE_MODEL + 3]);
+}
+
+#[test]
+fn one_card_is_the_same_card_as_in_the_deck() {
+    let (_dir, mut library) = empty();
+    let alice = book(&mut library, "Alice");
+    library.add_note(quote(&alice, "first", None)).unwrap();
+    let second = library.add_note(quote(&alice, "second", Some("why?"))).unwrap();
+    let thought =
+        library.add_note(maqros_core::NewNote { text: Some("not a card".into()), ..note("thought") }).unwrap();
+
+    let one = open(library.quote_card(&second.id).unwrap());
+    let all = open(library.quotes_deck(None).unwrap());
+    let sql = "SELECT n.guid || c.did || n.flds FROM notes n JOIN cards c ON c.nid = n.id ORDER BY n.id";
+    assert_eq!(column::<String>(&one, sql), column::<String>(&all, sql)[1..]);
+    assert_eq!(status(library.quote_card(&thought.id)), 404);
+    library.delete_note(&second.id).unwrap();
+    assert_eq!(status(library.quote_card(&second.id)), 404);
 }
 
 #[test]
