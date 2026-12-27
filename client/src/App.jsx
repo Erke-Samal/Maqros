@@ -110,6 +110,8 @@ export default function App() {
 
   const shared = useMemo(() => ({ user, toast, confirm: setQuestion }), [user, toast]);
 
+  const forLook = { look, onLook: changeLook, language, onLanguage: changeLanguage };
+
   // pages only for logged in users
   const priv = (page) => {
     if (user === undefined) return <FetchState status="loading" what="your account" />;
@@ -136,15 +138,15 @@ export default function App() {
           <Suspense fallback={<FetchState status="loading" what="the reader" />}>
             <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
-              <Route path="/library" element={priv(<LibraryPage />)} />
-              <Route path="/library/:shelf" element={priv(<LibraryPage />)} />
+              <Route path="/library" element={priv(<LibraryPage {...forLook} />)} />
+              <Route path="/library/:shelf" element={priv(<LibraryPage {...forLook} />)} />
               {hasCatalogs && <Route path="/catalogs" element={priv(<CatalogsPage />)} />}
               <Route path="/read/:ebookId" element={priv(<ReaderPage key={location.key} />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
               <Route path="/words" element={priv(<WordsPage />)} />
               {hasReview && <Route path="/words/review" element={priv(<ReviewPage />)} />}
               <Route path="/stats" element={priv(<StatsPage />)} />
-              <Route path="/settings" element={priv(<SettingsPage look={look} onLook={changeLook} language={language} onLanguage={changeLanguage} />)} />
+              <Route path="/settings" element={priv(<SettingsPage {...forLook} />)} />
               <Route path="/login" element={isApp ? <Navigate to="/library" replace /> : <LoginPage onLoggedIn={setUser} />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="*" element={<NotFoundPage />} />

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from 'react';
-import { getAnkiDeck } from '#api/libraryApi.js';
-import { isApp, openInAnki, saveFile } from '#api/platform.js';
+import { getAnkiDeck, getEbook } from '#api/libraryApi.js';
+import { copyText, isApp, openInAnki, saveFile } from '#api/platform.js';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
 import { downloadAll, downloadBook, downloadNote, getVault, safeName, sendAll, sendBook, sendNote, setVault } from '../utils/obsidian.js';
+import { quoteWithSource } from '../utils/reference.js';
 import Dialog from './Dialog.jsx';
 import Icon from './Icon.jsx';
 import './export.css';
@@ -30,6 +31,10 @@ export default function ExportDialog({ note, book, notes, onClose }) {
 
   const toObsidian = () => (note ? sendNote(note) : book ? sendBook(book, notes) : sendAll(notes));
   const toFile = () => (note ? downloadNote(note) : book ? downloadBook(book, notes) : downloadAll(notes));
+  const toClipboard = async () => {
+    await copyText(quoteWithSource(note, await getEbook(note.ebookId)));
+    toast(t('Copied'));
+  };
   const toAnki = async () => saveFile(`${safeName(book?.title ?? 'Maqros')}.apkg`, await getAnkiDeck(book?.id));
 
   return (
@@ -43,6 +48,12 @@ export default function ExportDialog({ note, book, notes, onClose }) {
           <Icon name="download" />
           <span><b>{t('Download Markdown')}</b>{t('A .md file for any editor')}</span>
         </button>
+        {note?.quote && note.ebookId && (
+          <button type="button" disabled={busy} onClick={() => run(toClipboard)}>
+            <Icon name="note" />
+            <span><b>{t('Copy with the source')}</b>{t('The quote, the author, the title and the page')}</span>
+          </button>
+        )}
         {isApp && note?.kind === 'highlight' && (
           <button type="button" disabled={busy} onClick={() => run(() => openInAnki(note.id))}>
             <Icon name="books" />

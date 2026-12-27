@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext.js';
 import { arrangeBook, coverUrl, deleteEbook, getEbooks, hasShelves, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import AddToShelfDialog from '../components/AddToShelfDialog.jsx';
+import ArrangeManyDialog from '../components/ArrangeManyDialog.jsx';
 import BookCover from '../components/BookCover.jsx';
 import EditBookDialog from '../components/EditBookDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -12,13 +13,16 @@ import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import TextResults from '../components/TextResults.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
+import SaveSearchDialog from '../components/SaveSearchDialog.jsx';
+import Welcome from '../components/Welcome.jsx';
 import { locale, t } from '../i18n/index.js';
 import { inspectBook, shrinkCover } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
 import { useBooksFolder } from '../reader/useBooksFolder.js';
 import { addFound, addFromCalibre, canChooseFolder, chooseCalibre, chooseFolder, getCalibreCover, hasCopy, onSync, readFound } from '#api/folderApi.js';
-import { isApp, MAX_MB } from '#api/platform.js';
+import { MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
+import { forgetSearch, loadSearches, readSearch, saveSearch } from '../utils/bookSearch.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
 import { CATEGORIES, categoriesOf, languageCode, languageName } from '../utils/categories.js';
 import { droppedFiles } from '../utils/dropped.js';
@@ -69,7 +73,7 @@ const Cover = ({ book }) => (
   <BookCover title={book.title} author={book.author} label={book.title} fallbackLabel={FORMATS[book.format]} photo={book.hasCover ? coverUrl(book.id) : null} />
 );
 
-export default function LibraryPage() {
+export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const { toast, confirm } = useApp();
   const shelfId = useParams().shelf ?? 'all';
   const shelf = SHELVES[shelfId] ?? SHELVES.all;
@@ -82,6 +86,9 @@ export default function LibraryPage() {
   const [grouping, setGrouping] = useSaved('library-groups', GROUPS);
   const [picked, setPicked] = useState(null); // ids of the books that are selected, null = books open as usual
   const [shelving, setShelving] = useState(false); // the dialog that puts them on a shelf
+  const [arranging, setArranging] = useState(false); // the dialog that changes all of them
+  const [searches, setSearches] = useState(loadSearches);
+  const [naming, setNaming] = useState(false); // the dialog that gives the search a name
   const stopped = useRef(false); // the reader does not want to wait for the other books
   const [format, setFormat] = useState('all');
   const [uploading, setUploading] = useState(null); // { name, number, total }
@@ -151,6 +158,13 @@ export default function LibraryPage() {
     const book = await addFound(file.number, info);
     if (info.cover) await uploadCover(book.id, info.cover).catch(() => {});
     return true;
+  }
+
+  async function importCalibre() {
+    const found = await chooseCalibre();
+    if (!found) return;
+    setChoosing(false);
+    upload(found, takeFromCalibre);
   }
 
   async function chooseMany() {
@@ -239,8 +253,10 @@ export default function LibraryPage() {
   async function forPicked(action) {
     let done = 0;
     try {
-      for (const book of ebooks.filter((b) => picked.has(b.id))) {
-        await action(book);
+      // in the order on the screen, then the ones that a filter hides
+      const order = [...new Set([...sections.flatMap(([, list]) => list), ...ebooks])];
+      for (const book of order.filter((b) => picked.has(b.id))) {
+        await action(book, done);
         done += 1;
       }
       setPicked(null);
@@ -251,22 +267,26 @@ export default function LibraryPage() {
     return done;
   }
 
-  const text = search.trim().toLowerCase();
-  const group = { shelf: params.get('shelf'), series: params.get('series'), category: params.get('category'), language: params.get('language'), doubles: params.get('doubles') };
+  const text = search.trim();
+  const names = { nameOfCategory: (key) => t(CATEGORIES[key]), nameOfLanguage };
+  const wanted = readSearch(text, names);
+  const group = { shelf: params.get('shelf'), series: params.get('series'), category: params.get('category'), language: params.get('language'), doubles: params.get('doubles'), search: params.get('search') };
   const chosen = Object.entries(group).find(([, value]) => value);
   const inGroup = Boolean(chosen);
   // in the address, so it is the same after the book is closed
   const chooseGroup = (value) => setParams(value ? { [value.slice(0, value.indexOf(':'))]: value.slice(value.indexOf(':') + 1) } : {}, { replace: true });
+  const saved = group.search && searches.find((one) => one.name === group.search);
+  const isSaved = saved ? readSearch(saved.query, names).check : () => !group.search;
   const shelves = shelvesOf(ebooks);
   const series = seriesOf(ebooks);
   const categories = useMemo(() => categoriesIn(ebooks), [ebooks]);
   const languages = useMemo(() => languagesOf(ebooks), [ebooks]);
   const doubles = useMemo(() => doublesOf(ebooks), [ebooks]);
-  const onShelf = ebooks.filter((b) => shelf.keep(b) && isInGroup(b, group) && (!group.doubles || doubles.has(b.id)));
+  const onShelf = ebooks.filter((b) => shelf.keep(b) && isInGroup(b, group) && (!group.doubles || doubles.has(b.id)) && isSaved(b));
   const formats = [...new Set(onShelf.map((b) => FORMATS[b.format]))].sort();
   const shown = onShelf
     .filter((b) => format === 'all' || FORMATS[b.format] === format)
-    .filter((b) => [b.title, b.author, b.series, b.year, b.publisher, ...(b.shelves ?? []), ...(b.genres ?? [])].join(' ').toLowerCase().includes(text))
+    .filter(wanted.check)
     .sort(group.series ? bySeries : group.doubles ? SORTS.title.order : SORTS[sort].order);
   const { nameOf, order } = (!group.series && GROUPS[grouping]) || GROUPS.none;
   const sections = nameOf ? groupBooks(shown, nameOf).map(([name, list]) => [name, order && name ? list.sort(order) : list]) : [[null, shown]];
@@ -328,10 +348,10 @@ export default function LibraryPage() {
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
       {status === 'ready' && ebooks.length === 0 && !uploading && (
-        <EmptyState icon="library" title={t('Your library is empty')} text={`${t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown or HTML, up to {size} MB each.', { size: MAX_MB })}${isApp ? '' : ` ${t('Only you can see your files.')}`}`}>
-          <button type="button" className="btn btn-primary btn-big" onClick={choose}>{t('Choose files')}</button>
-          {canChooseFolder && <button type="button" className="btn btn-big" onClick={() => chooseMany().catch((err) => toast(err.message))}>{t('Add a whole folder')}</button>}
-        </EmptyState>
+        <Welcome look={look} onLook={onLook} language={language} onLanguage={onLanguage} onFiles={choose}
+          onFolder={canChooseFolder ? () => chooseMany().catch((err) => toast(err.message)) : null}
+          onCalibre={canChooseFolder ? () => importCalibre().catch((err) => toast(err.message)) : null}
+        />
       )}
 
       {current && (
@@ -348,6 +368,13 @@ export default function LibraryPage() {
         </Link>
       )}
 
+      {text && ebooks.length > 0 && (
+        <p className="search-hint muted">
+          <span>{t('Try also')} <code>{t('author:tolkien')}</code> <code>{t('year:1950-1970')}</code> <code>{t('is:unread')}</code> <code>{t('-genre:fantasy')}</code></span>
+          <button type="button" className="btn btn-flat btn-small" onClick={() => setNaming(true)}>{t('Save this search')}</button>
+        </p>
+      )}
+
       {(onShelf.length > 1 || inGroup) && (
         <div className="filters">
           <div className="segmented" role="group" aria-label={t('Format')}>
@@ -355,16 +382,18 @@ export default function LibraryPage() {
               <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? t('All') : name}</button>
             ))}
           </div>
-          {(shelves.length + series.length + categories.length + doubles.size > 0 || languages.length > 1 || inGroup) && (
+          {(shelves.length + series.length + categories.length + doubles.size + searches.length > 0 || languages.length > 1 || inGroup) && (
             <select value={chosen ? chosen.join(':') : ''} onChange={(e) => chooseGroup(e.target.value)} aria-label={t('Shelf or category')}>
               <option value="">{t('All shelves')}</option>
               {shelves.length > 0 && <optgroup label={t('Shelves')}>{shelves.map((name) => <option key={name} value={`shelf:${name}`}>{name}</option>)}</optgroup>}
               {series.length > 0 && <optgroup label={t('Series')}>{series.map((name) => <option key={name} value={`series:${name}`}>{name}</option>)}</optgroup>}
               {categories.length > 0 && <optgroup label={t('Categories')}>{categories.map((key) => <option key={key} value={`category:${key}`}>{t(CATEGORIES[key])}</option>)}</optgroup>}
               {languages.length > 1 && <optgroup label={t('Languages')}>{languages.map((code) => <option key={code} value={`language:${code}`}>{nameOfLanguage(code)}</option>)}</optgroup>}
+              {searches.length > 0 && <optgroup label={t('Saved searches')}>{searches.map(({ name }) => <option key={name} value={`search:${name}`}>{name}</option>)}</optgroup>}
               {(doubles.size > 0 || group.doubles) && <option value="doubles:1">{t('The same book twice')}</option>}
             </select>
           )}
+          {saved && <button type="button" className="btn btn-flat btn-icon" aria-label={t('Forget this search')} title={t('Forget this search')} onClick={() => { setSearches(forgetSearch(saved.name)); chooseGroup(''); }}><Icon name="trash" size={16} /></button>}
           {!group.series && <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('Sort')}>
             {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{t(label)}</option>)}
           </select>}
@@ -442,6 +471,7 @@ export default function LibraryPage() {
           <strong>{t('{count} selected', { count: picked.size })}</strong>
           <button type="button" className="btn btn-flat" onClick={() => setPicked(shown.every((b) => picked.has(b.id)) ? new Set() : new Set(shown.map((b) => b.id)))}>{t('Select all')}</button>
           {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setShelving(true)}><Icon name="library" size={16} /> {t('To a shelf')}</button>}
+          {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setArranging(true)}><Icon name="edit" size={16} /> {t('Edit')}</button>}
           <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => forPicked((book) => updateEbook(book.id, { favorite: true }))}><Icon name="star" size={16} /> {t('To favorites')}</button>
           <button type="button" className="btn btn-flat" disabled={!picked.size}
             onClick={() => confirm({
@@ -455,17 +485,12 @@ export default function LibraryPage() {
         </div>
       )}
 
-      {canSearchText && text && <TextResults query={text} books={ebooks} waiting={waiting} onFound={setInText} />}
+      {canSearchText && wanted.words && <TextResults query={wanted.words} books={ebooks} waiting={waiting} onFound={setInText} />}
 
       {choosing && (
         <FolderDialog folder={folder} onChanged={async () => { await loadFolder(); await load(); }} onClose={() => setChoosing(false)}
           onFolder={chooseMany}
-          onCalibre={async () => {
-            const found = await chooseCalibre();
-            if (!found) return;
-            setChoosing(false);
-            upload(found, takeFromCalibre);
-          }}
+          onCalibre={importCalibre}
         />
       )}
 
@@ -477,6 +502,32 @@ export default function LibraryPage() {
             await forPicked((book) => arrangeBook(book.id, { series: book.series, seriesNumber: book.seriesNumber, shelves: [...new Set([...book.shelves, name])] }));
           }}
           onClose={() => setShelving(false)}
+        />
+      )}
+
+      {arranging && (
+        <ArrangeManyDialog
+          count={picked.size}
+          books={ebooks}
+          onChoose={async (action) => {
+            setArranging(false);
+            const number = await forPicked(action);
+            if (number) toast(t('Books changed: {number}', { number }));
+          }}
+          onClose={() => setArranging(false)}
+        />
+      )}
+
+      {naming && (
+        <SaveSearchDialog
+          query={text}
+          onSave={(name) => {
+            setSearches(saveSearch(name, text));
+            setNaming(false);
+            setSearch('');
+            chooseGroup(`search:${name}`);
+          }}
+          onClose={() => setNaming(false)}
         />
       )}
 

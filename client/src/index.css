@@ -184,6 +184,8 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent);
 .segmented button:hover { background: var(--hover); }
 .segmented button[aria-pressed='true'] { background: var(--card); box-shadow: 0 1px 2px #00000033; font-weight: 600; }
 
+.search-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: 0 0 14px; font-size: 13px; }
+.search-hint code { margin-inline-start: 6px; padding: 2px 7px; border-radius: 6px; background: var(--pressed); color: var(--text); font-size: 12px; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 22px; }
 
 .form { display: grid; gap: 14px; }
@@ -453,6 +455,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .empty { display: grid; justify-items: center; align-content: center; gap: 10px; padding: 70px 20px; text-align: center; }
 .empty > .icon { opacity: 0.35; }
 .empty p { color: var(--muted); }
+.welcome p { max-width: 560px; }
+.welcome-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.welcome-look { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 34px; margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--line); text-align: start; }
 .spinner { width: 24px; height: 24px; border: 3px solid var(--pressed); border-top-color: var(--accent-text); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { rotate: 1turn; } }
 

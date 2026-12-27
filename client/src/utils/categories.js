@@ -58,6 +58,9 @@ export function categoriesOf(book) {
   return found;
 }
 
+// the languages a reader can choose for a book
+export const LANGUAGE_CODES = ['kk', 'ru', 'en', 'ar', 'az', 'be', 'cs', 'de', 'el', 'es', 'fa', 'fr', 'he', 'hi', 'it', 'ja', 'ko', 'ky', 'la', 'nl', 'pl', 'pt', 'sv', 'tr', 'tt', 'uk', 'uz', 'zh'];
+
 // calibre writes "rus", a file "ru-RU", and all of it is "ru"
 export function languageCode(tag) {
   if (!tag) return '';

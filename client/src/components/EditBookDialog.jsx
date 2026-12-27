@@ -3,11 +3,9 @@ import { useEffect, useState } from 'react';
 import { arrangeBook, describeBook, getAbout, hasShelves, updateEbook } from '#api/libraryApi.js';
 import { useApp } from '../context/AppContext.js';
 import { locale, t } from '../i18n/index.js';
-import { languageCode, languageName } from '../utils/categories.js';
+import { LANGUAGE_CODES, languageCode, languageName } from '../utils/categories.js';
 import { seriesOf, shelvesOf } from '../utils/shelves.js';
 import Dialog from './Dialog.jsx';
-
-const LANGUAGE_CODES = ['kk', 'ru', 'en', 'ar', 'az', 'be', 'cs', 'de', 'el', 'es', 'fa', 'fr', 'he', 'hi', 'it', 'ja', 'ko', 'ky', 'la', 'nl', 'pl', 'pt', 'sv', 'tr', 'tt', 'uk', 'uz', 'zh'];
 
 // books = the whole library, its shelves and series are offered here
 export default function EditBookDialog({ book, books, onSaved, onClose }) {
