@@ -41,7 +41,7 @@ has to be hosted.
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, highlights in four colors, comments |
 | Footnotes | in a small window next to the number, the page stays |
-| Languages | translation of a word or a paragraph next to the text, saved words with their sentence. In the app a whole chapter can be read next to its translation, with your own key of DeepL |
+| Languages | translation of a word or a paragraph next to the text, saved words with their sentence. In the app a whole chapter can be read next to its translation: without internet between English and Russian, or with your own key of DeepL |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
 | Scans | the app reads the words from the pictures of a PDF or DjVu scan, in Russian, Kazakh and English, without the internet. After that the scan can be searched, highlighted, read aloud and, if it is a PDF, fitted to the screen |
 | Finding a book | words of the title, author, series or genre in any order, and fields: `author:tolkien year:1950-1970 -genre:fantasy is:unread`, also with Russian and Kazakh names. A search can be saved, then it stands among the shelves |
@@ -97,7 +97,7 @@ command.
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Covers and descriptions | Edit a book → Find the cover and the description, or Select → Find covers for many books. Only the title and the author go to openlibrary.org, and only when you press the button. A cover can take a minute |
-| Translation | Settings → Translation: a key of the [DeepL API](https://www.deepl.com/pro-api), a free one is enough. Then `Aa`, More, “Translation of the chapter”. Only the page that is open and a little after it go to DeepL, and a paragraph is never paid for twice. The key is kept on this device as ordinary text |
+| Translation | Settings → Translation. English → Russian and Russian → English (about 35 MB each) are downloaded once from Mozilla, then words and chapters are translated without internet and the text stays on this device. For other languages, Kazakh too, and for a better translation: a key of the [DeepL API](https://www.deepl.com/pro-api), a free one is enough. Then `Aa`, More, “Translation of the chapter”. With DeepL only the page that is open and a little after it are sent, and a paragraph is never paid for twice. A downloaded language comes before DeepL, with both you choose in the settings. The key is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
 | Learning from books | Question under a note, or Card in the menu of a selection: the question comes in the same review, the quote is the answer. The cut button in the reader takes a formula or a drawing from the page, then the picture is the answer. Link under a note joins it with notes of other books |
@@ -138,7 +138,7 @@ Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons
 
 ```bash
 npm run build:app && cargo build -p maqros --features tauri/custom-protocol
-node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder, scan, voices
+node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder, scan, voices, languages
 node desktop/tests/speed.mjs
 ```
 
@@ -256,6 +256,10 @@ libarchive (with libarchive.js, MIT) and mammoth are BSD (folders `ocr`, `foliat
 the license is at the top of every file in `client/public/hyphen`. The fonts Literata, Lora, PT Serif, Inter and Golos Text are under the SIL
 Open Font License, the texts are in `client/public/fonts-license`. The table of Chinese signs `core/src/han.txt` is made from
 [OpenCC](https://github.com/BYVoid/OpenCC), Apache 2.0.
+
+Translation without internet uses [bergamot-translator](https://github.com/browsermt/bergamot-translator) of the Firefox translations,
+Mozilla Public License 2.0 (folder `client/public/bergamot`, `SOURCE.md` there tells where it is from). The models are not a part of
+the program, they have the same license.
 
 Reading aloud on a computer uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) and piper-phonemize with
 [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later). The voices are not a part of the program: Raya and Iseke are

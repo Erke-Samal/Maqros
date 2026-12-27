@@ -14,7 +14,7 @@
 .sample { max-height: 320px; overflow: hidden; padding: 18px 22px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
 .own-voices .voices { display: grid; justify-items: start; gap: 10px; width: 100%; }
 .own-voices h3 { margin: 0; font-size: 15px; }
-.own-voices h3::first-letter { text-transform: uppercase; }
-.own-voices ul { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.own-voices .voice-name { flex: 1 1 220px; }
-.own-voices progress { width: 120px; accent-color: var(--accent); }
+.own-voices h3::first-letter, .download-name::first-letter { text-transform: uppercase; }
+.downloads ul { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.download-name { display: block; flex: 1 1 220px; }
+.downloads progress { width: 120px; accent-color: var(--accent); }

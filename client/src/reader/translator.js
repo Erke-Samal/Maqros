@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// translation without leaving the book. first the translator inside Chrome (free, works on this computer),
+// translation without leaving the book. first a downloaded language, then the translator inside Chrome (free, works on this computer),
 // then my server if it has a translator in .env. if both are missing: a link to Google Translate
 import { translateOnServer } from '#api/wordsApi.js';
 import { locale } from '../i18n/index.js';
+import { languageFor, translateHere } from './ownTranslator.js';
+import { languageOf } from './sentences.js';
 
 const LANGUAGES = ['ru', 'kk', 'en', 'de', 'fr', 'es', 'it', 'pt', 'tr', 'uk', 'pl', 'zh', 'ja', 'ko', 'ar'];
 export const languageName = (code) => (code ? new Intl.DisplayNames([locale()], { type: 'language' }).of(code) : '');
@@ -58,8 +60,15 @@ const cache = new Map(); // the same word again = no waiting
 // gives { text, lang }, or null when there is no translator at all
 export async function translate({ text, context, bookLang, to, onProgress }) {
   const clean = text.replace(/\s+/g, ' ').trim().slice(0, 2000);
-  const key = `${to}|${bookLang}|${clean}`;
+  const real = languageOf(clean, bookLang); // the models are only for one language, so the letters decide
+  const own = await languageFor(real, to);
+  const key = `${own?.id ?? ''}|${to}|${bookLang}|${clean}`;
   if (cache.has(key)) return cache.get(key);
+  if (own) {
+    const result = { text: await translateHere(own, clean), lang: real };
+    cache.set(key, result);
+    return result;
+  }
   const from = (bookLang && base(bookLang)) || (await detect(context || clean));
   let result = await inBrowser(clean, from, to, onProgress);
   if (!result) {

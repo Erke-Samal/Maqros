@@ -96,6 +96,11 @@ const COMMANDS: &[&str] = &[
     "download_voice",
     "cancel_voice",
     "delete_voice",
+    "languages",
+    "download_language",
+    "cancel_language",
+    "delete_language",
+    "read_language",
     "close_window",
     "goodbye",
 ];

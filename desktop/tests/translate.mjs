@@ -49,7 +49,7 @@ test('a chapter and its translation side by side', { timeout: 100000 }, async (t
 
   // without a key nothing goes out
   await app.read(title);
-  await run(`await openPane(); await until(() => $('.translation-note a'));`);
+  await run(`await openPane(); await language('ru'); await until(() => $('.translation-note a'));`);
   await shot('translation-no-key.png');
   assert.equal(deepl.keys.size, 0);
 

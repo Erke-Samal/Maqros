@@ -7,7 +7,7 @@ import { locale, t } from '../i18n/index.js';
 
 const PAGE = 'https://www.deepl.com/pro-api';
 
-export default function TranslatorKey() {
+export default function TranslatorKey({ onHas }) {
   const [has, setHas] = useState(null);
   const [key, setKey] = useState('');
   const [usage, setUsage] = useState(null);
@@ -17,6 +17,8 @@ export default function TranslatorKey() {
   useEffect(() => {
     hasTranslator().then(setHas, (err) => setError(err.message));
   }, []);
+
+  useEffect(() => onHas(!!has), [has, onHas]);
 
   async function run(work) {
     setBusy(true);

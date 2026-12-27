@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // voices for reading aloud that the reader downloads. nothing is shown where there are none
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { cancelVoice, deleteVoice, downloadVoice } from '#api/voiceApi.js';
 import { useApp } from '../context/AppContext.js';
-import { message, t } from '../i18n/index.js';
+import { t } from '../i18n/index.js';
 import { silence, speak } from '../reader/speech.js';
 import { languageName } from '../reader/translator.js';
 import { chooseVoice, loadVoices, pickVoice, SYSTEM } from '../reader/voices.js';
+import { DownloadButtons, sizeOf, useDownloads } from './Downloads.jsx';
 
-const MB = 1024 * 1024;
-const LOOK_EVERY = 500;
 const SAMPLES = {
   kk: 'Қайырлы күн! Мен сізге кітапты дауыстап оқып беремін.',
   ru: 'Добрый день! Я буду читать вам книги вслух.',
@@ -18,33 +17,9 @@ const SAMPLES = {
 
 export default function OwnVoices() {
   const { confirm } = useApp();
-  const [voices, setVoices] = useState([]);
-  const [error, setError] = useState('');
-  const loading = voices.some(({ got }) => got !== null);
+  const { list: voices, error, loading, look, run } = useDownloads(loadVoices);
+  useEffect(() => silence, []);
 
-  const look = useCallback(() => loadVoices().then(setVoices, (err) => setError(message(err.message))), []);
-  useEffect(() => {
-    look();
-    return silence;
-  }, [look]);
-  // it goes on when the reader leaves this page and comes back
-  useEffect(() => {
-    if (!loading) return;
-    const timer = setInterval(look, LOOK_EVERY);
-    return () => clearInterval(timer);
-  }, [loading, look]);
-
-  async function run(work) {
-    setError('');
-    try {
-      const running = work();
-      look();
-      await running;
-    } catch (err) {
-      setError(message(err.message));
-    }
-    look();
-  }
   const listen = ({ id, lang }) => run(() => speak(SAMPLES[lang], lang, 1, { voice: id }));
   const choose = (lang, id) => {
     chooseVoice(lang, id);
@@ -58,9 +33,8 @@ export default function OwnVoices() {
   });
 
   if (!voices.length) return null;
-  const size = (bytes) => Math.round(bytes / MB);
   return (
-    <section className="own-voices">
+    <section className="downloads own-voices">
       <h2>{t('Voices for reading aloud')}</h2>
       <p className="muted">{t('These voices are downloaded once from GitHub. After that they read without internet, and the text of the book stays on this device.')}</p>
       {[...new Set(voices.map(({ lang }) => lang))].map((lang) => {
@@ -72,16 +46,10 @@ export default function OwnVoices() {
             <ul>
               {own.map((voice) => (
                 <li key={voice.id} className="settings-row" data-voice={voice.id}>
-                  <span className="voice-name">{t(voice.name)} <small className="muted">{t('{size} MB', { size: size(voice.bytes) })} · {voice.license}</small></span>
-                  {voice.has && <button type="button" className="btn btn-small" onClick={() => listen(voice)}>{t('Listen')}</button>}
-                  {voice.has && <button type="button" className="btn btn-flat btn-small" onClick={() => remove(voice)}>{t('Delete')}</button>}
-                  {!voice.has && voice.got === null && <button type="button" className="btn btn-small" disabled={loading} onClick={() => run(() => downloadVoice(voice.id))}>{t('Download')}</button>}
-                  {!voice.has && voice.got !== null && (
-                    <>
-                      <progress value={voice.got} max={voice.bytes} aria-label={t('Download')} />
-                      <button type="button" className="btn btn-flat btn-small" onClick={() => run(cancelVoice)}>{t('Cancel')}</button>
-                    </>
-                  )}
+                  <span className="download-name">{t(voice.name)} <small className="muted">{sizeOf(voice.bytes)} · {voice.license}</small></span>
+                  <DownloadButtons item={voice} loading={loading} onDownload={() => run(() => downloadVoice(voice.id))} onCancel={() => run(cancelVoice)} onDelete={() => remove(voice)}>
+                    <button type="button" className="btn btn-small" onClick={() => listen(voice)}>{t('Listen')}</button>
+                  </DownloadButtons>
                 </li>
               ))}
             </ul>

@@ -2,27 +2,23 @@
 //! Voices that the reader downloads once. After that they speak without internet, and no text leaves the device.
 //!
 //! The page can not name an address: it knows only the ids of this list, and every file has a known checksum.
+use crate::loads::{Loads, Remote, lock};
 use maqros_core::{Error, Result};
 use rodio::buffer::SamplesBuffer;
 use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use sherpa_onnx::{GenerationConfig, OfflineTts, OfflineTtsConfig};
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::Write;
 use std::num::NonZero;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-use tauri::Url;
-use ureq::http::header;
-use ureq::{Agent, Body};
 
 const HOME: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/";
 /// GitHub keeps the files themselves on another site.
 const SITES: [&str; 3] = ["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"];
-const MAX_REDIRECTS: usize = 5;
 const LOOK_EVERY: Duration = Duration::from_millis(10);
 const REST_AFTER: Duration = Duration::from_secs(120);
 const THREADS: i32 = 2;
@@ -33,9 +29,7 @@ struct Kind {
     lang: &'static str,
     name: &'static str,
     license: &'static str,
-    file: &'static str,
-    bytes: u64,
-    sha256: &'static str,
+    file: Remote,
 }
 
 /// Only voices with a free license that speak faster than a usual computer plays them.
@@ -45,54 +39,66 @@ const KINDS: [Kind; 6] = [
         lang: "kk",
         name: "Raya",
         license: "CC BY 4.0, ISSAI",
-        file: "vits-piper-kk_KZ-raya-x_low.tar.bz2",
-        bytes: 26_497_880,
-        sha256: "fce067c8c078d96586fba3a429b1acbf7911a1248b04eebfebab2cf110966ce0",
+        file: Remote {
+            name: "vits-piper-kk_KZ-raya-x_low.tar.bz2",
+            bytes: 26_497_880,
+            sha256: "fce067c8c078d96586fba3a429b1acbf7911a1248b04eebfebab2cf110966ce0",
+        },
     },
     Kind {
         id: "iseke",
         lang: "kk",
         name: "Iseke",
         license: "CC BY 4.0, ISSAI",
-        file: "vits-piper-kk_KZ-iseke-x_low.tar.bz2",
-        bytes: 26_517_675,
-        sha256: "1a995dd9a0e0760942af5c7a3d84a688344ddb17dc51e95942848f855c9347eb",
+        file: Remote {
+            name: "vits-piper-kk_KZ-iseke-x_low.tar.bz2",
+            bytes: 26_517_675,
+            sha256: "1a995dd9a0e0760942af5c7a3d84a688344ddb17dc51e95942848f855c9347eb",
+        },
     },
     Kind {
         id: "denis",
         lang: "ru",
         name: "Denis",
         license: "CC0",
-        file: "vits-piper-ru_RU-denis-medium.tar.bz2",
-        bytes: 67_190_991,
-        sha256: "efa4c18e0b5e32b81d1b6df36b9d312831e5d545200e27848ef926a4cd930300",
+        file: Remote {
+            name: "vits-piper-ru_RU-denis-medium.tar.bz2",
+            bytes: 67_190_991,
+            sha256: "efa4c18e0b5e32b81d1b6df36b9d312831e5d545200e27848ef926a4cd930300",
+        },
     },
     Kind {
         id: "dmitri",
         lang: "ru",
         name: "Dmitri",
         license: "CC0",
-        file: "vits-piper-ru_RU-dmitri-medium.tar.bz2",
-        bytes: 67_188_551,
-        sha256: "c86d0803737de13d441923ff3b3f309482fab8d7af3ec85949942809eb9a3660",
+        file: Remote {
+            name: "vits-piper-ru_RU-dmitri-medium.tar.bz2",
+            bytes: 67_188_551,
+            sha256: "c86d0803737de13d441923ff3b3f309482fab8d7af3ec85949942809eb9a3660",
+        },
     },
     Kind {
         id: "linda",
         lang: "en",
         name: "Linda",
         license: "public domain",
-        file: "vits-piper-en_US-ljspeech-medium.tar.bz2",
-        bytes: 67_169_893,
-        sha256: "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba",
+        file: Remote {
+            name: "vits-piper-en_US-ljspeech-medium.tar.bz2",
+            bytes: 67_169_893,
+            sha256: "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba",
+        },
     },
     Kind {
         id: "norman",
         lang: "en",
         name: "Norman",
         license: "public domain",
-        file: "vits-piper-en_US-norman-medium.tar.bz2",
-        bytes: 67_203_672,
-        sha256: "1f32065d480abe9abc7c7f91442125d0b34c1cc065d1e600466cac408eabf3b8",
+        file: Remote {
+            name: "vits-piper-en_US-norman-medium.tar.bz2",
+            bytes: 67_203_672,
+            sha256: "1f32065d480abe9abc7c7f91442125d0b34c1cc065d1e600466cac408eabf3b8",
+        },
     },
 ];
 
@@ -227,35 +233,13 @@ struct Now {
     playing: Option<Playing>,
 }
 
-struct Loading {
-    number: u64,
-    id: &'static str,
-    got: u64,
-}
-
-#[derive(Default)]
-struct Downloads {
-    number: u64,
-    now: Option<Loading>,
-}
-
 pub struct Voices {
     dir: PathBuf,
-    agent: Agent,
-    /// The tests have their own site.
-    site: Option<Url>,
+    loads: Loads,
+    /// The tests listen with a file.
     heard: Option<PathBuf>,
     now: Mutex<Now>,
     engine: Mutex<Option<Engine>>,
-    downloads: Mutex<Downloads>,
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn is_allowed(url: &Url) -> bool {
-    url.scheme() == "https" && url.port().is_none() && url.host_str().is_some_and(|host| SITES.contains(&host))
 }
 
 /// Takes only the files of a voice out of the archive: `<folder>/<name>.onnx`, its letters, its license and the sounds.
@@ -291,31 +275,12 @@ fn unpack(archive: &Path, to: &Path) -> Result<()> {
 
 impl Voices {
     pub fn new(dir: PathBuf) -> Self {
-        let agent = Agent::config_builder()
-            .http_status_as_error(false)
-            .max_redirects(0) // every step is checked here
-            .user_agent("Maqros")
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_recv_response(Some(Duration::from_secs(30)))
-            .timeout_global(Some(Duration::from_secs(2 * 60 * 60)))
-            .build();
-        // the program was closed in the middle of a download
-        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            match path.extension().and_then(|end| end.to_str()) {
-                Some("part") => drop(fs::remove_file(path)),
-                Some("new") => drop(fs::remove_dir_all(path)),
-                _ => {}
-            }
-        }
         Voices {
+            loads: Loads::new(&dir, HOME, &SITES, "MAQROS_TEST_VOICES"),
             dir,
-            agent: agent.into(),
-            site: std::env::var("MAQROS_TEST_VOICES").ok().and_then(|url| Url::parse(&url).ok()),
             heard: std::env::var_os("MAQROS_TEST_SOUND").map(PathBuf::from),
             now: Mutex::default(),
             engine: Mutex::default(),
-            downloads: Mutex::default(),
         }
     }
 
@@ -324,16 +289,14 @@ impl Voices {
     }
 
     pub fn list(&self) -> Vec<VoiceInfo> {
-        let downloads = lock(&self.downloads);
-        let got = |id| downloads.now.as_ref().filter(|now| now.id == id).map(|now| now.got);
         let info = |kind: &Kind| VoiceInfo {
             id: kind.id,
             lang: kind.lang,
             name: kind.name,
             license: kind.license,
-            bytes: kind.bytes,
+            bytes: kind.file.bytes,
             has: self.has(kind.id),
-            got: got(kind.id),
+            got: self.loads.got(kind.id),
         };
         KINDS.iter().map(info).collect()
     }
@@ -344,94 +307,28 @@ impl Voices {
         if self.has(id) {
             return Ok(true);
         }
-        let number = {
-            let mut downloads = lock(&self.downloads);
-            if downloads.now.is_some() {
-                return Err(Error::new(409, "another voice is being downloaded"));
-            }
-            downloads.number += 1;
-            downloads.now = Some(Loading { number: downloads.number, id: kind.id, got: 0 });
-            downloads.number
-        };
-        let (part, new) = (self.dir.join(format!("{number}.part")), self.dir.join(format!("{number}.new")));
-        let done = self.fetch(kind, number, &part).and_then(|whole| {
-            if !whole {
-                return Ok(false);
-            }
-            unpack(&part, &new)?;
-            self.settle(kind, number, &new)
-        });
-        drop(fs::remove_file(&part));
-        drop(fs::remove_dir_all(&new)); // only what was not needed is left there
-        let mut downloads = lock(&self.downloads);
-        if downloads.now.as_ref().is_some_and(|now| now.number == number) {
-            downloads.now = None;
-        }
-        done
+        self.loads.run(kind.id, |number| {
+            let (part, new) = (self.dir.join(format!("{number}.part")), self.dir.join(format!("{number}.new")));
+            let done = self.loads.fetch(&kind.file, number, &part).and_then(|whole| {
+                if !whole {
+                    return Ok(false);
+                }
+                unpack(&part, &new)?;
+                self.settle(kind, number, &new)
+            });
+            drop(fs::remove_file(&part));
+            drop(fs::remove_dir_all(&new)); // only what was not needed is left there
+            done
+        })
     }
 
     pub fn cancel(&self) {
-        lock(&self.downloads).now = None;
-    }
-
-    /// false = cancelled.
-    fn step(&self, number: u64, bytes: u64) -> bool {
-        let mut downloads = lock(&self.downloads);
-        let Some(now) = downloads.now.as_mut().filter(|now| now.number == number) else { return false };
-        now.got += bytes;
-        true
-    }
-
-    fn ask(&self, file: &str) -> Result<Body> {
-        let strange = || Error::new(502, "the site has a strange answer");
-        let home = self.site.clone().or_else(|| Url::parse(HOME).ok()).ok_or_else(strange)?;
-        let mut url = home.join(file).map_err(|_| strange())?;
-        for _ in 0..MAX_REDIRECTS {
-            if !self.site.as_ref().map_or_else(|| is_allowed(&url), |site| site.origin() == url.origin()) {
-                return Err(strange());
-            }
-            let answer = self.agent.get(url.as_str()).call();
-            let answer = answer.map_err(|_| Error::new(502, "no connection to the site"))?;
-            match answer.status().as_u16() {
-                200 => return Ok(answer.into_body()),
-                301 | 302 | 303 | 307 | 308 => {
-                    let to = answer.headers().get(header::LOCATION).and_then(|to| to.to_str().ok()).unwrap_or_default();
-                    url = url.join(to).map_err(|_| strange())?;
-                }
-                _ => return Err(Error::new(502, "the site does not work now, try later")),
-            }
-        }
-        Err(strange())
-    }
-
-    fn fetch(&self, kind: &Kind, number: u64, part: &Path) -> Result<bool> {
-        fs::create_dir_all(&self.dir)?;
-        let mut body = self.ask(kind.file)?.into_with_config().limit(kind.bytes + 1).reader();
-        let mut file = File::create(part)?;
-        let mut sum = Sha256::new();
-        let mut piece = vec![0; 64 * 1024];
-        loop {
-            let many = body.read(&mut piece).map_err(|_| Error::new(502, "no connection to the site"))?;
-            if !self.step(number, many as u64) {
-                return Ok(false);
-            }
-            if many == 0 {
-                break;
-            }
-            sum.update(&piece[..many]);
-            file.write_all(&piece[..many])?;
-        }
-        file.sync_all()?;
-        let sum = sum.finalize().iter().fold(String::new(), |all, byte| format!("{all}{byte:02x}"));
-        if sum != kind.sha256 {
-            return Err(Error::new(502, "the voice came with mistakes, download it again"));
-        }
-        Ok(true)
+        self.loads.cancel();
     }
 
     fn settle(&self, kind: &Kind, number: u64, new: &Path) -> Result<bool> {
         let _engine = lock(&self.engine); // nobody deletes a voice at the same moment
-        if !self.step(number, 0) {
+        if !self.loads.step(number, 0) {
             return Ok(false);
         }
         let sounds = new.join(SOUNDS);
@@ -478,7 +375,7 @@ impl Voices {
     pub fn hush(self: &Arc<Self>) {
         let number = self.stop();
         let voices = Arc::clone(self);
-        if lock(&self.downloads).now.is_none() && self.engine.try_lock().is_ok_and(|engine| engine.is_none()) {
+        if !self.loads.is_busy() && self.engine.try_lock().is_ok_and(|engine| engine.is_none()) {
             return;
         }
         thread::spawn(move || {
@@ -595,30 +492,14 @@ impl Voices {
 
 #[cfg(test)]
 mod tests {
-    use super::{KINDS, Voices, is_allowed, unpack};
+    use super::{KINDS, Voices, unpack};
     use std::fs::{self, File};
     use std::path::PathBuf;
-    use tauri::Url;
 
     fn folder(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("maqros-voices-{}-{name}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
-    }
-
-    #[test]
-    fn only_these_sites() {
-        let allowed = |url| is_allowed(&Url::parse(url).unwrap());
-        assert!(allowed("https://github.com/k2-fsa/a"));
-        assert!(allowed("https://release-assets.githubusercontent.com/a?b=c"));
-        for url in [
-            "http://github.com/",
-            "https://github.com:8443/",
-            "https://github.com.bad.com/",
-            "https://gist.github.com/",
-        ] {
-            assert!(!allowed(url), "{url}");
-        }
     }
 
     #[test]
@@ -665,7 +546,7 @@ mod tests {
         fs::write(dir.join("raya/model.onnx"), "x").unwrap();
         voices.delete("raya").unwrap();
         assert!(!dir.join("raya").exists());
-        assert!(KINDS.iter().all(|kind| kind.sha256.len() == 64));
+        assert!(KINDS.iter().all(|kind| kind.file.sha256.len() == 64));
         fs::remove_dir_all(dir).unwrap();
     }
 }

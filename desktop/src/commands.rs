@@ -3,6 +3,7 @@
 // (async) = not on the main thread, so the window never waits for the disk
 use crate::catalogs::{Catalogs, Download, Page};
 use crate::finder::{self, Finder};
+use crate::languages::{LanguageInfo, Languages};
 use crate::translator::{Translator, Usage};
 #[cfg(desktop)]
 use crate::voices::{VoiceInfo, Voices};
@@ -880,6 +881,34 @@ async fn delete_voice(app: AppHandle, id: String) -> Result<()> {
     .await
 }
 
+/// Languages that can be downloaded to translate on this device.
+#[command(async)]
+fn languages(own: State<Languages>) -> Result<Vec<LanguageInfo>> {
+    Ok(own.list())
+}
+
+/// Comes back when the language is ready. false = the reader has cancelled it.
+#[command]
+async fn download_language(app: AppHandle, id: String) -> Result<bool> {
+    slowly(app, move |app| app.state::<Languages>().download(&id)).await
+}
+
+#[command(async)]
+fn cancel_language(own: State<Languages>) -> Result<()> {
+    own.cancel();
+    Ok(())
+}
+
+#[command(async)]
+fn delete_language(own: State<Languages>, id: &str) -> Result<()> {
+    own.delete(id)
+}
+
+#[command(async)]
+fn read_language(own: State<Languages>, id: &str, name: &str, from: u64, to: u64) -> Result<Response> {
+    own.read(id, name, from, to).map(Response::new)
+}
+
 /// Reads one sentence aloud and answers at its end. false = it was stopped. `lang` = "ru", "en".
 /// `voice` = a downloaded one instead of the voice of the system, `next` = what it will read after this.
 #[command]
@@ -1059,6 +1088,11 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         download_voice,
         cancel_voice,
         delete_voice,
+        languages,
+        download_language,
+        cancel_language,
+        delete_language,
+        read_language,
         close_window,
         goodbye
     ]

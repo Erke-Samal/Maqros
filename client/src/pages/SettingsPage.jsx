@@ -7,7 +7,7 @@ import { isApp } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import OwnVoices from '../components/OwnVoices.jsx';
-import TranslatorKey from '../components/TranslatorKey.jsx';
+import Translators from '../components/Translators.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, message, t } from '../i18n/index.js';
@@ -179,12 +179,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
 
         <OwnVoices />
 
-        {canTranslateChapters && (
-          <section>
-            <h2>{t('Translation')}</h2>
-            <TranslatorKey />
-          </section>
-        )}
+        {canTranslateChapters && <Translators />}
 
         <section>
           <h2>{t('Books and notes')}</h2>

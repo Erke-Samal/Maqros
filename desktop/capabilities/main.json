@@ -103,6 +103,11 @@
     "allow-download-voice",
     "allow-cancel-voice",
     "allow-delete-voice",
+    "allow-languages",
+    "allow-download-language",
+    "allow-cancel-language",
+    "allow-delete-language",
+    "allow-read-language",
     "allow-close-window",
     "allow-goodbye"
   ]

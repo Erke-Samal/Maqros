@@ -31,6 +31,8 @@ test('the library in the window', { timeout: 90000 }, async (t) => {
   await app.run(`await click('[aria-label^="Delete"][aria-label*="Calculus"]'); (await until(() => byText('dialog button', 'Delete'))).click();
     await until(() => titles().length === 5);`);
 
+  // the genres, the year and the language are read a little later
+  await app.run(`for (let i = 0; i < 100 && !(await core('books')).some((book) => book.year === 2008); i++) await sleep(100);`);
   const before = await shelf();
   assert.deepEqual(before.filter((book) => book.favorite).map((book) => book.title), ['Уақыт машинасы']);
   await app.close();

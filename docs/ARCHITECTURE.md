@@ -77,7 +77,7 @@ series is taken from the file while the book is being indexed, but never over wh
 Books can be copied out of a calibre library (`core/src/calibre.rs`). Its database is opened only for reading, and a path
 from it that leads out of its folder is refused. The page gets a list and names a book only by its number in it.
 
-The app goes to the internet in three places, and only when the reader asks for it.
+The app goes to the internet in four places, and only when the reader asks for it.
 
 - `desktop/src/catalogs.rs`: the OPDS catalogs that the reader has added. `core/src/opds.rs` reads the answers (OPDS 1 is
   XML, OPDS 2 is JSON) and has no network inside. The page never names an address: it gets numbers of links, and the app
@@ -88,6 +88,8 @@ The app goes to the internet in three places, and only when the reader asks for 
 - `desktop/src/translator.rs`: DeepL with the key of the reader. The page can write the key but never read it, and it doesn't
   go into the synced files. `core/src/translations.rs` keeps every translated paragraph under the hash of its text and
   language, so opening a chapter again costs nothing.
+- `desktop/src/loads.rs`: voices (`voices.rs`) and languages (`languages.rs`), once, after a press of the button. The addresses,
+  sizes and checksums are in the program, a file with another checksum is thrown away. No text of a book is sent.
 
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.
@@ -303,6 +305,13 @@ only adds or deletes it.
 `POST /api/translate`. The server looks into the table `translations`, where the id is a hash of the languages and the
 text, and only then asks DeepL or LibreTranslate. The key stays on the server: in the browser everybody could read it,
 and the Content-Security-Policy forbids requests to other sites. One user can ask for 30 new texts in a minute.
+
+In the app a downloaded language comes before all of these (`reader/ownTranslator.js`). `client/public/bergamot` is the
+engine of the Firefox translations in wasm, it works in a Web Worker (`worker.js`). One worker holds one direction: a second
+model in the same engine breaks it. An open model takes about 300 MB, so there is never more than one, and it leaves the
+memory after two quiet minutes. A chapter is translated paragraph by paragraph, and a page that was turned to goes before
+the rest of the old one. On the computer of the author the first paragraph is ready in about 2 seconds with the start of the
+model, a page of 1400 letters in 6.5. If the model fails, the reader sees that: the text is not sent to DeepL instead.
 
 ## Export
 

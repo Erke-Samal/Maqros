@@ -2,6 +2,8 @@
 mod catalogs;
 mod commands;
 mod finder;
+mod languages;
+mod loads;
 #[cfg(mobile)]
 mod system;
 mod translator;
@@ -13,6 +15,7 @@ mod voices;
 use catalogs::Catalogs;
 use commands::{Calibre, Found, Index, OpenedLink, Parcels, Shelf, Words};
 use finder::Finder;
+use languages::Languages;
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
 #[cfg(desktop)]
@@ -130,6 +133,7 @@ pub fn run() {
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Finder::new());
             app.manage(Translator::new());
+            app.manage(Languages::new(dir.join("languages")));
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));
             listen_to_links(app.handle())?;
