@@ -51,6 +51,14 @@ the same code as for "Add books" and gives them back to the core. The page can o
 the folder itself is chosen in the window of the system, so a page can never read any other file. A renamed book is found
 by its content. A deleted book moves to `.deleted` in the folder.
 
+Several devices can share that folder (`core/src/sync.rs`). The app doesn't use a network: Syncthing or a cloud carries the
+files. Every device writes all it knows into `maqros-sync/<device>.<table>.jsonl` and never touches the files of the others,
+so there are no conflicts between files. Reading is a merge row by row: the newer `updated_at` wins, deleted rows stay as
+marks, the longer reading time of a day wins, answers are only added. A change always gets a later time than the version it
+replaces, so a wrong clock can't hide it. A file that is cut or damaged waits, and nothing from another device can name a
+path outside the folder. If two devices change the same note without a connection, the later change stays, not both.
+The app looks twice a minute, when its window gets the focus, and once more when it closes.
+
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.
 

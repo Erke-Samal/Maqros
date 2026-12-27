@@ -63,6 +63,12 @@ export default {
   'Moving the books…': 'Переношу книги…',
   'Another folder': 'Другая папка',
   'Choose a folder': 'Выбрать папку',
+  'Sync between devices': 'Синхронизировать устройства',
+  'Notes, words, places and reading time are written into the folder “maqros-sync” next to the books. Carry the whole folder with Syncthing or a cloud, and choose it on the other device too.':
+    'Заметки, слова, места в книгах и время чтения записываются в папку «maqros-sync» рядом с книгами. Переносите всю папку через Syncthing или облако и выберите её и на другом устройстве.',
+  'Other devices: {count}, last news {time}': 'Других устройств: {count}, последние новости {time}',
+  'No other device has written here yet.': 'Другие устройства сюда ещё ничего не записали.',
+  'another device has a newer Maqros, update the program here too': 'на другом устройстве Maqros новее, обновите программу и здесь',
 
   // sidebar, common
   Main: 'Главное меню',

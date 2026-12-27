@@ -7,6 +7,16 @@ export const getBooksFolder = () => ask('books_folder');
 export const chooseBooksFolder = () => ask('choose_books_folder'); // a window of the system, gives the folder
 export const resetBooksFolder = () => ask('reset_books_folder');
 
+// { on, devices, last, error }: how many other devices, and when the newest of their files was written
+export const syncNow = () => ask('sync_now');
+export const setSync = (on) => ask('set_sync', { on });
+
+// something new came from another device
+export function onSync(load) {
+  window.addEventListener('maqros-sync', load);
+  return () => window.removeEventListener('maqros-sync', load);
+}
+
 export const getNewFiles = () => ask('new_files'); // [{ name, size }], not in the library yet
 export const isNewFile = (name) => ask('is_new_file', { name }); // false = a book that was renamed or copied
 export const readNewFile = async (name) => new File([await ask('read_new_file', { name })], name.split('/').at(-1));

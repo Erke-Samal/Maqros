@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getNotes } from '#api/libraryApi.js';
+import { onSync } from '#api/folderApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -37,6 +38,7 @@ export default function NotesPage() {
   }, []);
   useEffect(() => {
     load();
+    return onSync(load);
   }, [load]);
 
   const text = search.trim().toLowerCase();

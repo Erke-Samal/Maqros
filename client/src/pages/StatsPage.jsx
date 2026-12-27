@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { onSync } from '#api/folderApi.js';
 import { getStats } from '#api/statsApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -74,7 +75,10 @@ export default function StatsPage() {
     setError('');
     getStats().then(setStats).catch((err) => setError(err.message));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    return onSync(load);
+  }, [load]);
 
   if (!stats) return <FetchState status={error ? 'error' : 'loading'} error={error} onRetry={load} what="reading time" />;
 

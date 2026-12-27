@@ -110,7 +110,7 @@ impl Library {
         let (path, file) = self.new_place(&id, format, title, author.as_deref())?;
         write_file(&path, data)?;
         let size = data.len() as u64;
-        self.add_row(&new.file_name, title, author.as_deref(), format, size, &sha256, file.as_deref())
+        self.add_row(&new.file_name, title, author.as_deref(), format, size, &sha256, file.as_deref(), false)
             .inspect_err(|_| drop(remove_file(&path))) // the first error is the important one
     }
 
@@ -134,7 +134,7 @@ impl Library {
         let title = clean(title).ok_or_else(|| Error::field("title", "write a title"))?;
         self.book(id)?;
         self.db.execute(
-            "UPDATE books SET title = ?2, author = ?3, updated_at = ?4 WHERE id = ?1",
+            "UPDATE books SET title = ?2, author = ?3, updated_at = MAX(?4, updated_at + 1) WHERE id = ?1",
             params![id, title, author.and_then(clean), now()],
         )?;
         self.book(id)
@@ -142,10 +142,14 @@ impl Library {
 
     pub fn set_favorite(&mut self, id: &str, on: bool) -> Result<Book> {
         self.book(id)?;
-        self.db.execute("UPDATE books SET favorite = ?2, updated_at = ?3 WHERE id = ?1", params![id, on, now()])?;
+        self.db.execute(
+            "UPDATE books SET favorite = ?2, updated_at = MAX(?3, updated_at + 1) WHERE id = ?1",
+            params![id, on, now()],
+        )?;
         self.book(id)
     }
 
+    /// The last place wins, also when the clock of another device is ahead.
     pub fn save_progress(&mut self, id: &str, position: &str, progress: f64) -> Result<()> {
         if position.is_empty() || position.chars().count() > 2000 {
             return Err(Error::new(400, "position must be a text"));
@@ -156,7 +160,8 @@ impl Library {
         self.book(id)?;
         self.db.execute(
             "INSERT INTO reading_state (book_id, device_id, position, progress, opened_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+             VALUES (?1, ?2, ?3, ?4, ?5, MAX(?5, COALESCE(
+               (SELECT MAX(updated_at) + 1 FROM reading_state WHERE book_id = ?1 AND device_id <> ?2), 0)))
              ON CONFLICT (book_id, device_id) DO UPDATE SET position = excluded.position,
                progress = excluded.progress, opened_at = excluded.opened_at, updated_at = excluded.updated_at",
             params![id, self.device_id, position, progress, now()],
@@ -184,9 +189,12 @@ impl Library {
     fn delete_rows(&mut self, id: &str) -> Result<()> {
         let time = now();
         let change = self.db.transaction()?;
-        change.execute("UPDATE books SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1", params![id, time])?;
         change.execute(
-            "UPDATE notes SET deleted_at = ?2, updated_at = ?2 WHERE book_id = ?1 AND deleted_at IS NULL",
+            "UPDATE books SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
+            params![id, time],
+        )?;
+        change.execute(
+            "UPDATE notes SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE book_id = ?1 AND deleted_at IS NULL",
             params![id, time],
         )?;
         change.execute("DELETE FROM reading_state WHERE book_id = ?1", [id])?;
@@ -216,7 +224,8 @@ impl Library {
         }
         self.book(id)?;
         write_file(&self.cover_path(id), jpeg)?;
-        self.db.execute("UPDATE books SET has_cover = 1, updated_at = ?2 WHERE id = ?1", params![id, now()])?;
+        // not a change of the reader, so on another device it must not win over a new title
+        self.db.execute("UPDATE books SET has_cover = 1 WHERE id = ?1", [id])?;
         Ok(())
     }
 

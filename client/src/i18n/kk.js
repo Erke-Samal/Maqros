@@ -63,6 +63,12 @@ export default {
   'Moving the books…': 'Кітаптар көшірілуде…',
   'Another folder': 'Басқа қалта',
   'Choose a folder': 'Қалтаны таңдау',
+  'Sync between devices': 'Құрылғыларды синхрондау',
+  'Notes, words, places and reading time are written into the folder “maqros-sync” next to the books. Carry the whole folder with Syncthing or a cloud, and choose it on the other device too.':
+    'Жазбалар, сөздер, кітаптағы орындар және оқу уақыты кітаптардың жанындағы «maqros-sync» қалтасына жазылады. Бүкіл қалтаны Syncthing немесе бұлт арқылы тасымалдап, екінші құрылғыда да соны таңдаңыз.',
+  'Other devices: {count}, last news {time}': 'Басқа құрылғылар: {count}, соңғы жаңалық {time}',
+  'No other device has written here yet.': 'Басқа құрылғылар бұл жерге әлі ештеңе жазбады.',
+  'another device has a newer Maqros, update the program here too': 'басқа құрылғыдағы Maqros жаңарақ, бағдарламаны мұнда да жаңартыңыз',
 
   // sidebar, common
   Main: 'Негізгі мәзір',

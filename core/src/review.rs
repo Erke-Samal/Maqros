@@ -65,8 +65,13 @@ impl Library {
         }
         let start = start_of(today)?;
         let mut answers: HashMap<String, Answers> = HashMap::new();
-        let mut rows =
-            self.db.prepare_cached("SELECT word_id, day, rating FROM reviews ORDER BY reviewed_at, rowid")?;
+        // a word that was deleted and saved again, or saved on two devices, is one word with all its answers
+        let mut rows = self.db.prepare_cached(
+            "SELECT COALESCE(live.id, r.word_id), r.day, r.rating
+             FROM reviews r JOIN words w ON w.id = r.word_id
+             LEFT JOIN words live ON live.lang = w.lang AND live.word_key = w.word_key AND live.deleted_at IS NULL
+             ORDER BY r.reviewed_at, r.rowid",
+        )?;
         let mut rows = rows.query([])?;
         while let Some(row) = rows.next()? {
             answers.entry(row.get(0)?).or_default().push((row.get(1)?, row.get(2)?));
@@ -104,8 +109,12 @@ impl Library {
             "INSERT INTO reviews (id, word_id, day, rating, reviewed_at) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![Uuid::new_v4().to_string(), id, today, number, now()],
         )?;
-        let mut answers =
-            self.db.prepare_cached("SELECT day, rating FROM reviews WHERE word_id = ?1 ORDER BY reviewed_at, rowid")?;
+        let mut answers = self.db.prepare_cached(
+            "SELECT r.day, r.rating
+             FROM words this JOIN words w ON w.lang = this.lang AND w.word_key = this.word_key
+             JOIN reviews r ON r.word_id = w.id
+             WHERE this.id = ?1 ORDER BY r.reviewed_at, r.rowid",
+        )?;
         let answers =
             answers.query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         Ok(for_today(word, card(&answers)?, start_of(today)?))

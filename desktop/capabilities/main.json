@@ -25,6 +25,8 @@
     "allow-books-folder",
     "allow-choose-books-folder",
     "allow-reset-books-folder",
+    "allow-sync-now",
+    "allow-set-sync",
     "allow-new-files",
     "allow-is-new-file",
     "allow-read-new-file",

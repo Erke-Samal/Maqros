@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from 'react';
-import { chooseBooksFolder, resetBooksFolder } from '#api/folderApi.js';
-import { t } from '../i18n/index.js';
+import { useEffect, useState } from 'react';
+import { chooseBooksFolder, resetBooksFolder, setSync, syncNow } from '#api/folderApi.js';
+import { locale, message, t } from '../i18n/index.js';
 import Dialog from './Dialog.jsx';
 
 export default function FolderDialog({ folder, onChanged, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sync, setState] = useState(null); // { on, devices, last, error }
+
+  useEffect(() => {
+    setState(null);
+    if (folder) syncNow().then(setState).catch((err) => setError(err.message));
+  }, [folder]);
 
   async function change(action) {
     setBusy(true);
@@ -28,6 +34,19 @@ export default function FolderDialog({ folder, onChanged, onClose }) {
           <p className="muted">
             {t('Every book you put there appears in the library. If you delete a book here, its file moves to the hidden folder “.deleted” inside. When you change the folder, the books are copied and the old files stay.')}
           </p>
+          <label className="switch">
+            <input type="checkbox" checked={Boolean(sync?.on)} disabled={busy || !sync} onChange={(e) => change(async () => setState(await setSync(e.target.checked)))} />
+            {t('Sync between devices')}
+          </label>
+          <p className="muted">
+            {t('Notes, words, places and reading time are written into the folder “maqros-sync” next to the books. Carry the whole folder with Syncthing or a cloud, and choose it on the other device too.')}
+          </p>
+          {sync?.on && (
+            <p className="sync-state" role="status">
+              {sync.devices ? t('Other devices: {count}, last news {time}', { count: sync.devices, time: new Date(sync.last).toLocaleString(locale()) }) : t('No other device has written here yet.')}
+            </p>
+          )}
+          {sync?.error && <p className="error" role="alert">{message(sync.error)}</p>}
         </>
       ) : (
         <>

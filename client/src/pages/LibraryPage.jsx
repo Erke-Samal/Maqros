@@ -14,7 +14,7 @@ import { t } from '../i18n/index.js';
 import { inspectBook } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
 import { useBooksFolder } from '../reader/useBooksFolder.js';
-import { canChooseFolder } from '#api/folderApi.js';
+import { canChooseFolder, onSync } from '#api/folderApi.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
@@ -69,6 +69,7 @@ export default function LibraryPage() {
   }, []);
   useEffect(() => {
     load();
+    return onSync(load);
   }, [load]);
 
   const { folder, loadFolder } = useBooksFolder({

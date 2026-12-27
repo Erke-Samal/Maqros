@@ -81,6 +81,7 @@ command.
 | --- | --- |
 | Your books | `~/.local/share/app.maqros.reader`, copy this folder to have a backup |
 | Books folder | the folder button in the library: the books become ordinary files with readable names in a folder you choose, and every book you put there is added. The notes stay in the folder above |
+| Several devices | turn on “Sync between devices” in the same window and carry the whole folder with [Syncthing](https://syncthing.net) or a cloud. On the other device choose the same folder and turn it on too. Notes, words, places and reading time go into `maqros-sync` next to the books. The files there are not encrypted |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
 | Language | English, Қазақша or Русский, at the bottom of the sidebar. At first it is the language of the system |

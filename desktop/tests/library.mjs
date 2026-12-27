@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { BOOKS, open, samples, tempDir } from './page.mjs';
 
 test('the library in the window', { timeout: 90000 }, async (t) => {
@@ -81,6 +82,49 @@ test('books as files in a folder', { timeout: 90000 }, async (t) => {
     await until(() => /inside Maqros\\. They/.test($('dialog').innerText));`);
   assert.equal(fs.readdirSync(path.join(dir, 'books')).length, 3);
   assert.ok(fs.existsSync(path.join(folder, 'alice.epub')));
+});
+
+test('two devices with one folder', { timeout: 120000 }, async (t) => {
+  const folder = tempDir(t);
+  const [first, second] = [tempDir(t), tempDir(t)];
+  // like Syncthing on both computers, only the folder is really the same one
+  for (const dir of [first, second]) {
+    await (await open(dir)).close();
+    const db = new DatabaseSync(path.join(dir, 'maqros.db'));
+    db.prepare("INSERT INTO settings VALUES ('local.books-folder', ?, 0)").run(fs.realpathSync(folder));
+    db.close();
+  }
+  const sync = `await click('[aria-label="Books folder"]'); const box = await until(() => $('dialog input[type=checkbox]:not(:disabled)'));`;
+
+  let app = await open(first);
+  await app.add(path.join(samples, BOOKS[0]));
+  await app.run(`${sync} box.click(); await until(() => /No other device/.test($('dialog').innerText));`);
+  const [{ id }] = await app.run(`return core('books')`);
+  await app.run(`await core('add_word', { word: { word: 'rabbit', lang: 'en' } })`);
+  await app.run(`await core('save_progress', { id: '${id}', position: 'epubcfi(/6/8)', progress: 0.4 })`);
+  // the last changes are written while the window closes
+  await app.run(`core('close_window')`);
+  const written = () => fs.readdirSync(path.join(folder, 'maqros-sync')).some((name) => name.includes('.reading_state.')
+    && fs.readFileSync(path.join(folder, 'maqros-sync', name), 'utf8').includes('epubcfi(/6/8)'));
+  for (let i = 0; !written() && i < 40; i++) await sleep(100);
+  assert.ok(written());
+  await app.close();
+
+  app = await open(second);
+  await app.run(`${sync} box.click(); await until(() => /Other devices: 1/.test($('dialog').innerText));`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'sync-dialog.png'));
+  await app.run(`byText('dialog button', 'Close').click();
+    await until(() => titles().length === 1);`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'sync.png'));
+  assert.equal((await app.run(`return core('books')`))[0].progress, 0.4);
+  assert.deepEqual((await app.run(`return core('words')`)).map((word) => word.word), ['rabbit']);
+
+  // a change from another device comes to the open page by itself
+  const books = path.join(folder, 'maqros-sync', fs.readdirSync(path.join(folder, 'maqros-sync')).find((name) =>
+    name.startsWith(fs.readFileSync(path.join(first, 'device-id'), 'utf8')) && name.includes('.books.')));
+  const [head, row] = fs.readFileSync(books, 'utf8').split('\n');
+  fs.writeFileSync(books, `${head}\n${JSON.stringify({ ...JSON.parse(row), title: 'Alice on the phone', updated_at: Date.now() })}\n`);
+  await app.run(`await until(() => titles()[0] === 'Alice on the phone', 40000);`);
 });
 
 test('a file that is not a book gives a message and changes nothing', { timeout: 60000 }, async (t) => {

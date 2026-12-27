@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hasDictionaries } from '#api/dictionaryApi.js';
+import { onSync } from '#api/folderApi.js';
 import { saveFile } from '#api/platform.js';
 import { getReview, hasReview } from '#api/reviewApi.js';
 import { deleteWord, getWordDeck, getWords, updateWord } from '#api/wordsApi.js';
@@ -67,6 +68,7 @@ export default function WordsPage() {
   }, []);
   useEffect(() => {
     load();
+    return onSync(load);
   }, [load]);
 
   async function remove({ id }) {

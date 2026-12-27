@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use crate::folder::{NewFile, SETTING};
+use crate::sync::SYNC_DIR;
 use crate::{Error, Result};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::HashSet;
@@ -28,6 +29,8 @@ pub struct Library {
     pub(crate) folder: Option<PathBuf>,
     pub(crate) found: HashSet<NewFile>,
     pub(crate) ignored: HashSet<NewFile>,
+    /// Changes in the database when the files for the other devices were written.
+    pub(crate) exported: Option<u64>,
 }
 
 impl Library {
@@ -50,6 +53,7 @@ impl Library {
             folder: folder.map(PathBuf::from),
             found: HashSet::new(),
             ignored: HashSet::new(),
+            exported: None,
         };
         library.clean_up()?;
         Ok(library)
@@ -66,7 +70,11 @@ impl Library {
             }
         }
         // in the folder of the reader only our own ones, and it can be on a disk that is not here now
-        for entry in self.folder.iter().filter_map(|folder| fs::read_dir(folder).ok()).flatten().flatten() {
+        let ours = self.folder.iter().flat_map(|folder| {
+            let sync = folder.join(SYNC_DIR);
+            [folder.clone(), sync.join("covers"), sync]
+        });
+        for entry in ours.filter_map(|folder| fs::read_dir(folder).ok()).flatten().flatten() {
             if entry.file_name().to_str().is_some_and(|name| name.starts_with(PART) && name.ends_with(".part")) {
                 fs::remove_file(entry.path())?;
             }

@@ -169,7 +169,7 @@ impl Library {
         let wrong: Vec<_> = check_color(color).into_iter().chain(check_text(&old.kind, &text)).collect();
         Error::check(&wrong)?;
         self.db.execute(
-            "UPDATE notes SET text = ?2, color = ?3, updated_at = ?4 WHERE id = ?1",
+            "UPDATE notes SET text = ?2, color = ?3, updated_at = MAX(?4, updated_at + 1) WHERE id = ?1",
             params![id, text, color, now()],
         )?;
         self.note(id)
@@ -177,7 +177,10 @@ impl Library {
 
     pub fn delete_note(&mut self, id: &str) -> Result<()> {
         self.note(id)?;
-        self.db.execute("UPDATE notes SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1", params![id, now()])?;
+        self.db.execute(
+            "UPDATE notes SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
+            params![id, now()],
+        )?;
         Ok(())
     }
 }

@@ -20,6 +20,8 @@ const COMMANDS: &[&str] = &[
     "books_folder",
     "choose_books_folder",
     "reset_books_folder",
+    "sync_now",
+    "set_sync",
     "new_files",
     "is_new_file",
     "read_new_file",

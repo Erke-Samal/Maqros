@@ -4,9 +4,13 @@ mod commands;
 use commands::{Index, OpenedLink, Shelf, Words};
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
+use std::sync::Mutex;
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent, http};
 use tauri_plugin_deep_link::DeepLinkExt;
+
+const SYNC_EVERY: Duration = Duration::from_secs(30);
 
 /// The last page is saved a moment after it was turned, so the page first sends what it still has
 /// and then says goodbye. A page that hangs is closed anyway.
@@ -27,6 +31,28 @@ fn show(app: &AppHandle) {
         drop(window.unminimize());
         drop(window.set_focus());
     }
+}
+
+/// The books folder is compared with the library twice a minute, and at once when the reader comes back to the window.
+struct Look(Mutex<Sender<()>>);
+
+fn sync_in_background(app: &AppHandle) {
+    let (look, looks) = mpsc::channel();
+    app.manage(Look(Mutex::new(look)));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            // an error is shown in the window about the folder, and here it is simply tried again
+            if app.state::<Shelf>().lock().sync().is_ok_and(|changed| changed)
+                && let Some(window) = app.get_webview_window("main")
+            {
+                drop(window.eval("window.dispatchEvent(new Event('maqros-sync'))"));
+            }
+            if looks.recv_timeout(SYNC_EVERY) == Err(RecvTimeoutError::Disconnected) {
+                return;
+            }
+        }
+    });
 }
 
 /// maqros://read/<id>?at=<place>. The page takes the link itself: when it starts, and when it hears maqros-link.
@@ -67,6 +93,7 @@ pub fn run() {
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));
             listen_to_links(app.handle())?;
+            sync_in_background(app.handle());
             Ok(())
         })
         // <img src="cover://localhost/id">, on another thread because the window must not wait for the disk
@@ -88,13 +115,19 @@ pub fn run() {
                 );
             });
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && let Some(window) = window.get_webview_window(window.label())
-            {
-                api.prevent_close();
-                close(window);
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                if let Some(window) = window.get_webview_window(window.label()) {
+                    api.prevent_close();
+                    close(window);
+                }
             }
+            WindowEvent::Focused(true) => {
+                if let Some(look) = window.try_state::<Look>() {
+                    drop(look.0.lock().map(|look| look.send(())));
+                }
+            }
+            _ => {}
         })
         .invoke_handler(commands::all())
         .run(tauri::generate_context!())

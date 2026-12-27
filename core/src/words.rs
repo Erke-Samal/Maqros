@@ -140,7 +140,7 @@ impl Library {
         let translation = line("translation", Some(translation), 500, &mut wrong);
         Error::check(&wrong)?;
         self.db.execute(
-            "UPDATE words SET translation = ?2, updated_at = ?3 WHERE id = ?1",
+            "UPDATE words SET translation = ?2, updated_at = MAX(?3, updated_at + 1) WHERE id = ?1",
             params![id, translation, now()],
         )?;
         self.word(id)
@@ -148,7 +148,10 @@ impl Library {
 
     pub fn delete_word(&mut self, id: &str) -> Result<()> {
         self.word(id)?;
-        self.db.execute("UPDATE words SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1", params![id, now()])?;
+        self.db.execute(
+            "UPDATE words SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
+            params![id, now()],
+        )?;
         Ok(())
     }
 }

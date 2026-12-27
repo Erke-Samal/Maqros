@@ -2,6 +2,7 @@
 //! The books as ordinary files in a folder that the reader has chosen. A new file there becomes a book.
 use crate::books::{BOOK_IDS, Book, detect_format, hex};
 use crate::db::{Library, PART, now, remove_file};
+use crate::sync::{self, SYNC_DIR};
 use crate::{Error, Result};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
@@ -20,7 +21,7 @@ const DELETED: &str = ".deleted";
 const MAX_ENTRIES: usize = 50_000;
 /// A file that is still being copied changes all the time.
 const COPIED_AFTER: Duration = Duration::from_secs(3);
-const ENDINGS: [&str; 11] =
+pub(crate) const ENDINGS: [&str; 11] =
     [".epub", ".pdf", ".djvu", ".djv", ".fb2", ".fb2.zip", ".fbz", ".mobi", ".azw3", ".azw", ".cbz"];
 
 /// A file in the folder that is not in the library.
@@ -58,7 +59,7 @@ fn scan(folder: &Path) -> Result<Vec<Entry>> {
             let entry = entry?;
             let Ok(name) = entry.file_name().into_string() else { continue };
             let Ok(info) = entry.metadata() else { continue }; // it was deleted just now
-            if name.starts_with('.') {
+            if name.starts_with('.') || (before.is_empty() && name == SYNC_DIR) {
                 continue;
             }
             let name = format!("{before}{name}");
@@ -158,7 +159,7 @@ impl Library {
     }
 
     /// The disk with the folder can be taken away.
-    fn check_folder(&self) -> Result<&Path> {
+    pub(crate) fn check_folder(&self) -> Result<&Path> {
         let folder = self.folder.as_deref().ok_or_else(|| Error::new(400, "no folder is chosen"))?;
         if !folder.is_dir() {
             return Err(Error::new(410, format!("the folder with the books is not there: {}", folder.display())));
@@ -186,7 +187,7 @@ impl Library {
                      ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
                     params![SETTING, folder.to_str(), now()],
                 )?,
-                None => change.execute("DELETE FROM settings WHERE key = ?1", [SETTING])?,
+                None => change.execute("DELETE FROM settings WHERE key IN (?1, ?2)", [SETTING, sync::SETTING])?,
             };
             Ok(change.commit()?)
         });
@@ -199,6 +200,9 @@ impl Library {
         let was_inside = self.folder.is_none();
         self.folder = folder;
         self.ignored.clear();
+        if self.sync_on()? {
+            self.set_sync(true)?; // everything in the new folder is new
+        }
         if was_inside {
             for book in &books {
                 // a book that could not be copied is still only here
@@ -297,6 +301,16 @@ impl Library {
                 Some((_, size)) if *size == file.size => {}
                 // another program changed the file, for example its title. it is still the same book with its notes
                 Some((id, _)) => {
+                    // or two devices gave the same name to two books, and this is the other one
+                    let real = Uuid::new_v5(&BOOK_IDS, &sha256(&self.check_folder()?.join(&file.name))?).to_string();
+                    if real != *id && self.book(&real).is_ok() {
+                        self.db.execute("UPDATE books SET file = NULL WHERE id = ?1", [id])?;
+                        self.db.execute(
+                            "UPDATE books SET file = ?2, size_bytes = ?3 WHERE id = ?1",
+                            params![real, file.name, file.size],
+                        )?;
+                        continue;
+                    }
                     self.db.execute("UPDATE books SET size_bytes = ?2 WHERE id = ?1", params![id, file.size])?;
                 }
                 None if self.ignored.contains(&file) => {}
@@ -341,7 +355,7 @@ impl Library {
         let size = fs::metadata(&path)?.len();
         let sha256 = sha256(&path)?;
         let base = name.rsplit('/').next().unwrap_or(name);
-        self.add_row(base, title, author, format, size, &sha256, Some(name))
+        self.add_row(base, title, author, format, size, &sha256, Some(name), true)
     }
 
     /// Out of the way, but not destroyed. Gives the new place, to take it back after an error.
@@ -384,6 +398,7 @@ impl Library {
         size: u64,
         sha256: &[u8],
         file: Option<&str>,
+        found: bool,
     ) -> Result<Book> {
         let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();
         let here: Option<bool> = self
@@ -393,14 +408,15 @@ impl Library {
         if here == Some(true) {
             return Err(Error::new(409, "this book is already in your library"));
         }
+        let time = now();
         // the row of a deleted book comes back to life as a new book
         self.db.execute(
             "INSERT INTO books (id, sha256, file_name, title, author, format, size_bytes, file, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT (id) DO UPDATE SET file_name = excluded.file_name, title = excluded.title,
                author = excluded.author, format = excluded.format, size_bytes = excluded.size_bytes, favorite = 0,
                has_cover = 0, file = excluded.file, created_at = excluded.created_at,
-               updated_at = excluded.updated_at, deleted_at = NULL",
+               updated_at = MAX(excluded.created_at, books.updated_at + 1), deleted_at = NULL",
             params![
                 id,
                 hex(sha256),
@@ -410,7 +426,9 @@ impl Library {
                 format,
                 size,
                 file,
-                now()
+                time,
+                // the title of a file that was found is only a guess, the title from another device is better
+                if found { 1 } else { time }
             ],
         )?;
         self.book(&id)

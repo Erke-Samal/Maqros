@@ -3,7 +3,7 @@
 // (async) = not on the main thread, so the window never waits for the disk
 use maqros_core::{
     Added, Article, Book, Dictionaries, Dictionary, Error, FoundBook, Library, NewBook, NewFile, NewNote, NewWord,
-    Note, Result, ReviewCard, Search, Stats, Word,
+    Note, Result, ReviewCard, Search, Stats, SyncInfo, Word,
 };
 use percent_encoding::percent_decode_str;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -347,9 +347,22 @@ fn close_window(window: WebviewWindow) -> Result<()> {
     window.close().map_err(|error| Error::new(500, error.to_string()))
 }
 
+#[command(async)]
+fn sync_now(shelf: State<Shelf>) -> Result<SyncInfo> {
+    shelf.lock().sync_now()
+}
+
+#[command(async)]
+fn set_sync(shelf: State<Shelf>, on: bool) -> Result<SyncInfo> {
+    let mut library = shelf.lock();
+    library.set_sync(on)?;
+    library.sync_now()
+}
+
 /// The page saved everything, see `close` in lib.rs.
 #[command(async)]
-fn goodbye(window: WebviewWindow) -> Result<()> {
+fn goodbye(window: WebviewWindow, shelf: State<Shelf>) -> Result<()> {
+    drop(shelf.lock().sync()); // the last page goes to the other devices too. if not now, then at the next start
     window.destroy().map_err(|error| Error::new(500, error.to_string()))
 }
 
@@ -375,6 +388,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         books_folder,
         choose_books_folder,
         reset_books_folder,
+        sync_now,
+        set_sync,
         new_files,
         is_new_file,
         read_new_file,
