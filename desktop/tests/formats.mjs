@@ -85,3 +85,14 @@ test('chm and pdb', { timeout: 90000 }, async (t) => {
     await shot(app, 'pdb');
   });
 });
+
+test('a kazakh book gets a font with its letters', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.run(`localStorage.setItem('reader', JSON.stringify({ font: 'serif' }));`);
+  await app.add(file('kazakh.txt'));
+  await app.read('kazakh');
+  await app.run(`const face = () => view().renderer.getContents()[0]?.doc;
+    await until(() => face()?.defaultView.getComputedStyle(face().querySelector('p')).fontFamily.startsWith('MaqrosOwn'));
+    await until(() => [...face().fonts].some((font) => font.status === 'loaded'));`);
+  await shot(app, 'kazakh');
+});

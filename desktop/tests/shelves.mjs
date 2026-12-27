@@ -24,11 +24,11 @@ test('the empty library sets the language and the theme', { timeout: 60000 }, as
 test('fields in the search, a saved search, and one change for several books', { timeout: 90000 }, async (t) => {
   const app = await open(tempDir(t));
   await app.add(...BOOKS.slice(0, 4).map((name) => path.join(samples, name)));
-  const search = (text) => app.run(`type($('.search input'), arguments[0]); await sleep(150); return titles();`, text);
-  assert.equal((await search('format:pdf')).length, 1);
-  assert.equal((await search('-format:pdf')).length, 3);
-  assert.equal((await search('is:unread')).length, 4);
-  await search('');
+  const search = (text, count) => app.run(`type($('.search input'), arguments[0]); await until(() => titles().length === arguments[1]);`, text, count);
+  await search('format:pdf', 1);
+  await search('-format:pdf', 3);
+  await search('is:unread', 4);
+  await search('', 4);
 
   // the author, the numbers of a series and a genre for two books at once
   await app.run(`byText('.filters button', 'Select').click(); await until(() => $('.picked-bar'));
@@ -40,7 +40,7 @@ test('fields in the search, a saved search, and one change for several books', {
   const books = await app.run(`return (await core('books')).filter((book) => book.series === 'Classics').map((book) => [book.author, book.seriesNumber, book.genres.includes('Fantasy') && book.genres.includes('Old')])`);
   assert.deepEqual(books.sort((a, b) => a[1] - b[1]), [['Somebody', 1, true], ['Somebody', 2, true]]);
 
-  assert.equal((await search('genre:old author:somebody')).length, 2);
+  await search('genre:old author:somebody', 2);
   await shot(app, 'search-fields.png');
   await app.run(`byText('button', 'Save this search').click(); type(await until(() => $('[name=search-name]')), 'Old ones'); await sleep(50);
     byText('.dialog button', 'Save').click(); await until(() => $('.filters select').value === 'search:Old ones');`);

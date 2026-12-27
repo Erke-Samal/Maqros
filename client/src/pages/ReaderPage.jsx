@@ -115,7 +115,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const autoPaper = useAutoPaper(settings.paper, habits);
   const paperName = eink ? 'eink' : autoPaper;
   const { fonts, addFonts, deleteFont } = useFonts();
-  const freeFont = useFontCss(settings.font, OWN_FONT);
+  const [isKazakh, setIsKazakh] = useState(false);
+  // nobody knows if the serif font of this computer has the Kazakh letters, Literata has them
+  const freeFont = useFontCss(settings.font === 'serif' && isKazakh ? 'literata' : settings.font, OWN_FONT);
   const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
   const look = useMemo(() => ({ ...settings, paper: paperName, fontCss }), [settings, paperName, fontCss]); // "auto" is already a real paper here
   const [showSettings, setShowSettings] = useState(false);
@@ -285,6 +287,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const waits = Boolean(selection || lookup || footnote || comment || cutting || drawing || showSettings || (tab && (two || window.innerWidth < 800)));
   useAutoRead({ view: book.view, on: auto && !waits && book.status === 'ready', seconds: habits.pace, jumps: eink, place: place?.cfi, onEnd: () => setAuto(false) });
   const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
+  useEffect(() => setIsKazakh(/^kk\b/i.test(book.lang ?? '')), [book.lang]);
   const aloud = useReadAloud({ view: book.view, waits: waits || book.status !== 'ready', rate: habits.voice, lang: book.lang, onError: (err) => toast(message(err.message)) });
   const setVoice = (step) => changeHabits({ ...habits, voice: Math.min(VOICE.most, Math.max(VOICE.least, Math.round((habits.voice + step) * 10) / 10)) });
 
