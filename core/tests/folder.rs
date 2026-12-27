@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod common;
 use common::{book, empty, note, sql, status};
-use maqros_core::{Library, NewBook, NewNote};
+use maqros_core::{Library, NewBook, NewNote, books_in};
 use std::fs::{self, File};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -208,4 +208,33 @@ fn a_wrong_folder_and_a_failed_move_change_nothing() {
     assert!(names(folder.path()).is_empty());
     assert_eq!(library.books_folder(), None);
     assert_eq!(text(&library, &id), "%PDF-One");
+}
+
+#[test]
+fn many_books_from_any_folder() {
+    let (_dir, mut library) = empty();
+    let folder = tempfile::tempdir().unwrap();
+    fs::create_dir_all(folder.path().join("Физика/.hidden")).unwrap();
+    for (name, data) in [
+        ("Физика/a.pdf", "%PDF-a"),
+        ("Физика/the same.pdf", "%PDF-a"),
+        ("Физика/.hidden/b.pdf", "%PDF-b"),
+        ("README.txt", "words"),
+        ("wrong.pdf", "words"),
+    ] {
+        fs::write(folder.path().join(name), data).unwrap();
+    }
+    let books = books_in(folder.path()).unwrap();
+    let names: Vec<_> = books.iter().map(|book| (book.number, book.name.as_str(), book.size)).collect();
+    assert_eq!(names, [(0, "wrong.pdf", 5), (1, "Физика/a.pdf", 6), (2, "Физика/the same.pdf", 6)]);
+    assert_eq!(books[1].read(1, 100).unwrap(), b"PDF-a");
+
+    assert!(!library.has_copy(&books[1]).unwrap());
+    let book = library.add_found(&books[1], "A", Some("B")).unwrap();
+    assert_eq!((book.title.as_str(), book.author.as_deref(), book.size_bytes), ("A", Some("B"), 6));
+    assert!(library.has_copy(&books[2]).unwrap());
+    assert_eq!(status(library.add_found(&books[2], "A", None)), 409);
+    assert_eq!(status(library.add_found(&books[0], "A", None)), 400);
+    assert_eq!(library.read_part(&book.id, 0, 6).unwrap(), b"%PDF-a");
+    assert!(folder.path().join("Физика/a.pdf").is_file(), "the file of the reader stays");
 }

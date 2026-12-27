@@ -15,6 +15,11 @@ export const updateEbook = (id, { favorite, title, author }) =>
 export const hasShelves = true;
 export const arrangeBook = (id, { series, seriesNumber, shelves }) => ask('arrange_book', { id, series, seriesNumber, shelves });
 export const suggestSeries = (id, { series, number }) => ask('suggest_series', { id, series, number }); // true = it was taken
+// language, year, publisher, genres and the description: what the reader writes, and what the file says
+export const describeBook = (id, details) => ask('describe_book', { id, details });
+export const suggestDetails = (id, details) => ask('suggest_details', { id, details });
+export const booksToAsk = () => ask('books_to_ask'); // ids of books whose files were not asked yet
+export const getAbout = (id) => ask('about_book', { id }); // the description or null
 export const deleteEbook = (id) => ask('delete_book', { id });
 export const coverUrl = (id) => convertFileSrc(id, 'cover');
 

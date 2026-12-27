@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod common;
 use common::{note, quote, sql, status, word};
-use maqros_core::{Book, Library, NewBook, NewNote, Note, Word};
+use maqros_core::{Book, Details, Library, NewBook, NewNote, Note, Word};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -152,6 +152,8 @@ fn an_older_program_does_not_empty_the_shelves() {
     let (mut a, mut b) = (device(), device());
     let dune = book(&mut a, "Dune");
     a.library.arrange_book(&dune.id, Some("Dune"), Some(1.0), &["Best".into()]).unwrap();
+    let own = Details { language: Some("en".into()), year: Some(1965), ..Details::default() };
+    a.library.describe_book(&dune.id, &own).unwrap();
     meet(&mut a, &mut b);
     assert_eq!(b.library.book(&dune.id).unwrap().shelves, ["Best"]);
 
@@ -163,7 +165,7 @@ fn an_older_program_does_not_empty_the_shelves() {
     let rows = fs::read_to_string(b.folder.path().join(&file)).unwrap();
     let rows = rows.lines().map(|line| {
         let mut row: serde_json::Value = serde_json::from_str(line).unwrap();
-        for name in ["series", "series_number", "shelves"] {
+        for name in ["series", "series_number", "shelves", "language", "year", "genres"] {
             row.as_object_mut().unwrap().remove(name);
         }
         format!("{row}\n")
@@ -173,6 +175,7 @@ fn an_older_program_does_not_empty_the_shelves() {
     let here = a.library.book(&dune.id).unwrap();
     assert_eq!((here.title.as_str(), here.series.as_deref(), here.series_number), ("Дюна", Some("Dune"), Some(1.0)));
     assert_eq!(here.shelves, ["Best"]);
+    assert_eq!((here.language.as_deref(), here.year), (Some("en"), Some(1965)));
 }
 
 #[test]

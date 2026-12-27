@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The books as ordinary files in a folder that the reader has chosen. A new file there becomes a book.
-use crate::books::{BOOK_IDS, Book, detect_format, hex};
+use crate::books::{BOOK_IDS, Book, NewBook, detect_format, hex};
 use crate::db::{Library, PART, now, remove_file};
 use crate::sync::{self, SYNC_DIR};
 use crate::{Error, Result};
@@ -178,7 +178,49 @@ pub(crate) fn take(from: &Path, to: &Path) -> Result<()> {
     }
 }
 
+/// A book in any folder that the reader has chosen, its file stays there.
+#[derive(Debug, Clone, Serialize)]
+pub struct BookFile {
+    /// The place in the list, the page names a file only by it.
+    pub number: usize,
+    pub name: String,
+    pub size: u64,
+    #[serde(skip)]
+    path: PathBuf,
+}
+
+/// All books of a folder and of the folders inside it, without the texts: they are rarely books.
+pub fn books_in(folder: &Path) -> Result<Vec<BookFile>> {
+    let files = scan(folder)?.into_iter().map(|entry| entry.file).filter(|file| !is_text(&file.name));
+    let book = |(number, file): (usize, NewFile)| BookFile {
+        number,
+        path: folder.join(&file.name),
+        name: file.name,
+        size: file.size,
+    };
+    Ok(files.enumerate().map(book).collect())
+}
+
+impl BookFile {
+    /// Bytes from..to, `to` is not included.
+    pub fn read(&self, from: u64, to: u64) -> Result<Vec<u8>> {
+        read_bytes(&self.path, from, to.min(self.size))
+    }
+}
+
 impl Library {
+    pub fn has_copy(&self, found: &BookFile) -> Result<bool> {
+        Ok(self.book_of(&sha256(&found.path)?)?.is_some())
+    }
+
+    /// Copies the book into the library.
+    pub fn add_found(&mut self, found: &BookFile, title: &str, author: Option<&str>) -> Result<Book> {
+        let file_name = found.name.rsplit('/').next().unwrap_or(&found.name).to_owned();
+        let new = NewBook { file_name, title: title.into(), author: author.map(Into::into) };
+        let from = &found.path;
+        self.add(new, &first_bytes(from)?, fs::metadata(from)?.len(), &sha256(from)?, |path| copy(from, path))
+    }
+
     /// None = the books are inside the folder of the app.
     pub fn books_folder(&self) -> Option<&Path> {
         self.folder.as_deref()
@@ -468,7 +510,8 @@ impl Library {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT (id) DO UPDATE SET file_name = excluded.file_name, title = excluded.title,
                author = excluded.author, format = excluded.format, size_bytes = excluded.size_bytes, favorite = 0,
-               series = NULL, series_number = NULL, shelves = NULL, has_cover = 0, file = excluded.file, created_at = excluded.created_at,
+               series = NULL, series_number = NULL, shelves = NULL, language = NULL, year = NULL, publisher = NULL,
+               about = NULL, genres = NULL, asked = 0, has_cover = 0, file = excluded.file, created_at = excluded.created_at,
                updated_at = MAX(excluded.created_at, books.updated_at + 1), deleted_at = NULL",
             params![
                 id,

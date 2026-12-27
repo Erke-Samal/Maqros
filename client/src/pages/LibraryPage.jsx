@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { coverUrl, deleteEbook, getEbooks, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
+import { arrangeBook, coverUrl, deleteEbook, getEbooks, hasShelves, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
+import AddToShelfDialog from '../components/AddToShelfDialog.jsx';
 import BookCover from '../components/BookCover.jsx';
 import EditBookDialog from '../components/EditBookDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -11,22 +12,50 @@ import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import TextResults from '../components/TextResults.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
-import { t } from '../i18n/index.js';
+import { locale, t } from '../i18n/index.js';
 import { inspectBook, shrinkCover } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
 import { useBooksFolder } from '../reader/useBooksFolder.js';
-import { addFromCalibre, canChooseFolder, chooseCalibre, getCalibreCover, onSync } from '#api/folderApi.js';
+import { addFound, addFromCalibre, canChooseFolder, chooseCalibre, chooseFolder, getCalibreCover, hasCopy, onSync, readFound } from '#api/folderApi.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
-import { bySeries, isInGroup, seriesLabel, seriesOf, shelvesOf } from '../utils/shelves.js';
+import { CATEGORIES, categoriesOf, languageCode, languageName } from '../utils/categories.js';
+import { droppedFiles } from '../utils/dropped.js';
+import { bySeries, categoriesIn, doublesOf, groupBooks, isInGroup, languagesOf, seriesLabel, seriesOf, shelvesOf } from '../utils/shelves.js';
 import { compareTitles } from '../utils/titles.js';
 
 const SORTS = {
-  recent: () => 0, // the server already sorts: last opened first
-  title: (a, b) => compareTitles(a.title, b.title),
-  progress: (a, b) => b.progress - a.progress,
+  recent: { label: 'Last opened', order: () => 0 }, // the server already sorts: last opened first
+  added: { label: 'Newest here', order: (a, b) => b.createdAt.localeCompare(a.createdAt) },
+  title: { label: 'By title', order: (a, b) => compareTitles(a.title, b.title) },
+  author: { label: 'By author', order: (a, b) => !a.author - !b.author || compareTitles(a.author ?? '', b.author ?? '') || compareTitles(a.title, b.title) },
+  progress: { label: 'Most read', order: (a, b) => b.progress - a.progress },
+  size: { label: 'Biggest first', order: (a, b) => b.sizeBytes - a.sizeBytes },
 };
+
+// the shelf with headings. '' = nothing is known, such books are at the end
+const GROUPS = {
+  none: { label: 'Without groups' },
+  author: { label: 'Group by author', nameOf: (b) => b.author ?? '' },
+  category: { label: 'Group by category', nameOf: (b) => t(CATEGORIES[categoriesOf(b)[0]] ?? '') },
+  series: { label: 'Group by series', nameOf: (b) => b.series ?? '', order: bySeries, onlyApp: true },
+  language: { label: 'Group by language', nameOf: (b) => nameOfLanguage(languageCode(b.language)), onlyApp: true },
+  format: { label: 'Group by format', nameOf: (b) => FORMATS[b.format] },
+};
+const nameOfLanguage = (code) => (code ? languageName(code, locale()) : '');
+
+// the choice of the reader stays for the next time
+function useSaved(key, choices) {
+  const [value, setValue] = useState(() => {
+    const saved = localStorage.getItem(key);
+    return Object.hasOwn(choices, saved ?? '') ? saved : Object.keys(choices)[0];
+  });
+  return [value, (next) => {
+    localStorage.setItem(key, next);
+    setValue(next);
+  }];
+}
 
 // shelves in the sidebar: /library/reading and so on
 const SHELVES = {
@@ -49,7 +78,11 @@ export default function LibraryPage() {
   const [error, setError] = useState('');
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? ''); // after a found place the search is here again
-  const [sort, setSort] = useState('recent');
+  const [sort, setSort] = useSaved('library-sort', SORTS);
+  const [grouping, setGrouping] = useSaved('library-groups', GROUPS);
+  const [picked, setPicked] = useState(null); // ids of the books that are selected, null = books open as usual
+  const [shelving, setShelving] = useState(false); // the dialog that puts them on a shelf
+  const stopped = useRef(false); // the reader does not want to wait for the other books
   const [format, setFormat] = useState('all');
   const [uploading, setUploading] = useState(null); // { name, number, total }
   const [failed, setFailed] = useState([]); // [{ name, reason }]
@@ -83,8 +116,17 @@ export default function LibraryPage() {
   // the text of new books is read in the background
   const books = useRef([]);
   books.current = ebooks;
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (ebooks.length) indexBooks(() => books.current, setWaiting, load);
+    // of a thousand new books each one tells something, the list is loaded once for many of them
+    const onChange = () => {
+      timer.current ??= setTimeout(() => {
+        timer.current = null;
+        load();
+      }, 1500);
+    };
+    if (ebooks.length) indexBooks(() => books.current, setWaiting, onChange);
   }, [ebooks, load]);
 
   async function uploadOne(file) {
@@ -99,6 +141,27 @@ export default function LibraryPage() {
     return true;
   }
 
+  // the file is copied by the core, the page only reads its title and cover. false = this book was here before
+  async function takeFromFolder(file) {
+    if (file.size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
+    if (await hasCopy(file.number)) return false;
+    const info = await inspectBook(await readFound(file)).catch(() => {
+      throw new Error(t('the file is broken or protected'));
+    });
+    const book = await addFound(file.number, info);
+    if (info.cover) await uploadCover(book.id, info.cover).catch(() => {});
+    return true;
+  }
+
+  async function chooseMany() {
+    const found = await chooseFolder();
+    if (!found) return;
+    const files = found.calibre ?? found.files;
+    if (!files.length) throw new Error(t('There are no books in this folder'));
+    setChoosing(false);
+    upload(files, found.calibre ? takeFromCalibre : takeFromFolder);
+  }
+
   // false = this book was here before
   async function takeFromCalibre({ number, size }) {
     if (size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
@@ -111,24 +174,31 @@ export default function LibraryPage() {
     if (uploading || !files.length) return;
     const errors = [];
     let added = 0;
+    let known = 0;
+    stopped.current = false;
     let shown = 0;
     for (const [i, file] of files.entries()) {
+      if (stopped.current) break;
       setUploading({ name: file.name, number: i + 1, total: files.length });
       try {
         if (await addOne(file)) added += 1;
+        else known += 1;
         // each book appears on the shelf at once, but thousands of them only once a second
         if (Date.now() - shown > 1000) {
           await load();
           shown = Date.now();
         }
       } catch (err) {
-        errors.push({ name: file.name, reason: err.message });
+        if (err.status === 409 && files.length > 1) known += 1;
+        else errors.push({ name: file.name, reason: err.message });
       }
     }
     await load();
     setUploading(null);
     setFailed(errors);
-    if (added || !errors.length) toast(added ? t('{count} books added', { count: added }) : t('All these books are here already'));
+    const news = [added && t('{count} books added', { count: added }), known && added && t('{count} were here already', { count: known })].filter(Boolean);
+    if (news.length) toast(news.join('. '));
+    else if (known) toast(t('All these books are here already'));
   }
 
   async function choose() {
@@ -159,21 +229,49 @@ export default function LibraryPage() {
     }
   }
 
+  const toggle = (id) => setPicked((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
+
+  // one action for all selected books, one by one
+  async function forPicked(action) {
+    let done = 0;
+    try {
+      for (const book of ebooks.filter((b) => picked.has(b.id))) {
+        await action(book);
+        done += 1;
+      }
+      setPicked(null);
+    } catch (err) {
+      toast(err.message);
+    }
+    await load();
+    return done;
+  }
+
   const text = search.trim().toLowerCase();
-  const group = { shelf: params.get('shelf'), series: params.get('series') };
-  const inGroup = group.shelf || group.series;
+  const group = { shelf: params.get('shelf'), series: params.get('series'), category: params.get('category'), language: params.get('language'), doubles: params.get('doubles') };
+  const chosen = Object.entries(group).find(([, value]) => value);
+  const inGroup = Boolean(chosen);
   // in the address, so it is the same after the book is closed
   const chooseGroup = (value) => setParams(value ? { [value.slice(0, value.indexOf(':'))]: value.slice(value.indexOf(':') + 1) } : {}, { replace: true });
   const shelves = shelvesOf(ebooks);
   const series = seriesOf(ebooks);
-  const onShelf = ebooks.filter((b) => shelf.keep(b) && isInGroup(b, group));
+  const categories = useMemo(() => categoriesIn(ebooks), [ebooks]);
+  const languages = useMemo(() => languagesOf(ebooks), [ebooks]);
+  const doubles = useMemo(() => doublesOf(ebooks), [ebooks]);
+  const onShelf = ebooks.filter((b) => shelf.keep(b) && isInGroup(b, group) && (!group.doubles || doubles.has(b.id)));
   const formats = [...new Set(onShelf.map((b) => FORMATS[b.format]))].sort();
   const shown = onShelf
     .filter((b) => format === 'all' || FORMATS[b.format] === format)
-    .filter((b) => [b.title, b.author, b.series, ...(b.shelves ?? [])].join(' ').toLowerCase().includes(text))
-    .sort(group.series ? bySeries : SORTS[sort]);
+    .filter((b) => [b.title, b.author, b.series, b.year, b.publisher, ...(b.shelves ?? []), ...(b.genres ?? [])].join(' ').toLowerCase().includes(text))
+    .sort(group.series ? bySeries : group.doubles ? SORTS.title.order : SORTS[sort].order);
+  const { nameOf, order } = (!group.series && GROUPS[grouping]) || GROUPS.none;
+  const sections = nameOf ? groupBooks(shown, nameOf).map(([name, list]) => [name, order && name ? list.sort(order) : list]) : [[null, shown]];
   // the big card on top: the last opened book that is started and not finished
-  const current = shelfId === 'all' && !inGroup && !text && format === 'all' && ebooks.find((b) => b.position && b.progress < 0.99);
+  const current = shelfId === 'all' && !inGroup && !picked && !text && format === 'all' && ebooks.find((b) => b.position && b.progress < 0.99);
   const percent = (book) => `${Math.round(book.progress * 100)}%`;
 
   return (
@@ -187,7 +285,7 @@ export default function LibraryPage() {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        upload([...e.dataTransfer.files]);
+        droppedFiles(e.dataTransfer).then((files) => upload(files)).catch((err) => toast(err.message));
       }}
     >
       <PageHeader title={t(shelf.title)} count={status === 'ready' ? shown.length : undefined}>
@@ -216,7 +314,8 @@ export default function LibraryPage() {
       {dragging && <div className="drop-hint"><Icon name="upload" size={40} /> {t('Drop the books here')}</div>}
       {uploading && (
         <p className="uploading" role="status">
-          <span className="spinner" /> {uploading.total > 1 && `${uploading.number} / ${uploading.total}: `}{uploading.name}
+          <span className="spinner" /> <span className="uploading-name">{uploading.total > 1 && `${uploading.number} / ${uploading.total}: `}{uploading.name}</span>
+          {uploading.total > 1 && <button type="button" className="btn btn-flat btn-small" onClick={() => { stopped.current = true; }}>{t('Stop')}</button>}
         </p>
       )}
       {failed.length > 0 && (
@@ -231,6 +330,7 @@ export default function LibraryPage() {
       {status === 'ready' && ebooks.length === 0 && !uploading && (
         <EmptyState icon="library" title={t('Your library is empty')} text={`${t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown or HTML, up to {size} MB each.', { size: MAX_MB })}${isApp ? '' : ` ${t('Only you can see your files.')}`}`}>
           <button type="button" className="btn btn-primary btn-big" onClick={choose}>{t('Choose files')}</button>
+          {canChooseFolder && <button type="button" className="btn btn-big" onClick={() => chooseMany().catch((err) => toast(err.message))}>{t('Add a whole folder')}</button>}
         </EmptyState>
       )}
 
@@ -255,28 +355,42 @@ export default function LibraryPage() {
               <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? t('All') : name}</button>
             ))}
           </div>
-          {shelves.length + series.length > 0 && (
-            <select value={group.shelf ? `shelf:${group.shelf}` : group.series ? `series:${group.series}` : ''} onChange={(e) => chooseGroup(e.target.value)} aria-label={t('Shelf or series')}>
+          {(shelves.length + series.length + categories.length + doubles.size > 0 || languages.length > 1 || inGroup) && (
+            <select value={chosen ? chosen.join(':') : ''} onChange={(e) => chooseGroup(e.target.value)} aria-label={t('Shelf or category')}>
               <option value="">{t('All shelves')}</option>
               {shelves.length > 0 && <optgroup label={t('Shelves')}>{shelves.map((name) => <option key={name} value={`shelf:${name}`}>{name}</option>)}</optgroup>}
               {series.length > 0 && <optgroup label={t('Series')}>{series.map((name) => <option key={name} value={`series:${name}`}>{name}</option>)}</optgroup>}
+              {categories.length > 0 && <optgroup label={t('Categories')}>{categories.map((key) => <option key={key} value={`category:${key}`}>{t(CATEGORIES[key])}</option>)}</optgroup>}
+              {languages.length > 1 && <optgroup label={t('Languages')}>{languages.map((code) => <option key={code} value={`language:${code}`}>{nameOfLanguage(code)}</option>)}</optgroup>}
+              {(doubles.size > 0 || group.doubles) && <option value="doubles:1">{t('The same book twice')}</option>}
             </select>
           )}
           {!group.series && <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('Sort')}>
-            <option value="recent">{t('Last opened')}</option>
-            <option value="title">{t('By title')}</option>
-            <option value="progress">{t('Most read')}</option>
+            {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{t(label)}</option>)}
           </select>}
+          {!group.series && <select value={grouping} onChange={(e) => setGrouping(e.target.value)} aria-label={t('Groups')}>
+            {Object.entries(GROUPS).filter(([, { onlyApp }]) => hasShelves || !onlyApp).map(([key, { label }]) => <option key={key} value={key}>{t(label)}</option>)}
+          </select>}
+          <button type="button" className="btn btn-flat" aria-pressed={Boolean(picked)} onClick={() => setPicked(picked ? null : new Set())}>{t('Select')}</button>
         </div>
       )}
       {ebooks.length > 0 && shown.length === 0 && !(text && inText) && (
         <EmptyState icon="library" title={onShelf.length ? t('Nothing found') : t('This shelf is empty')} text={onShelf.length ? t('Try another word or format.') : t(shelf.empty ?? '')} />
       )}
 
+      {sections.map(([name, list]) => <Fragment key={name ?? 'all'}>
+      {name !== null && <h2 className="shelf-heading">{name || t('Nothing is known')} <span className="muted">{list.length}</span></h2>}
       <ul className="shelf-grid">
-        {shown.map((book) => (
-          <li key={book.id} className="book">
-            <Link to={`/read/${book.id}`} className="book-link">
+        {list.map((book) => (
+          <li key={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}`}>
+            <Link to={`/read/${book.id}`} className="book-link" {...(picked && {
+              role: 'checkbox',
+              'aria-checked': picked.has(book.id),
+              onClick: (e) => {
+                e.preventDefault();
+                toggle(book.id);
+              },
+            })}>
               <span className="cover-place"><Cover book={book} /></span>
               <span className="book-info">
                 <span className="book-title">{book.title}</span>
@@ -286,7 +400,7 @@ export default function LibraryPage() {
                 <span className="muted">{FORMATS[book.format]} · {formatSize(book.sizeBytes)} · {percent(book)}</span>
               </span>
             </Link>
-            <button
+            {!picked && <button
               type="button"
               className={`fav fav-star${book.favorite ? ' on' : ''}`}
               aria-pressed={book.favorite}
@@ -295,8 +409,9 @@ export default function LibraryPage() {
               onClick={() => toggleFavorite(book)}
             >
               <Icon name="star" size={16} filled={book.favorite} />
-            </button>
-            <div className="book-tools">
+            </button>}
+            {picked && <span className={`fav fav-star pick-mark${picked.has(book.id) ? ' on' : ''}`} aria-hidden="true">{picked.has(book.id) && <Icon name="check" size={18} />}</span>}
+            {!picked && <div className="book-tools">
               <button type="button" className="fav" aria-label={t('Edit {title}', book)} title={t('Edit title')} onClick={() => setEditing(book)}>
                 <Icon name="edit" size={16} />
               </button>
@@ -316,21 +431,52 @@ export default function LibraryPage() {
               >
                 <Icon name="trash" size={16} />
               </button>
-            </div>
+            </div>}
           </li>
         ))}
       </ul>
+      </Fragment>)}
+
+      {picked && (
+        <div className="picked-bar" role="toolbar" aria-label={t('Selected books')}>
+          <strong>{t('{count} selected', { count: picked.size })}</strong>
+          <button type="button" className="btn btn-flat" onClick={() => setPicked(shown.every((b) => picked.has(b.id)) ? new Set() : new Set(shown.map((b) => b.id)))}>{t('Select all')}</button>
+          {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setShelving(true)}><Icon name="library" size={16} /> {t('To a shelf')}</button>}
+          <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => forPicked((book) => updateEbook(book.id, { favorite: true }))}><Icon name="star" size={16} /> {t('To favorites')}</button>
+          <button type="button" className="btn btn-flat" disabled={!picked.size}
+            onClick={() => confirm({
+              title: t('Delete the selected books?'),
+              text: `${t('{count} books with all their bookmarks, comments and thoughts will be deleted.', { count: picked.size })}${folder ? ` ${t('Their files move to “.deleted” in your books folder.')}` : ''}`,
+              action: t('Delete'),
+              onYes: async () => toast(t('Books deleted: {number}', { number: await forPicked((book) => deleteEbook(book.id)) })),
+            })}
+          ><Icon name="trash" size={16} /> {t('Delete')}</button>
+          <button type="button" className="btn" onClick={() => setPicked(null)}>{t('Done')}</button>
+        </div>
+      )}
 
       {canSearchText && text && <TextResults query={text} books={ebooks} waiting={waiting} onFound={setInText} />}
 
       {choosing && (
         <FolderDialog folder={folder} onChanged={async () => { await loadFolder(); await load(); }} onClose={() => setChoosing(false)}
+          onFolder={chooseMany}
           onCalibre={async () => {
             const found = await chooseCalibre();
             if (!found) return;
             setChoosing(false);
             upload(found, takeFromCalibre);
           }}
+        />
+      )}
+
+      {shelving && (
+        <AddToShelfDialog
+          names={shelves}
+          onChoose={async (name) => {
+            setShelving(false);
+            await forPicked((book) => arrangeBook(book.id, { series: book.series, seriesNumber: book.seriesNumber, shelves: [...new Set([...book.shelves, name])] }));
+          }}
+          onClose={() => setShelving(false)}
         />
       )}
 

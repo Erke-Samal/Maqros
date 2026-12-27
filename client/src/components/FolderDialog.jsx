@@ -4,7 +4,7 @@ import { chooseBooksFolder, resetBooksFolder, setSync, syncNow } from '#api/fold
 import { locale, message, t } from '../i18n/index.js';
 import Dialog from './Dialog.jsx';
 
-export default function FolderDialog({ folder, onChanged, onCalibre, onClose }) {
+export default function FolderDialog({ folder, onChanged, onFolder, onCalibre, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sync, setState] = useState(null); // { on, devices, last, error }
@@ -56,6 +56,10 @@ export default function FolderDialog({ folder, onChanged, onCalibre, onClose }) 
           </p>
         </>
       )}
+      <p className="from-calibre">
+        {t('All books of any folder, with the folders inside it, can be copied into the library. The files there stay as they are. Plain texts are left out, add them one by one.')}
+        <button type="button" className="btn btn-flat" disabled={busy} onClick={() => change(onFolder)}>{t('Add a whole folder')}</button>
+      </p>
       <p className="from-calibre">
         {t('Books from a calibre library can be copied here with their covers, series and tags. calibre keeps its own files.')}
         <button type="button" className="btn btn-flat" disabled={busy} onClick={() => change(onCalibre)}>{t('Import from calibre')}</button>

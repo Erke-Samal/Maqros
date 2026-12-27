@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Books out of a calibre library. Its folder is only read: the books are copied, calibre keeps its own.
 use crate::books::{Book, NewBook, clean};
+use crate::details::Details;
 use crate::folder::{copy, first_bytes, sha256};
 use crate::{Error, Library, Result};
 use rusqlite::{Connection, OpenFlags, params};
@@ -27,6 +28,8 @@ pub struct CalibreBook {
     series_number: Option<f64>,
     #[serde(skip)]
     shelves: Vec<String>,
+    #[serde(skip)]
+    details: Details,
     #[serde(skip)]
     file: Option<PathBuf>,
     #[serde(skip)]
@@ -95,6 +98,22 @@ pub fn calibre_books(folder: &Path) -> Result<Vec<CalibreBook>> {
             let name = files.iter().find_map(|file| file.strip_prefix(format)?.strip_prefix('/'))?;
             inside(&folder, &format!("{path}/{name}.{format}"))
         });
+        // not every calibre has these tables, and a book is fine without them
+        let first = |sql| names(&db, sql, id).unwrap_or_default().into_iter().next();
+        let year = first("SELECT strftime('%Y', pubdate) FROM books WHERE id = ?1 AND pubdate IS NOT NULL");
+        let details = Details {
+            language: first(
+                "SELECT l.lang_code FROM books_languages_link b JOIN languages l ON l.id = b.lang_code
+                 WHERE b.book = ?1 ORDER BY b.item_order",
+            ),
+            // calibre writes the year 101 when it does not know
+            year: year.and_then(|year| year.parse().ok()).filter(|year| *year > 101),
+            publisher: first(
+                "SELECT p.name FROM books_publishers_link b JOIN publishers p ON p.id = b.publisher WHERE b.book = ?1",
+            ),
+            about: first("SELECT text FROM comments WHERE book = ?1"),
+            genres: shelves.clone(),
+        };
         books.push(CalibreBook {
             number: books.len(),
             name: title,
@@ -103,6 +122,7 @@ pub fn calibre_books(folder: &Path) -> Result<Vec<CalibreBook>> {
             series_number: index.filter(|_| series.is_some()),
             series,
             shelves,
+            details,
             file,
             cover: inside(&folder, &format!("{path}/cover.jpg")),
         });
@@ -142,6 +162,8 @@ impl Library {
         } else {
             book
         };
+        self.fill_details(&book.id, &from.details, false)?; // the file itself can know more
+        let book = self.book(&book.id)?;
         Ok(FromCalibre { book, added })
     }
 }

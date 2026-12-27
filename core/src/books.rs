@@ -31,6 +31,10 @@ pub struct Book {
     pub series: Option<String>,
     pub series_number: Option<f64>,
     pub shelves: Vec<String>,
+    pub language: Option<String>,
+    pub year: Option<i64>,
+    pub publisher: Option<String>,
+    pub genres: Vec<String>,
     #[serde(skip)] // the page does not need to know where the files are
     pub(crate) file: Option<String>,
 }
@@ -44,11 +48,17 @@ pub struct NewBook {
 const SELECT_BOOK: &str = "
   SELECT b.id, b.title, b.author, b.format, b.size_bytes, s.position, COALESCE(s.progress, 0) AS progress, b.favorite,
          strftime('%Y-%m-%dT%H:%M:%fZ', b.created_at / 1000.0, 'unixepoch') AS created_at, b.has_cover, b.file,
-         b.series, b.series_number, b.shelves
+         b.series, b.series_number, b.shelves, NULLIF(b.language, '') AS language, NULLIF(b.year, 0) AS year,
+         NULLIF(b.publisher, '') AS publisher, b.genres
   FROM books b
   LEFT JOIN reading_state s ON s.book_id = b.id AND s.device_id =
     (SELECT device_id FROM reading_state WHERE book_id = b.id ORDER BY updated_at DESC, device_id LIMIT 1)
   WHERE b.deleted_at IS NULL";
+
+fn names(row: &Row, column: &str) -> rusqlite::Result<Vec<String>> {
+    let names: Option<String> = row.get(column)?;
+    Ok(names.and_then(|names| serde_json::from_str(&names).ok()).unwrap_or_default())
+}
 
 fn to_book(row: &Row) -> rusqlite::Result<Book> {
     Ok(Book {
@@ -64,8 +74,11 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
         has_cover: row.get("has_cover")?,
         series: row.get("series")?,
         series_number: row.get("series_number")?,
-        shelves: serde_json::from_str(&row.get::<_, Option<String>>("shelves")?.unwrap_or_default())
-            .unwrap_or_default(),
+        shelves: names(row, "shelves")?,
+        language: row.get("language")?,
+        year: row.get("year")?,
+        publisher: row.get("publisher")?,
+        genres: names(row, "genres")?,
         file: row.get("file")?,
     })
 }

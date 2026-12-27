@@ -2,7 +2,8 @@
 // reads the text of new books in the background, one by one, so the search can find it
 import { openBookFile } from '#api/bookFile.js';
 import { booksToIndex, canSearchText, indexBook } from '#api/searchApi.js';
-import { suggestSeries } from '#api/libraryApi.js';
+import { booksToAsk, suggestDetails, suggestSeries } from '#api/libraryApi.js';
+import { detailsFromFile } from '../utils/categories.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { loadEngine } from './engine.js';
 
@@ -23,17 +24,25 @@ async function run() {
   do {
     again = false;
     for (;;) {
-      const ids = (await booksToIndex()).filter((id) => !failed.has(id));
-      page.onLeft(ids.length);
-      const ebook = page.getBooks().find((book) => ids.includes(book.id));
+      const [toIndex, toAsk] = (await Promise.all([booksToIndex(), booksToAsk()])).map((ids) => new Set(ids.filter((id) => !failed.has(id))));
+      page.onLeft(toIndex.size);
+      // what the files say about themselves is quick to read, so the categories of all books come first
+      const books = page.getBooks();
+      const ebook = books.find((book) => toAsk.has(book.id)) ?? books.find((book) => toIndex.has(book.id));
       if (!ebook) break;
       let book;
       try {
         await calm();
-        const { openBook, readText } = await loadEngine();
+        const { guessLanguage, openBook, readText } = await loadEngine();
         book = await openBook(await openBookFile(ebook));
-        const series = seriesFromFile(book.metadata);
-        if (series && await suggestSeries(ebook.id, series)) page.onChange();
+        if (toAsk.has(ebook.id)) {
+          const series = seriesFromFile(book.metadata);
+          if (series) await suggestSeries(ebook.id, series);
+          const language = await guessLanguage(book).catch(() => '');
+          await suggestDetails(ebook.id, { ...detailsFromFile(book.metadata), ...(language && { language }) });
+          page.onChange();
+          continue;
+        }
         await indexBook(ebook.id, await readText(book, calm));
       } catch {
         failed.add(ebook.id);
@@ -45,7 +54,7 @@ async function run() {
 }
 
 // getBooks gives the newest list of the shelf, onLeft gets the number of books that wait,
-// onChange is called when a file told its series
+// onChange is called when a file told something about its book
 export function indexBooks(getBooks, onLeft, onChange) {
   if (!canSearchText) return;
   page = { getBooks, onLeft, onChange };

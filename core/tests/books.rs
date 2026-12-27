@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use maqros_core::{Book, Error, Library, NewBook};
+use maqros_core::{Book, Details, Error, Library, NewBook};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
@@ -164,15 +164,19 @@ fn json_is_the_same_as_from_the_server() {
         "createdAt",
         "favorite",
         "format",
+        "genres",
         "hasCover",
         "id",
+        "language",
         "position",
         "progress",
+        "publisher",
         "series",
         "seriesNumber",
         "shelves",
         "sizeBytes",
         "title",
+        "year",
     ];
     assert_eq!(keys, expected);
     assert_eq!(json["title"], "Қазақ тілі");
@@ -392,4 +396,34 @@ fn the_device_keeps_its_id() {
     Library::open(dir.path()).unwrap();
     assert_eq!(id.len(), 36);
     assert_eq!(fs::read_to_string(dir.path().join("device-id")).unwrap(), id);
+}
+
+#[test]
+fn details_from_the_file_and_from_the_reader() {
+    let (_dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "Dune", b"%PDF-1").unwrap().id;
+    assert_eq!(library.books_to_ask().unwrap(), std::slice::from_ref(&id));
+    let file = Details {
+        language: Some("RU".into()),
+        year: Some(1965),
+        about: Some("<p>Desert &amp; water</p><script>x()</script>".into()),
+        genres: ["sf", " sf ", "", "adventure"].map(String::from).to_vec(),
+        ..Details::default()
+    };
+    let book = library.suggest_details(&id, &file).unwrap();
+    assert_eq!((book.language.as_deref(), book.year, book.publisher), (Some("ru"), Some(1965), None));
+    assert_eq!(book.genres, ["sf", "adventure"]);
+    assert_eq!(library.about_book(&id).unwrap().as_deref(), Some("Desert & water"));
+    assert!(library.books_to_ask().unwrap().is_empty());
+
+    // what the reader took away does not come back from the file
+    let own = Details { language: Some("kk".into()), publisher: Some("Атамұра".into()), ..Details::default() };
+    library.describe_book(&id, &own).unwrap();
+    let book = library.suggest_details(&id, &file).unwrap();
+    assert_eq!((book.language.as_deref(), book.year, book.genres.len()), (Some("kk"), None, 0));
+    assert_eq!((book.publisher.as_deref(), library.about_book(&id).unwrap()), (Some("Атамұра"), None));
+
+    library.delete_book(&id).unwrap();
+    let book = add(&mut library, "a.pdf", "Again", b"%PDF-1").unwrap();
+    assert_eq!((book.language, library.books_to_ask().unwrap().len()), (None, 1));
 }

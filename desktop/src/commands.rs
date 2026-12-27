@@ -4,8 +4,9 @@
 use crate::catalogs::{Catalogs, Download, Page};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
-    Added, Article, Book, CalibreBook, Catalog, Dictionaries, Dictionary, Error, FoundBook, FromCalibre, Library,
-    NewBook, NewFile, NewNote, NewWord, Note, Result, ReviewCard, Search, Stats, SyncInfo, Word, calibre_books,
+    Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
+    FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, Result, ReviewCard, Search, Stats, SyncInfo, Word,
+    books_in, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -68,6 +69,20 @@ impl Calibre {
     }
 
     fn book(&self, number: usize) -> Result<CalibreBook> {
+        self.lock().get(number).cloned().ok_or_else(|| Error::new(404, "this book was not chosen"))
+    }
+}
+
+/// The books of a folder that the reader has chosen, to copy them all.
+#[derive(Default)]
+pub struct Found(Mutex<Vec<BookFile>>);
+
+impl Found {
+    fn lock(&self) -> MutexGuard<'_, Vec<BookFile>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn book(&self, number: usize) -> Result<BookFile> {
         self.lock().get(number).cloned().ok_or_else(|| Error::new(404, "this book was not chosen"))
     }
 }
@@ -241,6 +256,26 @@ fn suggest_series(shelf: State<Shelf>, id: &str, series: &str, number: Option<f6
 }
 
 #[command(async)]
+fn describe_book(shelf: State<Shelf>, id: &str, details: Details) -> Result<Book> {
+    shelf.lock().describe_book(id, &details)
+}
+
+#[command(async)]
+fn suggest_details(shelf: State<Shelf>, id: &str, details: Details) -> Result<Book> {
+    shelf.lock().suggest_details(id, &details)
+}
+
+#[command(async)]
+fn books_to_ask(shelf: State<Shelf>) -> Result<Vec<String>> {
+    shelf.lock().books_to_ask()
+}
+
+#[command(async)]
+fn about_book(shelf: State<Shelf>, id: &str) -> Result<Option<String>> {
+    shelf.lock().about_book(id)
+}
+
+#[command(async)]
 fn set_favorite(shelf: State<Shelf>, id: &str, on: bool) -> Result<Book> {
     shelf.lock().set_favorite(id, on)
 }
@@ -361,6 +396,51 @@ fn add_from_calibre(shelf: State<Shelf>, calibre: State<Calibre>, number: usize)
 #[command(async)]
 fn calibre_cover(calibre: State<Calibre>, number: usize) -> Result<Response> {
     calibre.book(number)?.cover().map(Response::new)
+}
+
+/// One list of the two, the other is null.
+#[derive(Default, Serialize)]
+struct ChosenFolder {
+    calibre: Option<Vec<CalibreBook>>,
+    files: Option<Vec<BookFile>>,
+}
+
+/// All books of a folder. calibre keeps one book in several formats, so its folder is read by its own rules.
+#[command(async)]
+fn choose_folder(app: AppHandle, calibre: State<Calibre>, found: State<Found>) -> Result<Option<ChosenFolder>> {
+    let Some(folder) = pick_folder(&app)? else { return Ok(None) };
+    if folder.join("metadata.db").is_file()
+        && let Ok(books) = calibre_books(&folder)
+    {
+        calibre.lock().clone_from(&books);
+        return Ok(Some(ChosenFolder { calibre: Some(books), files: None }));
+    }
+    let books = books_in(&folder)?;
+    found.lock().clone_from(&books);
+    Ok(Some(ChosenFolder { calibre: None, files: Some(books) }))
+}
+
+#[command(async)]
+fn has_copy(shelf: State<Shelf>, found: State<Found>, number: usize) -> Result<bool> {
+    let book = found.book(number)?;
+    shelf.lock().has_copy(&book)
+}
+
+#[command(async)]
+fn read_found(found: State<Found>, number: usize, from: u64, to: u64) -> Result<Response> {
+    found.book(number)?.read(from, to).map(Response::new)
+}
+
+#[command(async)]
+fn add_found(
+    shelf: State<Shelf>,
+    found: State<Found>,
+    number: usize,
+    title: &str,
+    author: Option<&str>,
+) -> Result<Book> {
+    let book = found.book(number)?;
+    shelf.lock().add_found(&book, title, author)
 }
 
 // a catalog can answer slowly, so its questions wait on threads that nobody else needs
@@ -655,6 +735,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         edit_book,
         arrange_book,
         suggest_series,
+        describe_book,
+        suggest_details,
+        books_to_ask,
+        about_book,
         set_favorite,
         save_progress,
         delete_book,
@@ -675,6 +759,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         choose_calibre,
         add_from_calibre,
         calibre_cover,
+        choose_folder,
+        has_copy,
+        read_found,
+        add_found,
         catalogs,
         add_catalog,
         delete_catalog,

@@ -14,6 +14,10 @@ export const updateEbook = (id, details) => request(`/api/ebooks/${id}`, { metho
 export const hasShelves = false;
 export const arrangeBook = async () => null;
 export const suggestSeries = async () => false;
+export const describeBook = async () => null;
+export const suggestDetails = async () => null;
+export const booksToAsk = async () => [];
+export const getAbout = async () => null;
 
 export async function deleteEbook(id) {
   await request(`/api/ebooks/${id}`, { method: 'DELETE' });

@@ -263,7 +263,8 @@ export const makeFB2 = async blob => {
             .map(x => Object.assign(typeof x === 'string' ? { name: x } : x,
                 { role: 'bkp' })),
         publisher: getElementText($('publish-info publisher')),
-        published: getDate($('title-info date')),
+        // Maqros: many files tell only the year of the paper book
+        published: getDate($('title-info date')) || getElementText($('publish-info year')),
         modified: getDate($('document-info date')),
         description: annotation ? converter.convert(annotation,
             { annotation: ['div', SECTION] }).innerHTML : null,

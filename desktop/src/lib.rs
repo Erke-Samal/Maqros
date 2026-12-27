@@ -5,7 +5,7 @@ mod commands;
 mod system;
 
 use catalogs::Catalogs;
-use commands::{Calibre, Index, OpenedLink, Parcels, Shelf, Words};
+use commands::{Calibre, Found, Index, OpenedLink, Parcels, Shelf, Words};
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -106,6 +106,7 @@ pub fn run() {
             app.manage(Shelf::new(Library::open(&dir)?));
             app.manage(Parcels::default());
             app.manage(Calibre::default());
+            app.manage(Found::default());
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));

@@ -31,6 +31,9 @@ struct Table {
     columns: &'static [&'static str],
 }
 
+/// What a file says about its book, every device can find it out itself.
+const ASKED: [&str; 5] = ["language", "year", "publisher", "about", "genres"];
+
 // a row needs the rows of the tables above it
 const TABLES: [Table; 6] = [
     Table {
@@ -52,6 +55,11 @@ const TABLES: [Table; 6] = [
             "series",
             "series_number",
             "shelves",
+            "language",
+            "year",
+            "publisher",
+            "about",
+            "genres",
         ],
     },
     Table {
@@ -136,6 +144,8 @@ impl Table {
                     "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN books.{column} ELSE excluded.{column} END"
                 )
             }
+            // empty only on a device that did not ask the file yet
+            column if ASKED.contains(&column) => format!("{column} = COALESCE(excluded.{column}, books.{column})"),
             _ => format!("{column} = excluded.{column}"),
         };
         let mut set = self.columns.iter().map(set).collect::<Vec<_>>().join(", ");
@@ -143,7 +153,8 @@ impl Table {
             set += ", has_cover = has_cover AND books.deleted_at IS NULL";
         }
         let same = |from: &str| {
-            let columns = self.columns.iter().filter(|column| !["file", "size_bytes"].contains(column));
+            let own = |column: &&&str| ["file", "size_bytes"].contains(*column) || ASKED.contains(*column);
+            let columns = self.columns.iter().filter(|column| !own(column));
             columns.map(|column| format!("{from}.{column}")).collect::<Vec<_>>().join(", ")
         };
         let action = match name {

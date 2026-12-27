@@ -134,6 +134,18 @@ async function languageOf(book) {
   return bookLanguage(typeof tag === 'string' ? tag : '', text) ?? '';
 }
 
+// the same for a book that nobody opens now. pages of a pdf or djvu give their text in another way
+async function guessLanguage(book) {
+  if (!book.getPageText) return languageOf(book);
+  const tag = [book.metadata?.language].flat()[0];
+  let text = '';
+  for (const part of [0.5, 0.3, 0.7, 0.1]) {
+    text += (await book.getPageText(Math.floor(book.sections.length * part)).catch(() => '')) ?? '';
+    if (text.length > 2000) break;
+  }
+  return bookLanguage(typeof tag === 'string' ? tag : '', text) ?? '';
+}
+
 // call it before the book is shown: the language says from which side the pages go
 // returns { lang, prepare(doc) }. a book without rules for its language stays as it is
 async function preparePages(book) {
@@ -144,4 +156,4 @@ async function preparePages(book) {
   return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
 }
 
-window.foliate = { preparePages, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, highlight: Overlayer.highlight };
+window.foliate = { preparePages, guessLanguage, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, highlight: Overlayer.highlight };

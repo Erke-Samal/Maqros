@@ -42,6 +42,7 @@ has to be hosted.
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
 | Shelves | in the app a book can stand on several own shelves, books of a series go in their order. A calibre library can be imported |
+| Many books | in the app a whole folder is copied at once. The language, year and genres come from the files, so the library is sorted by category, language or author, and shows books that are there twice |
 | Catalogs | the app can take books from OPDS catalogs that you add: Project Gutenberg, your calibre at home |
 | Margins | empty edges of PDF, DjVu and CBZ pages can be cut |
 | Notes | one page for all of them, export to Obsidian, Markdown or Anki |

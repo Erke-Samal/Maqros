@@ -22,6 +22,13 @@ export const chooseCalibre = () => ask('choose_calibre'); // [{ number, name, si
 export const addFromCalibre = (number) => ask('add_from_calibre', { number }); // { book, added }, added = false: it was here before
 export const getCalibreCover = async (number) => new Blob([await ask('calibre_cover', { number })]);
 
+// all books of any folder are copied into the library
+export const chooseFolder = () => ask('choose_folder'); // { calibre, files }: one of the two lists, or null
+export const hasCopy = (number) => ask('has_copy', { number });
+export const readFound = ({ number, name, size }) =>
+  openFile(name.split('/').at(-1), size, (from, to) => ask('read_found', { number, from, to }));
+export const addFound = (number, { title, author }) => ask('add_found', { number, title, author });
+
 export const getNewFiles = () => ask('new_files'); // [{ name, size }], not in the library yet
 export const isNewFile = (name) => ask('is_new_file', { name }); // false = a book that was renamed or copied
 export const readNewFile = ({ name, size }) =>

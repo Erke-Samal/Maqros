@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // everything about book files that is not reading: formats, names, sizes
+import { categoryOfTitle } from './categories.js';
+
 export const FORMATS = { epub: 'EPUB', pdf: 'PDF', djvu: 'DjVu', fb2: 'FB2', fbz: 'FB2', mobi: 'MOBI', cbz: 'CBZ', txt: 'TXT', md: 'Markdown', html: 'HTML' };
 export const ACCEPT = '.epub,.pdf,.djvu,.djv,.fb2,.fb2.zip,.fbz,.zip,.mobi,.azw3,.azw,.cbz,.txt,.md,.markdown,.html,.htm,.xhtml';
 
@@ -26,3 +28,12 @@ export function titleFromFile(name) {
 export const isRealTitle = (title) => title.length > 2 && !/^(untitled|microsoft word|title)\b|\.(docx?|pdf|indd|tex|dvi|qxd|p65|cbz|epub|djvu?|txt|md|html?)$|^[\d\s_-]+$/i.test(title);
 
 export const formatSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
+// "Frank Herbert - Dune" -> { author, title }. only when the first part looks like a name of a person:
+// two to four words with capital letters, without numbers, and it is not a subject, as in "Linear Algebra - Lectures"
+export function authorAndTitle(name) {
+  const [, first, rest] = name.match(/^(.+?)\s+[-–—]\s+(.+)$/) ?? [];
+  const words = first?.replaceAll(',', '').split(/\s+/) ?? [];
+  const isName = words.length >= 2 && words.length <= 4 && words.every((word) => /^\p{Lu}[\p{L}.'’-]*$/u.test(word)) && !categoryOfTitle(first);
+  return isName ? { author: first, title: rest } : { author: '', title: name };
+}

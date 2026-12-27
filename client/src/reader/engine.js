@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { t } from '../i18n/index.js';
-import { isRealTitle, titleFromFile } from '../utils/bookFiles.js';
+import { authorAndTitle, isRealTitle, titleFromFile } from '../utils/bookFiles.js';
 
 // loads public/foliate.js once, only when somebody opens or uploads a book
 let loading;
@@ -48,9 +48,11 @@ export async function inspectBook(file) {
   const book = await openBook(file);
   if (!book.sections?.length) throw new Error(t('no pages'));
   const title = toText(book.metadata?.title).trim();
+  const author = toText(book.metadata?.author).trim();
+  const fromName = authorAndTitle(titleFromFile(file.name));
   const info = {
-    title: isRealTitle(title) ? title : titleFromFile(file.name),
-    author: toText(book.metadata?.author).trim(),
+    title: isRealTitle(title) ? title : fromName.title,
+    author: author || (isRealTitle(title) ? '' : fromName.author),
     cover: null,
   };
   try {

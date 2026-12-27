@@ -54,7 +54,7 @@ test('own shelves, and a series that the file names', { timeout: 90000 }, async 
   // a name without Enter is saved too
   await edit('Дюны', `type($('[name=shelf]'), 'Fantasy');`);
   await edit('Machine', `byText('.shelf-names button', 'Fantasy').click(); type($('[name=series]'), 'Wells'); type($('[name=number]'), '1.5');`);
-  const show = (value) => app.run(`const select = $('[aria-label="Shelf or series"]'); select.value = arguments[0];
+  const show = (value) => app.run(`const select = $('[aria-label="Shelf or category"]'); select.value = arguments[0];
     select.dispatchEvent(new Event('change', { bubbles: true })); await sleep(100); return titles();`, value);
   assert.equal((await show('shelf:Fantasy')).length, 2);
   assert.deepEqual(await show('series:Дюна'), ['Мессия Дюны']);
@@ -68,7 +68,7 @@ test('own shelves, and a series that the file names', { timeout: 90000 }, async 
   }
   // the same shelf after the book is closed
   await app.read('Мессия Дюны');
-  await app.run(`history.back(); await until(() => titles().length === 1 && $('[aria-label="Shelf or series"]').value === 'series:Дюна');`);
+  await app.run(`history.back(); await until(() => titles().length === 1 && $('[aria-label="Shelf or category"]').value === 'series:Дюна');`);
   await app.close();
   app = await open(dir);
   const saved = await app.run(`return core('books')`);
@@ -112,7 +112,68 @@ test('a calibre library', { timeout: 90000 }, async (t) => {
   await app.read('Машина времени');
 });
 
-test('books as files in a folder', { timeout: 90000 }, async (t) => {
+test('a whole folder, categories and many books at once', { timeout: 100000 }, async (t) => {
+  const dir = tempDir(t);
+  const folder = tempDir(t);
+  const fb2 = (title, author, genre, lang, text) => `<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info>
+    <genre>${genre}</genre><author><first-name>${author}</first-name></author><book-title>${title}</book-title><annotation><p>About ${title}</p></annotation>${lang && `<lang>${lang}</lang>`}</title-info>
+    <publish-info><publisher>Наука</publisher><year>1977</year></publish-info></description><body><section><p>${text.repeat(60)}</p></section></body></FictionBook>`;
+  fs.mkdirSync(path.join(folder, 'a/b'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'a/b/solaris.fb2'), fb2('Солярис', 'Лем', 'sf_space', 'ru', 'Океан думает о своём. '));
+  fs.writeFileSync(path.join(folder, 'a/hound.fb2'), fb2('The Hound', 'Doyle', 'det_classic', '', 'The hound was seen on the moor and it was not a dog. '));
+  fs.writeFileSync(path.join(folder, 'a/hound-again.fb2'), fb2('The hound!', 'A. Doyle', 'prose_classic', 'en', 'Another file of the same story, and it is long. '));
+  fs.writeFileSync(path.join(folder, 'broken.pdf'), '%PDF-nothing');
+  fs.writeFileSync(path.join(folder, 'notes.txt'), 'not a book');
+
+  const app = await open(dir, { env: { MAQROS_PICK_FOLDER: folder } });
+  const addFolder = `await click('[aria-label="Books folder"]'); (await until(() => byText('dialog button', 'Add a whole folder'))).click();`;
+  await app.run(`${addFolder} await until(() => titles().length === 3 && $('.failed') && !$('.uploading'), 20000);`);
+  assert.match(await app.run(`return $('.failed').innerText`), /broken\.pdf/);
+  assert.ok(fs.existsSync(path.join(folder, 'a/b/solaris.fb2')), 'the files are copied, not moved');
+
+  // the files are asked in the background
+  const waitAsked = `for (let i = 0; i < 100 && (await core('books_to_ask')).length; i++) await sleep(200);`;
+  await app.run(waitAsked);
+  const books = await app.run(`return core('books')`);
+  const solaris = books.find((book) => book.title === 'Солярис');
+  assert.deepEqual([solaris.language, solaris.year, solaris.publisher, solaris.genres], ['ru', 1977, 'Наука', ['sf_space']]);
+  assert.equal(books.find((book) => book.title === 'The Hound').language, 'en', 'the language of a silent file is guessed');
+
+  const pick = (label, value) => app.run(`const select = $('[aria-label="' + arguments[0] + '"]');
+    await until(() => [...select.options].some((option) => option.value === arguments[1]), 10000);
+    select.value = arguments[1]; select.dispatchEvent(new Event('change', { bubbles: true })); await sleep(150); return titles();`, label, value);
+  assert.deepEqual(await pick('Shelf or category', 'category:sf'), ['Солярис']);
+  assert.deepEqual((await pick('Shelf or category', 'language:en')).sort(), ['The Hound', 'The hound!']);
+  assert.deepEqual((await pick('Shelf or category', 'doubles:1')).sort(), ['The Hound', 'The hound!']);
+  assert.equal((await pick('Shelf or category', '')).length, 3);
+  await pick('Groups', 'category');
+  const headings = await app.run(`return $$('.shelf-heading').map((el) => el.firstChild.data.trim())`);
+  assert.deepEqual(headings, ['Detectives and thrillers', 'Prose and classics', 'Science fiction']);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'groups.png'));
+
+  // the same folder once more adds nothing
+  await app.run(`${addFolder} await until(() => $('.toast')?.innerText.includes('here already') && !$('.uploading'), 20000);`);
+  assert.equal((await app.run(`return core('books')`)).length, 3);
+
+  // what the reader writes is kept
+  await app.run(`await click('[aria-label^="Edit Солярис"]'); await until(() => $('.book-details')); $('.book-details').open = true;
+    await until(() => !$('[name=about]').disabled && $('[name=about]').value.includes('About'));`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'details.png'));
+  await app.run(`type($('[name=genres]'), 'Philosophy, Space'); type($('[name=year]'), '1961'); $('dialog [type=submit]').click(); await until(() => !$('dialog'));`);
+  const edited = (await app.run(`return core('books')`)).find((book) => book.title === 'Солярис');
+  assert.deepEqual([edited.year, edited.genres, edited.publisher], [1961, ['Philosophy', 'Space'], 'Наука']);
+
+  // several books: two of them go to a shelf
+  await app.run(`byText('.filters button', 'Select').click(); await until(() => $('.picked-bar'));
+    for (const link of $$('.book-link').filter((el) => /hound/i.test(el.textContent))) link.click();
+    await until(() => $('.picked-bar strong').innerText === '2 selected');`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'picked.png'));
+  await app.run(`byText('.picked-bar button', 'To a shelf').click(); await until(() => $('dialog [name=shelf]'));
+    type($('dialog [name=shelf]'), 'Moor'); $('dialog [type=submit]').click(); await until(() => !$('.picked-bar'));`);
+  assert.equal((await app.run(`return core('books')`)).filter((book) => book.shelves.includes('Moor')).length, 2);
+});
+
+test('books as files in a folder',{ timeout: 90000 }, async (t) => {
   const dir = tempDir(t);
   const folder = tempDir(t);
   let app = await open(dir);

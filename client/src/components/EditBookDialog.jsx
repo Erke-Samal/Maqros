@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from 'react';
-import { arrangeBook, hasShelves, updateEbook } from '#api/libraryApi.js';
+import { useEffect, useState } from 'react';
+import { arrangeBook, describeBook, getAbout, hasShelves, updateEbook } from '#api/libraryApi.js';
 import { useApp } from '../context/AppContext.js';
-import { t } from '../i18n/index.js';
+import { locale, t } from '../i18n/index.js';
+import { languageCode, languageName } from '../utils/categories.js';
 import { seriesOf, shelvesOf } from '../utils/shelves.js';
 import Dialog from './Dialog.jsx';
+
+const LANGUAGE_CODES = ['kk', 'ru', 'en', 'ar', 'az', 'be', 'cs', 'de', 'el', 'es', 'fa', 'fr', 'he', 'hi', 'it', 'ja', 'ko', 'ky', 'la', 'nl', 'pl', 'pt', 'sv', 'tr', 'tt', 'uk', 'uz', 'zh'];
 
 // books = the whole library, its shelves and series are offered here
 export default function EditBookDialog({ book, books, onSaved, onClose }) {
@@ -15,6 +18,23 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
   const [number, setNumber] = useState(book.seriesNumber ?? '');
   const [shelves, setShelves] = useState(book.shelves ?? []);
   const [fresh, setFresh] = useState(''); // the name of a new shelf that is being written
+
+  const [details, setDetails] = useState({
+    language: languageCode(book.language), year: book.year ?? '', publisher: book.publisher ?? '', genres: (book.genres ?? []).join(', '), about: '',
+  });
+  const [changed, setChanged] = useState(false); // the details are saved only then
+  const describe = (name) => (e) => {
+    setDetails({ ...details, [name]: e.target.value });
+    setChanged(true);
+  };
+  const [aboutReady, setAboutReady] = useState(false);
+  useEffect(() => {
+    if (!hasShelves) return;
+    getAbout(book.id).then((about) => {
+      setDetails((prev) => ({ ...prev, about: about ?? '' }));
+      setAboutReady(true);
+    }).catch(() => {});
+  }, [book.id]);
 
   const names = [...new Set([...shelvesOf(books), ...shelves])];
   const withFresh = () => [...new Set([...shelves, fresh.trim()])].filter(Boolean);
@@ -29,6 +49,10 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
     try {
       let saved = await updateEbook(book.id, { title, author });
       if (hasShelves) saved = await arrangeBook(book.id, { series, seriesNumber: number === '' ? null : Number(number), shelves: withFresh() });
+      if (changed) {
+        const { language, year, publisher, genres, about } = details;
+        saved = await describeBook(book.id, { language, year: Number(year) || null, publisher, about, genres: genres.split(/[,;]/) });
+      }
       onSaved(saved);
     } catch (err) {
       toast(err.fields?.title ?? err.message);
@@ -64,6 +88,21 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
                 }}
               />
             </fieldset>
+            <details className="book-details">
+              <summary>{t('Language, year, genres, description')}</summary>
+              <div className="details-fields">
+                <label>{t('Language')}
+                  <select name="language" value={details.language} disabled={!aboutReady} onChange={describe('language')}>
+                    <option value="">—</option>
+                    {[...new Set([details.language, ...LANGUAGE_CODES])].filter(Boolean).map((code) => <option key={code} value={code}>{languageName(code, locale())}</option>)}
+                  </select>
+                </label>
+                <label>{t('Year')}<input name="year" type="number" min="1" max="9999" disabled={!aboutReady} value={details.year} onChange={describe('year')} /></label>
+              </div>
+              <label>{t('Publisher')}<input name="publisher" maxLength={300} disabled={!aboutReady} value={details.publisher} onChange={describe('publisher')} /></label>
+              <label>{t('Genres, with commas between them')}<input name="genres" disabled={!aboutReady} value={details.genres} onChange={describe('genres')} /></label>
+              <label>{t('Description')}<textarea name="about" rows={4} maxLength={10000} disabled={!aboutReady} value={details.about} onChange={describe('about')} /></label>
+            </details>
           </>
         )}
         <div className="dialog-actions">
