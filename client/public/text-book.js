@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// .txt, .md, .html, .docx, .odt and .rtf as a book with chapters. such a file can come from anywhere, so only the tags and attributes
+// .txt, .md, .html, .docx, .odt, .rtf and .pdb as a book with chapters. such a file can come from anywhere, so only the tags and attributes
 // from the lists below get into the page: no scripts, no styles, nothing from the internet
+import { isPalm, readPalm } from './palm.js';
 import { decode, frontMatter, gutenbergInfo, textToHtml, titleLevel } from './plain-text.js';
 import { isRtf, rtfToHtml } from './rtf.js';
 
@@ -40,6 +41,7 @@ table { border-collapse: collapse; margin: 1em 0; }
 td, th { padding: .3em .6em; border: 1px solid; text-align: start; }
 hr { margin: 1.5em 20%; }
 .center { text-align: center; text-indent: 0; }
+.chm table:not(.lines) > * > tr > * { border: 0; }
 `;
 
 function safeLink(href) {
@@ -88,9 +90,34 @@ function copyInto(to, from, doc) {
     if (link) copy.setAttribute('href', link);
     for (const { name: attribute, value } of node.attributes) if (ATTRIBUTES.has(attribute)) copy.setAttribute(attribute, value);
     if (name === 'center' || node.className === 'center' || /^center$/i.test(node.getAttribute('align') ?? '') || /text-align:\s*center/i.test(node.getAttribute('style') ?? '')) copy.className = 'center';
+    if (name === 'table' && Number(node.getAttribute('border')) > 0) copy.className = 'lines';
     copyInto(copy, node, doc);
     to.append(copy);
   }
+}
+
+// the encoding that a page names itself
+export function encodingTag(bytes) {
+  const start = new TextDecoder('windows-1252').decode(bytes.subarray(0, 4096));
+  return start.match(/<(?:meta|\?xml)[^>]*(?:charset|encoding)\s*=\s*["']?\s*([\w-]+)/i)?.[1];
+}
+
+// one page of a book made of web pages. picture and link say what an address inside the book leads to, null = nowhere
+export async function cleanPage(html, { kind, picture, link }) {
+  const source = new DOMParser().parseFromString(html, 'text/html');
+  await Promise.all([...source.querySelectorAll('img[src]')].map(async (img) => {
+    const url = await picture(img.getAttribute('src'));
+    if (url) img.setAttribute('src', url);
+    else img.removeAttribute('src');
+  }));
+  for (const a of source.querySelectorAll('a[href]')) {
+    const href = link(a.getAttribute('href'));
+    if (href) a.setAttribute('href', `#${href}`);
+    else if (!/^(https?|mailto):/i.test(a.getAttribute('href').trim())) a.removeAttribute('href');
+  }
+  const doc = document.implementation.createHTMLDocument('');
+  copyInto(doc.body, source.body, doc);
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body class="${kind}">${doc.body.innerHTML}</body></html>`;
 }
 
 // the boxes of a site around the text are taken away, so the text can be divided anywhere
@@ -204,21 +231,27 @@ async function read(file, kind) {
     const { text, ...info } = frontMatter(decode(bytes));
     return { ...info, html: marked.parse(text, { gfm: true }) };
   }
-  const start = new TextDecoder('windows-1252').decode(bytes.subarray(0, 4096));
-  return { html: decode(bytes, start.match(/<(?:meta|\?xml)[^>]*(?:charset|encoding)\s*=\s*["']?\s*([\w-]+)/i)?.[1]) };
+  if (kind === 'palm') {
+    const palm = readPalm(bytes);
+    const text = decode(palm.text);
+    const title = decode(palm.name).replaceAll('_', ' ').trim(); // at most 31 letters
+    return { title, html: /<(p|br|div|h\d)\b[^>]*>/i.test(text) ? text : textToHtml(text) };
+  }
+  return { html: decode(bytes, encodingTag(bytes)) };
 }
 
 export async function makeTextFileBook(file) {
   const ending = file.name.toLowerCase().split('.').pop();
-  const isDocument = /^(docx|odt)$/.test(ending) || isRtf(new Uint8Array(await file.slice(0, 5).arrayBuffer()));
-  const kind = isDocument ? 'doc' : /^(md|markdown)$/.test(ending) ? 'md' : /^(html?|xhtml)$/.test(ending) ? 'html' : 'txt';
+  const start = new Uint8Array(await file.slice(0, 68).arrayBuffer());
+  const isDocument = /^(docx|odt)$/.test(ending) || isRtf(start);
+  const kind = isPalm(start) ? 'palm' : isDocument ? 'doc' : /^(md|markdown)$/.test(ending) ? 'md' : /^(html?|xhtml)$/.test(ending) ? 'html' : 'txt';
   const { html, title, author, language } = await read(file, kind);
   const source = new DOMParser().parseFromString(html, 'text/html'); // scripts don't run in such a document
 
   const doc = document.implementation.createHTMLDocument('');
   const root = doc.createElement('div');
   copyInto(root, source.body, doc);
-  if (kind === 'txt') root.querySelectorAll('p:has(br)').forEach((p) => p.classList.add('lines'));
+  if (kind === 'txt' || kind === 'palm') root.querySelectorAll('p:has(br)').forEach((p) => p.classList.add('lines'));
   if (kind === 'doc') findTitles(root, doc);
   const blocks = flatten(root, doc);
   if (!blocks.some((block) => block.textContent.trim() || block.matches('img, :has(img)'))) throw new Error('there is no text in this file');
@@ -238,7 +271,7 @@ export async function makeTextFileBook(file) {
     for (const block of part) {
       for (const element of [block, ...block.querySelectorAll('[id]')]) if (element.id && !places.has(element.id)) places.set(element.id, index);
     }
-    const page = `<!DOCTYPE html>${opening}><head><meta charset="utf-8"><style>${CSS}</style></head><body class="${kind}">${part.map((block) => block.outerHTML).join('\n')}</body></html>`;
+    const page = `<!DOCTYPE html>${opening}><head><meta charset="utf-8"><style>${CSS}</style></head><body class="${kind === 'palm' ? 'txt' : kind}">${part.map((block) => block.outerHTML).join('\n')}</body></html>`;
     return {
       id: index,
       size: part.reduce((sum, block) => sum + block.textContent.length, 0) + 1,

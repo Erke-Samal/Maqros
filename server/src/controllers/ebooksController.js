@@ -16,6 +16,8 @@ function detectFormat(data, name) {
   if (text(0, 5) === "%PDF-") return "pdf";
   if (text(0, 8) === "AT&TFORM") return "djvu";
   if (text(60, 68) === "BOOKMOBI") return "mobi"; // .mobi and .azw3
+  if (text(60, 68) === "TEXtREAd") return "pdb";
+  if (text(0, 4) === "ITSF") return "chm";
   if (text(0, 4) === "PK\x03\x04") {
     if (isComic) return "cbz";
     if (/\.(docx|odt)$/i.test(name)) return name.slice(name.lastIndexOf(".") + 1).toLowerCase();
@@ -48,7 +50,7 @@ export async function upload(req, res) {
   const data = req.body;
   if (!Buffer.isBuffer(data) || !data.length) throw new HttpError(400, "send the file as application/octet-stream");
   const format = detectFormat(data, String(req.query.name ?? ""));
-  if (!format) throw new HttpError(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML");
+  if (!format) throw new HttpError(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, CHM, PDB, TXT, MD, HTML");
 
   const title = cleanTitle(req.query.title) || "Untitled";
   const author = cleanTitle(req.query.author) || null;

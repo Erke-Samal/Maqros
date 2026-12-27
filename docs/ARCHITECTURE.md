@@ -212,6 +212,8 @@ Example: `PATCH /api/notes/7` with `{ "text": "now I see" }`.
 | PDF | PDF.js opens it and gives the text, PDFium (WebAssembly, in Web Workers) draws | page picture with an invisible text layer |
 | DjVu | djvu-rs, Rust compiled to WebAssembly, in a Web Worker | my adapter adds the text layer and draws the next pages in advance |
 | CBZ | foliate-js | pictures in a zip |
+| CHM | `chm.js` and `lzx.js`, written for Maqros | web pages in one packed file. Every page is a chapter, only the needed pieces are unpacked, and only the allowed tags get into the page |
+| PDB | `palm.js` | text of old Palm computers, only the kind without protection |
 | TXT, Markdown, HTML | `text-book.js`, marked for Markdown | only the allowed tags get into the page, nothing is loaded from the internet |
 
 A `.txt` file says nothing about itself, so `public/plain-text.js` guesses: the encoding (UTF-8, Windows-1251, KOI8-R, DOS), where

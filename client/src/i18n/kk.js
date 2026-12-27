@@ -19,7 +19,7 @@ export default {
   'no pages': 'беттері жоқ',
   'Book deleted': 'Кітап жойылды',
   'Drop the books here': 'Кітаптарды осы жерге тастаңыз',
-  'Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, TXT, Markdown, HTML and comics (CBZ, CBR, CB7, CBT), up to {size} MB each.': 'Кітаптарды осында сүйреп әкеліңіз: EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, TXT, Markdown, HTML және комикстер (CBZ, CBR, CB7, CBT), әрқайсысы {size} МБ-қа дейін.',
+  'Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB, TXT, Markdown, HTML and comics (CBZ, CBR, CB7, CBT), up to {size} MB each.': 'Кітаптарды осында сүйреп әкеліңіз: EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB, TXT, Markdown, HTML және комикстер (CBZ, CBR, CB7, CBT), әрқайсысы {size} МБ-қа дейін.',
   'Only you can see your files.': 'Файлдарыңызды тек өзіңіз көресіз.',
   'Your library is empty': 'Кітапхана бос',
   'Choose files': 'Файлдарды таңдау',
@@ -298,8 +298,8 @@ export default {
   'only the book': 'тек кітап',
 
   // about, account
-  'I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, TXT, Markdown, HTML and comics in one place, with the same bookmarks, search and notes.':
-    'Маған Foliate бағдарламасының көрінісі ұнайды, бірақ кітаптарымның көбі — PDF скандар мен DjVu файлдары. Maqros EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, TXT, Markdown, HTML және комикстер кітаптарын бір жерде ашады, бетбелгі, іздеу және жазбалар бәрінде бірдей.',
+  'I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB, TXT, Markdown, HTML and comics in one place, with the same bookmarks, search and notes.':
+    'Маған Foliate бағдарламасының көрінісі ұнайды, бірақ кітаптарымның көбі — PDF скандар мен DjVu файлдары. Maqros EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB, TXT, Markdown, HTML және комикстер кітаптарын бір жерде ашады, бетбелгі, іздеу және жазбалар бәрінде бірдей.',
   'Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and djvu-rs (MIT).': 'Кітаптарды foliate-js (MIT), PDF.js (Apache 2.0) және djvu-rs (MIT) ашады.',
   'Open the library': 'Кітапхананы ашу',
   'There is no such page.': 'Мұндай бет жоқ.',
@@ -330,7 +330,7 @@ export default {
   'keep the books inside Maqros first, then import': 'алдымен кітаптарды Maqros ішіне қайтарыңыз, содан кейін импорттаңыз',
   'no highlighted quotes yet, select some text in a book first': 'дәйексөз әлі жоқ, алдымен кітаптан мәтін белгілеңіз',
   'no saved words yet': 'сақталған сөз әлі жоқ',
-  'supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML': 'EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML пішімдері ашылады',
+  'supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, CHM, PDB, TXT, MD, HTML': 'EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, CHM, PDB, TXT, MD, HTML пішімдері ашылады',
   'the copy of {name} is damaged': '{name} көшірмесі бүлінген',
   'the dictionary is broken': 'сөздік бүлінген',
   'the dictionary is empty': 'сөздік бос',

@@ -51,3 +51,37 @@ test('cbr, cb7 and cbt', { timeout: 90000 }, async (t) => {
     });
   }
 });
+
+test('chm and pdb', { timeout: 90000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await t.test('chm', async () => {
+    await app.add(file('book.chm'));
+    await app.read('Бумажная лодка');
+    const book = await app.run(`await sleep(500); const { sections, toc } = view().book;
+      const one = await sections[1].createDocument();
+      return { linear: sections.map((part) => part.linear), first: (await sections[0].createDocument()).body.textContent.trim().slice(0, 14),
+        toc: toc.map((item) => [item.label, ...(item.subitems ?? []).map((sub) => sub.label)]),
+        picture: one.querySelector('img')?.getAttribute('src').slice(0, 15), scripts: one.querySelectorAll('script').length };`);
+    assert.deepEqual(book, {
+      linear: ['yes', 'yes', 'yes', 'no'], first: 'Бумажная лодка',
+      toc: [['Бумажная лодка'], ['Главы', 'Первая глава', 'Вторая глава', 'Примечание']],
+      picture: 'data:image/png;', scripts: 0,
+    });
+    await shot(app, 'chm-start');
+    // a link in the text, then a title in the contents, then a page that is not in the contents
+    const at = `const shown = () => view().renderer.getContents()[0];
+      const press = (words) => [...shown().doc.querySelectorAll('a')].find((a) => a.textContent.replaceAll('\u00ad', '') === words).click();`;
+    assert.equal(await app.run(`${at} press('Первая глава'); await until(() => shown().index === 1); return shown().doc.querySelector('img').naturalWidth;`), 80);
+    await shot(app, 'chm');
+    await app.run(`${at} await view().goTo(view().book.toc[1].subitems[2].href); await until(() => shown().index === 2 && view().lastLocation?.tocItem?.label === 'Примечание');
+      press('приложение'); await until(() => shown().index === 3);`);
+    await app.toShelf();
+  });
+  await t.test('pdb', async () => {
+    await app.add(file('boat.pdb'));
+    await app.read('The paper boat');
+    const labels = await app.run(`await sleep(300); return view().book.toc.map((item) => item.label);`);
+    assert.deepEqual(labels, ['Глава 1', 'Глава 2']);
+    await shot(app, 'pdb');
+  });
+});

@@ -99,6 +99,8 @@ async function openBook(file) {
     const { makeDjVu } = await import('./djvu-book.js');
     return withCrop(await makeDjVu(file), file);
   }
+  if (start.startsWith('ITSF')) return (await import('./chm-book.js')).makeChmBook(file);
+  if ((await file.slice(60, 68).text()) === 'TEXtREAd') return (await import('./text-book.js')).makeTextFileBook(file);
   const isZip = start.startsWith('PK');
   // many .cbr are really a zip with another name
   // and a .cbz can be a rar

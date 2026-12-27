@@ -10,9 +10,9 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 /// calibre keeps one book in several formats. The first one that is there is taken: text that fits any screen, then pages.
-const BEST: [&str; 20] = [
-    "epub", "kepub", "fb2", "fbz", "azw3", "mobi", "azw", "prc", "docx", "odt", "rtf", "pdf", "djvu", "cbz", "cbr",
-    "cb7", "cbt", "md", "txt", "html",
+const BEST: [&str; 22] = [
+    "epub", "kepub", "fb2", "fbz", "azw3", "mobi", "azw", "prc", "docx", "odt", "rtf", "pdb", "chm", "pdf", "djvu",
+    "cbz", "cbr", "cb7", "cbt", "md", "txt", "html",
 ];
 const MAX_COVER: u64 = 30 * 1024 * 1024;
 
@@ -149,7 +149,7 @@ impl Library {
         let file = from.file.as_deref().ok_or_else(|| {
             Error::new(
                 400,
-                "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML",
+                "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, CHM, PDB, TXT, MD, HTML",
             )
         })?;
         let file_name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();

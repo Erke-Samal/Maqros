@@ -17,7 +17,7 @@ import useBack from '../utils/useBack.js';
 import './catalogs.css';
 
 const EXAMPLE = { name: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks.opds/' };
-const LABELS = { epub: 'EPUB', fb2: 'FB2', 'fb2.zip': 'FB2', azw3: 'AZW3', mobi: 'MOBI', pdf: 'PDF', djvu: 'DjVu', cbz: 'CBZ', cbr: 'CBR', cb7: 'CB7', cbt: 'CBT', docx: 'DOCX', odt: 'ODT', rtf: 'RTF', md: 'Markdown', html: 'HTML', txt: 'TXT' };
+const LABELS = { epub: 'EPUB', fb2: 'FB2', 'fb2.zip': 'FB2', azw3: 'AZW3', mobi: 'MOBI', pdf: 'PDF', djvu: 'DjVu', cbz: 'CBZ', cbr: 'CBR', cb7: 'CB7', cbt: 'CBT', docx: 'DOCX', odt: 'ODT', rtf: 'RTF', chm: 'CHM', pdb: 'PDB', md: 'Markdown', html: 'HTML', txt: 'TXT' };
 
 // they live until the app is closed, so after a book the reader is on the same page of the catalog
 let lastTrail = []; // [{ catalog, page }]

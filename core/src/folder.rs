@@ -25,9 +25,10 @@ const ENDINGS: [&str; 14] = [
     ".epub", ".pdf", ".djvu", ".djv", ".fb2", ".fb2.zip", ".fbz", ".mobi", ".azw3", ".azw", ".cbz", ".cbr", ".cb7",
     ".cbt",
 ];
-/// Such a file can be a note, a letter, a license or a page of a program, so in the folder it does not become a book by itself.
+/// Such a file can be a note, a letter, a license or the help of a program, so in the folder it does not become a book by itself.
 /// The reader adds it by hand, after that it is a book like the others.
-const TEXTS: [&str; 9] = [".docx", ".odt", ".rtf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml"];
+const TEXTS: [&str; 11] =
+    [".docx", ".odt", ".rtf", ".chm", ".pdb", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml"];
 
 /// A file in the folder that is not in the library.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]

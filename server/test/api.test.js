@@ -162,6 +162,8 @@ test("library: formats, big files in parts, edit title", async () => {
     ["a.DOCX", zip, "docx"],
     ["a.odt", zip, "odt"],
     ["a.rtf", Buffer.from("{\\rtf1 Words}"), "rtf"],
+    ["a.chm", Buffer.from("ITSF\x03"), "chm"],
+    ["a.pdb", Buffer.concat([Buffer.alloc(60, "a"), Buffer.from("TEXtREAd")]), "pdb"],
     ["a.TXT", Buffer.from("Just words"), "txt"],
     ["a.markdown", Buffer.from("# Title"), "md"],
     ["a.htm", Buffer.from("<p>Words"), "html"],

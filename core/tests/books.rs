@@ -78,8 +78,9 @@ fn a_book_from_a_file_is_the_same_as_from_bytes() {
 fn the_first_bytes_decide_and_inside_zip_the_name() {
     let (_dir, mut library) = empty();
     let azw3 = [&[0; 60][..], b"BOOKMOBI"].concat();
+    let palm = [&[b'a'; 60][..], b"TEXtREAd"].concat();
     let tar = [&[b'a'; 257][..], b"ustar\x0000"].concat();
-    let files: [(&str, &[u8], &str); 18] = [
+    let files: [(&str, &[u8], &str); 20] = [
         ("a.txt", b"%PDF-1.7", "pdf"),
         ("a.azw3", &azw3, "mobi"),
         ("a.FB2.zip", b"PK\x03\x04 1", "fbz"),
@@ -98,6 +99,8 @@ fn the_first_bytes_decide_and_inside_zip_the_name() {
         ("a.DOCX", b"PK\x03\x04 5", "docx"),
         ("a.odt", b"PK\x03\x04 6", "odt"),
         ("a.rtf", b"{\\rtf1 Words}", "rtf"),
+        ("a.chm", b"ITSF\x03", "chm"),
+        ("a.pdb", &palm, "pdb"),
     ];
     for (name, data, format) in files {
         assert_eq!(add(&mut library, name, "T", data).unwrap().format, format, "{name}");

@@ -84,8 +84,9 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
 }
 
 /// Everything that a file in the library can be. The format is a part of the path, so there is nothing else.
-pub(crate) const FORMATS: [&str; 16] = [
-    "epub", "pdf", "djvu", "fb2", "fbz", "mobi", "cbz", "cbr", "cb7", "cbt", "docx", "odt", "rtf", "txt", "md", "html",
+pub(crate) const FORMATS: [&str; 18] = [
+    "epub", "pdf", "djvu", "fb2", "fbz", "mobi", "cbz", "cbr", "cb7", "cbt", "docx", "odt", "rtf", "chm", "pdb", "txt",
+    "md", "html",
 ];
 
 /// Many .cbr are a zip with another name, and the other way round.
@@ -103,6 +104,10 @@ pub(crate) fn detect_format(data: &[u8], name: &str) -> Option<&'static str> {
         Some("djvu")
     } else if data.get(60..68) == Some(b"BOOKMOBI") {
         Some("mobi") // .mobi and .azw3
+    } else if data.get(60..68) == Some(b"TEXtREAd") {
+        Some("pdb")
+    } else if data.starts_with(b"ITSF") {
+        Some("chm")
     } else if data.starts_with(b"PK\x03\x04") {
         if is_comic(&name) {
             Some("cbz")
@@ -177,7 +182,7 @@ impl Library {
         let format = detect_format(start, &new.file_name).ok_or_else(|| {
             Error::new(
                 400,
-                "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, TXT, MD, HTML",
+                "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, CBR, CB7, CBT, DOCX, ODT, RTF, CHM, PDB, TXT, MD, HTML",
             )
         })?;
         let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();

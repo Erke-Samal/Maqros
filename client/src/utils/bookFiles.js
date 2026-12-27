@@ -2,10 +2,10 @@
 // everything about book files that is not reading: formats, names, sizes
 import { categoryOfTitle } from './categories.js';
 
-export const FORMATS = { epub: 'EPUB', pdf: 'PDF', djvu: 'DjVu', fb2: 'FB2', fbz: 'FB2', mobi: 'MOBI', cbz: 'CBZ', cbr: 'CBR', cb7: 'CB7', cbt: 'CBT', docx: 'DOCX', odt: 'ODT', rtf: 'RTF', txt: 'TXT', md: 'Markdown', html: 'HTML' };
-export const ACCEPT = '.epub,.pdf,.djvu,.djv,.fb2,.fb2.zip,.fbz,.zip,.mobi,.azw3,.azw,.cbz,.cbr,.cb7,.cbt,.docx,.odt,.rtf,.txt,.md,.markdown,.html,.htm,.xhtml';
+export const FORMATS = { epub: 'EPUB', pdf: 'PDF', djvu: 'DjVu', fb2: 'FB2', fbz: 'FB2', mobi: 'MOBI', cbz: 'CBZ', cbr: 'CBR', cb7: 'CB7', cbt: 'CBT', docx: 'DOCX', odt: 'ODT', rtf: 'RTF', chm: 'CHM', pdb: 'PDB', txt: 'TXT', md: 'Markdown', html: 'HTML' };
+export const ACCEPT = '.epub,.pdf,.djvu,.djv,.fb2,.fb2.zip,.fbz,.zip,.mobi,.azw3,.azw,.cbz,.cbr,.cb7,.cbt,.docx,.odt,.rtf,.chm,.pdb,.txt,.md,.markdown,.html,.htm,.xhtml';
 
-const KNOWN_FILE = /\.(epub|pdf|djvu?|fb2|fb2\.zip|fbz|mobi|azw3?|cb[zr7t]|docx|odt|rtf|txt|md|markdown|x?html?)$/i;
+const KNOWN_FILE = /\.(epub|pdf|djvu?|fb2|fb2\.zip|fbz|mobi|azw3?|cb[zr7t]|docx|odt|rtf|chm|pdb|txt|md|markdown|x?html?)$/i;
 export const isComic = (format) => /^cb[zr7t]$/.test(format);
 export const isBookFile = (name) => KNOWN_FILE.test(name);
 
@@ -26,7 +26,7 @@ export function titleFromFile(name) {
 }
 
 // programs often write rubbish into the title: "untitled", "Microsoft Word - text.doc", "book.indd"
-export const isRealTitle = (title) => title.length > 2 && !/^(untitled|microsoft word|title)\b|\.(docx?|pdf|indd|tex|dvi|qxd|p65|cb[zr7t]|odt|rtf|epub|djvu?|txt|md|html?)$|^[\d\s_-]+$/i.test(title);
+export const isRealTitle = (title) => title.length > 2 && !/^(untitled|microsoft word|title)\b|\.(docx?|pdf|indd|tex|dvi|qxd|p65|cb[zr7t]|odt|rtf|chm|pdb|epub|djvu?|txt|md|html?)$|^[\d\s_-]+$/i.test(title);
 
 export const formatSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
