@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.map-scroll { overflow-x: auto; margin: 0 -4px; padding: 4px 4px 12px; }
+.map { position: relative; width: max-content; min-width: 100%; padding-right: 110px; box-sizing: border-box; }
+.map ul { display: grid; gap: 8px; align-content: center; margin: 0; padding: 0; list-style: none; }
+.map > ul { gap: 28px; }
+.map li { position: relative; display: flex; align-items: center; }
+/* the lines of the tree: a short one from the parent, a corner to every child */
+.map li > ul { position: relative; margin-left: 20px; padding-left: 20px; }
+.map li > ul::before { content: ''; position: absolute; left: -20px; top: 50%; width: 20px; border-top: 1px solid var(--muted); opacity: 0.5; }
+.map li li::before { content: ''; position: absolute; left: -20px; top: 50%; width: 20px; border-top: 1px solid var(--muted); opacity: 0.5; }
+.map li li::after { content: ''; position: absolute; left: -20px; top: -4px; bottom: -4px; border-left: 1px solid var(--muted); opacity: 0.5; }
+.map li li:first-child::after { top: 50%; }
+.map li li:last-child::after { bottom: 50%; }
+.map li li:only-child::after { display: none; }
+.map-node { flex: none; box-sizing: border-box; padding: 7px 12px; border: 0; border-radius: 9px; background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); font: inherit; font-size: 13px; line-height: 1.4; text-align: start; text-decoration: none; overflow-wrap: anywhere; }
+button.map-node { cursor: pointer; }
+.map-node small { color: var(--muted); }
+.map-book { width: 170px; font-weight: 600; }
+.map-chapter { width: 190px; }
+.map-node[aria-expanded='false'] { box-shadow: 0 0 0 1px var(--line), 3px 3px 0 var(--pressed); }
+.map-note { width: 270px; border-left: 4px solid var(--line); }
+.map-note span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; unicode-bidi: plaintext; }
+.map-note img { display: block; max-width: 100%; max-height: 90px; margin-bottom: 4px; background: #fff; }
+a.map-note:hover { background: var(--hover); }
+.map-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.map-links path { fill: none; stroke: var(--accent-text); stroke-width: 1.5; opacity: 0.7; }

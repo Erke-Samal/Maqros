@@ -9,6 +9,7 @@ import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
+import NoteMap from '../components/NoteMap.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
 import { t } from '../i18n/index.js';
@@ -27,6 +28,7 @@ export default function NotesPage() {
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
   const [kind, setKind] = useState('all');
+  const [asMap, setAsMap] = useState(false);
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
   const [toReview, setToReview] = useState(0);
@@ -49,6 +51,7 @@ export default function NotesPage() {
   }, [load]);
 
   useEffect(() => {
+    if (wanted) setAsMap(false);
     if (wanted && status === 'ready') document.getElementById(`note-${wanted}`)?.scrollIntoView({ block: 'center' });
   }, [wanted, status]);
 
@@ -80,12 +83,17 @@ export default function NotesPage() {
             <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>{t(label)}</button>
           ))}
         </div>
+        <div className="segmented" role="group" aria-label={t('View')}>
+          <button type="button" aria-pressed={!asMap} onClick={() => setAsMap(false)}>{t('List')}</button>
+          <button type="button" aria-pressed={asMap} onClick={() => setAsMap(true)}>{t('Map')}</button>
+        </div>
       </div>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your notes" />}
       {status === 'ready' && shown.length === 0 && (
         <EmptyState icon="note" title={notes.length ? t('Nothing found') : t('No notes yet')} text={!notes.length && t('Write a thought above, or open a book and select some text.')} />
       )}
+      {asMap ? <NoteMap notes={shown} /> : (
       <ul className="notes notes-wide">
         {shown.map((note) => (
           <NoteCard
@@ -100,6 +108,7 @@ export default function NotesPage() {
           />
         ))}
       </ul>
+      )}
       {exporting && <ExportDialog notes={notes} onClose={() => setExporting(false)} />}
     </section>
   );

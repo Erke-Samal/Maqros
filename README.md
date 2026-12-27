@@ -49,7 +49,7 @@ has to be hosted.
 | Catalogs | the app can take books from OPDS catalogs that you add: Project Gutenberg, your calibre at home |
 | Covers | the app can find a cover, the author and a description of one book or of many in Open Library |
 | Margins | empty edges of PDF, DjVu and comic pages can be cut |
-| Notes | one page for all of them, export to Obsidian, Markdown or Anki, a quote can be copied with its author, title and page. In the app a note can have a question, then it comes again in the review, and notes of different books can be linked |
+| Notes | one page for all of them, as a list or as a map: books, chapters, notes and curves between the linked ones, export to Obsidian, Markdown or Anki, a quote can be copied with its author, title and page. In the app a note can have a question, then it comes again in the review, and notes of different books can be linked |
 | Reading time | minutes today, days in a row, last 14 days |
 | Speed | big PDFs open before they are downloaded, the last 5 books stay on the device until logout |
 | Library | drag and drop, favorites, "Reading now", "Finished", the last page is remembered |

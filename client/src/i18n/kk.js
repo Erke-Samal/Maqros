@@ -663,4 +663,7 @@ export default {
   'DeepL does not know this key': 'DeepL бұл кілтті танымайды',
   'all letters of your DeepL plan are used': 'DeepL тарифіңіздегі таңбалар таусылды',
   'the translation service refused the request': 'аударма қызметі сұранысты қабылдамады',
+  'View': 'Көрініс',
+  'List': 'Тізім',
+  'Map': 'Карта',
 };

@@ -28,6 +28,16 @@ test('questions of notes come in the review, notes are linked', { timeout: 90000
   assert.match(await app.run(`return $('.note-thought .note-links').textContent`), /What did Alice cry\? · Alice/);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'notes.png'));
 
+  // the map: a book, its note, and one curve to the thought. a closed book keeps the curve
+  const map = await app.run(`byText('.filters button', 'Map').click(); await until(() => $('.map-links path')?.getTotalLength() > 50);
+    return { books: $$('.map-book').length, notes: $$('.map-note').map((one) => one.textContent), curves: $$('.map-links path').length };`);
+  assert.deepEqual(map, { books: 2, notes: ['Growing is confusing', 'What did Alice cry?'], curves: 1 });
+  await app.run('await sleep(300)');
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'map.png'));
+  await app.run(`const old = $('.map-links path').getAttribute('d'); $$('.map-book')[1].click();
+    await until(() => $$('.map-note').length === 1 && $('.map-links path') && $('.map-links path').getAttribute('d') !== old);
+    byText('.filters button', 'List').click(); await until(() => $$('.note').length === 2);`);
+
   await app.run(`(await until(() => byText('a', 'Review 1'))).click(); await until(() => $('.review'));`);
   assert.equal(await app.run(`return $('.review h2').textContent`), 'What did Alice cry?');
   assert.equal(await app.run(`return $('.review blockquote')`), null);
@@ -111,4 +121,24 @@ test('a formula cut out of a page becomes a card', { timeout: 110000 }, async (t
     if ($('.review .note-picture')) throw new Error('the answer is seen too early');
     byText('button', 'Show the answer').click(); await pictureSize('.review .note-picture');`);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'cut-review.png'));
+});
+
+test('the map keeps the order of the text and closes a chapter', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, BOOKS[0]));
+  const map = await app.run(`const [book] = await core('books');
+    const add = (chapter, place, quote, color) => core('add_note', { note: { kind: 'highlight', ebookId: book.id, position: 'epubcfi(/6/' + place + ')', chapter, quote, color } });
+    await add('CHAPTER X. The Lobster Quadrille', '10!/4/2', 'Will you, won’t you, will you, won’t you, will you join the dance?', 'pink');
+    const one = await add('CHAPTER II. The Pool of Tears', '8!/4/12', 'I wish I hadn’t cried so much! said Alice, as she swam about, trying to find her way out.', 'blue');
+    await add('CHAPTER II. The Pool of Tears', '8!/4/2', 'Curiouser and curiouser!', 'yellow');
+    const two = await add('CHAPTER XII. Alice’s Evidence', '12!/4/2', 'Who cares for you?', 'green');
+    await core('add_note', { note: { kind: 'bookmark', ebookId: book.id, position: 'epubcfi(/6/2!/4)' } });
+    await core('link_notes', { id: one.id, other: two.id, on: true });
+    await click('a[href="/notes"]'); (await until(() => $$('.note').length === 5 && byText('.filters button', 'Map'))).click(); await until(() => $('.map-links path'));
+    return $$('.map-chapter span, .map-note span').map((node) => node.textContent.slice(0, 12));`);
+  assert.deepEqual(map, ['Bookmark', 'CHAPTER II. ', 'Curiouser an', 'I wish I had', 'CHAPTER X. T', 'Will you, wo', 'CHAPTER XII.', 'Who cares fo']);
+  await app.run('await sleep(300)');
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'map-chapters.png'));
+  await app.run(`$('.map-chapter').click(); await until(() => $$('.map-note').length === 3 && $('.map-links path'));
+    byText('.map-note span', 'Who cares for you?').click(); await until(() => $('.reader'));`);
 });
