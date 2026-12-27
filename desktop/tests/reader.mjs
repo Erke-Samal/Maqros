@@ -53,6 +53,58 @@ test('six formats: open, turn, highlight, search, words, decks', { timeout: 1200
   });
 });
 
+const KAZAKH = 'Қазақстан Республикасының Ұлттық кітапханасы мемлекеттік бағдарламаларға сәйкес оқырмандарға қызмет көрсетеді, сондай-ақ ғылыми-зерттеу жұмыстарын жүргізеді. ';
+
+test('long words are divided, places and copied text do not change', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  const file = path.join(tempDir(t), 'kazakh.fb2');
+  // the tag says "en", as in many files
+  fs.writeFileSync(file, `<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Kazakh</book-title><lang>en</lang></title-info></description>
+    <body><section><title><p>Кітапхана</p></title>${`<p>${KAZAKH.repeat(4)}<emphasis>курсив</emphasis> ${KAZAKH}</p>`.repeat(30)}</section></body></FictionBook>`);
+  await app.add(file, path.join(samples, BOOKS[0]));
+
+  for (const [title, language] of [['Kazakh', 'kk'], ["Alice's Adventures in Wonderland", 'en']]) {
+    await app.read(title);
+    await app.run(`for (let i = 0; i < 6; i++) { await click('[aria-label="Next page"]'); await sleep(150); }`);
+    const page = await app.run(`
+      const { doc, index } = view().renderer.getContents()[0];
+      const plain = await view().book.sections[index].createDocument();
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      let hyphens = 0, divided = 0, checked = 0; const wrong = [];
+      const clean = (text) => text.replaceAll('\\u00AD', '');
+      for (let node; (node = walker.nextNode());) {
+        for (const { index: at } of node.data.matchAll(/\\u00AD/g)) {
+          hyphens++;
+          const box = (from) => { const range = doc.createRange(); range.setStart(node, from); range.setEnd(node, from + 1); return range.getBoundingClientRect(); };
+          if (at && box(at - 1).top !== box(at + 1).top) divided++;
+        }
+        // the same place in the page and in the book without hyphens has the same words
+        const word = [...node.data.matchAll(/[\\p{L}\\u00AD]{6,}/gu)].at(-1);
+        if (!word || checked > 60 || !node.parentElement.closest('p')) continue;
+        checked++;
+        const range = doc.createRange(); range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+        const place = view().resolveNavigation(view().getCFI(index, range));
+        const [here, there] = [place.anchor(doc).toString(), place.anchor(plain).toString()];
+        if (clean(here) !== clean(word[0]) || there !== clean(word[0])) wrong.push([word[0], here, there]);
+      }
+      return { hyphens, divided, checked, wrong };`);
+    t.diagnostic(`${title}: ${JSON.stringify(page)}`);
+    assert.ok(page.hyphens > 20 && page.divided > 0 && page.checked > 5, JSON.stringify(page));
+    assert.deepEqual(page.wrong, []);
+
+    const word = await app.select();
+    const [note] = await app.run(`await click('[aria-label="Highlight: green"]');
+      return until(async () => { const notes = await core('notes'); return notes.length > arguments[0] && notes.filter((note) => note.quote === arguments[1]); });`, language === 'kk' ? 0 : 1, word);
+    assert.ok(note && !JSON.stringify(note).includes('\u00AD'), 'the note has no hyphens inside');
+
+    const copied = await app.run(`const { doc } = view().renderer.getContents()[0]; doc.getSelection().selectAllChildren(doc.body);
+      const clipboardData = new DataTransfer(); doc.body.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+      return clipboardData.getData('text/plain');`);
+    assert.ok(copied.length > 500 && !copied.includes('\u00AD'));
+    await app.toShelf();
+  }
+});
+
 test('a page turned just before closing is not lost', { timeout: 60000 }, async (t) => {
   const dir = tempDir(t);
   let app = await open(dir);

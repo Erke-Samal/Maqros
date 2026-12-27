@@ -1,6 +1,7 @@
 // the reading engine is not from npm, so it is loaded as a normal browser module (see src/reader/engine.js)
 import { makeBook } from './foliate-js/view.js';
 import { Overlayer } from './foliate-js/overlayer.js';
+import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
 
 // a pdf can have broken links in its table of contents. one bad link must not stop the whole book
 function fixPdf(book, file) {
@@ -86,4 +87,23 @@ async function openBook(file) {
   return book;
 }
 
-window.foliate = { openBook, highlight: Overlayer.highlight };
+// the language of a book. its text is asked too, a small chapter is enough and opens quickly
+async function languageOf(book) {
+  const tag = [book.metadata?.language].flat()[0];
+  const chapters = book.sections.filter(({ size }) => size > 5000).sort((a, b) => a.size - b.size);
+  let text = '';
+  for (const chapter of (chapters.length ? chapters : book.sections).slice(0, 5)) {
+    text += ((await chapter.createDocument?.())?.body?.textContent ?? '').slice(0, 20_000);
+    if (text.length > 2000) break;
+  }
+  return bookLanguage(typeof tag === 'string' ? tag : '', text) ?? '';
+}
+
+// returns { lang, prepare(doc) }. a book without rules for its language stays as it is
+async function preparePages(book) {
+  const lang = await languageOf(book).catch(() => '');
+  const hyphenate = await Promise.resolve(loadHyphenator(lang)).catch(() => null);
+  return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
+}
+
+window.foliate = { preparePages, openBook, highlight: Overlayer.highlight };

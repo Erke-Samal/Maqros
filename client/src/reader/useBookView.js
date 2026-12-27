@@ -3,10 +3,10 @@ import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';
 import { openUrl } from '#api/platform.js';
 import { COLORS } from './colors.js';
-import { contextOf } from './context.js';
+import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
 import { hitMark, paintPage, searchPages } from './pageText.js';
-import { applySettings } from './settings.js';
+import { applySettings, markCentered } from './settings.js';
 
 const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, pages: 0 };
 
@@ -64,6 +64,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
   useEffect(() => {
     let cancelled = false;
     let view;
+    let pages = { lang: '' }; // the language of the book, and prepare() divides long words
     let timer;
     let unsaved = null;
     let lastWheel = 0;
@@ -90,6 +91,17 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
 
     // every chapter (or pdf page) is its own document inside an iframe
     function handleLoad({ detail: { doc, index } }) {
+      if (!view.isFixedLayout) {
+        pages.prepare(doc);
+        markCentered(doc);
+        doc.addEventListener('copy', (e) => {
+          const text = doc.getSelection().toString();
+          const clean = withoutHyphens(text);
+          if (clean === text) return;
+          e.preventDefault();
+          e.clipboardData.setData('text/plain', clean);
+        });
+      }
       doc.addEventListener('keydown', handleKey);
       doc.addEventListener('wheel', handleWheel, { passive: true });
       doc.addEventListener('pointermove', (e) => latest.current.onMove(e));
@@ -122,7 +134,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
 
     function readSelection(doc, index) {
       const selected = doc.getSelection();
-      const quote = selected?.toString().trim();
+      const quote = withoutHyphens(selected?.toString() ?? '').trim();
       if (!quote || !doc.defaultView) return;
       const range = selected.getRangeAt(0);
       const box = range.getBoundingClientRect(); // inside the iframe
@@ -136,7 +148,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
         x: frame.left + (box.left + box.width / 2) * scale,
         y: frame.top + box.top * scale,
         below: frame.top + box.bottom * scale,
-        lang: [view.book.metadata?.language].flat()[0] || '',
+        lang: pages.lang,
         ...contextOf(range, doc, view.isFixedLayout),
       });
     }
@@ -191,7 +203,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       const engine = loadEngine(); // not after the request but together with it
       engine.catch(() => {}); // the error is shown below, by Promise.all
       const ebook = await getEbook(ebookId);
-      const [{ openBook, highlight }, file] = await Promise.all([
+      const [{ openBook, highlight, preparePages }, file] = await Promise.all([
         engine,
         openBookFile(ebook, { signal: loading.signal, onProgress: (part) => !cancelled && setLoaded(part) }),
       ]);
@@ -199,6 +211,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       const book = await openBook(file);
       const { columns } = latest.current.settings;
       if (book.rendition?.layout === 'pre-paginated' && columns === 1) book.rendition.spread = 'none';
+      if (book.rendition?.layout !== 'pre-paginated') pages = await preparePages(book);
       if (cancelled) return book.destroy?.();
 
       view = document.createElement('foliate-view');
@@ -259,7 +272,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
     host.addEventListener('wheel', handleWheel, { passive: true });
     window.addEventListener('pagehide', flush);
 
-    const pages = pagesRef.current;
+    const openPages = pagesRef.current;
     return () => {
       cancelled = true;
       loading.abort();
@@ -268,7 +281,7 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       host.removeEventListener('wheel', handleWheel);
       window.removeEventListener('pagehide', flush);
       viewRef.current = null;
-      pages.clear();
+      openPages.clear();
       close();
     };
   }, [ebookId, startAt, hostRef, attempt]);

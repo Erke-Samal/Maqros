@@ -1,3 +1,5 @@
+import { toBookOffset, toPageOffset } from '../hyphenate.js'
+
 const findIndices = (arr, f) => arr
     .map((x, i, a) => f(x, i, a) ? i : null).filter(x => x != null)
 const splitAt = (arr, is) => [-1, ...is, arr.length].reduce(({ xs, a }, b) =>
@@ -247,12 +249,12 @@ const partsToNode = (node, parts, filter) => {
         node = newNode
     }
     const { offset } = parts[parts.length - 1]
-    if (!Array.isArray(node)) return { node, offset }
+    if (!Array.isArray(node)) return { node, offset: node && isTextNode(node) ? toPageOffset(node, offset) : offset }
     // get underlying text node and offset from the chunk
     let sum = 0
     for (const n of node) {
-        const { length } = n.nodeValue
-        if (sum + length >= offset) return { node: n, offset: offset - sum }
+        const length = toBookOffset(n, n.nodeValue.length)
+        if (sum + length >= offset) return { node: n, offset: toPageOffset(n, offset - sum) }
         sum += length
     }
 }
@@ -272,12 +274,12 @@ const nodeToParts = (node, offset, filter) => {
         let sum = 0
         for (const x of chunk) {
             if (x === node) {
-                sum += offset
+                sum += toBookOffset(node, offset)
                 break
-            } else sum += x.nodeValue.length
+            } else sum += toBookOffset(x, x.nodeValue.length)
         }
         offset = sum
-    }
+    } else if (isTextNode(node)) offset = toBookOffset(node, offset)
     const part = { id, index, offset }
     return (parentNode !== node.ownerDocument.documentElement
         ? nodeToParts(parentNode, null, filter).concat(part) : [part])

@@ -80,13 +80,13 @@ export async function open(dataDir, ...args) {
           if (!doc?.body) continue;
           const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
           for (let node; (node = walker.nextNode());) {
-            const word = /\\p{L}{5,}/u.exec(node.data);
+            const word = /[\\p{L}\\u00AD]{7,}/u.exec(node.data);
             if (!word || node.parentElement.closest('script, style, title')) continue;
             if (visible?.startContainer.ownerDocument === doc && !visible.intersectsNode(node)) continue;
             const range = doc.createRange();
             range.setStart(node, word.index);
             range.setEnd(node, word.index + word[0].length);
-            return { doc, range, text: word[0] };
+            return { doc, range, text: word[0].replaceAll('\\u00AD', '') };
           }
         }
       };

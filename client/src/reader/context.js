@@ -1,3 +1,5 @@
+export const withoutHyphens = (text) => text.replaceAll('\u00AD', ''); // see public/hyphenate.js
+
 const BLOCKS = 'p, li, blockquote, dd, dt, td, th, h1, h2, h3, h4, h5, h6, figcaption, pre';
 
 // the paragraph and the sentence around the selected text
@@ -6,7 +8,7 @@ export function contextOf(range, doc, fixed) {
   const start = range.startContainer;
   const element = start.nodeType === Node.TEXT_NODE ? start.parentElement : start;
   const box = fixed ? doc.querySelector('.textLayer') : element?.closest(BLOCKS);
-  const quote = range.toString().replace(/\s+/g, ' ').trim();
+  const quote = withoutHyphens(range.toString()).replace(/\s+/g, ' ').trim();
   if (!box) return { paragraph: '', sentence: '' };
 
   // my own way from node to node: toString() glues two lines of a pdf together
@@ -20,6 +22,8 @@ export function contextOf(range, doc, fixed) {
       text += node.data;
     } else if (node.localName === 'br') text += ' ';
   }
+  if (at >= 0) at = withoutHyphens(text.slice(0, at)).length;
+  text = withoutHyphens(text);
   if (at < 0) at = Math.max(0, text.indexOf(quote));
 
   const parts = new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(text.replace(/\s/g, ' ')); // a new line in the html is not the end of a sentence

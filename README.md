@@ -203,4 +203,5 @@ documentation.
 it must stay open under the same license.
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, djvu-rs is MIT
-(`client/public/foliate-js`, `client/public/djvu`).
+(`client/public/foliate-js`, `client/public/djvu`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
+the license is at the top of every file in `client/public/hyphen`.

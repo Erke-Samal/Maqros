@@ -16,9 +16,10 @@ const SPACING = { small: 1.35, normal: 1.55, big: 1.85 };
 // gap = empty space at the sides, width = the longest line
 const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', width: '720px' }, big: { gap: '12%', width: '580px' } };
 
+// align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
 // paper: a name from PAPERS or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
-const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', flow: 'paginated', zoom: 'fit-page', columns: 2 };
+const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
 
@@ -50,7 +51,7 @@ export function saveSettings(settings, ebookId) {
 }
 
 // css that goes inside the book. !important, because the book has its own styles
-export function bookCss({ paper, size, font, spacing }) {
+export function bookCss({ paper, size, font, spacing, align, hyphens }) {
   const { bg, fg, link, code } = PAPERS[paper];
   return `
     html { font-size: ${size}% !important; background: ${bg} !important; color: ${fg} !important; }
@@ -60,6 +61,9 @@ export function bookCss({ paper, size, font, spacing }) {
     ${FONTS[font] ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${FONTS[font]} !important; }` : ''}
     a:any-link { color: ${link} !important; }
     p, li, blockquote, dd { line-height: ${SPACING[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }
+    ${hyphens || align === 'justify' ? '' : 'body, body * { hyphens: none !important; }'}
+    h1, h2, h3, h4, h5, h6 { hyphens: none !important; }
+    ${align === 'book' ? '' : `html[data-marked] :is(p, li, blockquote, dd):not([data-centered]) { text-align: ${align === 'left' ? 'start' : 'justify'} !important; }`}
     img, svg, table { max-width: 100%; }
     table { overflow-wrap: anywhere; }
 
@@ -79,6 +83,14 @@ export function bookCss({ paper, size, font, spacing }) {
     pre code { font-size: 1em !important; }
     ::selection { background: hsl(206 90% 60% / 0.35); }
   `;
+}
+
+// a poem or a title in the middle of the line must stay there when the other text gets even edges
+export function markCentered(doc) {
+  for (const element of doc.querySelectorAll('p, li, blockquote, dd')) {
+    if (/center|right|end/.test(doc.defaultView.getComputedStyle(element).textAlign)) element.dataset.centered = '';
+  }
+  doc.documentElement.dataset.marked = '';
 }
 
 // foliate-js has no js properties for this, only attributes

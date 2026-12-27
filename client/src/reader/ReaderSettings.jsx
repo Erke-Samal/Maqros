@@ -71,6 +71,13 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
           <Choice label="Font" value={settings.font} onChange={set('font')} options={[['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']]} />
           <Choice label="Line spacing" value={settings.spacing} onChange={set('spacing')} options={SIZES} />
           <Choice label="Margins" value={settings.margins} onChange={set('margins')} options={SIZES} />
+          <Choice label="Text edges" value={settings.align} onChange={set('align')} options={[['book', 'Original'], ['left', 'Left'], ['justify', 'Even']]} />
+          {settings.align !== 'justify' && (
+            <label className="switch">
+              <input type="checkbox" checked={settings.hyphens} onChange={(e) => set('hyphens')(e.target.checked)} />
+              Divide long words
+            </label>
+          )}
           <Choice label="Layout" value={settings.flow} onChange={set('flow')} options={[['paginated', 'Pages'], ['scrolled', 'Scroll']]} />
         </>
       )}
