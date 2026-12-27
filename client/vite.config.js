@@ -1,7 +1,13 @@
-import { defineConfig } from 'vite';
+import { defaultClientConditions, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+// `vite build` = the site, `vite build --mode app` = the window of desktop/.
+// the condition chooses the folder for #api in package.json
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   server: { port: 5173 },
-});
+  ...(mode === 'app' && {
+    resolve: { conditions: ['app', ...defaultClientConditions] },
+    build: { outDir: 'dist-app' },
+  }),
+}));

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getNotes } from '../api/libraryApi.js';
+import { getNotes } from '#api/libraryApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';

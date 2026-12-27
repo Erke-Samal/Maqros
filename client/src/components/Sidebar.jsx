@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
+import { isApp } from '#api/platform.js';
 import Icon from './Icon.jsx';
 
 function Item({ to, icon, label }) {
@@ -38,13 +39,15 @@ export default function Sidebar({ user, mode, onToggleMode, onLogout, onNavigate
       </nav>
 
       <div className="side-bottom">
-        <div className="side-user">
-          <Icon name="user" />
-          <span>{user.name}</span>
-          <button type="button" className="btn btn-flat btn-small" onClick={onLogout}>
-            Log out
-          </button>
-        </div>
+        {!isApp && (
+          <div className="side-user">
+            <Icon name="user" />
+            <span>{user.name}</span>
+            <button type="button" className="btn btn-flat btn-small" onClick={onLogout}>
+              Log out
+            </button>
+          </div>
+        )}
         <div className="side-row">
           <button type="button" className="btn btn-flat btn-small" onClick={onToggleMode}>
             <Icon name={mode === 'dark' ? 'sun' : 'moon'} size={16} />

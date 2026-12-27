@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { openBookFile } from '../api/bookFile.js';
-import { getEbook, saveProgress } from '../api/libraryApi.js';
+import { openBookFile } from '#api/bookFile.js';
+import { getEbook, saveProgress } from '#api/libraryApi.js';
+import { openUrl } from '#api/platform.js';
 import { COLORS } from './colors.js';
 import { contextOf } from './context.js';
 import { loadEngine } from './engine.js';
@@ -205,6 +206,11 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       host.append(view);
       view.addEventListener('relocate', handleRelocate);
       view.addEventListener('load', handleLoad);
+      // a link out of the book goes to the browser. a book must not start other programs
+      view.addEventListener('external-link', (e) => {
+        e.preventDefault();
+        if (/^(https?|mailto):/i.test(e.detail.href_)) openUrl(e.detail.href_).catch(() => {});
+      });
       // a chapter appeared -> draw my highlights on it
       view.addEventListener('create-overlay', () => {
         for (const note of latest.current.highlights) view.addAnnotation({ value: note.position, color: note.color });

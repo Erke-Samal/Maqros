@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { createNote, deleteNote, getNotes } from '../api/libraryApi.js';
+import { createNote, deleteNote, getNotes, parseId } from '#api/libraryApi.js';
+import { copyText, isApp, quit } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -38,7 +39,7 @@ function PageBox({ page, pages, onGo }) {
 }
 
 export default function ReaderPage() {
-  const ebookId = Number(useParams().ebookId);
+  const ebookId = parseId(useParams().ebookId);
   const [params] = useSearchParams();
   const { toast } = useApp();
   const hostRef = useRef(null);
@@ -124,7 +125,8 @@ export default function ReaderPage() {
   function handleKey(e) {
     const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
-      if (key === 'f') setTab('search');
+      if (isApp && e.code === 'KeyQ') quit();
+      else if (key === 'f') setTab('search');
       else if (key === '=' || key === '+') zoom(1);
       else if (key === '-') zoom(-1);
       else return false;
@@ -307,7 +309,7 @@ export default function ReaderPage() {
           <button
             type="button"
             onClick={() => {
-              navigator.clipboard.writeText(selection.quote).then(() => toast('Copied'), () => toast('Could not copy'));
+              copyText(selection.quote).then(() => toast('Copied'), () => toast('Could not copy'));
               book.clearSelection();
             }}
           >

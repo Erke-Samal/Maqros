@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { createWord } from '../api/wordsApi.js';
+import { createWord } from '#api/wordsApi.js';
+import { isApp, openUrl } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.js';
 import { getTarget, googleUrl, languageName, languageOptions, saveTarget, translate } from './translator.js';
@@ -49,6 +50,13 @@ export default function Lookup({ what, ebookId, onClose }) {
     }
   }
 
+  // the window of the app has no tabs, the link goes to the browser
+  function openOutside(e) {
+    if (!isApp) return;
+    e.preventDefault();
+    openUrl(e.currentTarget.href).catch((err) => toast(err.message));
+  }
+
   function speak() {
     const speech = new SpeechSynthesisUtterance(text);
     if (lang) speech.lang = lang;
@@ -73,7 +81,7 @@ export default function Lookup({ what, ebookId, onClose }) {
         {state.status === 'error' && <p className="form-error">{state.error}</p>}
         {state.status === 'ready' && <p>{state.text}</p>}
         {(state.status === 'none' || state.status === 'error') && (
-          <a href={googleUrl(text, to)} target="_blank" rel="noopener noreferrer">Open in Google Translate</a>
+          <a href={googleUrl(text, to)} target="_blank" rel="noopener noreferrer" onClick={openOutside}>Open in Google Translate</a>
         )}
       </div>
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
-import { createNote } from '../api/libraryApi.js';
+import { createNote } from '#api/libraryApi.js';
 
 // free text. ebookId = a thought about this book, without it just a thought
 export default function ThoughtForm({ ebookId, onSaved }) {

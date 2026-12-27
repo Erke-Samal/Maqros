@@ -1,7 +1,6 @@
 // everything about book files that is not reading: formats, names, sizes
 export const FORMATS = { epub: 'EPUB', pdf: 'PDF', djvu: 'DjVu', fb2: 'FB2', fbz: 'FB2', mobi: 'MOBI', cbz: 'CBZ' };
 export const ACCEPT = '.epub,.pdf,.djvu,.djv,.fb2,.fb2.zip,.fbz,.zip,.mobi,.azw3,.azw,.cbz';
-export const MAX_MB = 150; // the same limit as on the server
 
 const KNOWN_FILE = /\.(epub|pdf|djvu?|fb2|fb2\.zip|fbz|mobi|azw3?|cbz)$/i;
 export const isBookFile = (name) => KNOWN_FILE.test(name);

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// what the browser and the app do differently
+export const isApp = false;
+export const MAX_MB = 150; // the same limit as on the server
+
+export async function saveFile(name, content) {
+  const url = URL.createObjectURL(new Blob([content]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function openUrl(url) {
+  if (/^https?:/i.test(url)) window.open(url, '_blank', 'noopener');
+  else window.location.href = url; // another program, this page stays
+}
+
+// ( and ) would end a markdown link too early
+export const bookLink = (id, at) =>
+  `${window.location.origin}/read/${id}?at=${encodeURIComponent(at).replaceAll('(', '%28').replaceAll(')', '%29')}`;
+
+export const quit = async () => {}; // a tab is closed by the browser
+
+export const copyText = (text) => navigator.clipboard.writeText(text);

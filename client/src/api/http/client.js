@@ -1,3 +1,5 @@
+import { ApiError } from '../../utils/apiError.js';
+
 // every request goes through here
 // dev: react is on :5173, the api on :3000. after `npm run build` both are on one address -> ''
 let API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? `http://${window.location.hostname}:3000` : '');
@@ -6,15 +8,6 @@ API_URL = API_URL.replace(/\/$/, '');
 // for the browser localhost and 127.0.0.1 are two different sites and the cookie would not be sent
 
 export const apiUrl = (path) => API_URL + path;
-
-// error with the http status and the field errors from the server ({ fields: { title: '...' } })
-export class ApiError extends Error {
-  constructor(message, status, fields) {
-    super(message);
-    this.status = status;
-    this.fields = fields || {};
-  }
-}
 
 // App puts a function here: runs on 401 (session expired)
 let onUnauthorized = () => {};

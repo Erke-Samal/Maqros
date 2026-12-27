@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { addReadingTime } from '../api/statsApi.js';
+import { addReadingTime } from '#api/statsApi.js';
 
 const IDLE = 2 * 60 * 1000; // nothing pressed for 2 minutes = the reader went away
 const SEND_EVERY = 30 * 1000;

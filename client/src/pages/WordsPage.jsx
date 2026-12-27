@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { deleteWord, getWordDeck, getWords, updateWord } from '../api/wordsApi.js';
+import { saveFile } from '#api/platform.js';
+import { deleteWord, getWordDeck, getWords, updateWord } from '#api/wordsApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { languageName } from '../reader/translator.js';
-import { saveFile } from '../utils/obsidian.js';
 import './words.css';
 
 // the sentence with my word in bold

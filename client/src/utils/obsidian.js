@@ -1,5 +1,7 @@
 // notes -> markdown -> Obsidian. no plugin needed: Obsidian opens links like obsidian://new?file=...&content=...
 // docs: https://help.obsidian.md/Extending+Obsidian/Obsidian+URI
+import { bookLink, copyText, openUrl, saveFile } from '#api/platform.js';
+
 const FOLDER = 'Maqros';
 
 // empty = the vault that was opened last
@@ -23,9 +25,7 @@ export function noteToMarkdown(note) {
   if (note.quote) parts.push(quoteLines(note.quote));
   if (note.text) parts.push(note.text);
   if (note.ebookId && note.position) {
-    // ( and ) would end the markdown link too early
-    const at = encodeURIComponent(note.position).replaceAll('(', '%28').replaceAll(')', '%29');
-    parts.push(`[Open in the book](${window.location.origin}/read/${note.ebookId}?at=${at})`);
+    parts.push(`[Open in the book](${bookLink(note.ebookId, note.position)})`);
   }
   return parts.filter(Boolean).join('\n\n');
 }
@@ -57,12 +57,14 @@ function launch(url) {
       window.removeEventListener('blur', done);
       resolve();
     };
-    const timer = setTimeout(() => {
+    const fail = () => {
+      clearTimeout(timer);
       window.removeEventListener('blur', done);
       reject(new Error('Obsidian did not open. Is it installed? Markdown works without it'));
-    }, 2500);
+    };
+    const timer = setTimeout(fail, 2500);
     window.addEventListener('blur', done);
-    window.location.href = url;
+    openUrl(url).catch(fail);
   });
 }
 
@@ -72,7 +74,7 @@ async function send(fileName, content, append) {
   if (append) params.append = 'true';
   // a link can't be very long, so big texts go through the clipboard
   if (encodeURIComponent(content).length > 1500) {
-    await navigator.clipboard.writeText(content);
+    await copyText(content);
     params.clipboard = 'true';
   } else {
     params.content = content;
@@ -86,15 +88,6 @@ async function send(fileName, content, append) {
 export const sendNote = (note) => send(note.bookTitle ?? 'Thoughts', `${noteToMarkdown(note)}\n`, true);
 // everything at once makes a new file, an old one is never overwritten
 export const sendBook = (book, notes) => send(`${book.title} (all notes)`, bookToMarkdown(book, notes), false);
-
-export function saveFile(name, content) {
-  const url = URL.createObjectURL(new Blob([content]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export const downloadNote = (note) => saveFile(`${safeName(note.bookTitle ?? 'Thought')}.md`, `${noteToMarkdown(note)}\n`);
 export const downloadBook = (book, notes) => saveFile(`${safeName(book.title)}.md`, bookToMarkdown(book, notes));

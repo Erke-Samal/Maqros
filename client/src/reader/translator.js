@@ -1,6 +1,6 @@
 // translation without leaving the book. first the translator inside Chrome (free, works on this computer),
 // then my server if it has a translator in .env. if both are missing: a link to Google Translate
-import { translateOnServer } from '../api/wordsApi.js';
+import { translateOnServer } from '#api/wordsApi.js';
 
 const LANGUAGES = ['ru', 'kk', 'en', 'de', 'fr', 'es', 'it', 'pt', 'tr', 'uk', 'pl', 'zh', 'ja', 'ko', 'ar'];
 const names = new Intl.DisplayNames(['en'], { type: 'language' });

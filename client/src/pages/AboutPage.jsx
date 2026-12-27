@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { isApp } from '#api/platform.js';
 
 export default function AboutPage() {
   return (
@@ -7,7 +8,7 @@ export default function AboutPage() {
       <h1>Maqros</h1>
       <p>
         I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF,
-        DjVu, FB2, MOBI, AZW3 and CBZ in one place, in the browser, with the same bookmarks, search and notes.
+        DjVu, FB2, MOBI, AZW3 and CBZ in one place{isApp ? '' : ', in the browser'}, with the same bookmarks, search and notes.
       </p>
       <p className="muted">
         Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and djvu-rs (MIT).

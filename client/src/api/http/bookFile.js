@@ -1,10 +1,11 @@
 // where the reader takes the file of a book from: this device, or the server (a big pdf comes in pieces)
-import { ApiError, request } from './client.js';
+import { request } from './client.js';
 import { findBook, hasCache, keepBook } from './bookCache.js';
-import { fileNameFor } from '../utils/bookFiles.js';
+import { ApiError } from '../../utils/apiError.js';
+import { fileNameFor } from '../../utils/bookFiles.js';
+import { fileInPieces } from '../../utils/pieces.js';
 
 const BIG_PDF = 4 * 1024 * 1024; // a smaller file comes at once anyway
-const BLOCK = 256 * 1024;
 const REST_PIECE = 4 * 1024 * 1024; // the server keeps files in parts of this size
 
 // the kept books are in my own cache, so the browser doesn't need a second copy, and logout can remove everything
@@ -42,58 +43,24 @@ async function downloadPiece(url, from, to, signal) {
   }
 }
 
-// looks like a File for the reading engine, which uses only size, name and slice(). the first page
-// is on the screen before the whole book is here
+// the first page is on the screen before the whole book is here
 function remoteFile(url, name, size, signal, onWhole) {
-  const blocks = new Map(); // number -> promise of 256 KB. pdf.js asks for 64 KB many times in a row
-  let whole;
-  let waiting = 0; // pages that wait for the server now
+  const pieces = fileInPieces({ name, size, readPiece: (from, to) => downloadPiece(url, from, to, signal) });
 
-  function block(number) {
-    if (!blocks.has(number)) {
-      const from = number * BLOCK;
-      const bytes = downloadPiece(url, from, Math.min(from + BLOCK, size), signal);
-      bytes.catch(() => blocks.delete(number));
-      blocks.set(number, bytes);
+  // when the book is open the rest comes too, then the pages and the search don't wait for the server.
+  // piece by piece, and a page that is needed now always goes first
+  async function downloadRest() {
+    const parts = [];
+    for (let from = 0; from < size; from += REST_PIECE) {
+      do await pause(from ? 50 : 1500);
+      while (pieces.isBusy());
+      parts.push(new Blob([await downloadPiece(url, from, Math.min(from + REST_PIECE, size), signal)]));
     }
-    return blocks.get(number);
+    const whole = new Blob(parts);
+    pieces.replace(whole);
+    await onWhole(whole);
   }
-
-  async function read(from, to) {
-    if (whole) return whole.slice(from, to).arrayBuffer();
-    const first = Math.floor(from / BLOCK);
-    const last = Math.floor((to - 1) / BLOCK);
-    const needed = Array.from({ length: last - first + 1 }, (_, i) => block(first + i));
-    waiting++;
-    try {
-      const start = first * BLOCK;
-      return await new Blob(await Promise.all(needed)).slice(from - start, to - start).arrayBuffer();
-    } finally {
-      waiting--;
-    }
-  }
-
-  return {
-    name,
-    size,
-    slice: (from, to = size) => ({
-      arrayBuffer: () => read(from, to),
-      text: async () => new TextDecoder().decode(await read(from, to)),
-    }),
-    // when the book is open the rest comes too, then the pages and the search don't wait for the server.
-    // piece by piece, and a page that is needed now always goes first
-    async downloadRest() {
-      const parts = [];
-      for (let from = 0; from < size; from += REST_PIECE) {
-        do await pause(from ? 50 : 1500);
-        while (waiting);
-        parts.push(new Blob([await downloadPiece(url, from, Math.min(from + REST_PIECE, size), signal)]));
-      }
-      whole = new Blob(parts);
-      blocks.clear();
-      await onWhole(whole);
-    },
-  };
+  return { ...pieces.file, downloadRest };
 }
 
 export async function openBookFile({ id, userId, format, createdAt, sizeBytes }, { onProgress, signal }) {

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { getAnkiDeck } from '../api/libraryApi.js';
+import { getAnkiDeck } from '#api/libraryApi.js';
+import { saveFile } from '#api/platform.js';
 import { useApp } from '../context/AppContext.js';
-import { downloadAll, downloadBook, downloadNote, getVault, safeName, saveFile, sendAll, sendBook, sendNote, setVault } from '../utils/obsidian.js';
+import { downloadAll, downloadBook, downloadNote, getVault, safeName, sendAll, sendBook, sendNote, setVault } from '../utils/obsidian.js';
 import Dialog from './Dialog.jsx';
 import Icon from './Icon.jsx';
 import './export.css';

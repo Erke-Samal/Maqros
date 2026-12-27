@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { login, register } from '../api/authApi.js';
+import { login, register } from '#api/authApi.js';
 
 const FIELDS = [
   { name: 'name', label: 'Your name', onlyRegister: true, required: true, autoComplete: 'name' },

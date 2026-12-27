@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
-import { setUnauthorizedHandler } from './api/client.js';
-import { getMe, logout } from './api/authApi.js';
-import { clearBooks } from './api/bookCache.js';
+import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
+import { isApp, quit } from '#api/platform.js';
 import { applyMode, getMode } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
@@ -47,8 +46,12 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
-    if (user) clearBooks(user.id); // somebody else was here before
-  }, [user]);
+    if (!isApp) return;
+    // in an open book the key goes to ReaderPage
+    const onKey = (e) => e.ctrlKey && e.code === 'KeyQ' && !e.defaultPrevented && quit();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     applyMode(mode);
@@ -63,7 +66,6 @@ export default function App() {
   async function handleLogout() {
     try {
       await logout();
-      await clearBooks(); // the book files kept on this device
       setUser(null);
       navigate('/login');
     } catch (err) {
@@ -108,7 +110,7 @@ export default function App() {
               <Route path="/notes" element={priv(<NotesPage />)} />
               <Route path="/words" element={priv(<WordsPage />)} />
               <Route path="/stats" element={priv(<StatsPage />)} />
-              <Route path="/login" element={<LoginPage onLoggedIn={setUser} />} />
+              <Route path="/login" element={isApp ? <Navigate to="/library" replace /> : <LoginPage onLoggedIn={setUser} />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

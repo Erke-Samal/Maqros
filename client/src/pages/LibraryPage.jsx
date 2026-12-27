@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
-import { coverUrl, deleteEbook, getEbooks, updateEbook, uploadCover, uploadEbook } from '../api/libraryApi.js';
+import { coverUrl, deleteEbook, getEbooks, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import BookCover from '../components/BookCover.jsx';
 import Dialog from '../components/Dialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -9,7 +9,8 @@ import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import { inspectBook } from '../reader/engine.js';
-import { ACCEPT, FORMATS, MAX_MB, formatSize, isBookFile } from '../utils/bookFiles.js';
+import { isApp, MAX_MB } from '#api/platform.js';
+import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
 
 const SORTS = {
   recent: () => 0, // the server already sorts: last opened first
@@ -175,7 +176,7 @@ export default function LibraryPage() {
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
       {status === 'ready' && ebooks.length === 0 && !uploading && (
-        <EmptyState icon="library" title="Your library is empty" text={`Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to ${MAX_MB} MB each. Only you can see your files.`}>
+        <EmptyState icon="library" title="Your library is empty" text={`Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to ${MAX_MB} MB each.${isApp ? '' : ' Only you can see your files.'}`}>
           <button type="button" className="btn btn-primary btn-big" onClick={() => inputRef.current.click()}>Choose files</button>
         </EmptyState>
       )}

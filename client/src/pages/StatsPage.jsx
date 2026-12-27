@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getStats } from '../api/statsApi.js';
+import { getStats } from '#api/statsApi.js';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
 import PageHeader from '../components/PageHeader.jsx';

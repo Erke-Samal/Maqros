@@ -14,7 +14,7 @@ flowchart LR
   subgraph Browser
     UI[React pages] --> Hook[useBookView]
     Hook --> Engine[foliate-js, PDF.js, djvu-rs]
-    UI --> Client[api/client.js]
+    UI --> Client[api/http]
   end
   Client -- "JSON, files, cookie" --> Routes
   subgraph Server
@@ -170,11 +170,15 @@ site suggests Markdown. Every Anki card keeps the same id, so a second import up
 client/src/pages        library, reader, notes, login, about
 client/src/reader       book engine, search, reader settings
 client/src/components   buttons, cards, dialogs
-client/src/api          all requests to the server
+client/src/api/http     all requests to the server
+client/src/api/local    the same functions for the app, `#api` in package.json chooses the folder
+client/test             tests of the client
 client/public           foliate-js, the DjVu decoder and my adapter for it
 client/djvu-wasm        Rust source of the DjVu decoder, build.sh makes the wasm
 server/src              routes, controllers, models, validators, middleware
 server/db               schema.sql, seed.sql, migrations
+core                    the library of the app in Rust: SQLite, files, Anki decks, import
+desktop                 the window of the app (Tauri), its commands and tests
 samples                 one free book per format
 ```
 

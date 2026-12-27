@@ -2,6 +2,35 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "What the page may ask from the system. Every new permission is added by name",
-  "windows": ["main"],
-  "permissions": []
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-books",
+    "allow-book",
+    "allow-add-book",
+    "allow-edit-book",
+    "allow-set-favorite",
+    "allow-save-progress",
+    "allow-delete-book",
+    "allow-read-part",
+    "allow-set-cover",
+    "allow-notes",
+    "allow-add-note",
+    "allow-edit-note",
+    "allow-delete-note",
+    "allow-words",
+    "allow-add-word",
+    "allow-edit-word",
+    "allow-delete-word",
+    "allow-add-time",
+    "allow-stats",
+    "allow-quotes-deck",
+    "allow-words-deck",
+    "allow-save-file",
+    "allow-open-url",
+    "allow-copy-text",
+    "allow-close-window",
+    "allow-goodbye"
+  ]
 }

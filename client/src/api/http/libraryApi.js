@@ -2,6 +2,9 @@
 import { request, apiUrl } from './client.js';
 import { forgetBook } from './bookCache.js';
 
+// the id from the address of the page
+export const parseId = Number;
+
 export const getEbooks = () => request('/api/ebooks');
 export const getEbook = (id) => request(`/api/ebooks/${id}`);
 export const updateEbook = (id, details) => request(`/api/ebooks/${id}`, { method: 'PATCH', body: details });
@@ -28,6 +31,7 @@ export const saveProgress = (id, position, progress) =>
 export const getNotes = (ebookId) => request(ebookId ? `/api/notes?ebookId=${ebookId}` : '/api/notes');
 export const createNote = (note) => request('/api/notes', { method: 'POST', body: note });
 export const updateNote = (id, text) => request(`/api/notes/${id}`, { method: 'PATCH', body: { text } });
+export const setNoteColor = (id, color) => request(`/api/notes/${id}`, { method: 'PATCH', body: { color } });
 export const deleteNote = (id) => request(`/api/notes/${id}`, { method: 'DELETE' });
 
 export async function getAnkiDeck(ebookId) {

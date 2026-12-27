@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
-import { deleteNote, updateNote } from '../api/libraryApi.js';
+import { deleteNote, setNoteColor, updateNote } from '#api/libraryApi.js';
 import { formatDate } from '../utils/format.js';
 import ColorDots from '../reader/ColorDots.jsx';
-import { colorOf, saveColor } from '../reader/colors.js';
+import { colorOf } from '../reader/colors.js';
 import ExportDialog from './ExportDialog.jsx';
 import Icon from './Icon.jsx';
 
@@ -26,7 +26,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, showBook, foc
 
   async function changeColor(color) {
     try {
-      onSaved(await saveColor(note.id, color));
+      onSaved(await setNoteColor(note.id, color));
     } catch (err) {
       toast(err.message);
     }
