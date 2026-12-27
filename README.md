@@ -4,14 +4,17 @@
 
 # Maqros
 
-A web reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ, with notes for Obsidian and cards for Anki
+A reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ, with notes for Obsidian and cards for Anki.
+An app for Linux that needs no internet, and a website
 
 ![React 19](https://img.shields.io/badge/React_19-20232a?logo=react)
 ![Express 5](https://img.shields.io/badge/Express_5-333?logo=express)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?logo=postgresql&logoColor=white)
 ![Node 22+](https://img.shields.io/badge/Node_22+-5fa04e?logo=nodedotjs&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-000?logo=rust)
+![Tauri 2](https://img.shields.io/badge/Tauri_2-24c8d8?logo=tauri&logoColor=white)
 
-[Run it](#run) · [Screenshots](#screenshots) · [Architecture](docs/ARCHITECTURE.md) · [API](API.md)
+[App](#app) · [Website](#website) · [Screenshots](#screenshots) · [Architecture](docs/ARCHITECTURE.md) · [API](API.md)
 
 <img src="docs/screenshots/library.png" width="850" alt="Library with one book of every format">
 
@@ -21,13 +24,14 @@ A web reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ, with notes for Obsidian and
 
 I read in [Foliate](https://johnfactotum.github.io/foliate/) and like how clean it is. But it is made mainly for
 EPUB, and my C++ and math books are mostly PDF and DjVu. So I made a website that looks and feels like Foliate, opens
-all these formats and keeps the notes in one place.
+all these formats and keeps the notes in one place. Now it is an app too: the books stay on my computer, and nothing
+has to be hosted.
 
 ## Features
 
 | | |
 | --- | --- |
-| Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, up to 150 MB per book |
+| Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day |
 | Page | light, sepia or dark paper, own settings for a book, font, text size, line spacing, one or two pages, zoom for scans |
@@ -53,7 +57,46 @@ Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` siz
 | **Export** | **All notes in one place** |
 | ![Export](docs/screenshots/export.png) | ![Notes](docs/screenshots/notes.png) |
 
-## Run
+## App
+
+The same interface in its own window. Books are normal files in a folder, notes and words are in a SQLite database next
+to them. There is no account and no server. Translation opens in Google Translate.
+
+You need [Rust](https://rustup.rs), Node.js 22.13 or newer and the
+[system libraries of Tauri](https://tauri.app/start/prerequisites/#linux).
+
+```bash
+cargo install tauri-cli --locked
+npm run setup
+cargo tauri build
+```
+
+The AppImage and the `.deb` are in `target/release/bundle`. On a new system like Arch add `NO_STRIP=true` before the last
+command.
+
+| | |
+| --- | --- |
+| Your books | `~/.local/share/app.maqros.reader`, copy this folder to have a backup |
+| Links | "Open in the book" in the notes for Obsidian opens the app at that place |
+| `Ctrl Q` | closes the app |
+
+To move a library from the site: stop the server, copy the folder `server/.data`, then
+
+```bash
+node server/scripts/export.js <copy of .data> <new folder> --email <your email>
+cargo run --release -p maqros-core --bin maqros-import -- <new folder> ~/.local/share/app.maqros.reader
+```
+
+Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons in the real window, they need
+`cargo install tauri-driver` and WebKitWebDriver:
+
+```bash
+npm run build:app && cargo build -p maqros --features tauri/custom-protocol
+node --test desktop/tests/library.mjs      # also reader, link, security
+node desktop/tests/speed.mjs
+```
+
+## Website
 
 You need Node.js 22.13 or newer.
 
@@ -88,9 +131,12 @@ React 19, React Router and Vite on the client, Node.js with Express 5 on the ser
 hand, bcrypt and JWT for login. Books are opened by [foliate-js](https://github.com/johnfactotum/foliate-js),
 [PDF.js](https://mozilla.github.io/pdf.js/) and [djvu-rs](https://github.com/matyushkin/djvu-rs).
 
+The app has the same React pages in a [Tauri](https://tauri.app) window. Instead of the server it has a library in Rust
+with SQLite.
+
 How the parts work together and why I chose them: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## API
+## API of the site
 
 | Method | Path | Login | |
 | --- | --- | --- | --- |
@@ -116,7 +162,7 @@ Bodies and status codes are in [API.md](API.md), Postman requests in [docs](docs
 
 The Export button asks where the notes should go.
 
-- **Obsidian on this computer.** The site uses an `obsidian://` link, no plugin is needed. The browser asks once if it
+- **Obsidian on this computer.** Maqros uses an `obsidian://` link, no plugin is needed. The browser asks once if it
   may open the app. The notes go to the folder `Maqros` in the vault you opened last, or in the vault you name.
 - **Markdown.** The same text as a `.md` file.
 - **Anki.** An `.apkg` file, open it with a double click. Every book becomes a deck. Write a question as the comment to
@@ -151,7 +197,10 @@ then in Render choose New, Blueprint and this repository, and paste the database
 The idea, the requirements and the choice of features are mine. An AI assistant helped to write the code, tests and
 documentation.
 
-## Licenses
+## License
+
+[AGPL-3.0-or-later](LICENSE): you may use, change and share Maqros. If you give your version to others, also as a website,
+it must stay open under the same license.
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, djvu-rs is MIT
 (`client/public/foliate-js`, `client/public/djvu`).

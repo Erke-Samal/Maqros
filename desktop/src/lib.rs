@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod commands;
 
-use commands::Shelf;
+use commands::{OpenedLink, Shelf};
 use maqros_core::Library;
 use std::path::PathBuf;
 use std::time::Duration;
-use tauri::{Manager, WebviewWindow, WindowEvent, http};
+use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent, http};
+use tauri_plugin_deep_link::DeepLinkExt;
 
 /// The last page is saved a moment after it was turned, so the page first sends what it still has
 /// and then says goodbye. A page that hangs is closed anyway.
@@ -20,8 +21,39 @@ fn close(window: WebviewWindow) {
     });
 }
 
+/// The program was started again, with a link or without it: the window that is already open comes forward.
+fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        drop(window.unminimize());
+        drop(window.set_focus());
+    }
+}
+
+/// maqros://read/<id>?at=<place>. The page takes the link itself: when it starts, and when it hears maqros-link.
+fn listen_to_links(app: &AppHandle) -> Result<(), tauri_plugin_deep_link::Error> {
+    let first = app.deep_link().get_current()?.unwrap_or_default();
+    app.manage(OpenedLink::new(first.first().map(ToString::to_string)));
+    let handle = app.clone();
+    app.deep_link().on_open_url(move |event| {
+        handle.state::<OpenedLink>().set(event.urls().first().map(ToString::to_string));
+        if let Some(window) = handle.get_webview_window("main") {
+            drop(window.eval("window.dispatchEvent(new Event('maqros-link'))"));
+        }
+    });
+    // an installed program is known to the system already, an AppImage has to tell where it is
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("APPIMAGE").is_some() {
+        let handle = app.clone();
+        std::thread::spawn(move || drop(handle.deep_link().register_all()));
+    }
+    Ok(())
+}
+
 pub fn run() {
     tauri::Builder::default()
+        // the first plugin, so a second start ends before it opens anything
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -32,6 +64,7 @@ pub fn run() {
                 None => app.path().app_data_dir()?,
             };
             app.manage(Shelf::new(Library::open(&dir)?));
+            listen_to_links(app.handle())?;
             Ok(())
         })
         // <img src="cover://localhost/id">, on another thread because the window must not wait for the disk

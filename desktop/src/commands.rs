@@ -23,6 +23,23 @@ impl Shelf {
     }
 }
 
+/// The last maqros:// link that the page did not open yet.
+pub struct OpenedLink(Mutex<Option<String>>);
+
+impl OpenedLink {
+    pub fn new(link: Option<String>) -> Self {
+        OpenedLink(Mutex::new(link))
+    }
+
+    pub fn set(&self, link: Option<String>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = link;
+    }
+
+    fn take(&self) -> Option<String> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
 // files travel as plain bytes, and what belongs to them in the headers
 fn bytes<'a>(request: &'a Request) -> Result<&'a [u8]> {
     match request.body() {
@@ -177,6 +194,11 @@ fn copy_text(app: AppHandle, text: String) -> Result<()> {
     app.clipboard().write_text(text).map_err(|error| Error::new(500, error.to_string()))
 }
 
+#[command]
+fn opened_link(link: State<OpenedLink>) -> Option<String> {
+    link.take()
+}
+
 /// Ctrl+Q, the same as the cross of the window.
 #[command(async)]
 fn close_window(window: WebviewWindow) -> Result<()> {
@@ -216,6 +238,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         save_file,
         open_url,
         copy_text,
+        opened_link,
         close_window,
         goodbye
     ]

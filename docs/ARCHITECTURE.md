@@ -4,7 +4,7 @@
 
 I have technical books in many formats: C++ books in PDF and EPUB, math books scanned to DjVu, fiction in FB2. Every
 format needed its own program, and notes stayed inside each of them. Maqros opens all of them in the browser with the
-same buttons, the same search and one list of notes. The interface follows Foliate: few controls, and the page is the
+same buttons, the same search and one list of notes. It is a website and an app with the same pages. The interface follows Foliate: few controls, and the page is the
 main thing.
 
 ## The parts
@@ -26,6 +26,31 @@ flowchart LR
 The server stores files and notes. It never opens a book, all formats are decoded in the browser. That keeps the
 server small, and a slow scan loads only the reader's computer.
 
+## The app
+
+```mermaid
+flowchart LR
+  subgraph Window [Window, Tauri]
+    Pages[the same React pages] --> Local[api/local]
+  end
+  Local -- "commands, bytes of files" --> Commands[desktop, Rust]
+  Commands --> Core[core, Rust]
+  Core --> Sqlite[(SQLite)]
+  Core --> Files[books and covers as files]
+```
+
+The pages don't know where they are: they import `#api/...`, and Vite takes `api/http` for the site or `api/local` for the
+app. Both folders have the same functions, a test compares them. `core` doesn't know about Tauri, so other programs can
+use it too.
+
+An id of a book in the app is a UUID, because later the libraries of two devices have to be joined.
+
+A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
+first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.
+
+A book is somebody else's file. It is shown in an iframe without scripts, and the commands of the app are allowed only for
+its own page. `desktop/tests/fixtures/evil.epub` tries to break this.
+
 ## Stack
 
 | Part | Technology | Why |
@@ -37,7 +62,9 @@ server small, and a slow scan loads only the reader's computer.
 | Database | PostgreSQL through `pg` | relations, checks and transactions |
 | Local database | PGlite | the same PostgreSQL in wasm, nothing to install |
 | Login | bcrypt, JWT in an HttpOnly cookie | scripts on the page can't read the token |
-| Tests | `node:test` | built into Node |
+| App | Tauri 2, Rust | a small program, the system draws the window |
+| Database of the app | SQLite | one file, no server |
+| Tests | `node:test`, `cargo test` | built in |
 
 ## Database
 

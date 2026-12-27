@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
-import { isApp, quit } from '#api/platform.js';
+import { isApp, onLink, quit } from '#api/platform.js';
 import { applyMode, getMode } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
@@ -52,6 +52,8 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  useEffect(() => onLink((path) => (path ? navigate(path) : toast('This link does not open a book'))), [navigate, toast]);
 
   useEffect(() => {
     applyMode(mode);
@@ -106,7 +108,7 @@ export default function App() {
               <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={priv(<LibraryPage />)} />
               <Route path="/library/:shelf" element={priv(<LibraryPage />)} />
-              <Route path="/read/:ebookId" element={priv(<ReaderPage />)} />
+              <Route path="/read/:ebookId" element={priv(<ReaderPage key={location.key} />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
               <Route path="/words" element={priv(<WordsPage />)} />
               <Route path="/stats" element={priv(<StatsPage />)} />

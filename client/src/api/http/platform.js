@@ -24,3 +24,5 @@ export const bookLink = (id, at) =>
 export const quit = async () => {}; // a tab is closed by the browser
 
 export const copyText = (text) => navigator.clipboard.writeText(text);
+
+export const onLink = () => () => {}; // a link to the site is opened by the browser

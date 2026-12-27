@@ -25,6 +25,7 @@ const COMMANDS: &[&str] = &[
     "save_file",
     "open_url",
     "copy_text",
+    "opened_link",
     "close_window",
     "goodbye",
 ];

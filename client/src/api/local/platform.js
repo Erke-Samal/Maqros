@@ -16,3 +16,16 @@ export const bookLink = (id, at) =>
 export const quit = () => ask('close_window');
 
 export const copyText = (text) => ask('copy_text', { text });
+
+// "Open in the book" from Obsidian. open gets the address of the page, or null when the link is not mine
+export function onLink(open) {
+  const take = async () => {
+    const link = await ask('opened_link');
+    if (!link) return;
+    const [, id, place = ''] = link.match(/^maqros:\/\/read\/([\w-]+)\/?(\?.*)?$/) ?? [];
+    open(id ? `/read/${id}${place}` : null);
+  };
+  window.addEventListener('maqros-link', take);
+  take(); // the program was started by a link
+  return () => window.removeEventListener('maqros-link', take);
+}

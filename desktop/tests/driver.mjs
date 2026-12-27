@@ -28,29 +28,51 @@ async function until(check, ms, what) {
   throw new Error(`${what} did not start in ${ms / 1000} s`);
 }
 
-// one invisible screen for the whole test file
-let screen;
-async function startScreen() {
-  if (!process.env.XDG_RUNTIME_DIR || spawnSync('which', ['kwin_wayland', 'dbus-run-session']).status !== 0) return {};
+const endWithTest = (child) => process.once('exit', () => { try { process.kill(-child.pid); } catch { /* closed already */ } });
+
+// the app allows only one window on a bus, so a test on the bus of the desktop would talk to your own open Maqros
+async function startBus() {
+  const child = spawn('dbus-daemon', ['--session', '--nofork', '--print-address=1'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  endWithTest(child);
+  const address = await new Promise((resolve, reject) => {
+    child.once('error', reject).once('exit', () => reject(new Error('dbus-daemon did not start')));
+    child.stdout.once('data', (data) => resolve(String(data).trim()));
+  });
+  child.stdout.destroy();
+  child.unref();
+  return { DBUS_SESSION_BUS_ADDRESS: address };
+}
+
+// one bus and one invisible screen for the whole test file
+let place;
+async function startPlace() {
+  const bus = await startBus();
+  return { ...bus, ...await startScreen(bus) };
+}
+
+async function startScreen(bus) {
+  if (!process.env.XDG_RUNTIME_DIR || spawnSync('which', ['kwin_wayland']).status !== 0) return {};
   const socket = `maqros-test-${process.pid}`;
   const { WAYLAND_DISPLAY, DISPLAY, ...env } = process.env;
-  const args = ['kwin_wayland', '--virtual', '--width', '1400', '--height', '1000', '--no-lockscreen', '--no-global-shortcuts', '--socket', socket];
-  const child = spawn('dbus-run-session', args, { env, stdio: 'ignore', detached: true });
-  process.once('exit', () => { try { process.kill(-child.pid); } catch { /* closed already */ } });
+  const args = ['--virtual', '--width', '1400', '--height', '1000', '--no-lockscreen', '--no-global-shortcuts', '--socket', socket];
+  const child = spawn('kwin_wayland', args, { env: { ...env, ...bus }, stdio: 'ignore', detached: true });
+  endWithTest(child);
   child.unref();
   await until(() => fs.existsSync(path.join(process.env.XDG_RUNTIME_DIR, socket)), 10000, 'the invisible screen');
   return { WAYLAND_DISPLAY: socket, DISPLAY: undefined, GDK_BACKEND: 'wayland' };
 }
 
 // dataDir keeps everything the app writes, so a test never touches the real library
-export async function openApp({ dataDir, env = {} }) {
+export async function openApp({ dataDir, args = [], env = {} }) {
   if (!dataDir) throw new Error('dataDir is required');
   if (!fs.existsSync(APP)) throw new Error(`build the app first, there is no ${APP}`);
-  const display = await (screen ??= startScreen());
   const [port, nativePort] = [await freePort(), await freePort()];
   const dirs = Object.fromEntries(['DATA', 'CONFIG', 'CACHE', 'STATE'].map((name) => [`XDG_${name}_HOME`, path.join(dataDir, 'xdg', name.toLowerCase())]));
+  const appEnv = {
+    ...process.env, ...await (place ??= startPlace()), ...dirs, PATH: `${process.env.PATH}:${cargoBin}`, MAQROS_DATA_DIR: dataDir, ...env,
+  };
   const driver = spawn('tauri-driver', ['--port', port, '--native-port', nativePort], {
-    env: { ...process.env, ...display, ...dirs, PATH: `${process.env.PATH}:${cargoBin}`, MAQROS_DATA_DIR: dataDir, ...env },
+    env: appEnv,
     stdio: ['ignore', 'ignore', process.env.VERBOSE ? 'inherit' : 'ignore'],
     detached: true,
   });
@@ -74,7 +96,7 @@ export async function openApp({ dataDir, env = {} }) {
       if (failed) throw failed;
       return fetch(`http://127.0.0.1:${port}/status`).then((r) => r.ok, () => false);
     }, 10000, 'tauri-driver');
-    const { sessionId } = await ask('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP } } } });
+    const { sessionId } = await ask('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:options': { application: APP, args } } } });
     const session = `/session/${sessionId}`;
     await ask('POST', `${session}/timeouts`, { script: 60000 });
     return {
@@ -87,6 +109,10 @@ export async function openApp({ dataDir, env = {} }) {
         if (error) throw new Error(error);
         return value;
       },
+      // starts the program once more, like a click on a link in Obsidian. gives its exit code
+      startAgain: (...again) => new Promise((resolve, reject) => {
+        spawn(APP, again, { env: appEnv, stdio: 'ignore', timeout: 10000 }).once('error', reject).once('exit', resolve);
+      }),
       goto: async (to) => ask('POST', `${session}/url`, { url: new URL(to, await ask('GET', `${session}/url`)).href }),
       screenshot: async (file) => fs.writeFileSync(file, Buffer.from(await ask('GET', `${session}/screenshot`), 'base64')),
       async close() {

@@ -30,6 +30,7 @@
     "allow-save-file",
     "allow-open-url",
     "allow-copy-text",
+    "allow-opened-link",
     "allow-close-window",
     "allow-goodbye"
   ]

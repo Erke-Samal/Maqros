@@ -225,10 +225,13 @@ export function useBookView({ ebookId, hostRef, startAt, settings, highlights, h
       await view.open(book);
       if (cancelled) return close();
       applySettings(view, latest.current.settings);
+      // a link can have a place that is not in this file, then the saved one is opened
+      const start = [lastCfi.current, startAt, ebook.position]
+        .find((position) => position && book.sections[view.resolveNavigation(position)?.index]);
       try {
-        await view.init({ lastLocation: lastCfi.current || startAt || ebook.position });
+        await view.init({ lastLocation: start });
       } catch {
-        await view.init({}); // the saved place doesn't exist in this file -> open the first page
+        await view.init({}); // the first page
       }
       if (cancelled) return;
       openedColumns.current = columns;

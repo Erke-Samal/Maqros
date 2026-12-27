@@ -1,6 +1,7 @@
 {
   "name": "maqros",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "scripts": {
     "setup": "npm install --include=dev --prefix server && npm install --include=dev --prefix client",
     "build": "npm run build --prefix client",
