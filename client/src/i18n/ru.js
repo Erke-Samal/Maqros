@@ -272,6 +272,8 @@ export default {
   Layout: 'Листание',
   Pages: 'Страницы',
   Scroll: 'Прокрутка',
+  'Fit the text to the screen': 'Подогнать текст под экран',
+  'This PDF is a scan: it has no text, only pictures of pages': 'Этот PDF — скан: в нём нет текста, только картинки страниц',
   'Cut empty margins': 'Обрезать пустые поля',
   'On a wide screen': 'На широком экране',
   'One page': 'Одна страница',

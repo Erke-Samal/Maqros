@@ -31,8 +31,11 @@ test('six formats: open, turn, highlight, search, words, decks', { timeout: 1200
         assert.deepEqual([note.kind, note.quote, note.color], ['highlight', word, 'green']);
       }
       await app.toShelf();
-      const saved = await app.run(`return until(async () => { const book = await core('book', { id: arguments[0] }); return book.progress > 0 && book; });`, book.id);
-      assert.ok(Math.abs(saved.progress - places.at(-1)) < 0.001, `the place is saved: ${saved.progress} and ${places.at(-1)}`);
+      // an earlier page can be saved already, the last one comes a moment after the book is closed
+      const saved = await app.run(`let book; const [id, place] = arguments;
+        for (let i = 0; i < 40; i++) { book = await core('book', { id }); if (Math.abs(book.progress - place) < 0.001) break; await sleep(50); }
+        return book.progress;`, book.id, places.at(-1));
+      assert.ok(Math.abs(saved - places.at(-1)) < 0.001, `the place is saved: ${saved} and ${places.at(-1)}`);
     });
   }
 
@@ -151,6 +154,72 @@ test('pages without empty margins are bigger, and nothing is cut', { timeout: 60
     await app.run(`$$('.switch').find((label) => label.textContent === 'Cut empty margins').click(); await sleep(200);`);
     await app.toShelf();
   }
+});
+
+test('a pdf as text: one place, notes and search in both views', { timeout: 90000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, BOOKS[3]));
+  await app.read((await app.run(`return core('books')`))[0].title);
+  const shot = (name) => process.env.SHOTS && app.screenshot(path.join(process.env.SHOTS, `pdf-text-${name}.png`));
+  const flip = (asText) => app.run(`if (!$('.popover')) await click('[aria-label="Text and page settings"]');
+    const from = performance.now();
+    (await until(() => $$('.switch').find((label) => label.textContent === 'Fit the text to the screen'))).click();
+    await until(() => view()?.isFixedLayout === ${!asText} && view().lastLocation && $('.page-box') && $('.reader input[type=range]:not(:disabled)'), 20000);
+    const ms = performance.now() - from; await sleep(1200); await click('[aria-label="Text and page settings"]'); return ms;`);
+  const page = () => app.run(`await sleep(500); return Number($('.page-box input').value);`);
+  const goTo = (number) => app.run(`const input = $('.page-box input'); input.focus(); await sleep(50); type(input, '${number}'); await sleep(50); input.form.requestSubmit(); await sleep(900);`);
+
+  await goTo(40);
+  t.diagnostic(`opened as text in ${Math.round(await flip(true))} ms`);
+  assert.equal(await page(), 40);
+  // the pictures of formulas have come, the text is in paragraphs
+  await app.run(`const doc = view().renderer.getContents()[0].doc;
+    await until(() => [...doc.querySelectorAll('img[data-cut]')].every((img) => img.src.startsWith('blob:') && img.naturalWidth), 20000);
+    if (doc.querySelectorAll('p').length < 20) throw new Error('no paragraphs');`);
+  await shot('light');
+  if (process.env.SHOTS) {
+    for (const paper of ['Dark', 'Light']) {
+      await app.run(`await click('[aria-label="Text and page settings"]'); await sleep(200);
+        [...$$('.popover button, .popover label')].find((item) => item.textContent.trim().endsWith('${paper}')).click();
+        await sleep(500); await click('[aria-label="Text and page settings"]'); await sleep(500);`);
+      if (paper === 'Dark') await shot('dark');
+    }
+  }
+
+  // a highlight in the text is seen on the page
+  await goTo(12);
+  assert.equal(await page(), 12);
+  await app.run(`const { doc } = view().renderer.getContents()[0];
+    let p = doc.querySelector('[data-page="11"]').closest('p, h1, h2, h3');
+    const long = (node) => node.nodeType === 3 && node.length > 60;
+    while (![...p.childNodes].some(long)) p = p.nextElementSibling;
+    const range = doc.createRange(); const node = [...p.childNodes].find(long); range.setStart(node, 0); range.setEnd(node, 50);
+    const selection = doc.getSelection(); selection.empty(); selection.addRange(range);
+    doc.dispatchEvent(new Event('pointerup')); await click('.selection-menu button');
+    await until(async () => (await core('notes')).length === 1);`);
+  const [note] = await app.run(`return core('notes')`);
+  assert.equal(note.chapter, 'Page 12');
+  assert.match(note.position, /^epubcfi\(\/6\/24!\/4:\d+\)$/);
+  const bookmarked = () => app.run(`return $('[aria-label="Bookmark this page"]').getAttribute('aria-pressed')`);
+  await app.run(`await click('[aria-label="Bookmark this page"]'); await sleep(300);`);
+  assert.equal(await bookmarked(), 'true');
+  await shot('note');
+  await flip(false);
+  assert.equal(await page(), 12);
+  assert.equal(await bookmarked(), 'true');
+  const painted = await app.run(`const shown = () => view().renderer.getContents().flatMap(({ doc }) => ['yellow', 'green', 'blue', 'pink'].flatMap((color) => [...(doc?.defaultView.CSS.highlights.get('note-' + color) ?? [])].map(String)));
+    return (await until(() => shown().length && shown()))[0];`);
+  const only = (text) => text.replace(/[^a-z0-9]/gi, '');
+  assert.equal(only(painted), only(note.quote));
+
+  // the search gives pages of the file, and the found words are on the screen
+  await flip(true);
+  await app.run(`await click('[aria-label="Find in the book"]'); const input = await until(() => $('.book-search input:not(:disabled)'));
+    type(input, 'tangent'); await sleep(50); input.form.requestSubmit(); await until(() => $$('.found').length > 3, 30000);`);
+  const found = await app.run(`const group = $$('.found')[2]; group.querySelector('button').click(); await sleep(1500); return group.querySelector('h3').textContent;`);
+  assert.equal(`Page ${await page()}`, found);
+  assert.ok(await app.run(`return view().lastLocation.range.toString().replaceAll('\\u00AD', '').toLowerCase().includes('tangent')`));
+  await shot('search');
 });
 
 const KAZAKH = 'Қазақстан Республикасының Ұлттық кітапханасы мемлекеттік бағдарламаларға сәйкес оқырмандарға қызмет көрсетеді, сондай-ақ ғылыми-зерттеу жұмыстарын жүргізеді. ';

@@ -272,6 +272,8 @@ export default {
   Layout: 'Парақтау',
   Pages: 'Беттер',
   Scroll: 'Айналдыру',
+  'Fit the text to the screen': 'Мәтінді экранға сыйғызу',
+  'This PDF is a scan: it has no text, only pictures of pages': 'Бұл PDF — скан: онда мәтін жоқ, тек беттердің суреттері',
   'Cut empty margins': 'Бос жиектерді қию',
   'On a wide screen': 'Кең экранда',
   'One page': 'Бір бет',

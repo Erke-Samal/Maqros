@@ -6,8 +6,10 @@ import { COLORS, SEARCH_COLOR } from './colors.js';
 const MARKS_CSS = `${Object.entries(COLORS).map(([name, color]) => `::highlight(note-${name}) { background: ${color}66; }`).join('\n')}
 ::highlight(search) { background: ${SEARCH_COLOR}80; }`;
 
+const noSpaces = (text) => text.toLowerCase().replace(/\s+/g, '');
+
 // all text of the page without spaces: the quote and the page break lines in different places
-function readText(doc) {
+function readText(doc, clean) {
   const layer = doc.querySelector('.textLayer');
   const places = []; // places[i] = where the letter number i lives
   let text = '';
@@ -16,27 +18,35 @@ function readText(doc) {
   while (walker.nextNode()) {
     const { data } = walker.currentNode;
     for (let i = 0; i < data.length; i++) {
-      if (/\s/.test(data[i])) continue;
-      const letter = data[i].toLowerCase();
-      text += letter.length === 1 ? letter : data[i]; // İ becomes two letters and would shift the rest
-      places.push([walker.currentNode, i]);
+      for (const letter of clean(data[i])) { // "ﬁ" becomes two letters
+        text += letter;
+        places.push([walker.currentNode, i]);
+      }
     }
   }
   return { text, places };
 }
 
+function rangeOf(doc, places, [from, to]) {
+  const range = doc.createRange();
+  const [lastNode, lastOffset] = places[to - 1];
+  range.setStart(...places[from]);
+  range.setEnd(lastNode, lastOffset + 1);
+  return range;
+}
+
 function findRanges(doc, { text, places }, quote) {
-  const word = quote.replace(/\s+/g, '').toLowerCase();
+  const word = noSpaces(quote);
   const ranges = [];
   if (!word) return ranges;
-  for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + word.length)) {
-    const range = doc.createRange();
-    const [lastNode, lastOffset] = places[at + word.length - 1];
-    range.setStart(...places[at]);
-    range.setEnd(lastNode, lastOffset + 1);
-    ranges.push(range);
-  }
+  for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + word.length)) ranges.push(rangeOf(doc, places, [at, at + word.length]));
   return ranges;
+}
+
+// a place in a pdf: { page, at }. at = letters before it on the page, only notes from the flowing text have it
+export function pdfPlace(position) {
+  const [, step, at] = position?.match(/^epubcfi\(\/6\/(\d+)(?:!\/4:(\d+))?/) ?? [];
+  return step ? { page: step / 2 - 1, at: Number(at ?? 0) } : null;
 }
 
 // notes = highlights on this page, words = what the search looks for
@@ -50,13 +60,20 @@ export function paintPage(doc, notes, words) {
     style.textContent = MARKS_CSS;
     doc.documentElement.append(style);
   }
-  const page = readText(doc);
-  const marks = notes.flatMap((note) => findRanges(doc, page, note.quote).slice(0, 1).map((range) => ({ note, range })));
+  const { findQuote, letters } = window.foliate;
+  const page = notes.length ? readText(doc, letters) : null;
+  let pageText;
+  const exact = () => (pageText ??= readText(doc, noSpaces));
+  const marks = notes.flatMap((note) => {
+    const found = findQuote(page.text, note.quote, pdfPlace(note.position)?.at);
+    if (found) return [{ note, range: rangeOf(doc, page.places, found) }];
+    return findRanges(doc, exact(), note.quote).slice(0, 1).map((range) => ({ note, range })); // a quote of only signs: "+"
+  });
   for (const color of Object.keys(COLORS)) {
     const ranges = marks.filter((mark) => mark.note.color === color).map((mark) => mark.range);
     win.CSS.highlights.set(`note-${color}`, new win.Highlight(...ranges));
   }
-  win.CSS.highlights.set('search', new win.Highlight(...words.flatMap((word) => findRanges(doc, page, word))));
+  win.CSS.highlights.set('search', new win.Highlight(...words.flatMap((word) => findRanges(doc, exact(), word))));
   return marks;
 }
 
@@ -68,14 +85,14 @@ export function hitMark(marks, x, y) {
 // search page by page. the result looks like the one from foliate-js: { pre, match, post }
 export async function* searchPages(book, query) {
   const word = query.replace(/\s+/g, ' ').toLowerCase();
-  const total = book.sections.length;
+  const total = book.pageCount ?? book.sections.length;
   for (let index = 0; index < total; index++) {
     const text = ((await book.getPageText(index)) ?? '').replace(/\s+/g, ' ');
     const lower = text.toLowerCase();
     const items = [];
     for (let at = lower.indexOf(word); at !== -1; at = lower.indexOf(word, at + word.length)) {
       const end = at + word.length;
-      items.push({ target: index, excerpt: { pre: text.slice(Math.max(0, at - 45), at), match: text.slice(at, end), post: text.slice(end, end + 45) } });
+      items.push({ target: book.quoteHref ? `epubcfi(/6/${(index + 1) * 2}!/4:${window.foliate.letters(text.slice(0, at)).length})` : index, excerpt: { pre: text.slice(Math.max(0, at - 45), at), match: text.slice(at, end), post: text.slice(end, end + 45) } });
     }
     yield { progress: (index + 1) / total, label: t('Page {page}', { page: index + 1 }), items };
   }

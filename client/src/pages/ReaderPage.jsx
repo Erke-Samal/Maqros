@@ -88,10 +88,11 @@ export default function ReaderPage() {
     };
   }, [book.ebook]);
 
-  const { fixed } = book;
-  const page = (place?.section.current ?? 0) + 1;
+  const { fixed, asText } = book;
+  const paged = fixed || asText; // the places are pages of the file
+  const page = (place?.page ?? place?.section.current ?? 0) + 1;
   const tocLabel = place?.tocItem?.label?.trim();
-  const chapter = fixed ? t('Page {page}', { page }) : tocLabel;
+  const chapter = paged ? t('Page {page}', { page }) : tocLabel;
   const bookmark = place && notes.find((n) => n.kind === 'bookmark' && book.isHere(n.position));
 
   const putNote = (saved) =>
@@ -223,8 +224,8 @@ export default function ReaderPage() {
 
   const goBack = () => book.view.current?.history.back();
 
-  function goTo(target) {
-    book.view.current?.goTo(target);
+  function goTo(target, note) {
+    book.goTo(target, note);
     if (window.innerWidth < 800) setTab(null); // on a phone the panel covers the book
   }
 
@@ -249,7 +250,7 @@ export default function ReaderPage() {
         )}
         <div className="reader-title">
           <strong>{book.ebook?.title}</strong>
-          <span>{fixed && tocLabel ? tocLabel : chapter}</span>
+          <span>{paged && tocLabel ? tocLabel : chapter}</span>
         </div>
         <button
           type="button"
@@ -274,7 +275,7 @@ export default function ReaderPage() {
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} habits={habits} onHabits={changeHabits} onZoom={zoom} fixed={fixed} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} habits={habits} onHabits={changeHabits} onZoom={zoom} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
       </header>
 
       <div className="reader-body">
@@ -320,7 +321,7 @@ export default function ReaderPage() {
           onChange={(e) => book.view.current?.goToFraction(Number(e.target.value))}
           aria-label={t('Place in the book')}
         />
-        {fixed ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
+        {paged ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
         <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label={t('Next page')}><Icon name="next" /></button>
       </footer>
 

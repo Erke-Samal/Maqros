@@ -12,6 +12,9 @@ const textLayerBuilderCSS = await fetchText(pdfjsPath('text_layer_builder.css'))
 // https://raw.githubusercontent.com/mozilla/pdf.js/refs/tags/v5.5.207/web/annotation_layer_builder.css
 const annotationLayerBuilderCSS = await fetchText(pdfjsPath('annotation_layer_builder.css'))
 
+// WebKitGTK sometimes draws a part of a page in a wrong size when the canvas is on the GPU. this keeps it on the CPU, as fast
+const onCpu = { willReadFrequently: true }
+
 const render = async (page, doc, zoom) => {
     const scale = zoom * devicePixelRatio
     doc.documentElement.style.transform = `scale(${1 / devicePixelRatio})`
@@ -24,7 +27,7 @@ const render = async (page, doc, zoom) => {
     const canvas = document.createElement('canvas')
     canvas.height = viewport.height
     canvas.width = viewport.width
-    const canvasContext = canvas.getContext('2d')
+    const canvasContext = canvas.getContext('2d', onCpu)
     await page.render({ canvasContext, viewport }).promise
     doc.querySelector('#canvas').replaceChildren(doc.adoptNode(canvas))
 
@@ -72,7 +75,7 @@ const renderPage = async (page, getImageBlob) => {
         const canvas = document.createElement('canvas')
         canvas.height = viewport.height
         canvas.width = viewport.width
-        const canvasContext = canvas.getContext('2d')
+        const canvasContext = canvas.getContext('2d', onCpu)
         await page.render({ canvasContext, viewport }).promise
         return new Promise(resolve => canvas.toBlob(resolve))
     }
@@ -181,7 +184,7 @@ export const makePDF = async file => {
         const canvas = document.createElement('canvas')
         canvas.width = viewport.width
         canvas.height = viewport.height
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+        await page.render({ canvasContext: canvas.getContext('2d', onCpu), viewport }).promise
         return canvas
     }
     book.destroy = () => pdf.loadingTask.destroy()

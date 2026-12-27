@@ -51,7 +51,7 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
       key={note.id}
       note={note}
       focused={note.id === focusedId}
-      onGo={(n) => onGo(n.position)}
+      onGo={(n) => onGo(n.position, n)}
       onSaved={onSaved}
       onDeleted={onDeleted}
     />

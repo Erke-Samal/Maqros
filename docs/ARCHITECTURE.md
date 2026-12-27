@@ -164,6 +164,11 @@ text without them, and copied text and notes have none.
 
 `public/crop.js` finds the empty margins of PDF, DjVu and CBZ pages, only when the reader asks for it.
 
+A PDF can be read as text. `public/pdf-text.js` makes a book of chapters from the pages, the engine shows it like an EPUB.
+`public/pdf-layout.js` turns the letters and lines of a page into paragraphs: it finds columns, joins words divided by a hyphen,
+drops page numbers and running titles. What is not simple text (formulas, fractions, roots, tables, pictures) is cut out of the
+page as a picture. Places are the same in both views, a page of the PDF. A note is found again by its quote (`public/quote.js`).
+
 The app also searches in the text of all books. The page reads the text (`public/book-text.js`, `reader/indexer.js`, one book at a
 time and never while a book is open), the core keeps it in `search.db` (`core/src/search.rs`). The index has stems, not words, so
 "rabbits" finds "rabbit". Kazakh has no stemmer, there the first five letters are compared. `search.db` can be deleted: it is made

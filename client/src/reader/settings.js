@@ -19,8 +19,8 @@ const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', wid
 // align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
 // paper: a name from PAPERS or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
-// crop: pdf, djvu and cbz without their empty margins
-const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, columns: 2 };
+// crop: pdf, djvu and cbz without their empty margins. asText: a pdf as text that fits the screen
+const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
 
@@ -59,6 +59,7 @@ export function bookCss({ paper, size, font, spacing, align, hyphens }) {
     body { background: transparent !important; color: inherit !important; }
     ${paper === 'light' ? '' : 'body * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }'}
     ${paper === 'dark' ? 'img { background-color: #fff !important; }' : ''}
+    ${paper === 'light' ? '' : `img.cut-ink { background: none !important; ${paper === 'dark' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }`}
     ${FONTS[font] ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${FONTS[font]} !important; }` : ''}
     a:any-link { color: ${link} !important; }
     p, li, blockquote, dd { line-height: ${SPACING[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }

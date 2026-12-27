@@ -4,6 +4,7 @@ import { Overlayer } from './foliate-js/overlayer.js';
 import { findMarks, readText } from './book-text.js';
 import { cropper } from './crop.js';
 import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
+import { findQuote, letters } from './quote.js';
 
 // a pdf can have broken links in its table of contents. one bad link must not stop the whole book
 function fixPdf(book, file) {
@@ -39,10 +40,10 @@ async function preparePdf() {
   });
 }
 
-function openPdf(file) {
+function openPdf(file, options) {
   const range = new window.pdfjsLib.PDFDataRangeTransport(file.size, []);
   range.requestDataRange = async (from, to) => range.onDataRange(from, await file.slice(from, to).arrayBuffer());
-  return window.pdfjsLib.getDocument({ range }).promise;
+  return window.pdfjsLib.getDocument({ range, ...options }).promise;
 }
 
 // foliate-js makes one page document from every <section> on the first level. some fb2 files keep the whole
@@ -95,11 +96,24 @@ async function openBook(file) {
   return withCrop(book, file);
 }
 
+// a pdf from openBook as flowing text. null = it is a scan without text
+async function openAsText(book, file) {
+  const { makeTextBook } = await import('./pdf-text.js');
+  const pdf = await openPdf(file, { fontExtraProperties: true }); // with the names of the fonts
+  const text = await makeTextBook(book, pdf, window.pdfjsLib.OPS).catch((err) => {
+    pdf.loadingTask.destroy();
+    throw err;
+  });
+  if (!text) pdf.loadingTask.destroy();
+  return text;
+}
+
 // the language of a book. its text is asked too, a small chapter is enough and opens quickly
 async function languageOf(book) {
   const tag = [book.metadata?.language].flat()[0];
   const chapters = book.sections.filter(({ size }) => size > 5000).sort((a, b) => a.size - b.size);
   let text = '';
+  if (book.sample) return bookLanguage(typeof tag === 'string' ? tag : '', book.sample) ?? ''; // a pdf as text
   for (const chapter of (chapters.length ? chapters : book.sections).slice(0, 5)) {
     text += ((await chapter.createDocument?.())?.body?.textContent ?? '').slice(0, 20_000);
     if (text.length > 2000) break;
@@ -114,4 +128,4 @@ async function preparePages(book) {
   return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
 }
 
-window.foliate = { preparePages, openBook, readText, findMarks, highlight: Overlayer.highlight };
+window.foliate = { preparePages, openBook, openAsText, findQuote, letters, readText, findMarks, highlight: Overlayer.highlight };

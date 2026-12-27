@@ -35,6 +35,7 @@ has to be hosted.
 | Quiet reading | press `F` and only the page is left |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day |
 | Page | light, sepia or dark paper, own settings for a book, font, text size, line spacing, one or two pages, zoom for scans |
+| PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, highlights in four colors, comments |
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
@@ -195,6 +196,7 @@ then in Render choose New, Blueprint and this repository, and paste the database
 
 - a scan without a text layer can be read, but not searched or highlighted
 - highlights in PDF and DjVu are found again by their text, so a repeated phrase is marked in its first place
+- a PDF as text has no links inside the text, and complex tables and pages full of formulas can lose their order. The usual view is one click away
 - books with DRM don't open
 - there is no email confirmation and no limit of login attempts yet
 

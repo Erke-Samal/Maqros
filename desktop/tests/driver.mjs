@@ -32,8 +32,12 @@ const endWithTest = (child) => process.once('exit', () => { try { process.kill(-
 
 // the app allows only one window on a bus, so a test on the bus of the desktop would talk to your own open Maqros
 async function startBus() {
-  const child = spawn('dbus-daemon', ['--session', '--nofork', '--print-address=1'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  // the services of this bus get a folder of their own. in the common one two accessibility services can break each other
+  const runtime = fs.mkdtempSync(path.join(os.tmpdir(), 'maqros-bus-'));
+  const env = { ...process.env, XDG_RUNTIME_DIR: runtime };
+  const child = spawn('dbus-daemon', ['--session', '--nofork', '--print-address=1'], { env, stdio: ['ignore', 'pipe', 'ignore'], detached: true });
   endWithTest(child);
+  // it stays after the test: the system mounts its documents inside, so it must never be deleted with everything in it
   const address = await new Promise((resolve, reject) => {
     child.once('error', reject).once('exit', () => reject(new Error('dbus-daemon did not start')));
     child.stdout.once('data', (data) => resolve(String(data).trim()));

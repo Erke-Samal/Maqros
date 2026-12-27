@@ -38,7 +38,7 @@ const KEYS = [
 ];
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, fixed }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, fixed, isPdf, noText }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -67,6 +67,12 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
           )}
         </div>
       </div>
+      {isPdf && (
+        <label className="switch" title={noText ? t('This PDF is a scan: it has no text, only pictures of pages') : undefined}>
+          <input type="checkbox" checked={settings.asText && !noText} disabled={noText} onChange={(e) => set('asText')(e.target.checked)} />
+          {noText ? t('This PDF is a scan: it has no text, only pictures of pages') : t('Fit the text to the screen')}
+        </label>
+      )}
       {!fixed && (
         <>
           <Choice label="Font" value={settings.font} onChange={set('font')} options={[['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']]} />
