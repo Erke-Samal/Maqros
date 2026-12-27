@@ -36,6 +36,7 @@ import { loadHabits, saveHabits } from '../reader/habits.js';
 import { useAutoPaper } from '../reader/useAutoPaper.js';
 import { useBreak } from '../reader/useBreak.js';
 import { useReadingTime } from '../reader/useReadingTime.js';
+import { useRecognizer } from '../reader/useRecognizer.js';
 import useBack from '../utils/useBack.js';
 
 // "12 / 1312", type a number and press Enter to go there
@@ -160,6 +161,14 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
 
   const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove, onActive: () => onActive(side) });
   const { place, selection } = book;
+  const recognizer = useRecognizer({
+    book, ebookId, isCopy, page: place?.page ?? place?.section.current,
+    onReady: () => {
+      toast(t('The words of this book are ready'));
+      if (settings.asText) book.reopen();
+    },
+    onError: (err) => toast(message(err.message)),
+  });
   const { further, hide: hideFurther } = useFurther(ebookId, isCopy ? null : place, book.isMine);
   useEffect(() => { // the page was turned
     setLookup(null);
@@ -495,7 +504,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onDraw={mayDraw ? toggleDrawing : undefined} onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setShowSettings(false); } : undefined} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onDraw={mayDraw ? toggleDrawing : undefined} onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setShowSettings(false); } : undefined} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
       </header>
 
       <div className="reader-body">
@@ -535,6 +544,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
             ready={book.status === 'ready'}
             search={book.search}
             stopSearch={book.stopSearch}
+            recognizer={recognizer}
             onTab={setTab}
             onClose={() => setTab(null)}
             toc={book.toc}

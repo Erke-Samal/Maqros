@@ -229,6 +229,12 @@ A PDF can be read as text. `public/pdf-text.js` makes a book of chapters from th
 drops page numbers and running titles. What is not simple text (formulas, fractions, roots, tables, pictures) is cut out of the
 page as a picture. Places are the same in both views, a page of the PDF. A note is found again by its quote (`public/quote.js`).
 
+A scan has no letters at all. `public/ocr.js` reads them from the pictures of the pages with Tesseract, compiled to WebAssembly,
+in one or two Web Workers. The reader starts it with a button, the open page is first. Nobody has to choose a language: the first
+page is read with all three, and the one where Tesseract is most sure of its words wins. The next pages keep it while it stays
+sure. `core/src/recognized.rs` saves every page, so the work can be stopped and goes on another day. The words become an invisible
+layer over the picture and the text for the search, and `pdf-text.js` takes them in place of the letters of the PDF.
+
 A click on the number of a footnote shows its text in a small window next to it (`public/footnote.js`). Few books say which links
 are notes, so a link also counts when it is a small raised mark after some words. A note with a picture or a long one opens as
 an ordinary link.

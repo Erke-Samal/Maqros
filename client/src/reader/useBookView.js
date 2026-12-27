@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';
+import { getRecognized } from '#api/recognizerApi.js';
 import { openUrl } from '#api/platform.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
 import { cutElement, cutPage } from './cut.js';
@@ -61,6 +62,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   const goal = useRef(null); // the page of a pdf I asked for, it can begin in the middle of the screen
   const foundRef = useRef([]); // results of the search in a pdf as text
   const [attempt, setAttempt] = useState(0);
+  const source = useRef(null); // the book as it is in the file, also when it is shown as flowing text
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
@@ -216,9 +218,13 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (layer) {
         new MutationObserver(() => {
           clearTimeout(wait);
-          wait = setTimeout(repaint, 60);
+          wait = setTimeout(() => {
+            view.book.drawWords?.(doc, index);
+            repaint();
+          }, 60);
         }).observe(layer, { childList: true });
       }
+      view.book.drawWords?.(doc, index);
       repaint();
       paintInk(doc, latest.current.ink.filter((stroke) => stroke.page === index));
     }
@@ -325,12 +331,14 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       const engine = loadEngine(); // not after the request but together with it
       engine.catch(() => {}); // the error is shown below, by Promise.all
       const ebook = await getEbook(ebookId);
-      const [{ openBook, openAsText, highlight, preparePages, findMarks, isNoteLink, readNote }, file] = await Promise.all([
+      const [{ openBook, openAsText, addWords, highlight, preparePages, findMarks, isNoteLink, readNote }, file] = await Promise.all([
         engine,
         openBookFile(ebook, { signal: loading.signal, onProgress: (part) => !cancelled && setLoaded(part) }),
       ]);
       if (cancelled) return;
       let book = await openBook(file);
+      if (book.getPageText) addWords(book, await getRecognized(ebookId).catch(() => []));
+      source.current = book;
       if (ebook.position) saved.current.add(ebook.position);
       const { columns, asText } = latest.current.settings;
       const textBook = asText && ebook.format === 'pdf' ? await openAsText(book, file).catch(() => null) : null;
@@ -397,7 +405,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (cancelled) return;
       if (hitRef.current) hitRef.current.shown = true;
       opened.current = { columns, asText };
-      setState({ status: 'ready', error: '', ebook, lang: pages.lang || view.language?.canonical || '', toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length });
+      setState({ status: 'ready', error: '', ebook, lang: pages.lang || view.language?.canonical || book.wordsLang?.() || '', toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length });
       file.downloadRest?.().catch(() => {}); // the pages still come one by one
     }
 
@@ -536,6 +544,15 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     return { jpeg: piece.jpeg, position: view.book.placeOf?.(range).cfi ?? view.getCFI(piece.index, range) };
   }
 
+  // a page of a scan has got its words
+  function showWords(index) {
+    for (const page of openPages()) if (page.index === index) source.current.drawWords(page.doc, index);
+    setState((now) => (now.lang ? now : { ...now, lang: source.current.wordsLang() }));
+  }
+
+  // opens the book once more, at the same place
+  const reopen = () => setAttempt((n) => n + 1);
+
   const isMine = (position) => saved.current.has(position);
 
   function clearSelection() {
@@ -583,5 +600,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, isMine, search, stopSearch, view: viewRef };
+  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, isMine, search, stopSearch, view: viewRef };
 }

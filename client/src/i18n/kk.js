@@ -666,4 +666,12 @@ export default {
   'View': 'Көрініс',
   'List': 'Тізім',
   'Map': 'Карта',
+  'Reading the words: {done} of {total} pages': 'Сөздерді танып жатырмын: {total} беттің {done} беті',
+  'This book is a scan. When its words are recognized, you can search, highlight and listen to it. Russian, Kazakh and English, on this device.': 'Бұл — скан. Сөздері танылса, кітапта іздеуге, белгілеуге және оны тыңдауға болады. Орыс, қазақ және ағылшын тілдері, осы құрылғының өзінде.',
+  'Recognize the text': 'Мәтінді тану',
+  'Recognize the other {count} pages': 'Қалған беттерді тану: {count}',
+  'The words of this book are ready': 'Бұл кітаптың сөздері танылды',
+  'the language of the recognition did not load': 'тану тілі жүктелмеді',
+  'the picture of the page can not be read': 'бет суретін оқу мүмкін болмады',
+  'wrong words of a page': 'бет сөздері қате',
 };

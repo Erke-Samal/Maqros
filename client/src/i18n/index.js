@@ -8,6 +8,7 @@ const TEXTS = {
     '{count} books are still being prepared for the search.': { one: 'One book is still being prepared for the search.', other: '{count} books are still being prepared for the search.' },
     '{count} results': { one: '{count} result', other: '{count} results' },
     '{count} books with all their bookmarks, comments and thoughts will be deleted.': { one: 'One book with all its bookmarks, comments and thoughts will be deleted.', other: '{count} books with all their bookmarks, comments and thoughts will be deleted.' },
+    'Recognize the other {count} pages': { one: 'Recognize the last page', other: 'Recognize the other {count} pages' },
     '{count} words': { one: '{count} word', other: '{count} words' },
   },
 };

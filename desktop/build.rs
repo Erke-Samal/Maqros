@@ -53,6 +53,8 @@ const COMMANDS: &[&str] = &[
     "set_translator_key",
     "translator_usage",
     "translate",
+    "recognized_pages",
+    "keep_recognized",
     "download_book",
     "read_download",
     "add_download",

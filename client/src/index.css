@@ -592,3 +592,6 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .book-tools, .fav-star:not(.on) { opacity: 0; transition: opacity 0.15s; }
   .book:hover .book-tools, .book-tools:focus-within, .book:hover .fav-star, .fav-star:focus-visible { opacity: 1; }
 }
+.recognizer { font-size: 14px; }
+.recognizer p { margin: 0 0 8px; }
+.recognizer .progress { margin: 0 0 10px; }

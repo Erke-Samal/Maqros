@@ -327,6 +327,7 @@ impl Library {
             params![id, time],
         )?;
         change.execute("DELETE FROM reading_state WHERE book_id = ?1", [id])?;
+        change.execute("DELETE FROM recognized WHERE book_id = ?1", [id])?;
         Ok(change.commit()?)
     }
 

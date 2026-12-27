@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
+import Recognizer from './Recognizer.jsx';
 
 const MAX_RESULTS = 300;
 
 // search inside the open book. results appear while the rest of the book is still being read
-export default function SearchTab({ ready, search, stopSearch, onGo }) {
+export default function SearchTab({ ready, search, stopSearch, recognizer, onGo }) {
   const [query, setQuery] = useState('');
   const [groups, setGroups] = useState([]);
   const [progress, setProgress] = useState(null); // null = not searching
@@ -62,8 +63,9 @@ export default function SearchTab({ ready, search, stopSearch, onGo }) {
       {progress !== null && <div className="progress" role="progressbar" aria-label={t('Searching')}><span style={{ width: `${progress * 100}%` }} /></div>}
       <p className="muted search-count" role="status">
         {(count > 0 || done) && (count >= MAX_RESULTS ? t('First {count} results', { count }) : t('{count} results', { count }))}
-        {done && count === 0 && `. ${t('A scanned book without a text layer can’t be searched.')}`}
+        {done && count === 0 && !recognizer && `. ${t('A scanned book without a text layer can’t be searched.')}`}
       </p>
+      {recognizer && <Recognizer {...recognizer} />}
       {groups.map((group, i) => (
         <section key={i} className="found">
           <h3>{group.label}</h3>

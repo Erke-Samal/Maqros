@@ -2,6 +2,7 @@
 // reads the text of new books in the background, one by one, so the search can find it
 import { openBookFile } from '#api/bookFile.js';
 import { booksToIndex, canSearchText, indexBook } from '#api/searchApi.js';
+import { getRecognized } from '#api/recognizerApi.js';
 import { booksToAsk, suggestDetails, suggestSeries } from '#api/libraryApi.js';
 import { detailsFromFile } from '../utils/categories.js';
 import { seriesFromFile } from '../utils/shelves.js';
@@ -33,8 +34,9 @@ async function run() {
       let book;
       try {
         await calm();
-        const { guessLanguage, openBook, readText } = await loadEngine();
+        const { addWords, guessLanguage, openBook, readText } = await loadEngine();
         book = await openBook(await openBookFile(ebook));
+        if (book.getPageText) addWords(book, await getRecognized(ebook.id));
         if (toAsk.has(ebook.id)) {
           const series = seriesFromFile(book.metadata);
           if (series) await suggestSeries(ebook.id, series);

@@ -60,6 +60,8 @@
     "allow-set-translator-key",
     "allow-translator-usage",
     "allow-translate",
+    "allow-recognized-pages",
+    "allow-keep-recognized",
     "allow-download-book",
     "allow-read-download",
     "allow-add-download",

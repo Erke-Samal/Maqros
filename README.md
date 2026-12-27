@@ -43,6 +43,7 @@ has to be hosted.
 | Footnotes | in a small window next to the number, the page stays |
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence. In the app a whole chapter can be read next to its translation, with your own key of DeepL |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
+| Scans | the app reads the words from the pictures of a PDF or DjVu scan, in Russian, Kazakh and English, without the internet. After that the scan can be searched, highlighted, read aloud and, if it is a PDF, fitted to the screen |
 | Finding a book | words of the title, author, series or genre in any order, and fields: `author:tolkien year:1950-1970 -genre:fantasy is:unread`, also with Russian and Kazakh names. A search can be saved, then it stands among the shelves |
 | Shelves | in the app a book can stand on several own shelves, books of a series go in their order. A calibre library can be imported |
 | Many books | in the app a whole folder is copied at once. The language, year and genres come from the files, so the library is sorted by category, language or author, and shows books that are there twice. The author, series, language and genres can be changed for several books at once |
@@ -137,7 +138,7 @@ Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons
 
 ```bash
 npm run build:app && cargo build -p maqros --features tauri/custom-protocol
-node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder
+node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder, scan
 node desktop/tests/speed.mjs
 ```
 
@@ -232,7 +233,7 @@ then in Render choose New, Blueprint and this repository, and paste the database
 
 ## Known limits
 
-- a scan without a text layer can be read, but not searched or highlighted
+- a scan without a text layer gets its words only in the app, about 2 to 5 seconds for a page. On the site it can be read, but not searched
 - highlights in PDF and DjVu are found again by their text, so a repeated phrase is marked in its first place
 - a PDF as text has no links inside the text, and complex tables and pages full of formulas can lose their order. The usual view is one click away
 - books with DRM don't open
@@ -250,7 +251,8 @@ documentation.
 it must stay open under the same license.
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT,
-libarchive (with libarchive.js, MIT) and mammoth are BSD (folders `foliate-js`, `pdfium`, `djvu`, `marked`, `archive` and `mammoth` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
+Tesseract with its language files is Apache 2.0,
+libarchive (with libarchive.js, MIT) and mammoth are BSD (folders `ocr`, `foliate-js`, `pdfium`, `djvu`, `marked`, `archive` and `mammoth` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
 the license is at the top of every file in `client/public/hyphen`. The fonts Literata, Lora, PT Serif, Inter and Golos Text are under the SIL
 Open Font License, the texts are in `client/public/fonts-license`. The table of Chinese signs `core/src/han.txt` is made from
 [OpenCC](https://github.com/BYVoid/OpenCC), Apache 2.0.

@@ -7,8 +7,8 @@ use crate::translator::{Translator, Usage};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
-    FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, Result, ReviewCard, Search, Stats,
-    Stroke, SyncInfo, Translation, Word, books_in, calibre_books,
+    FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, RecognizedPage, Result, ReviewCard,
+    Search, Stats, Stroke, SyncInfo, Translation, Word, books_in, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -303,6 +303,18 @@ fn books_to_index(shelf: State<Shelf>, index: State<Index>) -> Result<Vec<String
 fn index_book(shelf: State<Shelf>, index: State<Index>, id: &str, lang: &str, sections: Vec<String>) -> Result<()> {
     shelf.lock().book(id)?; // it could be deleted while its text was read
     index.lock().add(id, lang, &sections)
+}
+
+#[command(async)]
+fn recognized_pages(shelf: State<Shelf>, id: &str) -> Result<Vec<RecognizedPage>> {
+    shelf.lock().recognized(id)
+}
+
+/// The book has new words, so it leaves the index and the shelf reads it again.
+#[command(async)]
+fn keep_recognized(shelf: State<Shelf>, index: State<Index>, id: &str, page: RecognizedPage) -> Result<()> {
+    shelf.lock().keep_recognized(id, &page)?;
+    index.lock().remove(id)
 }
 
 #[command(async)]
@@ -926,6 +938,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         set_translator_key,
         translator_usage,
         translate,
+        recognized_pages,
+        keep_recognized,
         download_book,
         read_download,
         add_download,

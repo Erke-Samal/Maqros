@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { message, t } from '../i18n/index.js';
 import { FONTS } from '../utils/fonts.js';
+import Recognizer from './Recognizer.jsx';
 import { hasStyle, PAPERS, STYLES } from './settings.js';
 
 export function Choice({ label, value, options, onChange }) {
@@ -197,7 +198,7 @@ export function Keys() {
 }
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onDraw, onAuto, onAloud, onBeside, onTranslate, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onDraw, onAuto, onAloud, onBeside, onTranslate, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -223,6 +224,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
           {noText ? t('This PDF is a scan: it has no text, only pictures of pages') : t('Fit the text to the screen')}
         </label>
       )}
+      {recognizer && <Recognizer {...recognizer} />}
       {!fixed && <TextLook settings={settings} onChange={onChange} fonts={fonts} onAddFonts={onAddFonts} onDeleteFont={onDeleteFont} />}
       {fixed && (
         <label className="switch">

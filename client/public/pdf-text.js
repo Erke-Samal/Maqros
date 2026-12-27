@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // a pdf as a book with flowing text. places are still pages of the pdf, so notes and progress are the same in both views
 import * as CFI from './foliate-js/epubcfi.js';
+import { lineBox } from './ocr.js';
 import { bodySize, goesOn, joinRuns, pageBlocks } from './pdf-layout.js';
 import { findQuote, letters } from './quote.js';
 
@@ -94,6 +95,34 @@ export async function readPage(page, OPS) {
       return [{ text: word, x0: x, x1: end, y, size, font }, { text: ' ', x0: end, x1, y, size, font }];
     }),
   };
+}
+
+// ---------- a scan ----------
+
+const LOW = /[gjpqyQрудцщфңқғһөәұү,;()[\]{}]/; // letters and signs that go under the line
+const HIGH = /[\p{Lu}\d(){}[\]bdfhklitбёйіһ!?%]/u; // and the ones higher than "a"
+const middle = (list) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)];
+
+// recognized words as the letters of a pdf. a scan is often a bit crooked and a line looks higher than it is,
+// so the size comes from single words. lines that are almost like the others are the same
+export function wordItems(lines, { width, height }) {
+  const known = lines.map((line) => {
+    const words = line.filter(([, , , , text]) => /\p{L}{2}/u.test(text)).map(([, , , high, text]) => high / (0.5 + (HIGH.test(text) ? 0.22 : 0) + (LOW.test(text) ? 0.21 : 0)));
+    return { size: words.length ? middle(words) / 10000 * height : 0, count: words.length };
+  });
+  const usual = middle(known.flatMap(({ size, count }) => Array(count).fill(size))) || height / 60;
+  const font = { name: '' };
+  return lines.flatMap((line, i) => {
+    const size = !known[i].size || Math.abs(known[i].size / usual - 1) < 0.25 ? usual : known[i].size;
+    const { top, bottom } = lineBox(line);
+    const y = (top + bottom) / 20000 * height + size * 0.27; // the line goes through the middle of small letters
+    return line.flatMap(([x, , wide, , text], n) => {
+      const [x0, x1] = [x, x + wide].map((value) => value / 10000 * width);
+      const item = { text, x0, x1, y, size, font };
+      const next = line[n + 1];
+      return next ? [item, { ...item, text: ' ', x0: x1, x1: Math.max(x1, next[0] / 10000 * width) }] : [item];
+    });
+  });
 }
 
 // ---------- html ----------
@@ -258,7 +287,12 @@ export async function makeTextBook(book, pdf, OPS) {
   const widths = [];
   const getPage = (index) => {
     if (!pages.has(index)) {
-      const reading = pdf.getPage(index + 1).then((page) => readPage(page, OPS));
+      const reading = pdf.getPage(index + 1).then((page) => {
+        const lines = book.words?.get(index)?.lines;
+        if (!lines?.length) return readPage(page, OPS);
+        const { width, height } = page.getViewport({ scale: 1 });
+        return { width, height, graphics: [], items: wordItems(lines, { width, height }) };
+      });
       pages.set(index, reading.catch(() => ({ width: 600, height: 800, items: [], graphics: [] })).then((page) => {
         widths[index] = page.width;
         return page;

@@ -666,4 +666,12 @@ export default {
   'View': 'Вид',
   'List': 'Список',
   'Map': 'Карта',
+  'Reading the words: {done} of {total} pages': 'Распознаю слова: {done} из {total} страниц',
+  'This book is a scan. When its words are recognized, you can search, highlight and listen to it. Russian, Kazakh and English, on this device.': 'Это скан. Если распознать слова, в книге заработают поиск, выделения и чтение вслух. Русский, казахский и английский, прямо на этом устройстве.',
+  'Recognize the text': 'Распознать текст',
+  'Recognize the other {count} pages': 'Распознать остальные страницы: {count}',
+  'The words of this book are ready': 'Слова этой книги распознаны',
+  'the language of the recognition did not load': 'язык для распознавания не загрузился',
+  'the picture of the page can not be read': 'картинку страницы не удалось прочитать',
+  'wrong words of a page': 'неверные слова страницы',
 };
