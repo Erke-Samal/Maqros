@@ -622,4 +622,5 @@ export default {
   'draw on the page, in a PDF, DjVu or comic': 'рисовать на странице PDF, DjVu или комикса',
   'Drawn on pages': 'Нарисовано на страницах',
   'wrong pen mark': 'эту линию нельзя сохранить',
+  'Could not load the language': 'Не удалось загрузить язык',
 };

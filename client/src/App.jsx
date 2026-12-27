@@ -6,28 +6,31 @@ import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { isApp, onLink, paintBars, quit } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { hasReview } from '#api/reviewApi.js';
-import { getLanguage, setTexts, t } from './i18n/index.js';
+import { loadTexts, setTexts, t } from './i18n/index.js';
 import { applyLook, isDark, loadLook, onSystemMode, saveLook } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
 import Icon from './components/Icon.jsx';
 import FetchState from './components/FetchState.jsx';
-import CatalogsPage from './pages/CatalogsPage.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
-import NotesPage from './pages/NotesPage.jsx';
-import SettingsPage from './pages/SettingsPage.jsx';
-import StatsPage from './pages/StatsPage.jsx';
-import ReviewPage from './pages/ReviewPage.jsx';
-import WordsPage from './pages/WordsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-import AboutPage from './pages/AboutPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import useBack from './utils/useBack.js';
 
-// the reader is loaded only when a book is opened
-const ReaderPage = lazy(() => import('./pages/ReaderPage.jsx'));
+// the library is here at once, the other pages come right after it, so the first screen does not wait for them
+const PAGES = {
+  Catalogs: () => import('./pages/CatalogsPage.jsx'),
+  Notes: () => import('./pages/NotesPage.jsx'),
+  Settings: () => import('./pages/SettingsPage.jsx'),
+  Stats: () => import('./pages/StatsPage.jsx'),
+  Review: () => import('./pages/ReviewPage.jsx'),
+  Words: () => import('./pages/WordsPage.jsx'),
+  About: () => import('./pages/AboutPage.jsx'),
+  Reader: () => import('./pages/ReaderPage.jsx'),
+};
+const [CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.values(PAGES).map(lazy);
 
-export default function App() {
+export default function App({ firstLanguage }) {
   const navigate = useNavigate();
   const location = useLocation();
   // undefined = we don't know yet, null = guest
@@ -35,7 +38,7 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [question, setQuestion] = useState(null); // { title, text, action, onYes, onNo, calm }, calm = nothing is deleted
   const [look, setLook] = useState(loadLook);
-  const [language, setLanguage] = useState(getLanguage);
+  const [language, setLanguage] = useState(firstLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   useBack(menuOpen, () => setMenuOpen(false));
   const toastTimer = useRef();
@@ -54,6 +57,11 @@ export default function App() {
       toast(t('Your session expired, please log in again'));
     });
   }, [toast]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => Object.values(PAGES).forEach((load) => load().catch(() => {})), 1000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!isApp) return;
@@ -82,7 +90,12 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  function changeLanguage(code) {
+  async function changeLanguage(code) {
+    try {
+      await loadTexts(code);
+    } catch {
+      return toast(t('Could not load the language'));
+    }
     localStorage.setItem('language', code);
     setLanguage(code);
   }
@@ -135,7 +148,7 @@ export default function App() {
         )}
 
         <main>
-          <Suspense fallback={<FetchState status="loading" what="the reader" />}>
+          <Suspense fallback={<FetchState status="loading" what="the page" />}>
             <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={priv(<LibraryPage {...forLook} />)} />

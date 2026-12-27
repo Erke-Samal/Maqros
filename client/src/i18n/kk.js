@@ -622,4 +622,5 @@ export default {
   'draw on the page, in a PDF, DjVu or comic': 'PDF, DjVu немесе комикс бетіне сызу',
   'Drawn on pages': 'Сызылған беттер',
   'wrong pen mark': 'бұл сызықты сақтау мүмкін емес',
+  'Could not load the language': 'Тілді жүктеу мүмкін болмады',
 };

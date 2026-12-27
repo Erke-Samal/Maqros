@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { message, setTexts, t } from '../src/i18n/index.js';
+import { loadTexts, message, setTexts, t } from '../src/i18n/index.js';
 import kk from '../src/i18n/kk.js';
 import ru from '../src/i18n/ru.js';
+
+await loadTexts('ru');
+await loadTexts('kk');
 
 const src = path.join(import.meta.dirname, '../src');
 const holes = (text) => [...new Set(text.match(/\{\w+\}/g))].sort();

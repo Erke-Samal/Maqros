@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the English text is the key, so the code stays readable and a missing translation is simply English
-import kk from './kk.js';
-import ru from './ru.js';
-
 export const LANGUAGES = { en: 'English', kk: 'Қазақша', ru: 'Русский' };
 const LOCALES = { en: 'en-GB', kk: 'kk', ru: 'ru' }; // en-GB: 27 Dec 2026
 const TEXTS = {
@@ -13,9 +10,8 @@ const TEXTS = {
     '{count} books with all their bookmarks, comments and thoughts will be deleted.': { one: 'One book with all its bookmarks, comments and thoughts will be deleted.', other: '{count} books with all their bookmarks, comments and thoughts will be deleted.' },
     '{count} words': { one: '{count} word', other: '{count} words' },
   },
-  kk,
-  ru,
 };
+const FILES = { kk: () => import('./kk.js'), ru: () => import('./ru.js') };
 
 export let language = 'en';
 let plural;
@@ -24,6 +20,11 @@ let plural;
 export function getLanguage() {
   const wanted = [localStorage.getItem('language'), ...navigator.languages.map((name) => name.toLowerCase().split('-')[0])];
   return wanted.find((code) => LANGUAGES[code]) ?? 'en';
+}
+
+// only the language of the reader is loaded. call it before setTexts
+export async function loadTexts(code) {
+  if (!TEXTS[code]) TEXTS[code] = (await FILES[code]()).default;
 }
 
 export function setTexts(code) {
