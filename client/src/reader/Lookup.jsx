@@ -98,7 +98,7 @@ export default function Lookup({ what, ebookId, onClose }) {
 
       <div className="lookup-text" aria-live="polite">
         {state.status === 'loading' && <p className="muted">{state.part > 0 && state.part < 1 ? t('Loading the language, only once: {percent}%', { percent: Math.round(state.part * 100) }) : t('Translating…')}</p>}
-        {state.status === 'error' && <p className="form-error">{state.error}</p>}
+        {state.status === 'error' && <p className="error">{state.error}</p>}
         {state.status === 'ready' && <p>{state.text}</p>}
         {(state.status === 'none' || state.status === 'error') && (
           <a href={googleUrl(text, to)} target="_blank" rel="noopener noreferrer" onClick={openOutside}>{t('Open in Google Translate')}</a>

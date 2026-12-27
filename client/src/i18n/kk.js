@@ -703,4 +703,9 @@ export default {
   'another download is not finished yet': 'басқа жүктеу әлі аяқталған жоқ',
   'the file came with mistakes, download it again': 'файл қатемен жүктелді, қайта жүктеңіз',
   'the site does not have this file any more, a newer Maqros may know another': 'бұл файл сайтта енді жоқ, Maqros-тың жаңа нұсқасында басқасы болуы мүмкін',
+  'Note deleted': 'Жазба жойылды',
+  Filters: 'Сүзгілер',
+  'Actions: {title}': 'Әрекеттер: {title}',
+  'Remove from favorites': 'Таңдаулыдан алып тастау',
+  Undo: 'Болдырмау',
 };

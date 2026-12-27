@@ -703,4 +703,9 @@ export default {
   'another download is not finished yet': 'другая загрузка ещё не закончилась',
   'the file came with mistakes, download it again': 'файл скачался с ошибкой, скачайте его ещё раз',
   'the site does not have this file any more, a newer Maqros may know another': 'этого файла больше нет на сайте, в новой версии Maqros может быть другой',
+  'Note deleted': 'Заметка удалена',
+  Filters: 'Фильтры',
+  'Actions: {title}': 'Действия: {title}',
+  'Remove from favorites': 'Убрать из избранного',
+  Undo: 'Отменить',
 };

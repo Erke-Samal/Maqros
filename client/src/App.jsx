@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { isApp, onLink, paintBars, quit } from '#api/platform.js';
@@ -15,6 +15,7 @@ import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import { finishAllTrash } from './utils/noteTrash.js';
 import useBack from './utils/useBack.js';
 
 // the library is here at once, the other pages come right after it, so the first screen does not wait for them
@@ -35,19 +36,60 @@ export default function App({ firstLanguage }) {
   const location = useLocation();
   // undefined = we don't know yet, null = guest
   const [user, setUser] = useState(undefined);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(null); // { text, action }
   const [question, setQuestion] = useState(null); // { title, text, action, onYes, onNo, calm }, calm = nothing is deleted
   const [look, setLook] = useState(loadLook);
   const [language, setLanguage] = useState(firstLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   useBack(menuOpen, () => setMenuOpen(false));
+  const menuButton = useRef(null);
   const toastTimer = useRef();
+  const toastEnd = useRef();
 
-  const toast = useCallback((text) => {
-    setMessage(text);
+  const hideToast = useCallback(() => {
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setMessage(''), 4000);
+    setMessage(null);
+    toastEnd.current?.();
+    toastEnd.current = undefined;
   }, []);
+
+  // action = { label, onClick, onEnd }: a button in the message. onEnd = the message is gone, it is too late to press
+  const toast = useCallback((text, action) => {
+    hideToast();
+    setMessage({ text, action });
+    toastEnd.current = action?.onEnd;
+    toastTimer.current = setTimeout(hideToast, action ? 8000 : 4000);
+  }, [hideToast]);
+
+  // the page can be closed before the message goes away
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && toastEnd.current && hideToast();
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [hideToast]);
+
+  // the menu of a phone: the keyboard goes into it and comes back to its button
+  useEffect(() => {
+    if (!menuOpen) return;
+    const button = menuButton.current;
+    const close = () => setMenuOpen(false);
+    const onKey = (e) => e.key === 'Escape' && close();
+    const wide = window.matchMedia('(min-width: 801px)');
+    document.querySelector('.sidebar a')?.focus();
+    window.addEventListener('keydown', onKey);
+    wide.addEventListener('change', close);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      wide.removeEventListener('change', close);
+      button?.focus();
+    };
+  }, [menuOpen]);
+
+  // a new page starts from its top. after Back the place is left to the browser
+  const moved = useNavigationType();
+  useEffect(() => {
+    if (moved !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname, moved]);
 
   // is there a login cookie from last time? only the server can tell (HttpOnly). 401 = guest, that's fine
   useEffect(() => {
@@ -66,7 +108,7 @@ export default function App({ firstLanguage }) {
   useEffect(() => {
     if (!isApp) return;
     // in an open book the key goes to ReaderPage
-    const onKey = (e) => e.ctrlKey && e.code === 'KeyQ' && !e.defaultPrevented && quit();
+    const onKey = (e) => e.ctrlKey && e.code === 'KeyQ' && !e.defaultPrevented && finishAllTrash().then(quit);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -113,6 +155,7 @@ export default function App({ firstLanguage }) {
 
   async function handleLogout() {
     try {
+      await finishAllTrash();
       await logout();
       setUser(null);
       navigate('/login');
@@ -138,8 +181,8 @@ export default function App({ firstLanguage }) {
           <>
             <Sidebar user={user} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
             <div className="backdrop" onClick={() => setMenuOpen(false)} />
-            <div className="topbar">
-              <button type="button" className="btn btn-flat btn-icon" aria-label={t('Menu')} onClick={() => setMenuOpen(true)}>
+            <div className="topbar" inert={menuOpen}>
+              <button type="button" className="btn btn-flat btn-icon" ref={menuButton} aria-label={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
                 <Icon name="menu" />
               </button>
               <strong>Maqros</strong>
@@ -147,7 +190,7 @@ export default function App({ firstLanguage }) {
           </>
         )}
 
-        <main>
+        <main inert={menuOpen}>
           <Suspense fallback={<FetchState status="loading" what="the page" />}>
             <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
@@ -185,7 +228,10 @@ export default function App({ firstLanguage }) {
           </Dialog>
         )}
         <div className={`toast${message ? ' show' : ''}`} role="status">
-          {message}
+          {message?.text}
+          {message?.action && (
+            <button type="button" onClick={() => { toastEnd.current = undefined; hideToast(); message.action.onClick(); }}>{message.action.label}</button>
+          )}
         </div>
       </div>
     </AppContext.Provider>

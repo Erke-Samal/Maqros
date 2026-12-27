@@ -13,6 +13,7 @@ import NoteMap from '../components/NoteMap.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
 import { t } from '../i18n/index.js';
+import { onRestored, withoutTrash } from '../utils/noteTrash.js';
 
 const KINDS = [
   ['all', 'All'],
@@ -37,7 +38,7 @@ export default function NotesPage() {
 
   const load = useCallback(async () => {
     try {
-      setNotes(await getNotes());
+      setNotes(withoutTrash(await getNotes()));
       setToReview((await getNoteReview()).length);
       setStatus('ready');
     } catch (err) {
@@ -49,6 +50,7 @@ export default function NotesPage() {
     load();
     return onSync(load);
   }, [load]);
+  useEffect(() => onRestored(load), [load]);
 
   useEffect(() => {
     if (wanted) setAsMap(false);

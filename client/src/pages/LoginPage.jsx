@@ -48,9 +48,11 @@ export default function LoginPage({ onLoggedIn }) {
               autoComplete={input.name === 'password' ? (isRegister ? 'new-password' : 'current-password') : 'off'}
               {...input}
               value={form[input.name]}
+              aria-invalid={Boolean(fields[input.name])}
+              aria-describedby={fields[input.name] ? `${input.name}-error` : undefined}
               onChange={(e) => setForm({ ...form, [input.name]: e.target.value })}
             />
-            {fields[input.name] && <span className="error">{fields[input.name]}</span>}
+            {fields[input.name] && <span className="error" id={`${input.name}-error`}>{fields[input.name]}</span>}
           </label>
         ))}
         {error && <p className="error" role="alert">{error}</p>}

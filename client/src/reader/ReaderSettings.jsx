@@ -198,7 +198,7 @@ export function Keys() {
 }
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onDraw, onAuto, onAloud, onBeside, onTranslate, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onDraw, onCut, onFocus, onAuto, onAloud, onBeside, onTranslate, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -241,6 +241,8 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       </label>
       <details className="more">
         <summary>{t('More')}</summary>
+        <button type="button" className="btn btn-small only-narrow" onClick={onFocus}>{t('Only the book')}</button>
+        {onCut && <button type="button" className="btn btn-small only-narrow" onClick={onCut}>{t('Cut out a picture')}</button>}
         {onDraw && <button type="button" className="btn btn-small" onClick={onDraw}>{t('Draw on the page')}</button>}
         {onAloud && <button type="button" className="btn btn-small" onClick={onAloud}>{t('Read aloud')}</button>}
         {onTranslate && <button type="button" className="btn btn-small" onClick={onTranslate}>{t('Translation of the chapter')}</button>}

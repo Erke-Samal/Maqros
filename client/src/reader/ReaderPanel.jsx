@@ -19,7 +19,7 @@ function Toc({ items, current, onGo }) {
     <ul className="toc">
       {items.map((item, i) => (
         <li key={i}>
-          <button type="button" className={current && item.href === current ? 'active' : ''} disabled={!item.href} onClick={() => onGo(item.href)}>
+          <button type="button" className={current && item.href === current ? 'active' : ''} aria-current={current && item.href === current ? 'location' : undefined} disabled={!item.href} onClick={() => onGo(item.href)}>
             {item.label}
           </button>
           {item.subitems?.length > 0 && <Toc items={item.subitems} current={current} onGo={onGo} />}

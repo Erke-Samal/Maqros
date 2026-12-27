@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getNotes, linkNotes } from '#api/libraryApi.js';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
+import { withoutTrash } from '../utils/noteTrash.js';
 import Dialog from './Dialog.jsx';
 
 const MANY = 60;
@@ -18,7 +19,7 @@ export default function LinkDialog({ note, onLinked, onClose }) {
     // the linked ones are first
     const first = new Set(note.links.map((n) => n.id));
     getNotes().then(
-      (all) => setNotes(all.filter((n) => n.id !== note.id).sort((a, b) => first.has(b.id) - first.has(a.id))),
+      (all) => setNotes(withoutTrash(all).filter((n) => n.id !== note.id).sort((a, b) => first.has(b.id) - first.has(a.id))),
       (err) => toast(err.message),
     );
   }, [note, toast]);

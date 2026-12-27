@@ -8,8 +8,12 @@ export default function Dialog({ title, onClose, children }) {
   useBack(true, onClose);
   useEffect(() => {
     const dialog = ref.current;
+    const before = document.activeElement;
     if (!dialog.open) dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      if (before?.isConnected) before.focus({ preventScroll: true }); // the browser does it only for a dialog that is still on the page
+    };
   }, []);
 
   return (

@@ -45,7 +45,7 @@ export const getNotes = (ebookId) => request(ebookId ? `/api/notes?ebookId=${ebo
 export const createNote = (note) => request('/api/notes', { method: 'POST', body: note });
 export const updateNote = (id, text) => request(`/api/notes/${id}`, { method: 'PATCH', body: { text } });
 export const setNoteColor = (id, color) => request(`/api/notes/${id}`, { method: 'PATCH', body: { color } });
-export const deleteNote = (id) => request(`/api/notes/${id}`, { method: 'DELETE' });
+export const deleteNote = (id) => request(`/api/notes/${id}`, { method: 'DELETE', keepalive: true });
 // questions, pictures and links are only in the app
 export const hasCards = false;
 export const canDraw = false;

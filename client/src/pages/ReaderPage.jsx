@@ -37,6 +37,7 @@ import { useAutoPaper } from '../reader/useAutoPaper.js';
 import { useBreak } from '../reader/useBreak.js';
 import { useReadingTime } from '../reader/useReadingTime.js';
 import { useRecognizer } from '../reader/useRecognizer.js';
+import { finishAllTrash, onRestored, withoutTrash } from '../utils/noteTrash.js';
 import useBack from '../utils/useBack.js';
 
 // "12 / 1312", type a number and press Enter to go there
@@ -182,9 +183,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useReadingTime(ebookId, active && book.status === 'ready', rest.count);
 
   const loadNotes = useCallback(() => {
-    getNotes(ebookId).then(setNotes).catch((err) => toast(err.message));
+    getNotes(ebookId).then((all) => setNotes(withoutTrash(all))).catch((err) => toast(err.message));
   }, [ebookId, toast]);
   useEffect(loadNotes, [loadNotes]);
+  useEffect(() => onRestored(loadNotes), [loadNotes]);
   const { load: loadInk } = ink;
   useEffect(() => { // the same book on the other side has a new note
     if (news && news.from !== side && news.ebookId === ebookId) {
@@ -319,7 +321,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   function handleKey(e) {
     const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
-      if (isApp && e.code === 'KeyQ') quit();
+      if (isApp && e.code === 'KeyQ') finishAllTrash().then(quit);
       else if (key === 'f') setTab('search');
       else if (drawing && e.code === 'KeyZ') ink.undo();
       else if (key === '=' || key === '+') zoom(1);
@@ -375,6 +377,16 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setShowSettings(false);
   });
 
+  // the panel is gone together with the focus, the book gets it
+  const stageRef = useRef(null);
+  const isOpen = Boolean(tab || showSettings);
+  useEffect(() => {
+    if (!isOpen) return;
+    return () => {
+      if (document.activeElement === document.body) stageRef.current?.focus({ preventScroll: true });
+    };
+  }, [isOpen]);
+
   // everything except the page disappears. without full screen permission it still works inside the window
   function toggleFocus() {
     if (focus) return leaveFocus();
@@ -382,6 +394,12 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setTab(null);
     setShowSettings(false);
     document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  function toggleCutting() {
+    setDrawing(false);
+    setShowSettings(false);
+    setCutting(!cutting);
   }
 
   function leaveFocus() {
@@ -486,7 +504,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           <Icon name="bookmark" filled={Boolean(bookmark)} />
         </button>
         {hasCards && (
-          <button type="button" className={`btn btn-flat btn-icon${cutting ? ' on' : ''}`} disabled={!place} aria-pressed={cutting} aria-label={t('Cut out a picture')} title={t('Cut out a formula or a picture for a card')} onClick={() => { setDrawing(false); setCutting(!cutting); }}>
+          <button type="button" className={`btn btn-flat btn-icon only-wide${cutting ? ' on' : ''}`} disabled={!place} aria-pressed={cutting} aria-label={t('Cut out a picture')} title={t('Cut out a formula or a picture for a card')} onClick={toggleCutting}>
             <Icon name="cut" />
           </button>
         )}
@@ -498,7 +516,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={t('Find in the book (Ctrl F)')} onClick={() => setTab(tab === 'search' ? null : 'search')}>
           <Icon name="search" />
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Only the book')} title={t('Only the book (F)')} onClick={toggleFocus}>
+        <button type="button" className="btn btn-flat btn-icon only-wide" aria-label={t('Only the book')} title={t('Only the book (F)')} onClick={toggleFocus}>
           <Icon name="expand" />
         </button>
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={showSettings} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setShowSettings(!showSettings)}>
@@ -507,11 +525,11 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onDraw={mayDraw ? toggleDrawing : undefined} onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setShowSettings(false); } : undefined} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onDraw={mayDraw ? toggleDrawing : undefined} onCut={hasCards && place ? toggleCutting : undefined} onFocus={toggleFocus} onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setShowSettings(false); } : undefined} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
       </header>
 
       <div className="reader-body">
-        <div className="reader-stage" onPointerMove={moveRuler} onPointerDown={() => setShowSettings(false)}>
+        <div ref={stageRef} tabIndex={-1} className="reader-stage" onPointerMove={moveRuler} onPointerDown={() => setShowSettings(false)}>
           {book.status !== 'ready' && (
             <>
               <FetchState status={book.status} error={book.error} what="the book" />
@@ -577,6 +595,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           disabled={!place}
           onChange={(e) => book.view.current?.goToFraction(Number(e.target.value))}
           aria-label={t('Place in the book')}
+          aria-valuetext={paged ? t('Page {page}', { page }) : `${percent}%`}
         />
         {paged ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
         <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>

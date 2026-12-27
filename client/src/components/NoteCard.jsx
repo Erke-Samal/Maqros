@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext.js';
 import { askNote, deleteNote, hasCards, pictureUrl, setNoteColor, updateNote } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
 import { formatDate } from '../utils/format.js';
+import { finishTrash, restoreNote, trashNote } from '../utils/noteTrash.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import { colorOf } from '../reader/colors.js';
 import ExportDialog from './ExportDialog.jsx';
@@ -50,13 +51,10 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
     }
   }
 
-  async function remove() {
-    try {
-      await deleteNote(note.id);
-      onDeleted(note.id);
-    } catch (err) {
-      toast(err.message);
-    }
+  function remove() {
+    trashNote(note.id, () => deleteNote(note.id), (err) => toast(err.message));
+    onDeleted(note.id);
+    toast(t('Note deleted'), { label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
   }
 
   return (
