@@ -21,6 +21,15 @@ impl Error {
     pub fn field(name: &str, message: &str) -> Self {
         Error { fields: BTreeMap::from([(name.into(), message.into())]), ..Error::new(400, "check the fields") }
     }
+
+    /// Nothing wrong = Ok.
+    pub(crate) fn check(wrong: &[(&str, String)]) -> Result<()> {
+        if wrong.is_empty() {
+            return Ok(());
+        }
+        let fields = wrong.iter().map(|(name, message)| (name.to_string(), message.clone())).collect();
+        Err(Error { fields, ..Error::new(400, "check the fields") })
+    }
 }
 
 impl fmt::Display for Error {

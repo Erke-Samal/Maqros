@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The library of one reader: books, notes, words. It knows nothing about the window.
 
+mod anki;
 mod books;
 mod db;
 mod error;
+mod notes;
+mod stats;
+mod words;
 
 pub use books::{Book, NewBook};
 pub use db::Library;
 pub use error::{Error, Result};
+pub use notes::{NewNote, Note};
+pub use stats::{BookTime, Day, Stats};
+pub use words::{NewWord, Word};

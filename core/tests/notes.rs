@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+mod common;
+use common::*;
+use maqros_core::NewNote;
+
+#[test]
+fn bookmark_comment_and_thought() {
+    let (_dir, mut library) = empty();
+    let book = book(&mut library, "Alice");
+    let place = NewNote { book_id: Some(book.id.clone()), position: Some(" x ".into()), ..note("bookmark") };
+    let bookmark = library.add_note(place).unwrap();
+    assert_eq!((bookmark.position.as_deref(), bookmark.color.as_str()), (Some("x"), "yellow"));
+
+    let comment = library.add_note(quote(&book, "a quote", Some("why?"))).unwrap();
+    assert_eq!(comment.book_title.as_deref(), Some("Alice"));
+    let thought = library.add_note(NewNote { text: Some("free".into()), ..note("thought") }).unwrap();
+    assert_eq!(thought.book_id, None);
+
+    let ids: Vec<_> = library.notes(None).unwrap().into_iter().map(|note| note.id).collect();
+    assert_eq!(ids, [&*thought.id, &comment.id, &bookmark.id]); // newest first
+    assert_eq!(library.notes(Some(&book.id)).unwrap().len(), 2);
+    assert_eq!(library.notes(Some("nothing")).unwrap().len(), 0);
+}
+
+#[test]
+fn only_the_text_and_the_color_change() {
+    let (_dir, mut library) = empty();
+    let book = book(&mut library, "Alice");
+    let id = library.add_note(quote(&book, "a quote", Some("why?"))).unwrap().id;
+    let changed = library.edit_note(&id, None, Some("blue")).unwrap();
+    assert_eq!((changed.text.as_deref(), changed.color.as_str()), (Some("why?"), "blue"));
+    let changed = library.edit_note(&id, Some(" "), None).unwrap();
+    assert_eq!((changed.text, changed.color.as_str()), (None, "blue"));
+    assert_eq!(changed.quote.as_deref(), Some("a quote"));
+
+    assert_eq!(fields(library.edit_note(&id, None, None)), ["text"]);
+    assert_eq!(fields(library.edit_note(&id, None, Some("black"))), ["color"]);
+    let thought = library.add_note(NewNote { text: Some("free".into()), ..note("thought") }).unwrap();
+    assert_eq!(fields(library.edit_note(&thought.id, Some(" "), None)), ["text"]);
+    assert_eq!(status(library.edit_note("nothing", Some("x"), None)), 404);
+}
+
+#[test]
+fn wrong_notes() {
+    let (_dir, mut library) = empty();
+    let book = book(&mut library, "Alice");
+    assert_eq!(fields(library.add_note(note("poem"))), ["kind", "position"]);
+    assert_eq!(fields(library.add_note(note("bookmark"))), ["position"]);
+    assert_eq!(fields(library.add_note(NewNote { text: Some(" ".into()), ..note("thought") })), ["text"]);
+    let black = NewNote { text: Some("x".into()), color: Some("black".into()), ..note("thought") };
+    assert_eq!(fields(library.add_note(black)), ["color"]);
+    assert_eq!(fields(library.add_note(quote(&book, " ", None))), ["quote"]);
+    assert!(library.add_note(quote(&book, &"я".repeat(5000), Some(&"я".repeat(5000)))).is_ok());
+    assert_eq!(fields(library.add_note(quote(&book, &"я".repeat(5001), Some(&"я".repeat(5001))))), ["quote", "text"]);
+    let far = NewNote { position: Some("x".repeat(2001)), ..quote(&book, "a", None) };
+    assert_eq!(fields(library.add_note(far)), ["position"]);
+    let lost = NewNote { book_id: Some("nothing".into()), ..quote(&book, "a", None) };
+    assert_eq!(status(library.add_note(lost)), 404);
+}
+
+#[test]
+fn text_is_only_text() {
+    let (_dir, mut library) = empty();
+    let text = "'); DROP TABLE notes; --";
+    let saved = library.add_note(NewNote { text: Some(text.into()), ..note("thought") }).unwrap();
+    assert_eq!(saved.text.as_deref(), Some(text));
+    assert_eq!(library.notes(None).unwrap().len(), 1);
+}
+
+#[test]
+fn a_deleted_note_leaves_a_mark_and_goes_with_the_book() {
+    let (dir, mut library) = empty();
+    let book = book(&mut library, "Alice");
+    let first = library.add_note(quote(&book, "one", None)).unwrap();
+    library.add_note(quote(&book, "two", None)).unwrap();
+    library.add_note(NewNote { text: Some("free".into()), ..note("thought") }).unwrap();
+
+    library.delete_note(&first.id).unwrap();
+    assert_eq!(status(library.delete_note(&first.id)), 404);
+    assert_eq!(status(library.edit_note(&first.id, Some("x"), None)), 404);
+    assert_eq!(library.notes(None).unwrap().len(), 2);
+    library.delete_book(&book.id).unwrap();
+    let left = library.notes(None).unwrap();
+    assert_eq!((left.len(), left[0].kind.as_str()), (1, "thought"));
+    let marks = "SELECT count(*) FROM notes WHERE deleted_at IS NOT NULL";
+    assert_eq!(sql(&dir).query_row(marks, [], |row| row.get::<_, i64>(0)).unwrap(), 2);
+}
+
+#[test]
+fn json_is_like_from_the_server() {
+    let (_dir, mut library) = empty();
+    let book = book(&mut library, "Alice");
+    let new =
+        serde_json::json!({ "kind": "highlight", "ebookId": book.id, "position": "x", "quote": "q", "prefix": "a" });
+    let saved = library.add_note(serde_json::from_value(new).unwrap()).unwrap();
+    let json = serde_json::to_value(&saved).unwrap();
+    assert_eq!(json["ebookId"], serde_json::json!(book.id));
+    assert_eq!(json["bookTitle"], "Alice");
+    assert!(json["createdAt"].as_str().unwrap().ends_with('Z'));
+}
