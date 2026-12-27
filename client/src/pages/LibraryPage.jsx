@@ -14,10 +14,11 @@ import { indexBooks } from '../reader/indexer.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
+import { compareTitles } from '../utils/titles.js';
 
 const SORTS = {
   recent: () => 0, // the server already sorts: last opened first
-  title: (a, b) => a.title.localeCompare(b.title),
+  title: (a, b) => compareTitles(a.title, b.title),
   progress: (a, b) => b.progress - a.progress,
 };
 
