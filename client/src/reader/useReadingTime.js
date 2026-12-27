@@ -51,7 +51,7 @@ export function useReadingTime(ebookId, ready, onRead) {
     window.addEventListener('pagehide', send);
     document.addEventListener('visibilitychange', onHide);
     // the first chapter was loaded before `ready`
-    for (const { doc } of document.querySelector('foliate-view')?.renderer?.getContents() ?? []) onLoad({ detail: { doc } });
+    for (const view of document.querySelectorAll('foliate-view')) for (const { doc } of view.renderer?.getContents() ?? []) onLoad({ detail: { doc } });
     const ticker = setInterval(tick, 1000);
     const sender = setInterval(send, SEND_EVERY);
 

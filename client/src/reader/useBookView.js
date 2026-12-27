@@ -42,7 +42,7 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -63,7 +63,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch };
+  latest.current = { settings, highlights, active, isCopy, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -111,6 +111,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (!unsaved) return;
       const { cfi, fraction } = unsaved;
       unsaved = null;
+      if (latest.current.isCopy) return;
       saved.current.add(cfi);
       saveProgress(ebookId, cfi, Math.min(1, Math.max(0, fraction))).catch(() => {}); // the next page tries again
     }
@@ -180,6 +181,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       let settled;
       doc.addEventListener('pointerdown', (e) => {
         finger = e.pointerType === 'touch';
+        latest.current.onActive();
         latest.current.onMove(e); // a finger does not move over the page before it touches it
         tapUsed = hasSelection(doc) || latest.current.onTap();
         setSelection(null);
@@ -285,6 +287,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
     function handleKey(e) {
       if (!view?.renderer || e.defaultPrevented || e.target.closest?.('input, textarea, select, dialog')) return;
+      if (e.currentTarget === document && !latest.current.active) return; // two books are open, the key is for the other one
       if (latest.current.onKey(e)) return e.preventDefault();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'ArrowLeft') view.goLeft();

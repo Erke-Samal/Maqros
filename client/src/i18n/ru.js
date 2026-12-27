@@ -591,4 +591,7 @@ export default {
   'the sync folder is under a password that this device does not know': 'папка синхронизации под паролем, которого это устройство не знает',
   'another device writes without the password, set it there too': 'другое устройство пишет без пароля, задайте его и там',
   'the keys of the sync folder are broken, set the password again': 'ключи папки синхронизации повреждены, задайте пароль заново',
+  'Another book beside': 'Вторая книга рядом',
+  'Close this book': 'Закрыть эту книгу',
+  'Title or author': 'Название или автор',
 };

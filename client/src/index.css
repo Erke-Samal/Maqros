@@ -367,6 +367,23 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .auto-bar button { display: flex; padding: 9px 13px; border: 0; background: none; color: inherit; font-weight: 600; cursor: pointer; }
 .auto-bar output { min-width: 38px; text-align: center; }
 .reader-idle .auto-bar { opacity: 0; }
+/* two books: one beside the other, on a high screen one under the other */
+.readers { position: fixed; inset: 0; display: flex; }
+.readers .reader { position: relative; inset: auto; flex: 1 1 0; min-width: 0; min-height: 0; }
+.readers .reader + .reader { border-left: 1px solid var(--line); }
+.readers .reader-body { position: relative; }
+.readers .reader-panel { position: absolute; inset: 0; z-index: 10; width: auto; border: 0; }
+.readers .only-wide { display: none; }
+.readers .popover .only-wide { display: revert; }
+.reader-active .reader-title strong { color: var(--accent-text); }
+@media (max-aspect-ratio: 1) {
+  .readers { flex-direction: column; }
+  .readers .reader + .reader { border-left: 0; border-top: 1px solid var(--line); }
+}
+.pick-book { display: grid; gap: 2px; max-height: 50vh; margin: 10px 0; padding: 0; overflow: auto; list-style: none; }
+.pick-book button { display: grid; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.pick-book button:hover { background: var(--hover); }
+.pick-book small { color: var(--muted); }
 .reader-host, foliate-view { display: block; width: 100%; height: 100%; }
 .reader-fixed .reader-stage { background: #0000001f; }
 .reader-print.paper-dark foliate-view::part(filter) { filter: invert(0.88) hue-rotate(180deg); }

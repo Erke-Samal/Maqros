@@ -37,12 +37,12 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
   const places = marks.filter((n) => !color || !manyColors || (n.kind === 'highlight' && n.color === color) || n.id === focusedId);
   const thoughts = notes.filter((n) => n.kind === 'thought');
 
+  const bodyRef = useRef(null);
   useEffect(() => {
-    if (focusedId) document.getElementById(`note-${focusedId}`)?.scrollIntoView({ block: 'center' });
+    if (focusedId) bodyRef.current.querySelector(`#${CSS.escape(`note-${focusedId}`)}`)?.scrollIntoView({ block: 'center' });
   }, [focusedId, tab]);
 
   // a long table of contents opens at the chapter I am reading
-  const bodyRef = useRef(null);
   useEffect(() => {
     if (tab === 'contents') bodyRef.current.querySelector('.active')?.scrollIntoView({ block: 'center' });
   }, [tab]);

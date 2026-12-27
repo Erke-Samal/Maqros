@@ -591,4 +591,7 @@ export default {
   'the sync folder is under a password that this device does not know': 'синхрондау қалтасы бұл құрылғы білмейтін құпиясөзбен қорғалған',
   'another device writes without the password, set it there too': 'басқа құрылғы құпиясөзсіз жазып жатыр, оны сонда да қойыңыз',
   'the keys of the sync folder are broken, set the password again': 'синхрондау қалтасының кілттері бүлінген, құпиясөзді қайта қойыңыз',
+  'Another book beside': 'Қасына екінші кітап',
+  'Close this book': 'Бұл кітапты жабу',
+  'Title or author': 'Атауы немесе авторы',
 };

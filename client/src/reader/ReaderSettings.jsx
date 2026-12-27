@@ -195,7 +195,7 @@ export function Keys() {
 }
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onAuto, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onAuto, onBeside, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -238,6 +238,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       <details className="more">
         <summary>{t('More')}</summary>
         <button type="button" className="btn btn-small" onClick={onAuto}>{t('Move the book by itself')}</button>
+        <button type="button" className="btn btn-small only-wide" onClick={onBeside}>{t('Another book beside')}</button>
         <Rest settings={settings} habits={habits} onHabits={onHabits} />
         <Keys />
       </details>
