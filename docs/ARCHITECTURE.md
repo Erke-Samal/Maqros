@@ -51,7 +51,7 @@ the same code as for "Add books" and gives them back to the core. The page can o
 the folder itself is chosen in the window of the system, so a page can never read any other file. A renamed book is found
 by its content. A deleted book moves to `.deleted` in the folder.
 
-Several devices can share that folder (`core/src/sync.rs`). The app doesn't use a network: Syncthing or a cloud carries the
+Several devices can share that folder (`core/src/sync.rs`). The app sends nothing itself: Syncthing or a cloud carries the
 files. Every device writes all it knows into `maqros-sync/<device>.<table>.jsonl` and never touches the files of the others,
 so there are no conflicts between files. Reading is a merge row by row: the newer `updated_at` wins, deleted rows stay as
 marks, the longer reading time of a day wins, answers are only added. A change always gets a later time than the version it
@@ -66,6 +66,12 @@ series is taken from the file while the book is being indexed, but never over wh
 
 Books can be copied out of a calibre library (`core/src/calibre.rs`). Its database is opened only for reading, and a path
 from it that leads out of its folder is refused. The page gets a list and names a book only by its number in it.
+
+The app goes to the internet in one place only, `desktop/src/catalogs.rs`, and only for the OPDS catalogs that the reader has
+added. `core/src/opds.rs` reads the answers (OPDS 1 is XML, OPDS 2 is JSON) and has no network inside. The page never names an
+address: it gets numbers of links, and the app remembers what they mean. Every redirect is checked too. A link to another
+site, or to another port, goes on only after the reader agrees, a cover from another site is simply not shown, and a
+password goes only to the site it was written for.
 
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.

@@ -5,7 +5,7 @@
 # Maqros
 
 A reader for EPUB, PDF, DjVu, FB2, MOBI and CBZ, with notes for Obsidian and cards for Anki.
-An app for Linux and Android that needs no internet, and a website
+An app for Linux and Android that works without internet, and a website
 
 ![React 19](https://img.shields.io/badge/React_19-20232a?logo=react)
 ![Express 5](https://img.shields.io/badge/Express_5-333?logo=express)
@@ -41,6 +41,7 @@ has to be hosted.
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
 | Shelves | in the app a book can stand on several own shelves, books of a series go in their order. A calibre library can be imported |
+| Catalogs | the app can take books from OPDS catalogs that you add: Project Gutenberg, your calibre at home |
 | Margins | empty edges of PDF, DjVu and CBZ pages can be cut |
 | Notes | one page for all of them, export to Obsidian, Markdown or Anki |
 | Reading time | minutes today, days in a row, last 14 days |
@@ -84,6 +85,7 @@ command.
 | Your books | `~/.local/share/app.maqros.reader`, copy this folder to have a backup |
 | Books folder | the folder button in the library: the books become ordinary files with readable names in a folder you choose, and every book you put there is added. The notes stay in the folder above |
 | Several devices | turn on “Sync between devices” in the same window and carry the whole folder with [Syncthing](https://syncthing.net) or a cloud. On the other device choose the same folder and turn it on too. Notes, words, places and reading time go into `maqros-sync` next to the books. The files there are not encrypted |
+| Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. The app goes to the internet only for them. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
 | Language | English, Қазақша or Русский, at the bottom of the sidebar. At first it is the language of the system |
@@ -123,7 +125,7 @@ Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons
 
 ```bash
 npm run build:app && cargo build -p maqros --features tauri/custom-protocol
-node --test desktop/tests/library.mjs      # also reader, link, security
+node --test desktop/tests/library.mjs      # also reader, link, security, catalogs
 node desktop/tests/speed.mjs
 ```
 

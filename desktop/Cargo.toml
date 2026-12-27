@@ -24,6 +24,7 @@ tauri-plugin-clipboard-manager = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+ureq = "3.6.1"
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-fs = "2" # the system gives a place for a file as content://, not as a path

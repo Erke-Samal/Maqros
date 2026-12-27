@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.catalogs { display: grid; gap: 10px; max-width: 860px; }
+.catalogs > li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
+.catalogs > li.catalog-book { align-items: flex-start; }
+.catalogs .cover { flex: none; width: 72px; }
+.catalog-info { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.catalog-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.catalog-open strong { color: var(--accent-text); }
+.catalog-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.catalog-files { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.catalog-more { margin-top: 18px; }
+.catalog-files .spinner { width: 14px; height: 14px; border-width: 2px; }

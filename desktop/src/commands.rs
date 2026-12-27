@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
+use crate::catalogs::{Catalogs, Download, Page};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
-    Added, Article, Book, CalibreBook, Dictionaries, Dictionary, Error, FoundBook, FromCalibre, Library, NewBook,
-    NewFile, NewNote, NewWord, Note, Result, ReviewCard, Search, Stats, SyncInfo, Word, calibre_books,
+    Added, Article, Book, CalibreBook, Catalog, Dictionaries, Dictionary, Error, FoundBook, FromCalibre, Library,
+    NewBook, NewFile, NewNote, NewWord, Note, Result, ReviewCard, Search, Stats, SyncInfo, Word, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -362,6 +363,90 @@ fn calibre_cover(calibre: State<Calibre>, number: usize) -> Result<Response> {
     calibre.book(number)?.cover().map(Response::new)
 }
 
+// a catalog can answer slowly, so its questions wait on threads that nobody else needs
+async fn slowly<T: Send + 'static>(
+    app: AppHandle,
+    work: impl FnOnce(&Catalogs, &Shelf) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    let done = tauri::async_runtime::spawn_blocking(move || work(&app.state::<Catalogs>(), &app.state::<Shelf>()));
+    done.await.map_err(|error| Error::new(500, error.to_string()))?
+}
+
+#[command(async)]
+fn catalogs(shelf: State<Shelf>) -> Result<Vec<Catalog>> {
+    shelf.lock().catalogs()
+}
+
+/// It is saved only when there is a catalog at this address. `hosts` = other sites that the reader has allowed.
+#[command]
+async fn add_catalog(
+    app: AppHandle,
+    url: String,
+    user: Option<String>,
+    password: Option<String>,
+    hosts: Vec<String>,
+) -> Result<Catalog> {
+    slowly(app, move |catalogs, shelf| {
+        let new = catalogs.check(&url, user, password, &hosts)?;
+        shelf.lock().add_catalog(&new.title, &new.url, new.user.as_deref(), new.password.as_deref())
+    })
+    .await
+}
+
+#[command(async)]
+fn delete_catalog(shelf: State<Shelf>, id: &str) -> Result<()> {
+    shelf.lock().delete_catalog(id)
+}
+
+/// The first page of a catalog, or the page behind a link that was on another one.
+#[command]
+async fn open_catalog(app: AppHandle, id: String, link: Option<usize>, hosts: Vec<String>) -> Result<Page> {
+    slowly(app, move |catalogs, shelf| {
+        let catalog = shelf.lock().catalog(&id)?;
+        catalogs.open(&catalog, link, &hosts)
+    })
+    .await
+}
+
+#[command]
+async fn search_catalog(app: AppHandle, id: String, link: usize, text: String, hosts: Vec<String>) -> Result<Page> {
+    slowly(app, move |catalogs, shelf| {
+        let catalog = shelf.lock().catalog(&id)?;
+        catalogs.search(&catalog, link, &text, &hosts)
+    })
+    .await
+}
+
+/// The file waits outside of the library until the page has looked into it.
+#[command]
+async fn download_book(app: AppHandle, id: String, link: usize, hosts: Vec<String>) -> Result<Download> {
+    slowly(app, move |catalogs, shelf| {
+        let catalog = shelf.lock().catalog(&id)?;
+        catalogs.download(&catalog, link, &hosts)
+    })
+    .await
+}
+
+#[command(async)]
+fn read_download(catalogs: State<Catalogs>, number: usize, from: u64, to: u64) -> Result<Response> {
+    maqros_core::read_bytes(&catalogs.file(number)?, from, to).map(Response::new)
+}
+
+#[command(async)]
+fn add_download(
+    catalogs: State<Catalogs>,
+    shelf: State<Shelf>,
+    number: usize,
+    name: String,
+    title: String,
+    author: Option<String>,
+) -> Result<Book> {
+    let file = catalogs.file(number)?;
+    let added = shelf.lock().add_book_from(NewBook { file_name: name, title, author }, &file);
+    drop(std::fs::remove_file(file)); // it is in the library now, or it was there before
+    added
+}
+
 #[command(async)]
 fn new_files(shelf: State<Shelf>) -> Result<Vec<NewFile>> {
     shelf.lock().new_files()
@@ -590,6 +675,14 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         choose_calibre,
         add_from_calibre,
         calibre_cover,
+        catalogs,
+        add_catalog,
+        delete_catalog,
+        open_catalog,
+        search_catalog,
+        download_book,
+        read_download,
+        add_download,
         new_files,
         is_new_file,
         read_new_file,

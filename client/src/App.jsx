@@ -4,6 +4,7 @@ import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { isApp, onLink, paintBars, quit } from '#api/platform.js';
+import { hasCatalogs } from '#api/catalogApi.js';
 import { hasReview } from '#api/reviewApi.js';
 import { getLanguage, setTexts, t } from './i18n/index.js';
 import { applyMode, getMode } from './theme.js';
@@ -11,6 +12,7 @@ import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
 import Icon from './components/Icon.jsx';
 import FetchState from './components/FetchState.jsx';
+import CatalogsPage from './pages/CatalogsPage.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
@@ -30,7 +32,7 @@ export default function App() {
   // undefined = we don't know yet, null = guest
   const [user, setUser] = useState(undefined);
   const [message, setMessage] = useState('');
-  const [question, setQuestion] = useState(null); // { title, text, action, onYes }
+  const [question, setQuestion] = useState(null); // { title, text, action, onYes, onNo, calm }, calm = nothing is deleted
   const [mode, setMode] = useState(getMode);
   const [language, setLanguage] = useState(getLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -86,6 +88,12 @@ export default function App() {
     setMode(next);
   }
 
+  function answer(yes) {
+    setQuestion(null);
+    if (yes) question.onYes();
+    else question.onNo?.();
+  }
+
   async function handleLogout() {
     try {
       await logout();
@@ -126,6 +134,7 @@ export default function App() {
               <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={priv(<LibraryPage />)} />
               <Route path="/library/:shelf" element={priv(<LibraryPage />)} />
+              {hasCatalogs && <Route path="/catalogs" element={priv(<CatalogsPage />)} />}
               <Route path="/read/:ebookId" element={priv(<ReaderPage key={location.key} />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
               <Route path="/words" element={priv(<WordsPage />)} />
@@ -139,19 +148,16 @@ export default function App() {
         </main>
 
         {question && (
-          <Dialog title={question.title} onClose={() => setQuestion(null)}>
+          <Dialog title={question.title} onClose={() => answer(false)}>
             <p>{question.text}</p>
             <div className="dialog-actions">
-              <button type="button" className="btn" onClick={() => setQuestion(null)}>
+              <button type="button" className="btn" onClick={() => answer(false)}>
                 {t('Cancel')}
               </button>
               <button
                 type="button"
-                className="btn btn-danger"
-                onClick={() => {
-                  setQuestion(null);
-                  question.onYes();
-                }}
+                className={`btn ${question.calm ? 'btn-primary' : 'btn-danger'}`}
+                onClick={() => answer(true)}
               >
                 {question.action}
               </button>

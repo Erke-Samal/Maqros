@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link, NavLink } from 'react-router-dom';
+import { hasCatalogs } from '#api/catalogApi.js';
 import { isApp } from '#api/platform.js';
 import { LANGUAGES, t } from '../i18n/index.js';
 import Icon from './Icon.jsx';
@@ -28,6 +29,7 @@ export default function Sidebar({ user, mode, onToggleMode, language, onLanguage
         <Item to="/library/reading" icon="library" label={t('Reading now')} />
         <Item to="/library/favorites" icon="star" label={t('Favorites')} />
         <Item to="/library/finished" icon="check" label={t('Finished')} />
+        {hasCatalogs && <Item to="/catalogs" icon="globe" label={t('Catalogs')} />}
 
         <h2>{t('Notes')}</h2>
         <Item to="/notes" icon="note" label={t('Notes & thoughts')} />

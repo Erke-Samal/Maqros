@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+mod catalogs;
 mod commands;
 #[cfg(mobile)]
 mod system;
 
+use catalogs::Catalogs;
 use commands::{Calibre, Index, OpenedLink, Parcels, Shelf, Words};
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
@@ -104,6 +106,7 @@ pub fn run() {
             app.manage(Shelf::new(Library::open(&dir)?));
             app.manage(Parcels::default());
             app.manage(Calibre::default());
+            app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));
             listen_to_links(app.handle())?;
@@ -114,8 +117,22 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol("cover", |context, request, responder| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
-                let cover = app.state::<Shelf>().lock().cover(request.uri().path().trim_start_matches('/'));
                 let answer = http::Response::builder().header("X-Content-Type-Options", "nosniff");
+                let id = request.uri().path().trim_start_matches('/');
+                // catalog-12 = a picture from a catalog. the numbers begin again with every start, so it is not kept
+                if let Some(link) = id.strip_prefix("catalog-") {
+                    let cover = app.state::<Catalogs>().cover(&app.state::<Shelf>(), link);
+                    let answer = answer.header("Cache-Control", "no-store");
+                    responder.respond(
+                        match cover {
+                            Ok((kind, picture)) => answer.header("Content-Type", kind).body(picture),
+                            Err(error) => answer.status(error.status).body(Vec::new()),
+                        }
+                        .expect("a correct answer"),
+                    );
+                    return;
+                }
+                let cover = app.state::<Shelf>().lock().cover(id);
                 responder.respond(
                     match cover {
                         // a book gets its cover once, when it is added
