@@ -948,6 +948,11 @@ export class Paginator extends HTMLElement {
             this.start - size, this.end - size, this.#getRectMapper())
     }
     #afterScroll(reason) {
+        // the first and the last page are empty edges between two sections. a turn only passes them,
+        // so they are not a place in the book
+        const { page, pages } = this
+        if (!this.scrolled && pages > 2 && (page < 1 || page > pages - 2)) return
+
         const range = this.#getVisibleRange()
         this.#lastVisibleRange = range
         // don't set new anchor if relocation was to scroll to anchor
@@ -958,11 +963,11 @@ export class Paginator extends HTMLElement {
         const index = this.#index
         const detail = { reason, range, index }
         if (this.scrolled) detail.fraction = this.start / this.viewSize
-        else if (this.pages > 0) {
-            const { page, pages } = this
+        else if (pages > 0) {
+            const textPages = pages - 2 // 0 = no text, or it is not laid out yet
             this.#header.style.visibility = page > 1 ? 'visible' : 'hidden'
-            detail.fraction = (page - 1) / (pages - 2)
-            detail.size = 1 / (pages - 2)
+            detail.fraction = textPages > 0 ? (page - 1) / textPages : 0
+            detail.size = textPages > 0 ? 1 / textPages : 0
         }
         this.dispatchEvent(new CustomEvent('relocate', { detail }))
     }

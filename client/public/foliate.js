@@ -20,7 +20,7 @@ function fixPdf(book, file) {
   const { destroy } = book;
   book.destroy = () => {
     destroy();
-    pdf?.then((doc) => doc.destroy());
+    pdf?.then((doc) => doc.loadingTask.destroy());
   };
 }
 
