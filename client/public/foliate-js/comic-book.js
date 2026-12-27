@@ -25,6 +25,7 @@ export const makeComicBook = ({ entries, loadBlob, getSize }, file) => {
 
     const book = {}
     book.getCover = () => loadBlob(files[0])
+    book.getPicture = async index => createImageBitmap(await loadBlob(files[index]))
     book.metadata = { title: file.name }
     book.sections = files.map(name => ({
         id: name,

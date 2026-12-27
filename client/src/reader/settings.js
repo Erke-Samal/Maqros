@@ -19,7 +19,8 @@ const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', wid
 // align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
 // paper: a name from PAPERS or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
-const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', columns: 2 };
+// crop: pdf, djvu and cbz without their empty margins
+const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
 
@@ -100,6 +101,7 @@ export function applySettings(view, settings) {
   const set = (name, value) => renderer.getAttribute(name) !== String(value) && renderer.setAttribute(name, value);
   if (isFixedLayout) {
     set('zoom', settings.zoom);
+    renderer.crop = (settings.crop && view.book.cropBox) || null;
     return;
   }
   const { gap, width } = MARGINS[settings.margins];

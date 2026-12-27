@@ -112,6 +112,7 @@ export async function makeDjVu(file) {
     splitTOCHref: (href) => [Number(href), null],
     getTOCFragment: (doc) => doc.documentElement,
     getCover: async () => (await fetch((await load(0)).image)).blob(),
+    getPicture: async (index) => createImageBitmap(await (await fetch((await load(index)).image)).blob()),
     getPageText: (index) => workers[0].ask('text', index),
     destroy: () => {
       clearTimeout(preload);

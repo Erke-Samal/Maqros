@@ -85,6 +85,40 @@ test('a card from the selection goes to Anki, Alt and the left arrow go back', {
     await until(() => Math.abs(range.value - from) < 0.001);`);
 });
 
+test('pages without empty margins are bigger, and nothing is cut', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(...BOOKS.slice(3, 5).map((name) => path.join(samples, name)));
+  for (const { title, format } of await app.run(`return core('books')`)) {
+    await app.read(title);
+    // the words of a page, the page itself and the part of it on the screen
+    const look = () => app.run(`const pages = () => view().renderer.getContents().filter(({ doc }) => doc?.querySelector('.textLayer span'));
+      return (await until(() => pages().length && pages())).map(({ doc }) => {
+        const frame = doc.defaultView.frameElement; const page = frame.getBoundingClientRect(); const seen = frame.parentElement.getBoundingClientRect();
+        const scale = page.width / frame.offsetWidth;
+        const cut = [...doc.querySelectorAll('.textLayer span')].filter((span) => span.textContent.trim() && span.getBoundingClientRect().width).filter((span) => {
+          const { left, right, top, bottom } = span.getBoundingClientRect();
+          const [x, y] = [page.left + (left + right) / 2 * scale, page.top + (top + bottom) / 2 * scale];
+          return x < seen.left || x > seen.right || y < seen.top || y > seen.bottom;
+        });
+        return { width: page.width, seen: [seen.width, seen.height, seen.top], cut: cut.map((span) => span.textContent) };
+      });`);
+    await app.run(`for (let i = 0; i < 9; i++) { await view().next(); } await sleep(500);`);
+    const [before] = await look();
+    await app.run(`await click('[aria-label="Text and page settings"]'); (await until(() => $$('.switch').find((label) => label.textContent === 'Cut empty margins'))).click(); await sleep(1500);`);
+    const [after] = await look();
+    assert.ok(after.width > before.width * 1.02, `${format} is bigger: ${before.width} -> ${after.width}`);
+    for (let i = 0; i < 5; i++) {
+      const pages = await look();
+      assert.deepEqual(pages.flatMap((page) => page.cut), [], `${format}: nothing is cut`);
+      if (pages[1]) assert.deepEqual(pages[0].seen, pages[1].seen, `${format}: two pages of one size`);
+      await app.run(`await view().next(); await sleep(400);`);
+    }
+    // the common setting is switched off again for the next book
+    await app.run(`$$('.switch').find((label) => label.textContent === 'Cut empty margins').click(); await sleep(200);`);
+    await app.toShelf();
+  }
+});
+
 const KAZAKH = 'Қазақстан Республикасының Ұлттық кітапханасы мемлекеттік бағдарламаларға сәйкес оқырмандарға қызмет көрсетеді, сондай-ақ ғылыми-зерттеу жұмыстарын жүргізеді. ';
 
 test('long words are divided, places and copied text do not change', { timeout: 60000 }, async (t) => {

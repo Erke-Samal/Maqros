@@ -175,6 +175,15 @@ export const makePDF = async file => {
     }
     book.getTOCFragment = doc => doc.documentElement
     book.getCover = async () => renderPage(await pdf.getPage(1), true)
+    book.getPicture = async (index, width) => {
+        const page = await pdf.getPage(index + 1)
+        const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width })
+        const canvas = document.createElement('canvas')
+        canvas.width = viewport.width
+        canvas.height = viewport.height
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+        return canvas
+    }
     book.destroy = () => pdf.loadingTask.destroy()
     return book
 }

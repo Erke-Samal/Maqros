@@ -29,6 +29,24 @@ const getViewport = (doc, viewport) => {
     return { width: 1000, height: 2000 }
 }
 
+// what is shown of the two open pages. their lines must stay on one level, so both are cut at the same height
+const cropPair = (...frames) => {
+    const cut = frames.filter(({ box }) => box)
+    const top = Math.min(...cut.map(({ box }) => box[1]))
+    const bottom = Math.max(...cut.map(({ box }) => box[3]))
+    const wide = Math.max(...cut.map(({ box }) => box[2] - box[0]))
+    return frames.map(frame => {
+        const { width, height, box } = frame
+        if (!width) return frame
+        const page = { width, height, x: 0, y: 0 }
+        if (!box) return { ...frame, page }
+        // the narrow page gets more of its margin, then both have the same width
+        const x = Math.max(0, Math.min(box[0] - (wide - box[2] + box[0]) / 2, 1 - wide))
+        Object.assign(page, { x: x * width, y: top * height })
+        return { ...frame, page, width: wide * width, height: (bottom - top) * height }
+    })
+}
+
 export class FixedLayout extends HTMLElement {
     static observedAttributes = ['zoom']
     #root = this.attachShadow({ mode: 'closed' })
@@ -43,6 +61,7 @@ export class FixedLayout extends HTMLElement {
     #center
     #side
     #zoom
+    #crop = null // index -> promise of [left, top, right, bottom], parts of the page
     constructor() {
         super()
 
@@ -68,7 +87,23 @@ export class FixedLayout extends HTMLElement {
                 break
         }
     }
+    get crop() {
+        return this.#crop
+    }
+    set crop(crop) {
+        if (crop === this.#crop) return
+        this.#crop = crop
+        const frames = [this.#left, this.#right, this.#center].filter(frame => frame && !frame.blank)
+        Promise.all(frames.map(async frame => {
+            const box = await this.#cropBox(frame.index)
+            if (crop === this.#crop) frame.box = box
+        })).then(() => crop === this.#crop && this.#render())
+    }
+    async #cropBox(index) {
+        return this.#crop?.(index).catch(() => null)
+    }
     async #createFrame({ index, src: srcOption }) {
+        const box = srcOption ? this.#cropBox(index) : null
         const srcOptionIsString = typeof srcOption === 'string'
         const src = srcOptionIsString ? srcOption : srcOption?.src
         const onZoom = srcOptionIsString ? null : srcOption?.onZoom
@@ -89,12 +124,13 @@ export class FixedLayout extends HTMLElement {
         this.#root.append(element)
         if (!src) return { blank: true, element, iframe }
         return new Promise(resolve => {
-            iframe.addEventListener('load', () => {
+            iframe.addEventListener('load', async () => {
                 const doc = iframe.contentDocument
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
                 const { width, height } = getViewport(doc, this.defaultViewport)
                 resolve({
-                    element, iframe,
+                    element, iframe, index,
+                    box: await box,
                     width: parseFloat(width),
                     height: parseFloat(height),
                     onZoom,
@@ -105,8 +141,7 @@ export class FixedLayout extends HTMLElement {
     }
     #render(side = this.#side) {
         if (!side) return
-        const left = this.#left ?? {}
-        const right = this.#center ?? this.#right ?? {}
+        const [left, right] = cropPair(this.#left ?? {}, this.#center ?? this.#right ?? {})
         const target = side === 'left' ? left : right
         const { width, height } = this.getBoundingClientRect()
         const portrait = this.spread !== 'both' && this.spread !== 'portrait'
@@ -133,13 +168,14 @@ export class FixedLayout extends HTMLElement {
             ) || 1
 
         const transform = frame => {
-            let { element, iframe, width, height, blank, onZoom } = frame
+            const { element, iframe, page = {}, width, height, blank, onZoom } = frame
             if (!iframe) return
             if (onZoom) onZoom({ doc: frame.iframe.contentDocument, scale })
             const iframeScale = onZoom ? scale : 1
             Object.assign(iframe.style, {
-                width: `${width * iframeScale}px`,
-                height: `${height * iframeScale}px`,
+                width: `${page.width * iframeScale}px`,
+                height: `${page.height * iframeScale}px`,
+                margin: `${-page.y * scale}px 0 0 ${-page.x * scale}px`,
                 transform: onZoom ? 'none' : `scale(${scale})`,
                 transformOrigin: 'top left',
                 display: blank ? 'none' : 'block',
@@ -157,7 +193,7 @@ export class FixedLayout extends HTMLElement {
             }
         }
         if (this.#center) {
-            transform(this.#center)
+            transform(right)
         } else {
             transform(left)
             transform(right)

@@ -81,6 +81,12 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
           <Choice label="Layout" value={settings.flow} onChange={set('flow')} options={[['paginated', 'Pages'], ['scrolled', 'Scroll']]} />
         </>
       )}
+      {fixed && (
+        <label className="switch">
+          <input type="checkbox" checked={settings.crop} onChange={(e) => set('crop')(e.target.checked)} />
+          Cut empty margins
+        </label>
+      )}
       {(fixed || settings.flow === 'paginated') && (
         <Choice label="On a wide screen" value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
       )}

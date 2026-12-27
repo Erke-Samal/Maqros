@@ -1,6 +1,7 @@
 // the reading engine is not from npm, so it is loaded as a normal browser module (see src/reader/engine.js)
 import { makeBook } from './foliate-js/view.js';
 import { Overlayer } from './foliate-js/overlayer.js';
+import { cropper } from './crop.js';
 import { bookLanguage, hyphenateDocument, loadHyphenator } from './hyphenate.js';
 
 // a pdf can have broken links in its table of contents. one bad link must not stop the whole book
@@ -75,16 +76,22 @@ async function splitFb2(file) {
   return new File([text], 'book.fb2');
 }
 
+// books that are pictures of pages can be shown without the empty margins
+function withCrop(book, file) {
+  if (book.getPicture) book.cropBox = cropper(book, `crop-${file.size}-${book.sections.length}`);
+  return book;
+}
+
 async function openBook(file) {
   const start = await file.slice(0, 8).text();
   if (start === 'AT&TFORM') {
     const { makeDjVu } = await import('./djvu-book.js');
-    return makeDjVu(file);
+    return withCrop(await makeDjVu(file), file);
   }
   if (start.startsWith('%PDF-')) await (pdfReady ??= preparePdf());
   const book = await makeBook(/\.(fb2|fb2\.zip|fbz)$/i.test(file.name) ? await splitFb2(file) : file);
   if (start.startsWith('%PDF-')) fixPdf(book, file);
-  return book;
+  return withCrop(book, file);
 }
 
 // the language of a book. its text is asked too, a small chapter is enough and opens quickly
