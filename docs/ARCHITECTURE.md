@@ -152,6 +152,10 @@ Example: `PATCH /api/notes/7` with `{ "text": "now I see" }`.
 | DjVu | djvu-rs, Rust compiled to WebAssembly, in a Web Worker | my adapter adds the text layer and draws the next pages in advance |
 | CBZ | foliate-js | pictures in a zip |
 
+Long words are divided by `public/hyphenate.js`, because WebKitGTK can't do it. It puts soft hyphens into the text of a page
+before the page is drawn. A saved place counts letters, so `foliate-js/epubcfi.js` does not count these hyphens. Search reads the
+text without them, and copied text and notes have none.
+
 In EPUB the place is saved as a CFI, an address inside the document. It stays correct after the text size changes. PDF
 and DjVu save the page, and a highlight is found again by its text and painted with the CSS Highlight API
 (`reader/pageText.js`).
