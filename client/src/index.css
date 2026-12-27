@@ -435,6 +435,13 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .dictionaries li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
 .folder-path { overflow-wrap: anywhere; }
 .dialog form { display: grid; gap: 12px; }
+.series-fields { display: grid; grid-template-columns: 1fr 90px; gap: 12px; }
+.series-fields input { min-width: 0; width: 100%; }
+.shelf-names { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+.shelf-names legend { margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
+.shelf-names button { max-width: 100%; padding: 6px 14px; overflow: hidden; border: 1px solid transparent; border-radius: 16px; background: var(--pressed); color: inherit; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.shelf-names button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+.shelf-names input { flex: 1 1 130px; min-width: 0; }
 
 .toast {
   position: fixed;

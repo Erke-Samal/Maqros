@@ -468,7 +468,7 @@ impl Library {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT (id) DO UPDATE SET file_name = excluded.file_name, title = excluded.title,
                author = excluded.author, format = excluded.format, size_bytes = excluded.size_bytes, favorite = 0,
-               has_cover = 0, file = excluded.file, created_at = excluded.created_at,
+               series = NULL, series_number = NULL, shelves = NULL, has_cover = 0, file = excluded.file, created_at = excluded.created_at,
                updated_at = MAX(excluded.created_at, books.updated_at + 1), deleted_at = NULL",
             params![
                 id,

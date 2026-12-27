@@ -210,6 +210,22 @@ fn edit_book(shelf: State<Shelf>, id: &str, title: &str, author: Option<&str>) -
 }
 
 #[command(async)]
+fn arrange_book(
+    shelf: State<Shelf>,
+    id: &str,
+    series: Option<&str>,
+    series_number: Option<f64>,
+    shelves: Vec<String>,
+) -> Result<Book> {
+    shelf.lock().arrange_book(id, series, series_number, &shelves)
+}
+
+#[command(async)]
+fn suggest_series(shelf: State<Shelf>, id: &str, series: &str, number: Option<f64>) -> Result<bool> {
+    shelf.lock().suggest_series(id, series, number)
+}
+
+#[command(async)]
 fn set_favorite(shelf: State<Shelf>, id: &str, on: bool) -> Result<Book> {
     shelf.lock().set_favorite(id, on)
 }
@@ -514,6 +530,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         read_picked,
         add_picked,
         edit_book,
+        arrange_book,
+        suggest_series,
         set_favorite,
         save_progress,
         delete_book,

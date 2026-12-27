@@ -10,6 +10,8 @@ const COMMANDS: &[&str] = &[
     "read_picked",
     "add_picked",
     "edit_book",
+    "arrange_book",
+    "suggest_series",
     "set_favorite",
     "save_progress",
     "delete_book",

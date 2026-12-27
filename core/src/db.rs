@@ -11,11 +11,12 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 4] = [
+const MIGRATIONS: [&str; 5] = [
     include_str!("../migrations/001_start.sql"),
     include_str!("../migrations/002_folder.sql"),
     include_str!("../migrations/003_reviews.sql"),
     include_str!("../migrations/004_formats.sql"),
+    include_str!("../migrations/005_shelves.sql"),
 ];
 
 /// A file that is not complete yet.

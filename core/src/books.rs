@@ -9,6 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use uuid::{Uuid, uuid};
 
+const MAX_SHELVES: usize = 50;
+
 /// Never change it: ids of all books are made from it.
 pub(crate) const BOOK_IDS: Uuid = uuid!("b2eef7c9-2252-4e4c-b796-0c7d62323637");
 
@@ -26,6 +28,9 @@ pub struct Book {
     pub favorite: bool,
     pub created_at: String,
     pub has_cover: bool,
+    pub series: Option<String>,
+    pub series_number: Option<f64>,
+    pub shelves: Vec<String>,
     #[serde(skip)] // the page does not need to know where the files are
     pub(crate) file: Option<String>,
 }
@@ -38,7 +43,8 @@ pub struct NewBook {
 
 const SELECT_BOOK: &str = "
   SELECT b.id, b.title, b.author, b.format, b.size_bytes, s.position, COALESCE(s.progress, 0) AS progress, b.favorite,
-         strftime('%Y-%m-%dT%H:%M:%fZ', b.created_at / 1000.0, 'unixepoch') AS created_at, b.has_cover, b.file
+         strftime('%Y-%m-%dT%H:%M:%fZ', b.created_at / 1000.0, 'unixepoch') AS created_at, b.has_cover, b.file,
+         b.series, b.series_number, b.shelves
   FROM books b
   LEFT JOIN reading_state s ON s.book_id = b.id AND s.device_id =
     (SELECT device_id FROM reading_state WHERE book_id = b.id ORDER BY updated_at DESC, device_id LIMIT 1)
@@ -56,6 +62,10 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
         favorite: row.get("favorite")?,
         created_at: row.get("created_at")?,
         has_cover: row.get("has_cover")?,
+        series: row.get("series")?,
+        series_number: row.get("series_number")?,
+        shelves: serde_json::from_str(&row.get::<_, Option<String>>("shelves")?.unwrap_or_default())
+            .unwrap_or_default(),
         file: row.get("file")?,
     })
 }
@@ -171,6 +181,42 @@ impl Library {
             params![id, title, author.and_then(clean), now()],
         )?;
         self.book(id)
+    }
+
+    /// Own shelves and the place in a series. A shelf is only a name, it lives while a book stands on it.
+    pub fn arrange_book(
+        &mut self,
+        id: &str,
+        series: Option<&str>,
+        number: Option<f64>,
+        shelves: &[String],
+    ) -> Result<Book> {
+        self.book(id)?;
+        let series = series.and_then(clean);
+        let number = number.filter(|number| number.is_finite() && series.is_some());
+        let mut names: Vec<String> = Vec::new();
+        for name in shelves.iter().filter_map(|name| clean(name)) {
+            if !names.contains(&name) && names.len() < MAX_SHELVES {
+                names.push(name);
+            }
+        }
+        self.db.execute(
+            "UPDATE books SET series = ?2, series_number = ?3, shelves = ?4, updated_at = MAX(?5, updated_at + 1)
+             WHERE id = ?1",
+            params![id, series, number, serde_json::to_string(&names).unwrap_or_default(), now()],
+        )?;
+        self.book(id)
+    }
+
+    /// The series that the file itself names. What the reader wrote is more important, so it changes nothing in a book
+    /// that was arranged already, and on another device it does not win over a new title. true = it was taken.
+    pub fn suggest_series(&mut self, id: &str, series: &str, number: Option<f64>) -> Result<bool> {
+        let Some(series) = clean(series) else { return Ok(false) };
+        let changed = self.db.execute(
+            "UPDATE books SET series = ?2, series_number = ?3 WHERE id = ?1 AND series IS NULL AND shelves IS NULL",
+            params![id, series, number.filter(|number| number.is_finite())],
+        )?;
+        Ok(changed > 0)
     }
 
     pub fn set_favorite(&mut self, id: &str, on: bool) -> Result<Book> {

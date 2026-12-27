@@ -159,8 +159,21 @@ fn json_is_the_same_as_from_the_server() {
     let json = serde_json::to_value(&book).unwrap();
     let mut keys: Vec<_> = json.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort();
-    let expected =
-        ["author", "createdAt", "favorite", "format", "hasCover", "id", "position", "progress", "sizeBytes", "title"];
+    let expected = [
+        "author",
+        "createdAt",
+        "favorite",
+        "format",
+        "hasCover",
+        "id",
+        "position",
+        "progress",
+        "series",
+        "seriesNumber",
+        "shelves",
+        "sizeBytes",
+        "title",
+    ];
     assert_eq!(keys, expected);
     assert_eq!(json["title"], "Қазақ тілі");
     assert_eq!(json["progress"], 0.0);
@@ -184,6 +197,30 @@ fn title_author_and_favorite() {
     assert_eq!((error.status, error.fields["title"].as_str()), (400, "write a title"));
     assert!(library.set_favorite(&id, true).unwrap().favorite);
     assert!(!library.set_favorite(&id, false).unwrap().favorite);
+}
+
+#[test]
+fn shelves_and_series() {
+    let (_dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "Dune Messiah", b"%PDF-1").unwrap().id;
+    // the file names a series, but only until the reader says something
+    assert!(library.suggest_series(&id, "Dune ", Some(2.0)).unwrap());
+    assert!(!library.suggest_series(&id, "Other", None).unwrap());
+    let book = library.book(&id).unwrap();
+    assert_eq!((book.series.as_deref(), book.series_number, book.shelves.len()), (Some("Dune"), Some(2.0), 0));
+
+    let names = [" Фантастика ", "Қазақша", "Фантастика", " "].map(String::from);
+    let book = library.arrange_book(&id, Some("Дюна"), Some(2.5), &names).unwrap();
+    assert_eq!((book.series.as_deref(), book.series_number), (Some("Дюна"), Some(2.5)));
+    assert_eq!(book.shelves, ["Фантастика", "Қазақша"]);
+    let book = library.arrange_book(&id, Some(" "), Some(2.5), &[]).unwrap();
+    assert_eq!((book.series, book.series_number, book.shelves), (None, None, vec![]));
+    assert!(!library.suggest_series(&id, "Dune", None).unwrap(), "it was taken away by the reader");
+
+    library.arrange_book(&id, Some("Дюна"), None, &names).unwrap();
+    library.delete_book(&id).unwrap();
+    let book = add(&mut library, "a.pdf", "Again", b"%PDF-1").unwrap();
+    assert_eq!((book.series, book.shelves), (None, vec![]));
 }
 
 #[test]

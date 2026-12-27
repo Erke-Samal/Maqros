@@ -371,4 +371,10 @@ export default {
   'this is not a TTF or OTF font': 'это не шрифт TTF или OTF',
   'On another device you have read to {percent}%': 'На другом устройстве вы дочитали до {percent}%',
   'Go there': 'Перейти',
+  'Shelf or series': 'Полка или серия',
+  'All shelves': 'Все полки',
+  Shelves: 'Полки',
+  Series: 'Серия',
+  Number: 'Номер',
+  'New shelf': 'Новая полка',
 };

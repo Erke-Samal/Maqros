@@ -148,6 +148,34 @@ fn everything_comes_to_the_other_device() {
 }
 
 #[test]
+fn an_older_program_does_not_empty_the_shelves() {
+    let (mut a, mut b) = (device(), device());
+    let dune = book(&mut a, "Dune");
+    a.library.arrange_book(&dune.id, Some("Dune"), Some(1.0), &["Best".into()]).unwrap();
+    meet(&mut a, &mut b);
+    assert_eq!(b.library.book(&dune.id).unwrap().shelves, ["Best"]);
+
+    // the other device gives a new title, but knows nothing about shelves
+    b.library.edit_book(&dune.id, "Дюна", None).unwrap();
+    b.library.sync().unwrap();
+    let id = fs::read_to_string(b.dir.path().join("device-id")).unwrap();
+    let file = Path::new("maqros-sync").join(format!("{id}.books.jsonl"));
+    let rows = fs::read_to_string(b.folder.path().join(&file)).unwrap();
+    let rows = rows.lines().map(|line| {
+        let mut row: serde_json::Value = serde_json::from_str(line).unwrap();
+        for name in ["series", "series_number", "shelves"] {
+            row.as_object_mut().unwrap().remove(name);
+        }
+        format!("{row}\n")
+    });
+    fs::write(a.folder.path().join(&file), rows.collect::<String>()).unwrap();
+    assert!(a.library.sync().unwrap());
+    let here = a.library.book(&dune.id).unwrap();
+    assert_eq!((here.title.as_str(), here.series.as_deref(), here.series_number), ("Дюна", Some("Dune"), Some(1.0)));
+    assert_eq!(here.shelves, ["Best"]);
+}
+
+#[test]
 fn a_quiet_folder_stays_quiet() {
     let (mut a, mut b) = (device(), device());
     let abai = book(&mut a, "Abai");

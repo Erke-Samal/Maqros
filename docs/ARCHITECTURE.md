@@ -58,6 +58,11 @@ marks, the longer reading time of a day wins, answers are only added. A change a
 replaces, so a wrong clock can't hide it. A file that is cut or damaged waits, and nothing from another device can name a
 path outside the folder. If two devices change the same note without a connection, the later change stays, not both.
 The app looks twice a minute, when its window gets the focus, and once more when it closes.
+If the book is open here and a newer place further in the book comes from another device, the reader offers to go there
+(`client/src/reader/useFurther.js`) and never moves the page by itself.
+
+A shelf is only a name in the row of a book, so it needs no table of its own and comes to other devices with the book. A
+series is taken from the file while the book is being indexed, but never over what the reader wrote.
 
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.
@@ -78,8 +83,6 @@ It is the same program: `core`, `desktop` and the pages. Only these things are d
 - `useBack.js`: the Back button closes what was opened last, and only then leaves the page.
 - Android may end the program at any moment, so the place is written when the program goes to the background, and half a
   second later it goes into the sync folder.
-  If the book is open here and a newer place further in the book comes from another device, the reader offers to go there
-  (`client/src/reader/useFurther.js`) and never moves the page by itself.
 
 A book is somebody else's file. It is shown in an iframe without scripts, and the commands of the app are allowed only for
 its own page. `desktop/tests/fixtures/evil.epub` tries to break this.

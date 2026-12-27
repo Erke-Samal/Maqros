@@ -2,13 +2,15 @@
 // reads the text of new books in the background, one by one, so the search can find it
 import { openBookFile } from '#api/bookFile.js';
 import { booksToIndex, canSearchText, indexBook } from '#api/searchApi.js';
+import { suggestSeries } from '#api/libraryApi.js';
+import { seriesFromFile } from '../utils/shelves.js';
 import { loadEngine } from './engine.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const failed = new Set(); // these books are tried again after the next start
 let running = null;
 let again = false;
-let page = null; // { getBooks, onLeft } of the library page that is open now
+let page = null; // { getBooks, onLeft, onChange } of the library page that is open now
 
 // nobody reads and nothing is on the way: only then a next page is taken
 async function calm() {
@@ -30,6 +32,8 @@ async function run() {
         await calm();
         const { openBook, readText } = await loadEngine();
         book = await openBook(await openBookFile(ebook));
+        const series = seriesFromFile(book.metadata);
+        if (series && await suggestSeries(ebook.id, series)) page.onChange();
         await indexBook(ebook.id, await readText(book, calm));
       } catch {
         failed.add(ebook.id);
@@ -40,10 +44,11 @@ async function run() {
   } while (again);
 }
 
-// getBooks gives the newest list of the shelf, onLeft gets the number of books that wait
-export function indexBooks(getBooks, onLeft) {
+// getBooks gives the newest list of the shelf, onLeft gets the number of books that wait,
+// onChange is called when a file told its series
+export function indexBooks(getBooks, onLeft, onChange) {
   if (!canSearchText) return;
-  page = { getBooks, onLeft };
+  page = { getBooks, onLeft, onChange };
   again = true;
   running ??= run().catch(() => {}).finally(() => {
     running = null;

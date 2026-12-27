@@ -49,6 +49,9 @@ const TABLES: [Table; 6] = [
             "deleted_at",
             "size_bytes",
             "file",
+            "series",
+            "series_number",
+            "shelves",
         ],
     },
     Table {
@@ -126,6 +129,12 @@ impl Table {
         let set = |column: &&str| match *column {
             "file" | "size_bytes" => {
                 format!("{column} = CASE WHEN books.deleted_at IS NULL THEN books.{column} ELSE excluded.{column} END")
+            }
+            // an older program does not write them, and it must not empty the shelves
+            "series" | "series_number" | "shelves" => {
+                format!(
+                    "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN books.{column} ELSE excluded.{column} END"
+                )
             }
             _ => format!("{column} = excluded.{column}"),
         };

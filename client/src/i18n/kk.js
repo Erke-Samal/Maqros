@@ -371,4 +371,10 @@ export default {
   'this is not a TTF or OTF font': 'бұл TTF немесе OTF қарпі емес',
   'On another device you have read to {percent}%': 'Басқа құрылғыда {percent}%-ға дейін оқыдыңыз',
   'Go there': 'Өту',
+  'Shelf or series': 'Сөре немесе серия',
+  'All shelves': 'Барлық сөрелер',
+  Shelves: 'Сөрелер',
+  Series: 'Серия',
+  Number: 'Нөмірі',
+  'New shelf': 'Жаңа сөре',
 };

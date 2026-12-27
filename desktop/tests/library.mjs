@@ -39,6 +39,42 @@ test('the library in the window', { timeout: 90000 }, async (t) => {
   assert.equal((await app.run(`await until(() => titles().length); return titles()`)).length, 5);
 });
 
+test('own shelves, and a series that the file names', { timeout: 90000 }, async (t) => {
+  const dir = tempDir(t);
+  let app = await open(dir);
+  const book = path.join(tempDir(t), 'dune.fb2');
+  fs.writeFileSync(book, `<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info>
+    <book-title>Мессия Дюны</book-title><lang>ru</lang><sequence name="Дюна" number="2"/></title-info></description>
+    <body><section><p>${'Пустыня и вода. '.repeat(50)}</p></section></body></FictionBook>`);
+  await app.add(book, path.join(samples, BOOKS[1]));
+  await app.run(`await until(() => $$('.book-author').some((el) => el.textContent === 'Дюна · 2'), 20000)`);
+
+  const edit = (name, code) => app.run(`await click('[aria-label^="Edit"][aria-label*="' + arguments[0] + '"]'); await until(() => $('.shelf-names')); ${code}
+    $('dialog [type=submit]').click(); await until(() => !$('dialog'));`, name);
+  // a name without Enter is saved too
+  await edit('Дюны', `type($('[name=shelf]'), 'Fantasy');`);
+  await edit('Machine', `byText('.shelf-names button', 'Fantasy').click(); type($('[name=series]'), 'Wells'); type($('[name=number]'), '1.5');`);
+  const show = (value) => app.run(`const select = $('[aria-label="Shelf or series"]'); select.value = arguments[0];
+    select.dispatchEvent(new Event('change', { bubbles: true })); await sleep(100); return titles();`, value);
+  assert.equal((await show('shelf:Fantasy')).length, 2);
+  assert.deepEqual(await show('series:Дюна'), ['Мессия Дюны']);
+  if (process.env.SHOTS) {
+    await show('shelf:Fantasy');
+    await app.screenshot(path.join(process.env.SHOTS, 'shelves.png'));
+    await app.run(`await click('[aria-label^="Edit"][aria-label*="Machine"]'); await until(() => $('.shelf-names'));`);
+    await app.screenshot(path.join(process.env.SHOTS, 'edit-book.png'));
+    await app.run(`byText('dialog button', 'Cancel').click()`);
+    await show('series:Дюна');
+  }
+  // the same shelf after the book is closed
+  await app.read('Мессия Дюны');
+  await app.run(`history.back(); await until(() => titles().length === 1 && $('[aria-label="Shelf or series"]').value === 'series:Дюна');`);
+  await app.close();
+  app = await open(dir);
+  const saved = await app.run(`return core('books')`);
+  assert.deepEqual(saved.map(({ series, seriesNumber, shelves }) => [series, seriesNumber, ...shelves]).sort(), [['Wells', 1.5, 'Fantasy'], ['Дюна', 2, 'Fantasy']]);
+});
+
 test('books as files in a folder', { timeout: 90000 }, async (t) => {
   const dir = tempDir(t);
   const folder = tempDir(t);

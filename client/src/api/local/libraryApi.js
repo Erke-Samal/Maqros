@@ -11,6 +11,10 @@ export const getEbooks = () => ask('books');
 export const getEbook = (id) => ask('book', { id });
 export const updateEbook = (id, { favorite, title, author }) =>
   (favorite === undefined ? ask('edit_book', { id, title, author }) : ask('set_favorite', { id, on: favorite }));
+// own shelves and series
+export const hasShelves = true;
+export const arrangeBook = (id, { series, seriesNumber, shelves }) => ask('arrange_book', { id, series, seriesNumber, shelves });
+export const suggestSeries = (id, { series, number }) => ask('suggest_series', { id, series, number }); // true = it was taken
 export const deleteEbook = (id) => ask('delete_book', { id });
 export const coverUrl = (id) => convertFileSrc(id, 'cover');
 

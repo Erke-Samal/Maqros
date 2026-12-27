@@ -17,6 +17,8 @@
     "allow-read-picked",
     "allow-add-picked",
     "allow-edit-book",
+    "allow-arrange-book",
+    "allow-suggest-series",
     "allow-set-favorite",
     "allow-save-progress",
     "allow-delete-book",

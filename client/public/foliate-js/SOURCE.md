@@ -7,6 +7,7 @@ My changes:
   The empty edges between two chapters are not reported as a place, so the progress no longer jumps there and back.
 - pdf.js: closes a book the way PDF.js 6 does it. `book.drawPage` can draw a page instead of PDF.js (`../pdf-pages.js`).
 - fixed-layout.js: shows a page without its empty margins. pdf.js and comic-book.js give a small picture to find them.
+- epub.js: a series of EPUB 3 is not lost. fb2.js gives the series too.
 
 PDF.js in vendor/pdfjs is newer than in foliate-js: version 6.5.438 from the npm package pdfjs-dist, with its wasm decoders.
 It is the `legacy` build: a phone can have an older browser inside than a computer.

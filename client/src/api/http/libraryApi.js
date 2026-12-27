@@ -10,6 +10,11 @@ export const getEbooks = () => request('/api/ebooks');
 export const getEbook = (id) => request(`/api/ebooks/${id}`);
 export const updateEbook = (id, details) => request(`/api/ebooks/${id}`, { method: 'PATCH', body: details });
 
+// own shelves and series are only in the app
+export const hasShelves = false;
+export const arrangeBook = async () => null;
+export const suggestSeries = async () => false;
+
 export async function deleteEbook(id) {
   await request(`/api/ebooks/${id}`, { method: 'DELETE' });
   await forgetBook(id);

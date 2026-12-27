@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { coverUrl, deleteEbook, getEbooks, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import BookCover from '../components/BookCover.jsx';
-import Dialog from '../components/Dialog.jsx';
+import EditBookDialog from '../components/EditBookDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import FolderDialog from '../components/FolderDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -19,6 +19,7 @@ import { canChooseFolder, onSync } from '#api/folderApi.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
+import { bySeries, isInGroup, seriesLabel, seriesOf, shelvesOf } from '../utils/shelves.js';
 import { compareTitles } from '../utils/titles.js';
 
 const SORTS = {
@@ -46,13 +47,13 @@ export default function LibraryPage() {
   const [ebooks, setEbooks] = useState([]);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? ''); // after a found place the search is here again
   const [sort, setSort] = useState('recent');
   const [format, setFormat] = useState('all');
   const [uploading, setUploading] = useState(null); // { name, number, total }
   const [failed, setFailed] = useState([]); // [{ name, reason }]
-  const [editing, setEditing] = useState(null); // { id, title, author }
+  const [editing, setEditing] = useState(null); // the book in the dialog
   const [dragging, setDragging] = useState(false);
   const [waiting, setWaiting] = useState(0); // books without an index for the search
   const [inText, setInText] = useState(false); // the search found something inside the books
@@ -83,8 +84,8 @@ export default function LibraryPage() {
   const books = useRef([]);
   books.current = ebooks;
   useEffect(() => {
-    if (ebooks.length) indexBooks(() => books.current, setWaiting);
-  }, [ebooks]);
+    if (ebooks.length) indexBooks(() => books.current, setWaiting, load);
+  }, [ebooks, load]);
 
   async function uploadOne(file) {
     if (!isBookFile(file.name)) throw new Error(t('this format is not supported'));
@@ -143,26 +144,21 @@ export default function LibraryPage() {
     }
   }
 
-  async function saveDetails(e) {
-    e.preventDefault();
-    try {
-      const saved = await updateEbook(editing.id, { title: editing.title, author: editing.author });
-      setEbooks((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
-      setEditing(null);
-    } catch (err) {
-      toast(err.fields?.title ?? err.message);
-    }
-  }
-
   const text = search.trim().toLowerCase();
-  const onShelf = ebooks.filter(shelf.keep);
+  const group = { shelf: params.get('shelf'), series: params.get('series') };
+  const inGroup = group.shelf || group.series;
+  // in the address, so it is the same after the book is closed
+  const chooseGroup = (value) => setParams(value ? { [value.slice(0, value.indexOf(':'))]: value.slice(value.indexOf(':') + 1) } : {}, { replace: true });
+  const shelves = shelvesOf(ebooks);
+  const series = seriesOf(ebooks);
+  const onShelf = ebooks.filter((b) => shelf.keep(b) && isInGroup(b, group));
   const formats = [...new Set(onShelf.map((b) => FORMATS[b.format]))].sort();
   const shown = onShelf
     .filter((b) => format === 'all' || FORMATS[b.format] === format)
-    .filter((b) => `${b.title} ${b.author ?? ''}`.toLowerCase().includes(text))
-    .sort(SORTS[sort]);
+    .filter((b) => [b.title, b.author, b.series, ...(b.shelves ?? [])].join(' ').toLowerCase().includes(text))
+    .sort(group.series ? bySeries : SORTS[sort]);
   // the big card on top: the last opened book that is started and not finished
-  const current = shelfId === 'all' && !text && format === 'all' && ebooks.find((b) => b.position && b.progress < 0.99);
+  const current = shelfId === 'all' && !inGroup && !text && format === 'all' && ebooks.find((b) => b.position && b.progress < 0.99);
   const percent = (book) => `${Math.round(book.progress * 100)}%`;
 
   return (
@@ -237,18 +233,25 @@ export default function LibraryPage() {
         </Link>
       )}
 
-      {onShelf.length > 1 && (
+      {(onShelf.length > 1 || inGroup) && (
         <div className="filters">
           <div className="segmented" role="group" aria-label={t('Format')}>
             {['all', ...formats].map((name) => (
               <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? t('All') : name}</button>
             ))}
           </div>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('Sort')}>
+          {shelves.length + series.length > 0 && (
+            <select value={group.shelf ? `shelf:${group.shelf}` : group.series ? `series:${group.series}` : ''} onChange={(e) => chooseGroup(e.target.value)} aria-label={t('Shelf or series')}>
+              <option value="">{t('All shelves')}</option>
+              {shelves.length > 0 && <optgroup label={t('Shelves')}>{shelves.map((name) => <option key={name} value={`shelf:${name}`}>{name}</option>)}</optgroup>}
+              {series.length > 0 && <optgroup label={t('Series')}>{series.map((name) => <option key={name} value={`series:${name}`}>{name}</option>)}</optgroup>}
+            </select>
+          )}
+          {!group.series && <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('Sort')}>
             <option value="recent">{t('Last opened')}</option>
             <option value="title">{t('By title')}</option>
             <option value="progress">{t('Most read')}</option>
-          </select>
+          </select>}
         </div>
       )}
       {ebooks.length > 0 && shown.length === 0 && !(text && inText) && (
@@ -263,6 +266,7 @@ export default function LibraryPage() {
               <span className="book-info">
                 <span className="book-title">{book.title}</span>
                 <span className="book-author">{book.author}</span>
+                {book.series && <span className="book-author">{seriesLabel(book)}</span>}
                 <span className="progress"><span style={{ width: percent(book) }} /></span>
                 <span className="muted">{FORMATS[book.format]} · {formatSize(book.sizeBytes)} · {percent(book)}</span>
               </span>
@@ -278,7 +282,7 @@ export default function LibraryPage() {
               <Icon name="star" size={16} filled={book.favorite} />
             </button>
             <div className="book-tools">
-              <button type="button" className="fav" aria-label={t('Edit {title}', book)} title={t('Edit title')} onClick={() => setEditing({ id: book.id, title: book.title, author: book.author ?? '' })}>
+              <button type="button" className="fav" aria-label={t('Edit {title}', book)} title={t('Edit title')} onClick={() => setEditing(book)}>
                 <Icon name="edit" size={16} />
               </button>
               <button
@@ -309,16 +313,15 @@ export default function LibraryPage() {
       )}
 
       {editing && (
-        <Dialog title={t('Edit book')} onClose={() => setEditing(null)}>
-          <form onSubmit={saveDetails}>
-            <label>{t('Title')}<input autoFocus required maxLength={300} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
-            <label>{t('Author')}<input maxLength={300} value={editing.author} onChange={(e) => setEditing({ ...editing, author: e.target.value })} /></label>
-            <div className="dialog-actions">
-              <button type="button" className="btn" onClick={() => setEditing(null)}>{t('Cancel')}</button>
-              <button type="submit" className="btn btn-primary">{t('Save')}</button>
-            </div>
-          </form>
-        </Dialog>
+        <EditBookDialog
+          book={editing}
+          books={ebooks}
+          onSaved={(saved) => {
+            setEbooks((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
       )}
     </section>
   );
