@@ -6,6 +6,7 @@ export const chooseBooksFolder = async () => null;
 export const resetBooksFolder = async () => {};
 export const syncNow = async () => null;
 export const setSync = async () => null;
+export const setSyncPassword = async () => null;
 export const onSync = () => () => {};
 export const chooseCalibre = async () => null;
 export const addFromCalibre = async () => null;

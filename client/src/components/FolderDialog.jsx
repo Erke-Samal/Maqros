@@ -1,29 +1,77 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { chooseBooksFolder, resetBooksFolder, setSync, syncNow } from '#api/folderApi.js';
+import { chooseBooksFolder, resetBooksFolder, setSync, setSyncPassword, syncNow } from '#api/folderApi.js';
 import { locale, message, t } from '../i18n/index.js';
 import Dialog from './Dialog.jsx';
+
+// the files that travel between the devices can be under a password
+function Password({ sync, busy, onSet }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [shown, setShown] = useState(false);
+  const [error, setError] = useState(''); // next to the field, the end of the window can be out of sight
+  const asks = open || sync.ask;
+
+  async function save(e) {
+    e.preventDefault();
+    if (!(await onSet(password, setError))) return;
+    setPassword('');
+    setOpen(false);
+  }
+
+  return (
+    <div className="sync-password">
+      {!sync.ask && <p>{sync.locked ? t('These files are under a password.') : t('Anyone who can open the folder can read these files, a cloud too.')}</p>}
+      {asks ? (
+        <form onSubmit={save}>
+          <label>
+            {sync.ask ? t('Password from the other device') : t('New password, at least 8 letters')}
+            <input type={shown ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required autoComplete="off" autoFocus={open} />
+          </label>
+          <label className="switch">
+            <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
+            {t('Show the password')}
+          </label>
+          <p className="muted">{t('Set the same password on every device. The books stay ordinary files. A forgotten password can’t be restored, but the notes stay in the library of every device.')}</p>
+          <div>
+            <button type="submit" className="btn btn-small btn-primary" disabled={busy}>{busy ? t('Please wait…') : t('Set the password')}</button>
+            {open && <button type="button" className="btn btn-small btn-flat" disabled={busy} onClick={() => setOpen(false)}>{t('Cancel')}</button>}
+          </div>
+        </form>
+      ) : (
+        <>
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => setOpen(true)}>{sync.locked ? t('Another password') : t('Set a password')}</button>
+          {sync.locked && <button type="button" className="btn btn-small btn-flat" disabled={busy} onClick={() => onSet(null, setError)}>{t('Remove the password')}</button>}
+        </>
+      )}
+      {error ? <p className="error" role="alert">{error}</p> : sync.error && <p className="error" role="alert">{message(sync.error)}</p>}
+    </div>
+  );
+}
 
 export default function FolderDialog({ folder, onChanged, onFolder, onCalibre, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [sync, setState] = useState(null); // { on, devices, last, error }
+  const [sync, setState] = useState(null); // { on, devices, last, locked, ask, error }
 
   useEffect(() => {
     setState(null);
     if (folder) syncNow().then(setState).catch((err) => setError(err.message));
   }, [folder]);
 
-  async function change(action) {
+  async function change(action, showError = setError) {
     setBusy(true);
-    setError('');
+    showError('');
     try {
       await action();
       await onChanged();
+      return true;
     } catch (err) {
-      setError(err.message);
+      showError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (
@@ -46,7 +94,7 @@ export default function FolderDialog({ folder, onChanged, onFolder, onCalibre, o
               {sync.devices ? t('Other devices: {count}, last news {time}', { count: sync.devices, time: new Date(sync.last).toLocaleString(locale()) }) : t('No other device has written here yet.')}
             </p>
           )}
-          {sync?.error && <p className="error" role="alert">{message(sync.error)}</p>}
+          {sync?.on && <Password sync={sync} busy={busy} onSet={(password, showError) => change(async () => setState(await setSyncPassword(password)), showError)} />}
         </>
       ) : (
         <>

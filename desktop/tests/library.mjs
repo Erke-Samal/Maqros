@@ -271,6 +271,26 @@ test('two devices with one folder', { timeout: 120000 }, async (t) => {
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'further.png'));
   await app.run(`const before = view().lastLocation.fraction; $('.further button').click();
     await until(() => view().lastLocation.fraction > before + 0.05 && !$('.further') && $('[aria-label=Return]'));`);
+
+  // a password: nothing in the shared folder can be read any more, and the first device has to know it
+  const readable = () => fs.readdirSync(path.join(folder, 'maqros-sync')).filter((name) => name.endsWith('.jsonl')
+    && !fs.readFileSync(path.join(folder, 'maqros-sync', name)).subarray(0, 12).equals(Buffer.from('maqros-lock-')));
+  const shot = async (name) => { await app.run('await sleep(300)'); if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, name)); };
+  const enter = (password, button) => `type(await until(() => $('.sync-password form input')), '${password}'); await sleep(50); byText('.sync-password button', '${button}').click();`;
+  assert.ok(readable().length);
+  await app.toShelf();
+  await app.run(`${sync} (await until(() => byText('.sync-password button', 'Set a password'))).click(); await until(() => $('.sync-password form'));`);
+  await shot('sync-password.png');
+  await app.run(`${enter('seven black cats', 'Set the password')} await until(() => byText('.sync-password button', 'Another password'));`);
+  assert.deepEqual(readable(), []);
+  await app.close();
+
+  app = await open(first);
+  await app.run(`${sync} ${enter('seven white cats', 'Set the password')} await until(() => $('dialog .error') && /wrong password/.test($('dialog').innerText));`);
+  await shot('sync-wrong.png');
+  await app.run(`${enter('seven black cats', 'Set the password')} await until(() => byText('.sync-password button', 'Remove the password') && !$('dialog .error'));`);
+  assert.deepEqual(readable(), []);
+  assert.equal((await app.run(`return core('books')`))[0].title, 'Alice on the phone');
 });
 
 test('a file that is not a book gives a message and changes nothing', { timeout: 60000 }, async (t) => {

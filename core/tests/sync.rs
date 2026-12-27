@@ -485,3 +485,117 @@ fn a_picture_of_a_note_comes_and_goes_with_it() {
     a.library.sync().unwrap();
     assert!(!a.dir.path().join(format!("pictures/{}.jpg", note.id)).exists());
 }
+
+const PASSWORD: &str = "seven black cats";
+
+/// Everything in `maqros-sync`, as a cloud sees it.
+fn cloud_sees(device: &Device, word: &[u8]) -> bool {
+    let files = files(&device.folder.path().join("maqros-sync"));
+    assert!(!files.is_empty());
+    files.iter().any(|file| fs::read(file).unwrap().windows(word.len()).any(|part| part == word))
+}
+
+#[test]
+fn under_a_password_a_cloud_reads_nothing() {
+    let (mut a, mut b) = (device(), device());
+    let abai = book(&mut a, "Абай жолы");
+    let jpeg = b"\xff\xd8formula\xff\xd9";
+    a.library.set_cover(&abai.id, b"\xff\xd8cover\xff\xd9").unwrap();
+    let note = a.library.add_picture(quote(&abai, "", None), jpeg).unwrap();
+    a.library.add_note(quote(&abai, "a secret thought", None)).unwrap();
+    b.library.add_word(word("secret", "en")).unwrap();
+    // both write without a password, and every folder has the files of both
+    meet(&mut a, &mut b);
+    meet(&mut a, &mut b);
+    assert!(cloud_sees(&a, b"secret") && cloud_sees(&a, b"formula") && cloud_sees(&a, b"cover\xff"));
+
+    assert_eq!(status(a.library.set_sync_password(Some("short"))), 400);
+    a.library.set_sync_password(Some(PASSWORD)).unwrap();
+    let info = a.library.sync_now().unwrap();
+    assert!(info.locked && !info.ask && info.error.is_none(), "{info:?}");
+    for word in [&b"secret"[..], b"formula", b"cover\xff", "Абай".as_bytes()] {
+        assert!(!cloud_sees(&a, word), "also the files of the other device are gone");
+    }
+
+    // the other device does not know it: it reads nothing and writes nothing
+    carry(&a, &b);
+    b.library.add_note(thought("written before the password")).unwrap();
+    let info = b.library.sync_now().unwrap();
+    assert!(info.ask && !info.locked);
+    assert!(!cloud_sees(&b, b"written before the password"));
+    assert_eq!(status(b.library.set_sync_password(Some("seven white cats"))), 403);
+    assert!(!cloud_sees(&b, b"written before the password"));
+
+    b.library.set_sync_password(Some(PASSWORD)).unwrap();
+    assert!(b.library.sync_now().unwrap().error.is_none());
+    assert!(!cloud_sees(&b, b"secret") && !cloud_sees(&b, b"written"));
+    meet(&mut a, &mut b);
+    meet(&mut a, &mut b);
+    assert_eq!(everything(&a), everything(&b));
+    assert_eq!(notes(&a).len(), 3);
+    assert_eq!(b.library.picture(&note.id).unwrap(), jpeg);
+
+    // a new device gets all of it, the cover too
+    let mut c = device();
+    carry(&a, &c);
+    carry_notes(&b, &c);
+    assert!(c.library.sync_now().unwrap().ask);
+    c.library.set_sync_password(Some(PASSWORD)).unwrap();
+    assert!(c.library.sync_now().unwrap().error.is_none());
+    assert_eq!(everything(&a), everything(&c));
+    assert_eq!(c.library.cover(&abai.id).unwrap(), b"\xff\xd8cover\xff\xd9");
+}
+
+#[test]
+fn a_password_is_changed_and_taken_away() {
+    let (mut a, mut b) = (device(), device());
+    let abai = book(&mut a, "Abai");
+    a.library.add_picture(quote(&abai, "", None), b"\xff\xd8formula\xff\xd9").unwrap();
+    for device in [&mut a, &mut b] {
+        device.library.set_sync_password(Some(PASSWORD)).unwrap(); // both at once, without a connection
+        device.library.sync().unwrap();
+    }
+    carry(&a, &b);
+    // the same words, but each device made its own key
+    assert!(b.library.sync_now().unwrap().ask);
+    b.library.set_sync_password(Some(PASSWORD)).unwrap();
+    assert!(b.library.sync_now().unwrap().error.is_none());
+    assert_eq!(notes(&b).len(), 1);
+    carry(&b, &a);
+    a.library.sync_now().unwrap();
+    a.library.set_sync_password(Some(PASSWORD)).unwrap();
+    assert!(a.library.sync_now().unwrap().error.is_none());
+
+    // the same password again changes nothing
+    let before: Vec<_> = files(a.folder.path()).iter().map(|file| fs::read(file).unwrap()).collect();
+    a.library.set_sync_password(Some(PASSWORD)).unwrap();
+    a.library.sync().unwrap();
+    assert_eq!(before, files(a.folder.path()).iter().map(|file| fs::read(file).unwrap()).collect::<Vec<_>>());
+
+    a.library.set_sync_password(Some("nine green dogs")).unwrap();
+    assert!(a.library.sync_now().unwrap().error.is_none());
+    carry(&a, &b);
+    assert!(b.library.sync_now().unwrap().ask);
+    assert_eq!(status(b.library.set_sync_password(Some("two green dogs"))), 403);
+    b.library.set_sync_password(Some("nine green dogs")).unwrap();
+    assert!(b.library.sync_now().unwrap().error.is_none());
+
+    b.library.set_sync_password(None).unwrap();
+    let info = b.library.sync_now().unwrap();
+    assert!(!info.locked && info.error.is_none(), "{info:?}");
+    assert!(cloud_sees(&b, b"formula") && cloud_sees(&b, b"Abai"));
+    // a device with a password does not take ordinary texts, anybody could have written them
+    b.library.add_note(thought("not from a friend")).unwrap();
+    b.library.sync().unwrap();
+    carry(&b, &a);
+    let info = a.library.sync_now().unwrap();
+    assert!(info.locked && !info.ask && info.error.unwrap().contains("without the password"));
+    assert_eq!(notes(&a).len(), 1);
+    a.library.set_sync_password(None).unwrap();
+    a.library.sync().unwrap();
+    assert_eq!(notes(&a).len(), 2);
+}
+
+fn thought(text: &str) -> NewNote {
+    NewNote { text: Some(text.into()), ..note("thought") }
+}

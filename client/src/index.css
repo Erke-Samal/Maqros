@@ -487,6 +487,10 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .dialog form { display: grid; gap: 12px; }
 .series-fields { display: grid; grid-template-columns: 1fr 90px; gap: 12px; }
 .series-fields input { min-width: 0; width: 100%; }
+.sync-password { display: grid; justify-items: start; gap: 8px; margin: 12px 0; font-size: 14px; }
+.sync-password p { margin: 0; }
+.sync-password form { display: grid; justify-items: start; gap: 8px; width: 100%; }
+.sync-password > button + button { justify-self: start; }
 .from-calibre { display: grid; justify-items: start; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .book-details > div, .book-details > label { margin-top: 12px; }
 .book-details summary { font-size: 14px; font-weight: 600; cursor: pointer; }

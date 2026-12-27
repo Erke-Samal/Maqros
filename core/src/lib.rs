@@ -10,6 +10,7 @@ mod dictionary;
 mod error;
 mod folder;
 mod import;
+mod lock;
 mod notes;
 mod opds;
 mod pictures;

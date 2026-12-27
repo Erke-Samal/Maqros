@@ -33,6 +33,7 @@ const COMMANDS: &[&str] = &[
     "reset_books_folder",
     "sync_now",
     "set_sync",
+    "set_sync_password",
     "choose_calibre",
     "add_from_calibre",
     "calibre_cover",

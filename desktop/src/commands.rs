@@ -741,6 +741,14 @@ fn set_sync(shelf: State<Shelf>, on: bool) -> Result<SyncInfo> {
     library.sync_now()
 }
 
+/// None = the files are ordinary texts again.
+#[command(async)]
+fn set_sync_password(shelf: State<Shelf>, password: Option<String>) -> Result<SyncInfo> {
+    let mut library = shelf.lock();
+    library.set_sync_password(password.as_deref())?;
+    library.sync_now()
+}
+
 /// The page saved everything, see `close` in lib.rs.
 #[command(async)]
 fn goodbye(window: WebviewWindow, shelf: State<Shelf>) -> Result<()> {
@@ -783,6 +791,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         reset_books_folder,
         sync_now,
         set_sync,
+        set_sync_password,
         choose_calibre,
         add_from_calibre,
         calibre_cover,

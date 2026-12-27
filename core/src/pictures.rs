@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Notes that are a picture: a formula or a drawing cut out of a page. Next to the covers, `pictures/<note>.jpg`.
 use crate::db::{Library, remove_file, write_file};
+use crate::lock::Lock;
 use crate::notes::{NewNote, Note};
 use crate::{Error, Result};
 use std::collections::HashSet;
@@ -69,12 +70,13 @@ impl Library {
     }
 
     /// A picture never changes, so it only has to be on both sides. true = a new one came.
-    pub(crate) fn sync_pictures(&self, dir: &Path) -> Result<bool> {
+    pub(crate) fn sync_pictures(&self, dir: &Path, lock: &Lock) -> Result<bool> {
         let there: HashSet<String> =
             fs::read_dir(dir)?.flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect();
         let mut changed = false;
         for (id, deleted) in self.picture_notes()? {
             let Ok(name) = file_name(&id) else { continue };
+            let kind = format!("pictures/{id}");
             let (here, shared, is_there) = (self.picture_path(&id)?, dir.join(&name), there.contains(&name));
             if deleted {
                 remove_file(&here)?;
@@ -82,16 +84,15 @@ impl Library {
                     remove_file(&shared)?;
                 }
             } else if !is_there && here.exists() {
-                write_file(&shared, &fs::read(&here)?)?;
+                write_file(&shared, &lock.write(&kind, &fs::read(&here)?)?)?;
             } else if is_there
                 && !here.exists()
-                && fs::metadata(&shared).is_ok_and(|info| info.len() <= MAX_PICTURE as u64)
+                && fs::metadata(&shared).is_ok_and(|info| info.len() <= MAX_PICTURE as u64 + 1024)
+                && let Some(jpeg) = lock.text(&kind, fs::read(&shared)?)
+                && is_whole(&jpeg)
             {
-                let jpeg = fs::read(&shared)?;
-                if is_whole(&jpeg) {
-                    write_file(&here, &jpeg)?;
-                    changed = true;
-                }
+                write_file(&here, &jpeg)?;
+                changed = true;
             }
         }
         Ok(changed)

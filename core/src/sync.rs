@@ -2,9 +2,11 @@
 //! Several devices with one folder of books, which Syncthing or a cloud carries between them. Next to the books, in
 //! `maqros-sync`, every device writes everything it knows, and only into its own files, so two devices never write the
 //! same one. Reading a file twice or in another order changes nothing: of two versions of a row the newer one stays.
+//! The files can be under a password, see lock.rs. The books themselves are not.
 use crate::books::{BOOK_IDS, hex};
 use crate::db::{Library, remove_file, write_file};
 use crate::folder::is_book;
+use crate::lock::{Key, Lock, Opened, SHORTEST, new_salt};
 use crate::pictures::is_whole;
 use crate::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -20,6 +22,10 @@ pub(crate) const SYNC_DIR: &str = "maqros-sync";
 pub(crate) const SETTING: &str = "local.sync";
 /// Which files are read already, so that a start does not read all of them again.
 const SEEN: &str = "local.sync-seen";
+/// The keys of the password. A copy of the library has them too, and it has the notes as well.
+const KEYS: &str = "local.sync-key";
+/// Every new salt costs time, and a stranger could fill the folder with them.
+const MAX_SALTS: usize = 16;
 /// The first line of every file. A program that writes something else gets the next number.
 const VERSION: u64 = 1;
 const MAX_COVER: u64 = 5 << 20;
@@ -188,6 +194,10 @@ pub struct SyncInfo {
     pub devices: usize,
     /// When the newest of their files was written, in milliseconds.
     pub last: Option<u64>,
+    /// The files are under a password.
+    pub locked: bool,
+    /// The folder is under a password that this device does not know.
+    pub ask: bool,
     /// What did not work just now.
     pub error: Option<String>,
 }
@@ -286,6 +296,10 @@ struct News {
     changed: bool,
     /// A file from a newer program was left out.
     newer: bool,
+    /// Files under another password were left out.
+    strange: bool,
+    /// Files without the password were left out.
+    plain: bool,
     gone: Vec<Gone>,
 }
 
@@ -315,8 +329,15 @@ impl Library {
 
     /// Syncs and tells about it, also when something did not work.
     pub fn sync_now(&mut self) -> Result<SyncInfo> {
-        let error = self.sync().err().map(|error| error.message);
-        let mut info = SyncInfo { on: self.sync_on()?, devices: 0, last: None, error };
+        let error = self.sync().err();
+        let mut info = SyncInfo {
+            on: self.sync_on()?,
+            devices: 0,
+            last: None,
+            locked: self.lock().map_or(true, |lock| !lock.0.is_empty()),
+            ask: error.as_ref().is_some_and(|error| error.status == 423),
+            error: error.map(|error| error.message),
+        };
         if info.on {
             let files = sync_files(&self.check_folder()?.join(SYNC_DIR))?;
             let others = files.iter().filter(|file| file.device != self.device_id);
@@ -326,16 +347,63 @@ impl Library {
         Ok(info)
     }
 
+    fn lock(&self) -> Result<Lock> {
+        let keys: Option<String> =
+            self.db.query_row("SELECT value FROM settings WHERE key = ?1", [KEYS], |row| row.get(0)).optional()?;
+        // without its keys the device must stop, or it would write everything as ordinary text
+        let broken = |_| Error::new(500, "the keys of the sync folder are broken, set the password again");
+        keys.map_or_else(|| Ok(Lock::default()), |keys| serde_json::from_str(&keys).map_err(broken))
+    }
+
+    /// A new password, the password of the other devices, or None = no password any more. This device writes
+    /// everything again. What other devices wrote in the old way is taken and deleted, they write it again too.
+    pub fn set_sync_password(&mut self, password: Option<&str>) -> Result<()> {
+        if !self.sync_on()? {
+            return Err(Error::new(400, "turn the sync on first"));
+        }
+        if password.is_some_and(|password| password.chars().count() < SHORTEST) {
+            return Err(Error::new(400, "the password must have at least 8 letters"));
+        }
+        let dir = self.check_folder()?.join(SYNC_DIR);
+        drop(self.sync()); // files that could not be read are not deleted below
+        let old = self.lock().unwrap_or_default();
+        let files = sync_files(&dir)?;
+        let lock = match password {
+            Some(password) => new_lock(password, &old, &dir, &files)?,
+            None => Lock::default(),
+        };
+        let seen = self.seen()?;
+        for file in files.iter().filter(|file| seen.get(&file.name) == Some(&file.mark)) {
+            let path = dir.join(&file.name);
+            if fs::read(&path).is_ok_and(|data| !matches!(lock.read(&file.kind(), data), Opened::Text(_))) {
+                remove_file(&path)?;
+            }
+        }
+        let change = self.db.transaction()?;
+        change.execute("DELETE FROM settings WHERE key IN (?1, ?2)", [KEYS, SEEN])?;
+        if password.is_some() {
+            let keys = serde_json::to_string(&lock).map_err(|error| Error::new(500, error.to_string()))?;
+            change.execute("INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, 0)", [KEYS, &keys])?;
+        }
+        change.commit()?;
+        self.exported = None;
+        for kind in ["covers", "pictures"] {
+            lock_again(&dir, kind, &old, &lock)?;
+        }
+        Ok(())
+    }
+
     /// Takes what the other devices wrote and writes what is new here. true = something in the library changed.
     pub fn sync(&mut self) -> Result<bool> {
         if !self.sync_on()? {
             return Ok(false);
         }
+        let lock = self.lock()?;
         let dir = self.check_folder()?.join(SYNC_DIR);
         fs::create_dir_all(dir.join("covers"))?;
         fs::create_dir_all(dir.join("pictures"))?;
         let mut away = Vec::new();
-        let result = self.read_devices(&dir, &mut away);
+        let result = self.read_devices(&dir, &lock, &mut away);
         if result.is_err() {
             for (from, to) in away {
                 drop(fs::rename(to, from)); // the first error is the important one
@@ -345,9 +413,20 @@ impl Library {
         for book in &news.gone {
             self.remove_files(&book.id, &book.format)?;
         }
-        let covers = self.sync_covers(&dir.join("covers"))?;
-        let pictures = self.sync_pictures(&dir.join("pictures"))?;
-        self.write_device(&dir)?;
+        // the others have a password, so nothing goes there as ordinary text
+        let stranger = Err(Error::new(423, "the sync folder is under a password that this device does not know"));
+        if news.strange && lock.0.is_empty() {
+            return stranger;
+        }
+        let covers = self.sync_covers(&dir.join("covers"), &lock)?;
+        let pictures = self.sync_pictures(&dir.join("pictures"), &lock)?;
+        self.write_device(&dir, &lock)?;
+        if news.strange {
+            return stranger;
+        }
+        if news.plain {
+            return Err(Error::new(409, "another device writes without the password, set it there too"));
+        }
         if news.newer {
             return Err(Error::new(409, "another device has a newer Maqros, update the program here too"));
         }
@@ -355,7 +434,7 @@ impl Library {
     }
 
     /// Everything or nothing.
-    fn read_devices(&self, dir: &Path, away: &mut Vec<(PathBuf, PathBuf)>) -> Result<News> {
+    fn read_devices(&self, dir: &Path, lock: &Lock, away: &mut Vec<(PathBuf, PathBuf)>) -> Result<News> {
         let mut files = sync_files(dir)?;
         let mut seen = self.seen()?;
         files.retain(|file| seen.get(&file.name) != Some(&file.mark));
@@ -369,7 +448,20 @@ impl Library {
         let mut news = News::default();
         let mut read_all = false;
         for file in files {
-            let Ok(text) = fs::read_to_string(dir.join(&file.name)) else { continue }; // not complete, or gone again
+            let Ok(data) = fs::read(dir.join(&file.name)) else { continue }; // gone again
+            let text = match lock.read(&file.kind(), data) {
+                Opened::Text(text) => String::from_utf8(text),
+                Opened::Plain(text) => {
+                    news.plain |= text.starts_with(b"{\"maqros\":");
+                    continue;
+                }
+                Opened::Strange(_) => {
+                    news.strange = true;
+                    continue;
+                }
+                Opened::Broken => continue,
+            };
+            let Ok(text) = text else { continue }; // not complete
             let mut lines = text.lines();
             let version = lines.next().and_then(|line| serde_json::from_str::<Value>(line).ok()?["maqros"].as_u64());
             if version.is_some_and(|version| version > VERSION) {
@@ -464,7 +556,7 @@ impl Library {
     }
 
     /// Everything this device knows. A file with the same text is not written again.
-    fn write_device(&mut self, dir: &Path) -> Result<()> {
+    fn write_device(&mut self, dir: &Path, lock: &Lock) -> Result<()> {
         if self.exported == Some(self.db.total_changes()) {
             return Ok(());
         }
@@ -484,10 +576,12 @@ impl Library {
                 let dot = if part.is_empty() { "" } else { "." };
                 let name = format!("{}.{}{dot}{part}.jsonl", self.device_id, table.name);
                 let path = dir.join(&name);
-                if fs::read(&path).is_ok_and(|old| old == text.as_bytes()) {
+                let kind = format!("{}.{}", self.device_id, table.name);
+                let old = fs::read(&path).ok().and_then(|old| lock.text(&kind, old));
+                if old.is_some_and(|old| old == text.as_bytes()) {
                     continue;
                 }
-                write_file(&path, text.as_bytes())?;
+                write_file(&path, &lock.write(&kind, text.as_bytes())?)?;
                 seen.insert(name, mark(&path)?);
                 wrote = true;
             }
@@ -500,7 +594,7 @@ impl Library {
     }
 
     /// A cover is made from the book once, so there are no newer and older ones.
-    fn sync_covers(&mut self, dir: &Path) -> Result<bool> {
+    fn sync_covers(&mut self, dir: &Path, lock: &Lock) -> Result<bool> {
         let there: HashSet<String> =
             fs::read_dir(dir)?.flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect();
         let books: Vec<(String, bool, bool)> = {
@@ -510,24 +604,85 @@ impl Library {
         };
         let mut changed = false;
         for (id, has_cover, deleted) in books {
-            let name = format!("{id}.jpg");
+            let (name, kind) = (format!("{id}.jpg"), format!("covers/{id}"));
             let (path, is_there) = (dir.join(&name), there.contains(&name));
             if deleted {
                 if is_there {
                     remove_file(&path)?;
                 }
             } else if has_cover && !is_there {
-                write_file(&path, &self.cover(&id)?)?;
-            } else if !has_cover && is_there && fs::metadata(&path).is_ok_and(|info| info.len() < MAX_COVER) {
-                let jpeg = fs::read(&path)?;
-                if is_whole(&jpeg) {
-                    self.set_cover(&id, &jpeg)?;
-                    changed = true;
-                }
+                write_file(&path, &lock.write(&kind, &self.cover(&id)?)?)?;
+            } else if !has_cover
+                && is_there
+                && fs::metadata(&path).is_ok_and(|info| info.len() < MAX_COVER)
+                && let Some(jpeg) = lock.text(&kind, fs::read(&path)?)
+                && is_whole(&jpeg)
+            {
+                self.set_cover(&id, &jpeg)?;
+                changed = true;
             }
         }
         Ok(changed)
     }
+}
+
+/// The keys that this password gives for the files in the folder.
+fn new_lock(password: &str, old: &Lock, dir: &Path, files: &[SyncFile]) -> Result<Lock> {
+    let mut tried: Vec<Key> = Vec::new();
+    let mut good = Lock::default();
+    for key in &old.0 {
+        if Key::new(password, key.salt)? == *key {
+            good.0.push(key.clone());
+        }
+    }
+    let mut strange = false;
+    for file in files {
+        let Ok(data) = fs::read(dir.join(&file.name)) else { continue };
+        let Opened::Strange(salt) = old.read(&file.kind(), data.clone()) else { continue };
+        strange = true;
+        if good.0.iter().any(|key| key.salt == salt) {
+            continue;
+        }
+        if !tried.iter().any(|key| key.salt == salt) {
+            if tried.len() == MAX_SALTS {
+                continue;
+            }
+            tried.push(Key::new(password, salt)?);
+        }
+        let key = tried.iter().find(|key| key.salt == salt).cloned();
+        let lock = Lock(key.into_iter().collect());
+        if lock.text(&file.kind(), data).is_some() {
+            good.0.extend(lock.0);
+        }
+    }
+    if good.0.is_empty() {
+        if strange {
+            return Err(Error::new(403, "wrong password"));
+        }
+        good.0.push(Key::new(password, new_salt()?)?);
+    }
+    Ok(good)
+}
+
+/// Covers and pictures belong to no device, so the one that changes the password writes them again.
+fn lock_again(dir: &Path, folder: &str, old: &Lock, new: &Lock) -> Result<()> {
+    for entry in fs::read_dir(dir.join(folder))?.flatten() {
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        let Some(id) = name.get(..36).filter(|id| name.ends_with(".jpg") && Uuid::parse_str(id).is_ok()) else {
+            continue;
+        };
+        let kind = format!("{folder}/{id}");
+        let data = fs::read(entry.path())?;
+        let jpeg = match new.read(&kind, data.clone()) {
+            Opened::Text(_) => continue,
+            Opened::Plain(jpeg) => Some(jpeg),
+            _ => old.text(&kind, data),
+        };
+        if let Some(jpeg) = jpeg.filter(|jpeg| is_whole(jpeg)) {
+            write_file(&entry.path(), &new.write(&kind, &jpeg)?)?;
+        }
+    }
+    Ok(())
 }
 
 fn is_object(line: &str) -> bool {
@@ -539,6 +694,13 @@ struct SyncFile {
     device: String,
     table: &'static Table,
     mark: Mark,
+}
+
+impl SyncFile {
+    /// The same for a copy that a cloud made of it.
+    fn kind(&self) -> String {
+        format!("{}.{}", self.device, self.table.name)
+    }
 }
 
 fn sync_files(dir: &Path) -> Result<Vec<SyncFile>> {

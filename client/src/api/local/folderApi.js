@@ -7,9 +7,11 @@ export const getBooksFolder = () => ask('books_folder');
 export const chooseBooksFolder = () => ask('choose_books_folder'); // a window of the system, gives the folder
 export const resetBooksFolder = () => ask('reset_books_folder');
 
-// { on, devices, last, error }: how many other devices, and when the newest of their files was written
+// { on, devices, last, locked, ask, error }: how many other devices, and when the newest of their files was written
+// locked = the files are under a password, ask = the folder has a password that is not known here
 export const syncNow = () => ask('sync_now');
 export const setSync = (on) => ask('set_sync', { on });
+export const setSyncPassword = (password) => ask('set_sync_password', { password }); // null = no password any more
 
 // something new came from another device
 export function onSync(load) {

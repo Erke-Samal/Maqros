@@ -61,6 +61,10 @@ The app looks twice a minute, when its window gets the focus, and once more when
 If the book is open here and a newer place further in the book comes from another device, the reader offers to go there
 (`client/src/reader/useFurther.js`) and never moves the page by itself.
 
+With a password (`core/src/lock.rs`) each of these files, the covers and the cut pictures too, is encrypted with
+XChaCha20-Poly1305. The key is made from the password with Argon2id, and the name of the file is a part of the check, so
+two files can't be swapped. The password itself isn't saved, only the key, in the library of the device.
+
 A shelf is only a name in the row of a book, so it needs no table of its own and comes to other devices with the book. A
 series is taken from the file while the book is being indexed, but never over what the reader wrote.
 

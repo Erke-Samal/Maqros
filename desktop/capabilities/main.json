@@ -40,6 +40,7 @@
     "allow-reset-books-folder",
     "allow-sync-now",
     "allow-set-sync",
+    "allow-set-sync-password",
     "allow-choose-calibre",
     "allow-add-from-calibre",
     "allow-calibre-cover",
