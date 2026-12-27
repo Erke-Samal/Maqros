@@ -61,6 +61,12 @@ The app looks twice a minute, when its window gets the focus, and once more when
 If the book is open here and a newer place further in the book comes from another device, the reader offers to go there
 (`client/src/reader/useFurther.js`) and never moves the page by itself.
 
+KOReader can be one more of these devices. The plugin in `koreader/maqros.koplugin` writes its own files with the same rules
+(`rows.lua`). Maqros keeps a place as an EPUB CFI and KOReader as an xpointer, and they count spaces differently, so
+`epub.lua` turns both into a section and a number of letters, and a highlight is taken only if its words are really there.
+In PDF and DjVu a place is a page and the words of the quote. `desktop/tests/koreader.mjs` runs the app and a real KOReader
+one after another; it needs `KOREADER`, the folder with `reader.lua`, and is skipped without it.
+
 With a password (`core/src/lock.rs`) each of these files, the covers and the cut pictures too, is encrypted with
 XChaCha20-Poly1305. The key is made from the password with Argon2id, and the name of the file is a part of the check, so
 two files can't be swapped. The password itself isn't saved, only the key, in the library of the device.
@@ -301,6 +307,7 @@ server/db               schema.sql, seed.sql, migrations
 core                    the library of the app in Rust: SQLite, files, Anki decks, import
 desktop                 the window of the app (Tauri), its commands and tests
 desktop/gen/android     the same for Android
+koreader                the plugin for KOReader, in Lua
 samples                 one free book per format
 ```
 
