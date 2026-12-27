@@ -20,6 +20,11 @@ export const bookLink = (id, at) =>
 
 export const paintBars = (color, dark) => ask('paint_bars', { color, dark }).catch(() => {}); // only for beauty
 
+// a sentence aloud by the voice of the system, the answer comes at its end. false = it was stopped
+export const say = (text, lang, rate) => ask('say', { text, lang, rate });
+
+export const hush = () => ask('hush');
+
 export const quit = () => ask('close_window');
 
 export const copyText = (text) => ask('copy_text', { text });

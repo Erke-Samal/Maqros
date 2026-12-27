@@ -78,6 +78,8 @@ const COMMANDS: &[&str] = &[
     "copy_text",
     "opened_link",
     "paint_bars",
+    "say",
+    "hush",
     "close_window",
     "goodbye",
 ];

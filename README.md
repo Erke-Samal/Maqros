@@ -33,7 +33,7 @@ has to be hosted.
 | --- | --- |
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, TXT, Markdown, HTML, comics in CBZ, CBR, CB7 and CBT, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
-| Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day, a reading ruler (`R`), a book that moves by itself (`A`) |
+| Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day, a reading ruler (`R`), a book that moves by itself (`A`), reading aloud with the sentence marked (`S`) |
 | Two books | side by side in one window, also the same book twice, to look at the notes at its end without losing the place. `Aa`, More, “Another book beside” |
 | Electronic ink | black on white, bigger buttons, nothing moves, one switch in the settings |
 | Page | eight papers from white to black, or your own two colors. Five text styles, five fonts that also have the Kazakh letters, your own TTF and OTF fonts. Own settings for a book, text size, line spacing, one or two pages, zoom for scans |
@@ -90,6 +90,7 @@ command.
 | Your books | `~/.local/share/app.maqros.reader`, copy this folder to have a backup |
 | Books folder | the folder button in the library: the books become ordinary files with readable names in a folder you choose, and every book you put there is added. The notes stay in the folder above |
 | Several devices | turn on “Sync between devices” in the same window and carry the whole folder with [Syncthing](https://syncthing.net) or a cloud. On the other device choose the same folder and turn it on too. Notes, words, places and reading time go into `maqros-sync` next to the books. These files can be put under a password: set the same one on every device. The books themselves stay ordinary files, and a cloud may keep old copies from before the password |
+| Reading aloud on Linux | needs `speech-dispatcher` (the app uses the voice chosen there) or `espeak-ng`. Windows, Android and browsers have voices of their own |
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. The app goes to the internet only for them. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |

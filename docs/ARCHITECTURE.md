@@ -253,6 +253,12 @@ In EPUB the place is saved as a CFI, an address inside the document. It stays co
 and DjVu save the page, and a highlight is found again by its text and painted with the CSS Highlight API
 (`reader/pageText.js`).
 
+Reading aloud (`client/src/reader/useReadAloud.js`) cuts the open part of the book into sentences with `Intl.Segmenter`,
+gives them to a voice one at a time and marks the spoken one with a CSS highlight, so the page itself isn't changed.
+WebKitGTK has no voice, so on Linux `desktop/src/voice.rs` starts `spd-say` or `espeak-ng`, on Android the plugin asks
+the system, elsewhere it is `speechSynthesis`. The language is chosen by the letters of the sentence and the language of
+the book. `desktop/tests/aloud.mjs` puts a silent script in the place of `spd-say`.
+
 ## Speed
 
 - A PDF over 4 MB is opened with `Range` requests: PDF.js asks for the bytes of the page it needs, the server reads only

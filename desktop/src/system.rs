@@ -42,6 +42,18 @@ struct Bars<'a> {
     dark: bool,
 }
 
+#[derive(Serialize)]
+struct Speech<'a> {
+    text: &'a str,
+    lang: &'a str,
+    rate: f64,
+}
+
+#[derive(Deserialize)]
+struct Spoken {
+    ended: bool,
+}
+
 impl System {
     /// None = the reader changed their mind, or did not let Maqros work with files.
     pub fn pick_folder(&self) -> Result<Option<PathBuf>> {
@@ -72,6 +84,15 @@ impl System {
 
     pub fn paint_bars(&self, color: &str, dark: bool) -> Result<()> {
         self.ask::<serde_json::Value>("paintBars", Bars { color, dark }).map(drop)
+    }
+
+    /// Waits for the end of the sentence. false = it was stopped before the end.
+    pub fn say(&self, text: &str, lang: &str, rate: f64) -> Result<bool> {
+        self.ask::<Spoken>("say", Speech { text, lang, rate }).map(|spoken| spoken.ended)
+    }
+
+    pub fn hush(&self) -> Result<()> {
+        self.ask::<serde_json::Value>("hush", ()).map(drop)
     }
 
     fn ask<T: serde::de::DeserializeOwned>(&self, command: &str, args: impl Serialize) -> Result<T> {

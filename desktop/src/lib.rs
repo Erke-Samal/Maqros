@@ -3,6 +3,8 @@ mod catalogs;
 mod commands;
 #[cfg(mobile)]
 mod system;
+#[cfg(desktop)]
+mod voice;
 
 use catalogs::Catalogs;
 use commands::{Calibre, Found, Index, OpenedLink, Parcels, Shelf, Words};
@@ -20,6 +22,8 @@ const PAGE_SAVES: Duration = Duration::from_millis(500);
 /// The last page is saved a moment after it was turned, so the page first sends what it still has
 /// and then says goodbye. A page that hangs is closed anyway.
 fn close(window: WebviewWindow) {
+    #[cfg(desktop)]
+    window.state::<voice::Voice>().hush();
     if window.eval("window.dispatchEvent(new Event('maqros-close'))").is_err() {
         drop(window.destroy());
         return;
@@ -107,6 +111,8 @@ pub fn run() {
             app.manage(Parcels::default());
             app.manage(Calibre::default());
             app.manage(Found::default());
+            #[cfg(desktop)]
+            app.manage(voice::Voice::default());
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));

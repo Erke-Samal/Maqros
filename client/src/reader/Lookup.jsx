@@ -6,10 +6,10 @@ import { isApp, openUrl } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
+import { languageOf } from './sentences.js';
+import { canSpeak, silence, speak } from './speech.js';
 import { getTarget, googleUrl, languageName, languageOptions, saveTarget, translate } from './translator.js';
 import './lookup.css';
-
-const canSpeak = 'speechSynthesis' in window;
 
 // small card next to the selected text: translation, saving the word, pronunciation
 // what = { quote, sentence, paragraph, lang, position, x, y, below }
@@ -45,7 +45,7 @@ export default function Lookup({ what, ebookId, onClose }) {
     return () => { old = true; };
   }, [isWord, what]);
 
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => canSpeak && silence(), []);
 
   const lang = state.lang || what.lang;
 
@@ -68,11 +68,8 @@ export default function Lookup({ what, ebookId, onClose }) {
     openUrl(e.currentTarget.href).catch((err) => toast(err.message));
   }
 
-  function speak() {
-    const speech = new SpeechSynthesisUtterance(text);
-    if (lang) speech.lang = lang;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(speech);
+  function listen() {
+    speak(text.slice(0, 5000), languageOf(text, lang)).catch((err) => toast(err.message));
   }
 
   const left = Math.min(Math.max(what.x, 176), window.innerWidth - 176);
@@ -83,7 +80,7 @@ export default function Lookup({ what, ebookId, onClose }) {
     <section className="lookup" style={{ left, ...place }} aria-label={t('Translation')}>
       <header>
         <strong>{whole ? t('Paragraph') : what.quote.length > 60 ? `${what.quote.slice(0, 60)}…` : what.quote}</strong>
-        {canSpeak && <button type="button" className="btn btn-flat btn-small" onClick={speak}>{t('Listen')}</button>}
+        {canSpeak && <button type="button" className="btn btn-flat btn-small" onClick={listen}>{t('Listen')}</button>}
         <button type="button" className="btn btn-flat btn-icon btn-small" aria-label={t('Close translation')} onClick={onClose}><Icon name="close" size={15} /></button>
       </header>
 

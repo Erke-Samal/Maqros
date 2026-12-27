@@ -25,6 +25,10 @@ export const openInAnki = async () => {}; // the button is only in the app
 
 export const paintBars = () => {}; // a browser paints its own
 
+export const say = null; // a browser speaks by itself
+
+export const hush = null;
+
 export const quit = async () => {}; // a tab is closed by the browser
 
 export const copyText = (text) => navigator.clipboard.writeText(text);

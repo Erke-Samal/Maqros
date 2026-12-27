@@ -392,7 +392,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (cancelled) return;
       if (hitRef.current) hitRef.current.shown = true;
       opened.current = { columns, asText };
-      setState({ status: 'ready', error: '', ebook, toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length });
+      setState({ status: 'ready', error: '', ebook, lang: pages.lang || view.language?.canonical || '', toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length });
       file.downloadRest?.().catch(() => {}); // the pages still come one by one
     }
 

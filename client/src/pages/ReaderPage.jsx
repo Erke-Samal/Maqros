@@ -9,7 +9,7 @@ import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
-import { t } from '../i18n/index.js';
+import { message, t } from '../i18n/index.js';
 import { loadLook } from '../theme.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import CutLayer from '../reader/CutLayer.jsx';
@@ -20,6 +20,8 @@ import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
 import { LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
+import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
+import { canSpeak } from '../reader/speech.js';
 import { isComic } from '../utils/bookFiles.js';
 import { useFontCss } from '../utils/fonts.js';
 import { useBookView } from '../reader/useBookView.js';
@@ -262,6 +264,23 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const waits = Boolean(selection || lookup || footnote || comment || cutting || showSettings || (tab && (two || window.innerWidth < 800)));
   useAutoRead({ view: book.view, on: auto && !waits && book.status === 'ready', seconds: habits.pace, jumps: eink, place: place?.cfi, onEnd: () => setAuto(false) });
   const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
+  const aloud = useReadAloud({ view: book.view, waits: waits || book.status !== 'ready', rate: habits.voice, lang: book.lang, onError: (err) => toast(message(err.message)) });
+  const setVoice = (step) => changeHabits({ ...habits, voice: Math.min(VOICE.most, Math.max(VOICE.least, Math.round((habits.voice + step) * 10) / 10)) });
+
+  function toggleAloud() {
+    if (aloud.on) return aloud.stop();
+    setAuto(false);
+    setShowSettings(false);
+    aloud.start();
+    book.clearSelection();
+  }
+
+  function toggleAuto() {
+    aloud.stop();
+    setShowSettings(false);
+    setAuto(!auto);
+  }
+
   const lines = fixed ? 72 : Math.round(settings.size * 0.16 * LINES[settings.spacing] * 2.4); // two lines and a bit
 
   // letters, zoom and Ctrl+F. true = this key is mine, the browser must not use it
@@ -284,7 +303,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     else if (key === '-') zoom(-1);
     else if (e.code === 'KeyF') toggleFocus(); // code and not key: works with the Russian layout too
     else if (e.code === 'KeyR') changeHabits({ ...habits, ruler: !habits.ruler });
-    else if (e.code === 'KeyA') setAuto(!auto);
+    else if (e.code === 'KeyA') toggleAuto();
+    else if (e.code === 'KeyS' && canSpeak && book.status === 'ready') toggleAloud();
     else if (e.code === 'KeyB' && place) toggleBookmark();
     else if (e.key === 'Escape') {
       if (cutting) {
@@ -298,6 +318,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       }
       if (auto) {
         setAuto(false);
+        return true;
+      }
+      if (aloud.on) {
+        aloud.stop();
         return true;
       }
       if (focus) leaveFocus();
@@ -441,7 +465,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onAuto={() => { setAuto(true); setShowSettings(false); }} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
       </header>
 
       <div className="reader-body">
@@ -460,6 +484,15 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
               <output title={t('Time for one screen')}>{t('{seconds} s', { seconds: habits.pace })}</output>
               <button type="button" aria-label={t('Faster')} title={t('Faster')} onClick={() => setPace(-PACE.step)}>+</button>
               <button type="button" aria-label={t('Stop')} title={t('Stop (A)')} onClick={() => setAuto(false)}><Icon name="close" size={16} /></button>
+            </div>
+          )}
+          {aloud.on && (
+            <div className="auto-bar" role="group" aria-label={t('Reading aloud')}>
+              <button type="button" aria-label={aloud.paused ? t('Go on') : t('Pause')} title={aloud.paused ? t('Go on') : t('Pause')} onClick={aloud.pause}><Icon name={aloud.paused ? 'play' : 'pause'} size={16} /></button>
+              <button type="button" aria-label={t('Slower')} title={t('Slower')} onClick={() => setVoice(-VOICE.step)}>−</button>
+              <output title={t('Speed')}>{habits.voice}×</output>
+              <button type="button" aria-label={t('Faster')} title={t('Faster')} onClick={() => setVoice(VOICE.step)}>+</button>
+              <button type="button" aria-label={t('Stop')} title={t('Stop (S)')} onClick={aloud.stop}><Icon name="close" size={16} /></button>
             </div>
           )}
           {cutting && <CutLayer hint={fixed ? t('Draw a rectangle around the formula or the picture') : t('Press a picture')} onCut={cutOut} />}

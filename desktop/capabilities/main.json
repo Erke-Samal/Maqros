@@ -85,6 +85,8 @@
     "allow-copy-text",
     "allow-opened-link",
     "allow-paint-bars",
+    "allow-say",
+    "allow-hush",
     "allow-close-window",
     "allow-goodbye"
   ]

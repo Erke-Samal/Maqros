@@ -11,6 +11,8 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowCompat
 import app.tauri.annotation.ActivityCallback
@@ -25,6 +27,8 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import java.io.IOException
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 @InvokeArg
@@ -39,6 +43,13 @@ class Copy {
     lateinit var to: String
 }
 
+@InvokeArg
+class Speech {
+    lateinit var text: String
+    lateinit var lang: String
+    var rate = 1f
+}
+
 /**
  * What Maqros needs from Android itself, see system.rs.
  *
@@ -47,6 +58,8 @@ class Copy {
  * reader about that before the first folder.
  *
  * Books: the reader chooses them one by one, no permission is needed. They can also be in a cloud.
+ *
+ * A voice: the one that the reader has chosen in the settings of Android reads one sentence at a time.
  */
 @TauriPlugin(permissions = [Permission(strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "files")])
 class SystemPlugin(private val activity: Activity) : Plugin(activity) {
@@ -132,6 +145,64 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
             val from = activity.contentResolver.openInputStream(Uri.parse(copy.uri)) ?: throw IOException("the file is gone")
             from.use { file -> File(copy.to).outputStream().use { file.copyTo(it, 1 shl 20) } }
             JSObject()
+        }
+    }
+
+    private var voice: TextToSpeech? = null
+    private val spoken = ConcurrentHashMap<String, Invoke>() // sentences that wait for their end
+    private var sentences = 0
+
+    @Command
+    fun say(invoke: Invoke) {
+        val speech = invoke.parseArgs(Speech::class.java)
+        activity.runOnUiThread {
+            val ready = voice
+            if (ready != null) return@runOnUiThread speak(ready, speech, invoke)
+            var made: TextToSpeech? = null
+            made = TextToSpeech(activity) { status ->
+                val new = made
+                if (status != TextToSpeech.SUCCESS || new == null) {
+                    invoke.reject("this language has no voice on this device")
+                } else {
+                    new.setOnUtteranceProgressListener(ends)
+                    voice = new
+                    speak(new, speech, invoke)
+                }
+            }
+        }
+    }
+
+    private fun speak(voice: TextToSpeech, speech: Speech, invoke: Invoke) {
+        if (voice.setLanguage(Locale.forLanguageTag(speech.lang)) < TextToSpeech.LANG_AVAILABLE) {
+            return invoke.reject("this language has no voice on this device")
+        }
+        voice.setSpeechRate(speech.rate)
+        val id = "${++sentences}"
+        spoken[id] = invoke
+        if (voice.speak(speech.text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) ends.onError(id, 0)
+    }
+
+    private val ends = object : UtteranceProgressListener() {
+        private fun end(id: String?, ended: Boolean) {
+            spoken.remove(id ?: return)?.resolve(JSObject().put("ended", ended))
+        }
+
+        override fun onStart(id: String?) = Unit
+        override fun onDone(id: String?) = end(id, true)
+        override fun onStop(id: String?, interrupted: Boolean) = end(id, false)
+
+        @Deprecated("the old name of the next one")
+        override fun onError(id: String?) = onError(id, 0)
+        override fun onError(id: String?, errorCode: Int) {
+            spoken.remove(id ?: return)?.reject("this language has no voice on this device")
+        }
+    }
+
+    @Command
+    fun hush(invoke: Invoke) {
+        activity.runOnUiThread {
+            voice?.stop()
+            invoke.resolve()
         }
     }
 

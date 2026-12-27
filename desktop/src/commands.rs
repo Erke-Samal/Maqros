@@ -723,6 +723,31 @@ fn paint_bars(app: AppHandle, color: &str, dark: bool) -> Result<()> {
     Ok(())
 }
 
+/// Reads one sentence aloud and answers at its end. false = it was stopped. `lang` = "ru", "en".
+#[command]
+async fn say(app: AppHandle, text: String, lang: String, rate: f64) -> Result<bool> {
+    if text.len() > 20_000 || !(2..=8).contains(&lang.len()) || !lang.bytes().all(|letter| letter.is_ascii_alphabetic())
+    {
+        return Err(Error::new(400, "this text can't be read aloud"));
+    }
+    let spoken = tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(desktop)]
+        return app.state::<crate::voice::Voice>().say(&text, &lang, rate);
+        #[cfg(mobile)]
+        return app.state::<crate::system::System>().say(&text, &lang, rate);
+    });
+    spoken.await.map_err(|error| Error::new(500, error.to_string()))?
+}
+
+#[command(async)]
+fn hush(app: AppHandle) -> Result<()> {
+    #[cfg(desktop)]
+    app.state::<crate::voice::Voice>().hush();
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().hush()?;
+    Ok(())
+}
+
 /// Ctrl+Q, the same as the cross of the window.
 #[command(async)]
 fn close_window(window: WebviewWindow) -> Result<()> {
@@ -836,6 +861,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         copy_text,
         opened_link,
         paint_bars,
+        say,
+        hush,
         close_window,
         goodbye
     ]
