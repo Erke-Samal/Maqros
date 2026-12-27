@@ -103,6 +103,7 @@ const KEYS = [
   ['F', 'only the book'],
   ['R', 'reading ruler'],
   ['A', 'the book moves by itself'],
+  ['P', 'draw on the page, in a PDF, DjVu or comic'],
   ['S', 'read aloud, from the selected words or from the top'],
 ];
 
@@ -196,7 +197,7 @@ export function Keys() {
 }
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onAuto, onAloud, onBeside, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onDraw, onAuto, onAloud, onBeside, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -238,6 +239,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       </label>
       <details className="more">
         <summary>{t('More')}</summary>
+        {onDraw && <button type="button" className="btn btn-small" onClick={onDraw}>{t('Draw on the page')}</button>}
         {onAloud && <button type="button" className="btn btn-small" onClick={onAloud}>{t('Read aloud')}</button>}
         <button type="button" className="btn btn-small" onClick={onAuto}>{t('Move the book by itself')}</button>
         <button type="button" className="btn btn-small only-wide" onClick={onBeside}>{t('Another book beside')}</button>

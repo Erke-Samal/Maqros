@@ -367,6 +367,14 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .auto-bar button { display: flex; padding: 9px 13px; border: 0; background: none; color: inherit; font-weight: 600; cursor: pointer; }
 .auto-bar output { min-width: 38px; text-align: center; }
 .reader-idle .auto-bar { opacity: 0; }
+.pen-layer { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; user-select: none; }
+.pen-rubber { cursor: cell; }
+.pen-bar { right: 50%; translate: 50% 0; }
+.pen-bar button { padding: 9px 10px; border-radius: 20px; }
+.pen-bar [aria-pressed='true'] { background: #ffffff38; }
+.pen-dot { width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; }
+.pen-wide { border-radius: 4px; }
+.drawn-pages button { padding: 4px 7px; border: 0; background: none; color: var(--accent-text); cursor: pointer; }
 /* two books: one beside the other, on a high screen one under the other */
 .readers { position: fixed; inset: 0; display: flex; }
 .readers .reader { position: relative; inset: auto; flex: 1 1 0; min-width: 0; min-height: 0; }

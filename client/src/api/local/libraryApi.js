@@ -49,6 +49,12 @@ export const askNote = (id, question) => ask('ask_note', { id, question }); // '
 // a piece of a page as a note. note = { ebookId, position, chapter, color }, its words come later with askNote
 export const createPicture = (note, jpeg) => sendBytes('add_picture', jpeg, { note: JSON.stringify({ kind: 'highlight', ...note }) });
 export const pictureUrl = (id) => convertFileSrc(`note-${id}`, 'cover');
+// lines of a pen on the pages
+export const canDraw = true;
+export const getInk = (ebookId) => ask('ink', { bookId: ebookId });
+export const addStroke = (ebookId, stroke) => ask('add_stroke', { bookId: ebookId, stroke });
+export const deleteStroke = (id) => ask('delete_stroke', { id });
+
 export const linkNotes = (id, other, on) => ask('link_notes', { id, other, on });
 
 export const getAnkiDeck = async (ebookId) => new Blob([await ask('quotes_deck', { bookId: ebookId })]);

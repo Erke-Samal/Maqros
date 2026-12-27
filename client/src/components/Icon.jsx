@@ -36,6 +36,7 @@ const PATHS = {
   cut: 'M7 3v14h14M3 7h14v14',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',
+  rubber: 'M9 19l-5-5L14 4l6 6-9 9zM9 9l6 6M9 19h11',
   info: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 11v5M12 8h.01',
 };
 

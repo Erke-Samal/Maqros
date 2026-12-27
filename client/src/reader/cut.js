@@ -2,7 +2,7 @@
 // cuts a piece out of the open page: a formula, a drawing. rect = what the reader has drawn, in pixels of the window
 const LONGEST = 1600; // pixels of the picture
 const PAGE = 3200; // a page is not drawn bigger than this, it takes too much memory
-const PICTURES = 'img, svg, canvas';
+const PICTURES = 'img, svg:not(.maqros-ink), canvas';
 
 const areaOf = (box) => Math.max(0, box.right - box.left) * Math.max(0, box.bottom - box.top);
 

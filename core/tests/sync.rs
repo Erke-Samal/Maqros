@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod common;
 use common::{note, quote, sql, status, word};
-use maqros_core::{Book, Details, Library, NewBook, NewNote, Note, Word};
+use maqros_core::{Book, Details, Library, NewBook, NewNote, Note, Stroke, Word};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -75,7 +75,7 @@ fn meet(a: &mut Device, b: &mut Device) {
 fn everything(device: &Device) -> Vec<String> {
     let db = sql(&device.dir);
     let mut all = Vec::new();
-    for table in ["books", "words", "notes", "reading_state", "reading_days", "reviews"] {
+    for table in ["books", "words", "notes", "reading_state", "reading_days", "reviews", "ink"] {
         let mut names = db.prepare(&format!("SELECT name FROM pragma_table_info('{table}')")).unwrap();
         let names: Vec<String> = names.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
         let names: Vec<_> = names.into_iter().filter(|name| !["file", "size_bytes"].contains(&&**name)).collect();
@@ -598,4 +598,34 @@ fn a_password_is_changed_and_taken_away() {
 
 fn thought(text: &str) -> NewNote {
     NewNote { text: Some(text.into()), ..note("thought") }
+}
+
+#[test]
+fn lines_of_a_pen_from_two_devices_come_together() {
+    let (mut a, mut b) = (device(), device());
+    let (physics, art) = (book(&mut a, "Physics"), book(&mut a, "Art"));
+    let stroke = |number: u8| Stroke {
+        id: format!("00000000-0000-4000-8000-0000000000{number:02}"),
+        page: 3,
+        color: "blue".into(),
+        width: 30,
+        points: "1 2 3 4".into(),
+    };
+    a.library.add_stroke(&physics.id, &stroke(1)).unwrap();
+    a.library.add_stroke(&art.id, &stroke(2)).unwrap();
+    meet(&mut a, &mut b);
+    assert_eq!(b.library.ink(&physics.id).unwrap(), [stroke(1)]);
+
+    // both draw on the same page, one rubs out an old line, the other deletes a book with a line on it
+    a.library.add_stroke(&physics.id, &stroke(3)).unwrap();
+    b.library.add_stroke(&physics.id, &stroke(4)).unwrap();
+    b.library.delete_stroke(&stroke(1).id).unwrap();
+    a.library.add_stroke(&art.id, &stroke(5)).unwrap();
+    b.library.delete_book(&art.id).unwrap();
+    meet(&mut a, &mut b);
+    let ids =
+        |device: &Device| device.library.ink(&physics.id).unwrap().into_iter().map(|one| one.id).collect::<Vec<_>>();
+    assert_eq!(ids(&a), [stroke(3).id, stroke(4).id]);
+    assert_eq!(ids(&a), ids(&b));
+    assert!(a.library.ink(&art.id).unwrap().is_empty());
 }

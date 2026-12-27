@@ -42,7 +42,7 @@ struct Table {
 const ASKED: [&str; 5] = ["language", "year", "publisher", "about", "genres"];
 
 // a row needs the rows of the tables above it
-const TABLES: [Table; 8] = [
+const TABLES: [Table; 9] = [
     Table {
         name: "books",
         key: &["id"],
@@ -117,6 +117,11 @@ const TABLES: [Table; 8] = [
     Table { name: "reviews", key: &["id"], columns: &["word_id", "day", "rating", "reviewed_at"] },
     Table { name: "note_reviews", key: &["id"], columns: &["note_id", "day", "rating", "reviewed_at"] },
     Table { name: "note_links", key: &["one", "other"], columns: &["updated_at", "deleted_at"] },
+    Table {
+        name: "ink",
+        key: &["id"],
+        columns: &["book_id", "page", "color", "width", "points", "created_at", "updated_at", "deleted_at"],
+    },
 ];
 
 impl Table {
@@ -128,7 +133,12 @@ impl Table {
     fn export(&self) -> String {
         let row = self.all().map(|column| format!("'{column}', {column}")).collect::<Vec<_>>().join(", ");
         // the answers only grow, so a finished month never has to travel again
-        let part = if self.name.ends_with("reviews") { "substr(day, 1, 7)" } else { "''" };
+        // and a new line of a pen sends only the lines of its book
+        let part = match self.name {
+            "reviews" | "note_reviews" => "substr(day, 1, 7)",
+            "ink" => "book_id",
+            _ => "''",
+        };
         format!("SELECT {part}, json_object({row}) FROM {} ORDER BY {}", self.name, self.key.join(", "))
     }
 
@@ -489,12 +499,17 @@ impl Library {
             }
         }
         // a note that was written while the other device deleted the book. the same time on all devices
-        change.execute(
-            "UPDATE notes SET deleted_at = MAX(notes.updated_at + 1, b.deleted_at),
-               updated_at = MAX(notes.updated_at + 1, b.deleted_at)
-             FROM books b WHERE b.id = notes.book_id AND b.deleted_at IS NOT NULL AND notes.deleted_at IS NULL",
-            [],
-        )?;
+        for (table, set) in [("notes", ""), ("ink", "points = '', ")] {
+            change.execute(
+                &format!(
+                    "UPDATE {table} SET {set}deleted_at = MAX({table}.updated_at + 1, b.deleted_at),
+                       updated_at = MAX({table}.updated_at + 1, b.deleted_at)
+                     FROM books b
+                     WHERE b.id = {table}.book_id AND b.deleted_at IS NOT NULL AND {table}.deleted_at IS NULL"
+                ),
+                [],
+            )?;
+        }
         news.changed = self.db.total_changes() != before;
         if read_all {
             self.save_seen(&seen)?;

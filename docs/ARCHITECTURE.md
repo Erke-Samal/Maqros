@@ -259,6 +259,11 @@ WebKitGTK has no voice, so on Linux `desktop/src/voice.rs` starts `spd-say` or `
 the system, elsewhere it is `speechSynthesis`. The language is chosen by the letters of the sentence and the language of
 the book. `desktop/tests/aloud.mjs` puts a silent script in the place of `spd-say`.
 
+Lines of a pen (`core/src/ink.rs`, `client/src/reader/ink.js`) are kept only for pages that do not flow. A row is one line, and its
+points are in parts of the page width, so zoom and another screen do not move it. The lines are an svg inside the document of the
+page. With sync every book has its own file of lines, and the lines of two devices come together because nobody ever changes one,
+only adds or deletes it.
+
 ## Speed
 
 - A PDF over 4 MB is opened with `Range` requests: PDF.js asks for the bytes of the page it needs, the server reads only

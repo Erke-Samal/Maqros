@@ -321,6 +321,11 @@ impl Library {
             "UPDATE notes SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE book_id = ?1 AND deleted_at IS NULL",
             params![id, time],
         )?;
+        change.execute(
+            "UPDATE ink SET points = '', deleted_at = ?2, updated_at = MAX(?2, updated_at + 1)
+             WHERE book_id = ?1 AND deleted_at IS NULL",
+            params![id, time],
+        )?;
         change.execute("DELETE FROM reading_state WHERE book_id = ?1", [id])?;
         Ok(change.commit()?)
     }

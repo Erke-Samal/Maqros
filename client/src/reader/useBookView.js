@@ -7,6 +7,7 @@ import { COLORS, SEARCH_COLOR } from './colors.js';
 import { cutElement, cutPage } from './cut.js';
 import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
+import { paintInk } from './ink.js';
 import { hitMark, paintPage, pdfPlace, searchPages } from './pageText.js';
 import { applySettings, markCentered } from './settings.js';
 import { createTouch, sideOf } from './touch.js';
@@ -42,7 +43,7 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -63,7 +64,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, active, isCopy, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive };
+  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -79,6 +80,9 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     for (const value of places) viewRef.current?.deleteAnnotation({ value });
     if (viewRef.current?.isFixedLayout) repaint();
   }
+
+  // the pages of a fixed layout that are on the screen
+  const openPages = () => [...pagesRef.current].filter(([doc]) => doc.defaultView).map(([doc, { index }]) => ({ doc, index }));
 
   function repaint() {
     for (const [doc, page] of pagesRef.current) {
@@ -216,6 +220,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         }).observe(layer, { childList: true });
       }
       repaint();
+      paintInk(doc, latest.current.ink.filter((stroke) => stroke.page === index));
     }
 
     function readSelection(doc, index, finger) {
@@ -419,7 +424,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', flushHidden);
 
-    const openPages = pagesRef.current;
+    const pagesNow = pagesRef.current;
     return () => {
       cancelled = true;
       loading.abort();
@@ -435,7 +440,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       foundRef.current = [];
       goal.current = null;
       drawn.current = new Map();
-      openPages.clear();
+      pagesNow.clear();
       close();
     };
   }, [ebookId, startAt, hit, hostRef, attempt]);
@@ -463,6 +468,11 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     for (const value of drawn.current.keys()) if (!now.has(value)) view.deleteAnnotation({ value });
     drawn.current = now;
   }, [highlights, state.status]);
+
+  useEffect(() => {
+    if (state.status !== 'ready' || !state.fixed) return;
+    for (const { doc, index } of openPages()) paintInk(doc, ink.filter((stroke) => stroke.page === index));
+  }, [ink, state.status, state.fixed]);
 
   // is a saved bookmark on the page that is open now?
   function isHere(position) {
@@ -500,9 +510,13 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // what "Whole page" means in percents right now, so "+" continues from there
   function currentZoom() {
-    const doc = viewRef.current?.renderer.getContents()[0]?.doc;
-    const width = Number.parseFloat(doc?.querySelector('meta[name=viewport]')?.content.match(/width=([\d.]+)/)?.[1]);
-    return width ? doc.defaultView.frameElement.getBoundingClientRect().width / width : 1;
+    // the first page can have an empty place beside it
+    for (const { doc } of viewRef.current?.renderer.getContents() ?? []) {
+      const shown = doc?.defaultView?.frameElement.getBoundingClientRect().width;
+      const width = Number.parseFloat(doc?.querySelector('meta[name=viewport]')?.content.match(/width=([\d.]+)/)?.[1]) || doc?.querySelector('img')?.naturalWidth; // a comic has only a picture
+      if (shown && width) return shown / width;
+    }
+    return 1;
   }
 
   // a piece of the page as { jpeg, position }, null = there is no picture under the rectangle
@@ -510,11 +524,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     const view = viewRef.current;
     if (view.isFixedLayout && view.book.getPicture) {
       if (rect.pressed) return null;
-      const pages = [...pagesRef.current].filter(([doc]) => doc.defaultView).map(([doc, { index }]) => ({ doc, index }));
-      const piece = await cutPage(view.book, pages, rect);
+      const piece = await cutPage(view.book, openPages(), rect);
       return piece && { jpeg: piece.jpeg, position: view.getCFI(piece.index) };
     }
-    const contents = view.isFixedLayout ? [...pagesRef.current].filter(([doc]) => doc.defaultView).map(([doc, { index }]) => ({ doc, index })) : view.renderer.getContents();
+    const contents = view.isFixedLayout ? openPages() : view.renderer.getContents();
     const piece = await cutElement(contents, rect);
     if (!piece) return null;
     if (view.isFixedLayout) return { jpeg: piece.jpeg, position: view.getCFI(piece.index) };
@@ -570,5 +583,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, isMine, search, stopSearch, view: viewRef };
+  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, isMine, search, stopSearch, view: viewRef };
 }

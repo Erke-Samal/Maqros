@@ -48,6 +48,10 @@ export const setNoteColor = (id, color) => request(`/api/notes/${id}`, { method:
 export const deleteNote = (id) => request(`/api/notes/${id}`, { method: 'DELETE' });
 // questions, pictures and links are only in the app
 export const hasCards = false;
+export const canDraw = false;
+export const getInk = null;
+export const addStroke = null;
+export const deleteStroke = null;
 export const askNote = async () => null;
 export const createPicture = async () => null;
 export const pictureUrl = () => '';

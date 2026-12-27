@@ -29,7 +29,7 @@ function Toc({ items, current, onGo }) {
   );
 }
 
-export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onClose, toc, current, notes, focusedId, onGo, onSaved, onDeleted, onLinked, ebookId, onExport }) {
+export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onClose, toc, current, notes, drawn, focusedId, onGo, onSaved, onDeleted, onLinked, ebookId, onExport }) {
   const [color, setColor] = useState(null); // show only this color, null = everything
   const marks = notes.filter((n) => n.kind !== 'thought');
   const manyColors = new Set(marks.filter((n) => n.kind === 'highlight').map((n) => n.color)).size > 1;
@@ -78,7 +78,12 @@ export default function ReaderPanel({ ready, search, stopSearch, tab, onTab, onC
         {tab === 'notes' && (
           <>
             {manyColors && <div className="color-filter">{t('Show only')} <ColorDots label={t('Show only')} value={color} onPick={(name) => setColor(name === color ? null : name)} /></div>}
-            {marks.length === 0 && <p className="muted">{t('Press the bookmark button, or select text in the book to highlight and comment on it.')}</p>}
+            {drawn.length > 0 && (
+              <p className="drawn-pages">
+                {t('Drawn on pages')}: {drawn.map((page) => <button key={page} type="button" onClick={() => onGo(page)}>{page + 1}</button>)}
+              </p>
+            )}
+            {marks.length === 0 && drawn.length === 0 && <p className="muted">{t('Press the bookmark button, or select text in the book to highlight and comment on it.')}</p>}
             <ul className="notes">{places.map(card)}</ul>
           </>
         )}

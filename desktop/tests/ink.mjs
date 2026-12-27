@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// a pen draws on the pages of a pdf, a djvu and a comic, and the lines hold on to their place
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { BOOKS, open, samples, tempDir } from './page.mjs';
+
+// the numbers are parts of the page that is on the screen
+const PEN = `const frame = () => {
+    const stage = $('.reader-stage').getBoundingClientRect();
+    return view().renderer.getContents().filter(({ doc }) => doc?.defaultView).map(({ doc }) => doc.defaultView.frameElement)
+      .find((one) => { const box = one.getBoundingClientRect(); return box.width > 50 && box.left < stage.right - 5 && box.right > stage.left + 5; });
+  };
+  const draw = async (points, more = {}) => {
+    const layer = await until(() => $('.pen-layer'));
+    layer.setPointerCapture = () => {}; // there is no real pen here
+    const box = frame().getBoundingClientRect();
+    const send = (type, [x, y]) => layer.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', clientX: box.left + box.width * x, clientY: box.top + box.height * y, ...more }));
+    send('pointerdown', points[0]); await sleep(30);
+    for (const point of points.slice(1)) { send('pointermove', point); await sleep(15); }
+    send('pointerup', points.at(-1)); await sleep(50);
+  };
+  const lines = () => [...(frame()?.contentDocument?.querySelectorAll('.maqros-ink path') ?? [])];
+  const placeOf = (line) => { // parts of the page again
+    const doc = frame().contentDocument.documentElement.getBoundingClientRect();
+    const box = line.getBoundingClientRect(); const { innerWidth: w, innerHeight: h } = frame().contentWindow;
+    return [box.left / w, box.top / h, box.right / w, box.bottom / h].map((part) => Math.round(part * 100) / 100);
+  };
+  const saved = async () => { const [book] = (await core('books')).filter((one) => location.href.includes(one.id)); return core('ink', { bookId: book.id }); };
+  const count = (many) => until(async () => (await saved()).length === many && lines().length === many);
+  const press = (key, more) => document.dispatchEvent(new KeyboardEvent('keydown', { key, code: 'Key' + key.toUpperCase(), bubbles: true, ...more }));
+`;
+const near = (found, wanted, what) => found.forEach((part, i) => assert.ok(Math.abs(part - wanted[i]) <= 0.03, `${what}: ${found} is not ${wanted}`));
+
+for (const [number, name] of [[3, 'pdf'], [4, 'djvu'], [5, 'cbz']]) {
+  test(`lines of a pen stay on a page: ${name}`, { timeout: 90000 }, async (t) => {
+    const app = await open(tempDir(t));
+    await app.add(path.join(samples, BOOKS[number]));
+    const [{ title }] = await app.run(`return await core('books')`);
+    await app.read(title);
+    const line = [0.2, 0.3, 0.6, 0.5];
+    const place = await app.run(`${PEN} await until(() => frame()?.getBoundingClientRect().height > 100); await sleep(500);
+      await click('[aria-label="Draw on the page"]');
+      await draw([[0.2, 0.3], [0.4, 0.4], [0.6, 0.5]]); await count(1); return placeOf(lines()[0]);`);
+    near(place, line, 'drawn');
+    await app.run(`${PEN} await click('[aria-label="Marker"]'); await draw([[0.2, 0.7], [0.7, 0.7]]); await count(2);`);
+    if (process.env.SHOTS) await app.run('await sleep(300)').then(() => app.screenshot(path.join(process.env.SHOTS, `ink-${name}.png`)));
+
+    // a bigger page
+    near(await app.run(`${PEN} const before = frame().getBoundingClientRect().width;
+      press('+'); await until(() => frame().getBoundingClientRect().width > before * 1.05); await sleep(700);
+      await until(() => lines().length === 2); return placeOf(lines()[0]);`), line, 'after zoom');
+
+    // undo, the rubber, and a palm next to a pen
+    await app.run(`${PEN} press('z', { ctrlKey: true }); await count(1); press('0'); await sleep(700);
+      await click('[aria-label="Blue pen"]');
+      await draw([[0.2, 0.8], [0.5, 0.8]], { pointerType: 'pen' }); await count(2);
+      await draw([[0.2, 0.2], [0.5, 0.2]], { pointerType: 'touch', pointerId: 2 }); await sleep(200); await count(2);
+      await click('[aria-label="Rubber"]'); await draw([[0.35, 0.7], [0.35, 0.9]]); await count(1);`);
+
+    // the lines are here after the book is opened again
+    await app.run(`${PEN} press('Escape'); await until(() => !$('.pen-layer'));`);
+    await app.toShelf();
+    await app.read(title);
+    near(await app.run(`${PEN} await until(() => lines().length === 1); await sleep(300); return placeOf(lines()[0]);`), line, 'opened again');
+    await app.run(`${PEN} await click('[aria-label="Contents and notes"]'); (await until(() => byText('.reader-panel button', 'Marks'))).click();
+      await until(() => $('.drawn-pages button'));`);
+    if (process.env.SHOTS && name === 'pdf') await app.run('await sleep(300)').then(() => app.screenshot(path.join(process.env.SHOTS, 'ink-list.png')));
+    // the list of drawn pages leads back to the page
+    await app.run(`${PEN} await view().goTo(8); await until(() => frame() && !lines().length); await sleep(300);
+      $('.drawn-pages button').click(); await until(() => lines().length === 1);`);
+  });
+}
+
+test('a flowing book has no pen', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, BOOKS[0]));
+  await app.read((await app.run(`return await core('books')`))[0].title);
+  assert.equal(await app.run(`await until(() => $('[aria-label="Cut out a picture"]:not(:disabled)')); return $('[aria-label="Draw on the page"]')`), null);
+});

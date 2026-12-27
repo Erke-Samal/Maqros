@@ -6,7 +6,7 @@ use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
     FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, Result, ReviewCard, Search, Stats,
-    SyncInfo, Word, books_in, calibre_books,
+    Stroke, SyncInfo, Word, books_in, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -557,6 +557,21 @@ fn add_note(shelf: State<Shelf>, note: NewNote) -> Result<Note> {
     shelf.lock().add_note(note)
 }
 
+#[command(async)]
+fn ink(shelf: State<Shelf>, book_id: &str) -> Result<Vec<Stroke>> {
+    shelf.lock().ink(book_id)
+}
+
+#[command(async)]
+fn add_stroke(shelf: State<Shelf>, book_id: &str, stroke: Stroke) -> Result<()> {
+    shelf.lock().add_stroke(book_id, &stroke)
+}
+
+#[command(async)]
+fn delete_stroke(shelf: State<Shelf>, id: &str) -> Result<()> {
+    shelf.lock().delete_stroke(id)
+}
+
 /// A piece of a page as a jpeg, the rest of the note is json in the header.
 #[command(async)]
 fn add_picture(shelf: State<Shelf>, parcels: State<Parcels>, request: Request) -> Result<Note> {
@@ -838,6 +853,9 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         add_file,
         notes,
         add_note,
+        ink,
+        add_stroke,
+        delete_stroke,
         add_picture,
         edit_note,
         delete_note,
