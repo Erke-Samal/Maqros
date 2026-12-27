@@ -134,7 +134,7 @@ impl Library {
         self.add(new, &first_bytes(from)?, size, &sha256(from)?, |path| take(from, path))
     }
 
-    fn add(
+    pub(crate) fn add(
         &mut self,
         new: NewBook,
         start: &[u8],
@@ -171,6 +171,15 @@ impl Library {
     fn find_book(&self, id: &str) -> Result<Option<Book>> {
         let mut book = self.db.prepare_cached(&format!("{SELECT_BOOK} AND b.id = ?1"))?;
         Ok(book.query_row([id], to_book).optional()?)
+    }
+
+    pub(crate) fn book_of(&self, sha256: &[u8]) -> Result<Option<Book>> {
+        self.find_book(&Uuid::new_v5(&BOOK_IDS, sha256).to_string())
+    }
+
+    /// Did the reader say something about the shelves of this book?
+    pub(crate) fn is_arranged(&self, id: &str) -> Result<bool> {
+        Ok(self.db.query_row("SELECT shelves IS NOT NULL FROM books WHERE id = ?1", [id], |row| row.get(0))?)
     }
 
     pub fn edit_book(&mut self, id: &str, title: &str, author: Option<&str>) -> Result<Book> {

@@ -3,7 +3,7 @@ mod commands;
 #[cfg(mobile)]
 mod system;
 
-use commands::{Index, OpenedLink, Parcels, Shelf, Words};
+use commands::{Calibre, Index, OpenedLink, Parcels, Shelf, Words};
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -103,6 +103,7 @@ pub fn run() {
             };
             app.manage(Shelf::new(Library::open(&dir)?));
             app.manage(Parcels::default());
+            app.manage(Calibre::default());
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));
             listen_to_links(app.handle())?;

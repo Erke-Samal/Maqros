@@ -75,6 +75,43 @@ test('own shelves, and a series that the file names', { timeout: 90000 }, async 
   assert.deepEqual(saved.map(({ series, seriesNumber, shelves }) => [series, seriesNumber, ...shelves]).sort(), [['Wells', 1.5, 'Fantasy'], ['Дюна', 2, 'Fantasy']]);
 });
 
+test('a calibre library', { timeout: 90000 }, async (t) => {
+  const dir = tempDir(t);
+  const calibre = tempDir(t);
+  let app = await open(dir);
+  await app.add(path.join(samples, BOOKS[0])); // its cover is a real picture
+  await app.close();
+  const put = (from, name) => fs.cpSync(from, path.join(calibre, name));
+  put(path.join(samples, BOOKS[1]), 'Wells/Machine (1)/Machine.fb2');
+  put(path.join(dir, 'covers', fs.readdirSync(path.join(dir, 'covers'))[0]), 'Wells/Machine (1)/cover.jpg');
+  put(path.join(samples, BOOKS[0]), 'Carroll/Alice (2)/Alice.epub');
+  const db = new DatabaseSync(path.join(calibre, 'metadata.db'));
+  db.exec(`CREATE TABLE books (id INTEGER PRIMARY KEY, title, sort, series_index REAL, author_sort, path);
+    CREATE TABLE authors (id INTEGER PRIMARY KEY, name); CREATE TABLE books_authors_link (id INTEGER PRIMARY KEY, book, author);
+    CREATE TABLE tags (id INTEGER PRIMARY KEY, name); CREATE TABLE books_tags_link (id INTEGER PRIMARY KEY, book, tag);
+    CREATE TABLE series (id INTEGER PRIMARY KEY, name); CREATE TABLE books_series_link (id INTEGER PRIMARY KEY, book, series);
+    CREATE TABLE data (id INTEGER PRIMARY KEY, book, format, name);
+    INSERT INTO books VALUES (1, 'Машина времени', 'М', 3, 'W', 'Wells/Machine (1)'), (2, 'Alice', 'A', 1, 'C', 'Carroll/Alice (2)'), (3, 'Lost', 'L', 1, 'L', 'no');
+    INSERT INTO authors VALUES (1, 'Уэллс'); INSERT INTO books_authors_link VALUES (1, 1, 1);
+    INSERT INTO tags VALUES (1, 'Classics'); INSERT INTO books_tags_link VALUES (1, 1, 1), (2, 2, 1);
+    INSERT INTO series VALUES (1, 'Время'); INSERT INTO books_series_link VALUES (1, 1, 1);
+    INSERT INTO data VALUES (1, 1, 'FB2', 'Machine'), (2, 2, 'EPUB', 'Alice'), (3, 3, 'PDF', 'no');`);
+  db.close();
+
+  app = await open(dir, { env: { MAQROS_PICK_FOLDER: calibre } });
+  await app.run(`await click('[aria-label="Books folder"]'); await until(() => byText('dialog button', 'Import from calibre'));`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'calibre.png'));
+  await app.run(`byText('dialog button', 'Import from calibre').click();
+    await until(() => !$('dialog') && titles().includes('Машина времени') && $('.failed') && !$('.uploading'), 15000);`);
+  assert.match(await app.run(`return $('.failed').innerText`), /Lost/);
+  const books = await app.run(`return core('books')`);
+  const found = books.map(({ author, series, seriesNumber, shelves, hasCover }) => [author, series, seriesNumber, ...shelves, hasCover]);
+  assert.equal(books.length, 2);
+  assert.deepEqual(found.find(([author]) => author === 'Уэллс'), ['Уэллс', 'Время', 3, 'Classics', true]);
+  assert.ok(books.every((book) => book.shelves[0] === 'Classics'), 'the book that was here gets its tags too');
+  await app.read('Машина времени');
+});
+
 test('books as files in a folder', { timeout: 90000 }, async (t) => {
   const dir = tempDir(t);
   const folder = tempDir(t);

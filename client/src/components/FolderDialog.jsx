@@ -4,7 +4,7 @@ import { chooseBooksFolder, resetBooksFolder, setSync, syncNow } from '#api/fold
 import { locale, message, t } from '../i18n/index.js';
 import Dialog from './Dialog.jsx';
 
-export default function FolderDialog({ folder, onChanged, onClose }) {
+export default function FolderDialog({ folder, onChanged, onCalibre, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sync, setState] = useState(null); // { on, devices, last, error }
@@ -56,6 +56,10 @@ export default function FolderDialog({ folder, onChanged, onClose }) {
           </p>
         </>
       )}
+      <p className="from-calibre">
+        {t('Books from a calibre library can be copied here with their covers, series and tags. calibre keeps its own files.')}
+        <button type="button" className="btn btn-flat" disabled={busy} onClick={() => change(onCalibre)}>{t('Import from calibre')}</button>
+      </p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
         {folder && <button type="button" className="btn" disabled={busy} onClick={() => change(resetBooksFolder)}>{t('Keep inside Maqros')}</button>}

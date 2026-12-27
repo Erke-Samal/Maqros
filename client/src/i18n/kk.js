@@ -377,4 +377,8 @@ export default {
   Series: 'Серия',
   Number: 'Нөмірі',
   'New shelf': 'Жаңа сөре',
+  'Books from a calibre library can be copied here with their covers, series and tags. calibre keeps its own files.': 'calibre кітапханасындағы кітаптарды мұқабасымен, сериясымен және тегтерімен бірге осында көшіруге болады. calibre-дің өзінде ештеңе өзгермейді.',
+  'Import from calibre': 'calibre-ден кітап алу',
+  'All these books are here already': 'Бұл кітаптардың бәрі бар',
+  'this is not a calibre library, choose the folder with the file metadata.db': 'бұл calibre кітапханасы емес, ішінде metadata.db файлы бар қалтаны таңдаңыз',
 };

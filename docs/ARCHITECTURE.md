@@ -64,6 +64,9 @@ If the book is open here and a newer place further in the book comes from anothe
 A shelf is only a name in the row of a book, so it needs no table of its own and comes to other devices with the book. A
 series is taken from the file while the book is being indexed, but never over what the reader wrote.
 
+Books can be copied out of a calibre library (`core/src/calibre.rs`). Its database is opened only for reading, and a path
+from it that leads out of its folder is refused. The page gets a list and names a book only by its number in it.
+
 A link `maqros://read/<id>?at=<place>` opens a book. If the app is open already, the second start gives the link to the
 first window and ends. The window asks for the link itself, so it isn't lost while the page is still loading.
 

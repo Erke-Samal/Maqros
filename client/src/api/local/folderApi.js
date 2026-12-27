@@ -17,6 +17,11 @@ export function onSync(load) {
   return () => window.removeEventListener('maqros-sync', load);
 }
 
+// books are copied out of a calibre library
+export const chooseCalibre = () => ask('choose_calibre'); // [{ number, name, size }] or null
+export const addFromCalibre = (number) => ask('add_from_calibre', { number }); // { book, added }, added = false: it was here before
+export const getCalibreCover = async (number) => new Blob([await ask('calibre_cover', { number })]);
+
 export const getNewFiles = () => ask('new_files'); // [{ name, size }], not in the library yet
 export const isNewFile = (name) => ask('is_new_file', { name }); // false = a book that was renamed or copied
 export const readNewFile = ({ name, size }) =>

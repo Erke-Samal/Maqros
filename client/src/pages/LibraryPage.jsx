@@ -12,10 +12,10 @@ import Icon from '../components/Icon.jsx';
 import TextResults from '../components/TextResults.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import { t } from '../i18n/index.js';
-import { inspectBook } from '../reader/engine.js';
+import { inspectBook, shrinkCover } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
 import { useBooksFolder } from '../reader/useBooksFolder.js';
-import { canChooseFolder, onSync } from '#api/folderApi.js';
+import { addFromCalibre, canChooseFolder, chooseCalibre, getCalibreCover, onSync } from '#api/folderApi.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
 import { ACCEPT, FORMATS, formatSize, isBookFile } from '../utils/bookFiles.js';
@@ -96,24 +96,39 @@ export default function LibraryPage() {
     });
     const ebook = await uploadEbook(file, info);
     if (info.cover) await uploadCover(ebook.id, info.cover).catch(() => {}); // the book is already saved
+    return true;
   }
 
-  async function upload(files) {
+  // false = this book was here before
+  async function takeFromCalibre({ number, size }) {
+    if (size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
+    const { book, added } = await addFromCalibre(number);
+    if (!book.hasCover) await getCalibreCover(number).then(shrinkCover).then((cover) => uploadCover(book.id, cover)).catch(() => {});
+    return added;
+  }
+
+  async function upload(files, addOne = uploadOne) {
     if (uploading || !files.length) return;
     const errors = [];
+    let added = 0;
+    let shown = 0;
     for (const [i, file] of files.entries()) {
       setUploading({ name: file.name, number: i + 1, total: files.length });
       try {
-        await uploadOne(file);
-        await load(); // each book appears on the shelf at once
+        if (await addOne(file)) added += 1;
+        // each book appears on the shelf at once, but thousands of them only once a second
+        if (Date.now() - shown > 1000) {
+          await load();
+          shown = Date.now();
+        }
       } catch (err) {
         errors.push({ name: file.name, reason: err.message });
       }
     }
+    await load();
     setUploading(null);
     setFailed(errors);
-    const added = files.length - errors.length;
-    if (added) toast(t('{count} books added', { count: added }));
+    if (added || !errors.length) toast(added ? t('{count} books added', { count: added }) : t('All these books are here already'));
   }
 
   async function choose() {
@@ -309,7 +324,14 @@ export default function LibraryPage() {
       {canSearchText && text && <TextResults query={text} books={ebooks} waiting={waiting} onFound={setInText} />}
 
       {choosing && (
-        <FolderDialog folder={folder} onChanged={async () => { await loadFolder(); await load(); }} onClose={() => setChoosing(false)} />
+        <FolderDialog folder={folder} onChanged={async () => { await loadFolder(); await load(); }} onClose={() => setChoosing(false)}
+          onCalibre={async () => {
+            const found = await chooseCalibre();
+            if (!found) return;
+            setChoosing(false);
+            upload(found, takeFromCalibre);
+          }}
+        />
       )}
 
       {editing && (

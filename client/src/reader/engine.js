@@ -29,7 +29,7 @@ function toText(value) {
 }
 
 // a cover can be a huge photo, the shelf needs a small jpeg
-async function shrinkCover(blob) {
+export async function shrinkCover(blob) {
   const image = await createImageBitmap(blob);
   const width = Math.min(360, image.width);
   const canvas = document.createElement('canvas');

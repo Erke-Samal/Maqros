@@ -3,8 +3,8 @@
 // (async) = not on the main thread, so the window never waits for the disk
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
-    Added, Article, Book, Dictionaries, Dictionary, Error, FoundBook, Library, NewBook, NewFile, NewNote, NewWord,
-    Note, Result, ReviewCard, Search, Stats, SyncInfo, Word,
+    Added, Article, Book, CalibreBook, Dictionaries, Dictionary, Error, FoundBook, FromCalibre, Library, NewBook,
+    NewFile, NewNote, NewWord, Note, Result, ReviewCard, Search, Stats, SyncInfo, Word, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -54,6 +54,20 @@ impl Words {
 
     fn lock(&self) -> MutexGuard<'_, Dictionaries> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The calibre library that the reader has chosen.
+#[derive(Default)]
+pub struct Calibre(Mutex<Vec<CalibreBook>>);
+
+impl Calibre {
+    fn lock(&self) -> MutexGuard<'_, Vec<CalibreBook>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn book(&self, number: usize) -> Result<CalibreBook> {
+        self.lock().get(number).cloned().ok_or_else(|| Error::new(404, "this book was not chosen"))
     }
 }
 
@@ -265,6 +279,10 @@ fn dictionaries(words: State<Words>) -> Result<Vec<Dictionary>> {
 
 #[cfg(desktop)]
 fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
+    // the window of the system can't be clicked from a test
+    if let Some(folder) = std::env::var_os("MAQROS_PICK_FOLDER") {
+        return Ok(Some(folder.into()));
+    }
     let folder = app.dialog().file().blocking_pick_folder();
     folder.map(|folder| folder.into_path().map_err(|error| Error::new(400, error.to_string()))).transpose()
 }
@@ -322,6 +340,26 @@ fn choose_books_folder(app: AppHandle, shelf: State<Shelf>) -> Result<Option<Str
 #[command(async)]
 fn reset_books_folder(shelf: State<Shelf>) -> Result<()> {
     shelf.lock().set_books_folder(None)
+}
+
+/// All its books, null = the reader closed the window without a folder.
+#[command(async)]
+fn choose_calibre(app: AppHandle, calibre: State<Calibre>) -> Result<Option<Vec<CalibreBook>>> {
+    let Some(folder) = pick_folder(&app)? else { return Ok(None) };
+    let books = calibre_books(&folder)?;
+    calibre.lock().clone_from(&books);
+    Ok(Some(books))
+}
+
+#[command(async)]
+fn add_from_calibre(shelf: State<Shelf>, calibre: State<Calibre>, number: usize) -> Result<FromCalibre> {
+    let book = calibre.book(number)?;
+    shelf.lock().add_from_calibre(&book)
+}
+
+#[command(async)]
+fn calibre_cover(calibre: State<Calibre>, number: usize) -> Result<Response> {
+    calibre.book(number)?.cover().map(Response::new)
 }
 
 #[command(async)]
@@ -549,6 +587,9 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         reset_books_folder,
         sync_now,
         set_sync,
+        choose_calibre,
+        add_from_calibre,
+        calibre_cover,
         new_files,
         is_new_file,
         read_new_file,

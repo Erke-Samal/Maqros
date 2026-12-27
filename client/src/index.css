@@ -437,6 +437,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .dialog form { display: grid; gap: 12px; }
 .series-fields { display: grid; grid-template-columns: 1fr 90px; gap: 12px; }
 .series-fields input { min-width: 0; width: 100%; }
+.from-calibre { display: grid; justify-items: start; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .shelf-names { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
 .shelf-names legend { margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 600; }
 .shelf-names button { max-width: 100%; padding: 6px 14px; overflow: hidden; border: 1px solid transparent; border-radius: 16px; background: var(--pressed); color: inherit; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

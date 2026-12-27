@@ -3,6 +3,7 @@
 
 mod anki;
 mod books;
+mod calibre;
 mod db;
 mod dictionary;
 mod error;
@@ -17,6 +18,7 @@ mod sync;
 mod words;
 
 pub use books::{Book, NewBook};
+pub use calibre::{CalibreBook, FromCalibre, calibre_books};
 pub use db::Library;
 pub use dictionary::{Added, Article, Dictionaries, Dictionary};
 pub use error::{Error, Result};
