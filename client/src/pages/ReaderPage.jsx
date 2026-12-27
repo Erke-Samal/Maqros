@@ -15,7 +15,8 @@ import Lookup from '../reader/Lookup.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
-import { loadSettings, paperOf, saveSettings } from '../reader/settings.js';
+import { loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
+import { useFontCss } from '../utils/fonts.js';
 import { useBookView } from '../reader/useBookView.js';
 import { useFurther } from '../reader/useFurther.js';
 import { useFonts } from '../reader/useFonts.js';
@@ -60,7 +61,8 @@ export default function ReaderPage() {
   const [habits, setHabits] = useState(loadHabits);
   const paperName = useAutoPaper(settings.paper, habits);
   const { fonts, addFonts, deleteFont } = useFonts();
-  const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : undefined;
+  const freeFont = useFontCss(settings.font, OWN_FONT);
+  const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
   const look = useMemo(() => ({ ...settings, paper: paperName, fontCss }), [settings, paperName, fontCss]); // "auto" is already a real paper here
   const [showSettings, setShowSettings] = useState(false);
   const [tab, setTab] = useState(null); // null = the panel is closed

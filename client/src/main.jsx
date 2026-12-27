@@ -4,11 +4,11 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { getLanguage, setTexts } from './i18n/index.js';
-import { applyMode, getMode } from './theme.js';
+import { applyLook, loadLook } from './theme.js';
 import './index.css';
 
 setTexts(getLanguage());
-applyMode(getMode()); // before the first render, so a dark page doesn't blink white
+applyLook(loadLook()); // before the first render, so a dark page doesn't blink white
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

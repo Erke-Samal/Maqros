@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { FONTS } from '../utils/fonts.js';
+
 // how the page looks. saved in the browser, because a phone and a laptop need different sizes
 // kind: how pictures look on it. light = as they are, sepia = the paper is seen through, dark = turned to dark
+// they are shown in this order
 export const PAPERS = {
   light: { kind: 'light', label: 'Light', bg: '#ffffff', fg: '#1d1d20', link: '#1c71d8', code: '#0000000a' },
+  cream: { kind: 'sepia', label: 'Cream', bg: '#faf5e9', fg: '#33302a', link: '#8a4b08', code: '#5b3a0010' },
   sepia: { kind: 'sepia', label: 'Sepia', bg: '#f3e9d2', fg: '#4b3a26', link: '#8a4b08', code: '#5b3a0014' },
+  gray: { kind: 'sepia', label: 'Gray', bg: '#e4e4e1', fg: '#2b2b2b', link: '#1a5fb4', code: '#0000000d' },
+  green: { kind: 'sepia', label: 'Green', bg: '#dfe9d9', fg: '#26331f', link: '#1a5fb4', code: '#1f3d0f12' },
   dark: { kind: 'dark', label: 'Dark', bg: '#222226', fg: '#deddda', link: '#99c1f1', code: '#ffffff12' },
+  night: { kind: 'dark', label: 'Night', bg: '#1d1a16', fg: '#cbbda6', link: '#dba765', code: '#ffffff0f' },
+  black: { kind: 'dark', label: 'Black', bg: '#000000', fg: '#b8b8b8', link: '#99c1f1', code: '#ffffff14' },
 };
 
 const HEX = /^#[\da-f]{6}$/i;
@@ -17,23 +25,35 @@ export function paperOf({ paper, colors }) {
   return { kind: brightness(bg) < brightness(fg) ? 'dark' : 'sepia', bg, fg, link: `color-mix(in srgb, ${fg}, #3584e4)`, code: `${fg}12` };
 }
 
-export const OWN_FONT = 'MaqrosOwn'; // settings.font is 'own:' + name of the family
-const FONTS = {
+// settings.font: a name from here or from utils/fonts.js, or 'own:' + name of the family
+export const OWN_FONT = 'MaqrosOwn';
+const SYSTEM_FONTS = {
   book: '',
   serif: "Literata, 'Source Serif 4', Georgia, 'Noto Serif', serif",
   sans: "'Adwaita Sans', Inter, 'Segoe UI', 'Noto Sans', sans-serif",
 };
 const MONO = "'JetBrains Mono', 'Adwaita Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace";
 
-const SPACING = { small: 1.35, normal: 1.55, big: 1.85 };
+export const LINES = { small: 1.35, normal: 1.55, big: 1.85 };
 // gap = empty space at the sides, width = the longest line
 const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', width: '720px' }, big: { gap: '12%', width: '580px' } };
 
+// ready sets for one press
+export const STYLES = {
+  original: { label: 'As in the book', font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false },
+  classic: { label: 'Classic', font: 'literata', spacing: 'normal', margins: 'normal', align: 'justify', paragraphs: 'indent', bolder: false },
+  modern: { label: 'Modern', font: 'inter', spacing: 'normal', margins: 'normal', align: 'left', paragraphs: 'space', bolder: false },
+  calm: { label: 'Calm', font: 'lora', spacing: 'big', margins: 'big', align: 'left', paragraphs: 'space', bolder: false },
+  compact: { label: 'Compact', font: 'ptserif', spacing: 'small', margins: 'small', align: 'justify', paragraphs: 'indent', bolder: false },
+};
+export const hasStyle = (settings, id) => Object.entries(STYLES[id]).every(([key, value]) => key === 'label' || settings[key] === value);
+
+// paragraphs: 'book', 'indent' (the first line goes in) or 'space' (an empty line between them)
 // align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
 // paper: a name from PAPERS, 'own' (colors) or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
 // crop: pdf, djvu and cbz without their empty margins. asText: a pdf as text that fits the screen
-const DEFAULTS = { paper: 'light', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
+export const DEFAULTS = { paper: 'light', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false, hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
 
@@ -42,7 +62,7 @@ export function loadSettings(ebookId) {
   try {
     const own = ebookId ? localStorage.getItem(bookKey(ebookId)) : null;
     const saved = { ...DEFAULTS, ...JSON.parse(own ?? localStorage.getItem('reader')), own: Boolean(own) };
-    const known = (PAPERS[saved.paper] || ['auto', 'own'].includes(saved.paper)) && HEX.test(saved.colors.bg) && HEX.test(saved.colors.fg) && SPACING[saved.spacing] && MARGINS[saved.margins];
+    const known = (PAPERS[saved.paper] || ['auto', 'own'].includes(saved.paper)) && HEX.test(saved.colors.bg) && HEX.test(saved.colors.fg) && LINES[saved.spacing] && MARGINS[saved.margins];
     return known ? saved : DEFAULTS;
   } catch {
     return DEFAULTS;
@@ -64,11 +84,16 @@ export function saveSettings(settings, ebookId) {
   return settings;
 }
 
+// '' = the font that the book has
+export const familyOf = (font, fontCss) => (fontCss ? `${OWN_FONT}, ${FONTS[font]?.back ?? 'serif'}` : SYSTEM_FONTS[font] ?? '');
+
+export const PARAGRAPHS = { indent: 'margin-block: 0 !important; text-indent: 1.5em !important;', space: 'margin-block: 0 0.8em !important; text-indent: 0 !important;' };
+
 // css that goes inside the book. !important, because the book has its own styles
 // fontCss = the files of the reader's own font, empty when it is not on this device
-export function bookCss({ paper, colors, size, font, fontCss, spacing, align, hyphens }) {
+export function bookCss({ paper, colors, size, font, fontCss, spacing, align, paragraphs, bolder, hyphens }) {
   const { kind, bg, fg, link, code } = paperOf({ paper, colors });
-  const family = fontCss ? `${OWN_FONT}, serif` : FONTS[font];
+  const family = familyOf(font, fontCss);
   return `
     ${fontCss ?? ''}
     html { font-size: ${size}% !important; background: ${bg} !important; color: ${fg} !important; }
@@ -78,10 +103,12 @@ export function bookCss({ paper, colors, size, font, fontCss, spacing, align, hy
     ${kind === 'light' ? '' : `img.cut-ink { background: none !important; ${kind === 'dark' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }`}
     ${family ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${family} !important; }` : ''}
     a:any-link { color: ${link} !important; }
-    p, li, blockquote, dd { line-height: ${SPACING[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }
+    p, li, blockquote, dd { line-height: ${LINES[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }
     ${hyphens || align === 'justify' ? '' : 'body, body * { hyphens: none !important; }'}
     h1, h2, h3, h4, h5, h6 { hyphens: none !important; }
     ${align === 'book' ? '' : `html[data-marked] :is(p, li, blockquote, dd):not([data-centered]) { text-align: ${align === 'left' ? 'start' : 'justify'} !important; }`}
+    ${paragraphs === 'book' ? '' : `html[data-marked] p:not([data-centered]) { ${PARAGRAPHS[paragraphs]} }`}
+    ${bolder ? 'body { -webkit-text-stroke: 0.022em; }' : ''}
     img, svg, table { max-width: 100%; }
     table { overflow-wrap: anywhere; }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { coverUrl, deleteEbook, getEbooks, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import BookCover from '../components/BookCover.jsx';
@@ -57,7 +57,7 @@ export default function LibraryPage() {
   const [dragging, setDragging] = useState(false);
   const [waiting, setWaiting] = useState(0); // books without an index for the search
   const [inText, setInText] = useState(false); // the search found something inside the books
-  const [choosing, setChoosing] = useState(false); // the dialog about the folder
+  const [choosing, setChoosing] = useState(canChooseFolder && Boolean(useLocation().state?.folder)); // the dialog about the folder, the settings can open it
   const inputRef = useRef(null);
 
   const load = useCallback(async () => {

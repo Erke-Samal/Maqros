@@ -230,6 +230,11 @@ The texts of the interface are in `client/src/i18n/`. The English text is the ke
 without a translation is simply English. The core and the server answer in English, `message()` translates that on the page.
 `client/test/i18n.test.js` fails if a page uses a text that Russian or Kazakh does not have.
 
+The look of the program (`client/src/theme.js`) is a few CSS variables on `<html>`: `--accent-hue`, `--zoom`, `--ui-font`, `--picture`.
+The look of a book is `client/src/reader/settings.js`, a text style there is only a set of the usual settings. Both stay in
+localStorage of the device, the picture and own fonts in IndexedDB. `client/test/theme.test.js` counts the contrast of every paper
+and color, so a new one that is hard to read does not pass.
+
 Words come again in "Review" (`core/src/review.rs`), the days are counted by FSRS (`rs-fsrs`). Only the answers are saved, a row
 is never changed, and the next day is counted from all of them. So the answers of two devices can be put together later.
 Only whole days are counted: an answer late in the evening and the next one in the morning are one day apart.

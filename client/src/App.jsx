@@ -7,7 +7,7 @@ import { isApp, onLink, paintBars, quit } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { hasReview } from '#api/reviewApi.js';
 import { getLanguage, setTexts, t } from './i18n/index.js';
-import { applyMode, getMode } from './theme.js';
+import { applyLook, isDark, loadLook, onSystemMode, saveLook } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
 import Icon from './components/Icon.jsx';
@@ -15,6 +15,7 @@ import FetchState from './components/FetchState.jsx';
 import CatalogsPage from './pages/CatalogsPage.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
 import ReviewPage from './pages/ReviewPage.jsx';
 import WordsPage from './pages/WordsPage.jsx';
@@ -33,7 +34,7 @@ export default function App() {
   const [user, setUser] = useState(undefined);
   const [message, setMessage] = useState('');
   const [question, setQuestion] = useState(null); // { title, text, action, onYes, onNo, calm }, calm = nothing is deleted
-  const [mode, setMode] = useState(getMode);
+  const [look, setLook] = useState(loadLook);
   const [language, setLanguage] = useState(getLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   useBack(menuOpen, () => setMenuOpen(false));
@@ -69,9 +70,13 @@ export default function App() {
   const plain = !user || reading;
 
   useEffect(() => {
-    applyMode(mode);
-    if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--sidebar'), mode === 'dark');
-  }, [mode, reading]);
+    const show = () => {
+      applyLook(look);
+      if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--sidebar'), isDark(look));
+    };
+    show();
+    return onSystemMode(show);
+  }, [look, reading]);
 
   setTexts(language); // before the pages are drawn
   useEffect(() => {
@@ -82,10 +87,9 @@ export default function App() {
     setLanguage(code);
   }
 
-  function toggleMode() {
-    const next = mode === 'dark' ? 'light' : 'dark';
-    localStorage.setItem('mode', next);
-    setMode(next);
+  function changeLook(next) {
+    saveLook(next);
+    setLook(next);
   }
 
   function answer(yes) {
@@ -117,7 +121,7 @@ export default function App() {
       <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : ''}`}>
         {!plain && (
           <>
-            <Sidebar user={user} mode={mode} onToggleMode={toggleMode} language={language} onLanguage={changeLanguage} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar user={user} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
             <div className="backdrop" onClick={() => setMenuOpen(false)} />
             <div className="topbar">
               <button type="button" className="btn btn-flat btn-icon" aria-label={t('Menu')} onClick={() => setMenuOpen(true)}>
@@ -140,6 +144,7 @@ export default function App() {
               <Route path="/words" element={priv(<WordsPage />)} />
               {hasReview && <Route path="/words/review" element={priv(<ReviewPage />)} />}
               <Route path="/stats" element={priv(<StatsPage />)} />
+              <Route path="/settings" element={priv(<SettingsPage look={look} onLook={changeLook} language={language} onLanguage={changeLanguage} />)} />
               <Route path="/login" element={isApp ? <Navigate to="/library" replace /> : <LoginPage onLoggedIn={setUser} />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="*" element={<NotFoundPage />} />

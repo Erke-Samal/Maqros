@@ -34,7 +34,8 @@ has to be hosted.
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown, HTML, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day |
-| Page | light, sepia or dark paper or your own two colors, own settings for a book, your own TTF and OTF fonts, text size, line spacing, one or two pages, zoom for scans |
+| Page | eight papers from white to black, or your own two colors. Five text styles, five fonts that also have the Kazakh letters, your own TTF and OTF fonts. Own settings for a book, text size, line spacing, one or two pages, zoom for scans |
+| Settings | all in one place: language, light or dark, a color, a warm background or your own picture, the font and the size of the program |
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, highlights in four colors, comments |
 | Footnotes | in a small window next to the number, the page stays |
@@ -88,7 +89,7 @@ command.
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. The app goes to the internet only for them. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
-| Language | English, Қазақша or Русский, at the bottom of the sidebar. At first it is the language of the system |
+| Language | English, Қазақша or Русский, in Settings. At first it is the language of the system |
 | Links | "Open in the book" in the notes for Obsidian opens the app at that place |
 | `Ctrl Q` | closes the app |
 
@@ -239,5 +240,6 @@ it must stay open under the same license.
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT
 (folders `foliate-js`, `pdfium`, `djvu` and `marked` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
-the license is at the top of every file in `client/public/hyphen`. The table of Chinese signs `core/src/han.txt` is made from
+the license is at the top of every file in `client/public/hyphen`. The fonts Literata, Lora, PT Serif, Inter and Golos Text are under the SIL
+Open Font License, the texts are in `client/public/fonts-license`. The table of Chinese signs `core/src/han.txt` is made from
 [OpenCC](https://github.com/BYVoid/OpenCC), Apache 2.0.

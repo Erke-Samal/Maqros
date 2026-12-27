@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { message, t } from '../i18n/index.js';
-import { PAPERS } from './settings.js';
+import { FONTS } from '../utils/fonts.js';
+import { hasStyle, PAPERS, STYLES } from './settings.js';
 
-function Choice({ label, value, options, onChange }) {
+export function Choice({ label, value, options, onChange }) {
   return (
     <div className="field">
       {t(label)}
@@ -102,26 +103,98 @@ const KEYS = [
   ['F', 'only the book'],
 ];
 
+export function Papers({ settings, onChange }) {
+  const set = (paper) => onChange({ ...settings, paper });
+  return (
+    <>
+      <div className="papers" role="group" aria-label={t('Paper')}>
+        {Object.entries(PAPERS).map(([id, paper]) => (
+          <button key={id} type="button" aria-pressed={settings.paper === id} style={{ background: paper.bg, color: paper.fg }} onClick={() => set(id)}>
+            <span>Aa</span> {t(paper.label)}
+          </button>
+        ))}
+        <button type="button" aria-pressed={settings.paper === 'auto'} onClick={() => set('auto')} title={t('Light by day, sepia in the evening, dark at night')}>
+          <span className="paper-auto" /> {t('Auto')}
+        </button>
+        <button type="button" aria-pressed={settings.paper === 'own'} style={{ background: settings.colors.bg, color: settings.colors.fg }} onClick={() => set('own')}>
+          <span>Aa</span> {t('My colors')}
+        </button>
+      </div>
+      {settings.paper === 'own' && <Colors value={settings.colors} onChange={(colors) => onChange({ ...settings, colors })} />}
+    </>
+  );
+}
+
+const BOOK_FONTS = [['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']];
+
+// how the text of a book looks. a pdf is a picture, it has nothing of this
+export function TextLook({ settings, onChange, fonts, onAddFonts, onDeleteFont }) {
+  const set = (key) => (value) => onChange({ ...settings, [key]: value });
+  return (
+    <>
+      <fieldset className="shelf-names">
+        <legend>{t('Text style')}</legend>
+        {Object.entries(STYLES).map(([id, { label, ...style }]) => (
+          <button key={id} type="button" aria-pressed={hasStyle(settings, id)} onClick={() => onChange({ ...settings, ...style })}>{t(label)}</button>
+        ))}
+      </fieldset>
+      <fieldset className="shelf-names">
+        <legend>{t('Font')}</legend>
+        {[...BOOK_FONTS.map(([id, label]) => [id, t(label)]), ...Object.entries(FONTS).map(([id, font]) => [id, font.name])].map(([id, name]) => (
+          <button key={id} type="button" aria-pressed={settings.font === id} onClick={() => set('font')(id)}>{name}</button>
+        ))}
+      </fieldset>
+      <OwnFonts value={settings.font} fonts={fonts} onChange={set('font')} onAdd={onAddFonts} onDelete={onDeleteFont} />
+      <label className="switch">
+        <input type="checkbox" checked={settings.bolder} onChange={(e) => set('bolder')(e.target.checked)} />
+        {t('Bolder letters')}
+      </label>
+      <Choice label="Line spacing" value={settings.spacing} onChange={set('spacing')} options={SIZES} />
+      <Choice label="Margins" value={settings.margins} onChange={set('margins')} options={SIZES} />
+      <Choice label="Paragraphs" value={settings.paragraphs} onChange={set('paragraphs')} options={[['book', 'Original'], ['indent', 'First line in'], ['space', 'Space between']]} />
+      <Choice label="Text edges" value={settings.align} onChange={set('align')} options={[['book', 'Original'], ['left', 'Left'], ['justify', 'Even']]} />
+      {settings.align !== 'justify' && (
+        <label className="switch">
+          <input type="checkbox" checked={settings.hyphens} onChange={(e) => set('hyphens')(e.target.checked)} />
+          {t('Divide long words')}
+        </label>
+      )}
+      <Choice label="Layout" value={settings.flow} onChange={set('flow')} options={[['paginated', 'Pages'], ['scrolled', 'Scroll']]} />
+    </>
+  );
+}
+
+export function Rest({ settings, habits, onHabits }) {
+  return (
+    <>
+      <Choice label="Remind me to rest" value={habits.break} onChange={(minutes) => onHabits({ ...habits, break: minutes })} options={[[0, 'Off'], [25, '25 min'], [45, '45 min']]} />
+      {settings.paper === 'auto' && (
+        <div className="hours">
+          <Hour label="Sepia from" value={habits.evening} hours={range(15, 21)} onChange={(evening) => onHabits({ ...habits, evening, night: Math.max(evening, habits.night) })} />
+          <Hour label="Dark from" value={habits.night} hours={range(19, 24).filter((h) => h >= habits.evening)} onChange={(night) => onHabits({ ...habits, night })} />
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Keys() {
+  return (
+    <dl className="keys">
+      {KEYS.map(([key, what]) => (
+        <div key={key}><dt><kbd>{key}</kbd></dt><dd>{t(what)}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
 export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
     <div className="popover">
-      <div className="papers" role="group" aria-label={t('Paper')}>
-        {Object.entries(PAPERS).map(([id, paper]) => (
-          <button key={id} type="button" aria-pressed={settings.paper === id} style={{ background: paper.bg, color: paper.fg }} onClick={() => set('paper')(id)}>
-            <span>Aa</span> {t(paper.label)}
-          </button>
-        ))}
-        <button type="button" aria-pressed={settings.paper === 'auto'} onClick={() => set('paper')('auto')} title={t('Light by day, sepia in the evening, dark at night')}>
-          <span className="paper-auto" /> {t('Auto')}
-        </button>
-        <button type="button" aria-pressed={settings.paper === 'own'} style={{ background: settings.colors.bg, color: settings.colors.fg }} onClick={() => set('paper')('own')}>
-          <span>Aa</span> {t('My colors')}
-        </button>
-      </div>
-      {settings.paper === 'own' && <Colors value={settings.colors} onChange={set('colors')} />}
+      <Papers settings={settings} onChange={onChange} />
       <div className="field">
         {fixed ? t('Zoom') : t('Text size')}
         <div className="stepper">
@@ -142,22 +215,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
           {noText ? t('This PDF is a scan: it has no text, only pictures of pages') : t('Fit the text to the screen')}
         </label>
       )}
-      {!fixed && (
-        <>
-          <Choice label="Font" value={settings.font} onChange={set('font')} options={[['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']]} />
-          <OwnFonts value={settings.font} fonts={fonts} onChange={set('font')} onAdd={onAddFonts} onDelete={onDeleteFont} />
-          <Choice label="Line spacing" value={settings.spacing} onChange={set('spacing')} options={SIZES} />
-          <Choice label="Margins" value={settings.margins} onChange={set('margins')} options={SIZES} />
-          <Choice label="Text edges" value={settings.align} onChange={set('align')} options={[['book', 'Original'], ['left', 'Left'], ['justify', 'Even']]} />
-          {settings.align !== 'justify' && (
-            <label className="switch">
-              <input type="checkbox" checked={settings.hyphens} onChange={(e) => set('hyphens')(e.target.checked)} />
-              {t('Divide long words')}
-            </label>
-          )}
-          <Choice label="Layout" value={settings.flow} onChange={set('flow')} options={[['paginated', 'Pages'], ['scrolled', 'Scroll']]} />
-        </>
-      )}
+      {!fixed && <TextLook settings={settings} onChange={onChange} fonts={fonts} onAddFonts={onAddFonts} onDeleteFont={onDeleteFont} />}
       {fixed && (
         <label className="switch">
           <input type="checkbox" checked={settings.crop} onChange={(e) => set('crop')(e.target.checked)} />
@@ -173,18 +231,8 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       </label>
       <details className="more">
         <summary>{t('More')}</summary>
-        <Choice label="Remind me to rest" value={habits.break} onChange={(minutes) => onHabits({ ...habits, break: minutes })} options={[[0, 'Off'], [25, '25 min'], [45, '45 min']]} />
-        {settings.paper === 'auto' && (
-          <div className="hours">
-            <Hour label="Sepia from" value={habits.evening} hours={range(15, 21)} onChange={(evening) => onHabits({ ...habits, evening, night: Math.max(evening, habits.night) })} />
-            <Hour label="Dark from" value={habits.night} hours={range(19, 24).filter((h) => h >= habits.evening)} onChange={(night) => onHabits({ ...habits, night })} />
-          </div>
-        )}
-        <dl className="keys">
-          {KEYS.map(([key, what]) => (
-            <div key={key}><dt><kbd>{key}</kbd></dt><dd>{t(what)}</dd></div>
-          ))}
-        </dl>
+        <Rest settings={settings} habits={habits} onHabits={onHabits} />
+        <Keys />
       </details>
     </div>
   );

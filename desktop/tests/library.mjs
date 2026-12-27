@@ -310,10 +310,10 @@ test('the window speaks the language of the system, then the one I pick', { time
   assert.deepEqual(await heading(), ['ru', 'Все книги']);
   await app.add(path.join(samples, BOOKS[0]));
   await shot('ru.png');
-  await app.run(`const list = $('.side-language select');
+  await app.run(`await click('a[href="/settings"]'); const list = await until(() => $('.settings select'));
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, 'kk');
     list.dispatchEvent(new Event('change', { bubbles: true })); await until(() => document.documentElement.lang === 'kk');`);
-  assert.deepEqual(await heading(), ['kk', 'Барлық кітаптар']);
+  assert.deepEqual(await heading(), ['kk', 'Баптаулар']);
   assert.ok(await app.run(`return $('.side-bottom').scrollWidth <= $('.side-bottom').clientWidth`)); // long words fit
   await app.run(`await sleep(1500)`); // WebKit writes localStorage to the disk a little later
   await app.close();

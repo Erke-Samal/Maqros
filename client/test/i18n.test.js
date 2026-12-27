@@ -14,7 +14,11 @@ const forms = (text) => (typeof text === 'object' ? Object.values(text) : [text]
 function usedTexts() {
   const files = fs.readdirSync(src, { recursive: true }).filter((file) => /\.jsx?$/.test(file) && !file.startsWith('i18n'));
   const code = files.map((file) => fs.readFileSync(path.join(src, file), 'utf8')).join('\n');
-  return new Set([...code.matchAll(/(?<![\w.])t\((?:'([^'\n]+)'|"([^"\n]+)")/g)].map(([, one, two]) => one ?? two));
+  const direct = [...code.matchAll(/(?<![\w.])t\((?:'([^'\n]+)'|"([^"\n]+)")/g)].map(([, one, two]) => one ?? two);
+  // names in lists: label: 'Sepia', <Choice label="Font" options={[['left', 'Left']]} />
+  const named = [...code.matchAll(/\blabel(?:: '([^'\n]+)'|="([^"\n]+)")/g)].map(([, one, two]) => one ?? two);
+  const options = [...code.matchAll(/<Choice .*?options=\{(\[.*\])\}/g)].flatMap(([, list]) => [...list.matchAll(/\[(?:'\w+'|\d+), '([^']+)'\]/g)].map(([, text]) => text));
+  return new Set([...direct, ...named, ...options]);
 }
 
 test('every text of the pages has a translation', () => {

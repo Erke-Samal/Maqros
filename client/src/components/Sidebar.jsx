@@ -2,7 +2,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { isApp } from '#api/platform.js';
-import { LANGUAGES, t } from '../i18n/index.js';
+import { t } from '../i18n/index.js';
 import Icon from './Icon.jsx';
 
 function Item({ to, icon, label }) {
@@ -14,7 +14,7 @@ function Item({ to, icon, label }) {
   );
 }
 
-export default function Sidebar({ user, mode, onToggleMode, language, onLanguage, onLogout, onNavigate }) {
+export default function Sidebar({ user, onLogout, onNavigate }) {
   return (
     // any click on a link closes the panel on a phone
     <aside className="sidebar" onClick={(e) => e.target.closest('a') && onNavigate()}>
@@ -52,22 +52,8 @@ export default function Sidebar({ user, mode, onToggleMode, language, onLanguage
             </button>
           </div>
         )}
-        <label className="side-language">
-          <Icon name="globe" size={16} />
-          <select value={language} onChange={(e) => onLanguage(e.target.value)} aria-label={t('Language')}>
-            {Object.entries(LANGUAGES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          </select>
-        </label>
-        <div className="side-row">
-          <button type="button" className="btn btn-flat btn-small" onClick={onToggleMode}>
-            <Icon name={mode === 'dark' ? 'sun' : 'moon'} size={16} />
-            {mode === 'dark' ? t('Light') : t('Dark')}
-          </button>
-          <Link to="/about" className="btn btn-flat btn-small">
-            <Icon name="info" size={16} />
-            {t('About')}
-          </Link>
-        </div>
+        <Item to="/settings" icon="gear" label={t('Settings')} />
+        <Item to="/about" icon="info" label={t('About')} />
       </div>
     </aside>
   );
