@@ -64,6 +64,10 @@ function Look({ look, onLook }) {
   return (
     <section>
       <h2>{t('Look')}</h2>
+      <label className="switch">
+        <input type="checkbox" checked={look.eink} onChange={(e) => set('eink')(e.target.checked)} />
+        {t('Electronic ink: black and white, bigger buttons, nothing moves')}
+      </label>
       <Choice label="Theme" value={look.mode} onChange={set('mode')} options={[['auto', 'Like the system'], ['light', 'Light'], ['dark', 'Dark']]} />
       <div className="field">
         {t('Color')}

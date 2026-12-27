@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { open, samples, tempDir } from './page.mjs';
+import { BOOKS, open, samples, tempDir } from './page.mjs';
 
 const PICTURE = path.resolve(import.meta.dirname, '../icons/icon.png');
 const TOOLS = `
@@ -68,4 +68,61 @@ test('the look of the program and of the books', { timeout: 100000 }, async (t) 
     if (field('Text style').querySelector('[aria-pressed=true]').textContent !== 'As in the book') throw new Error('the style stays');
     await until(() => byText('.settings button', 'Delete the picture'), 3000);`);
   assert.equal((await run(`return look()`)).zoom, '1');
+});
+
+test('the ruler, the book that moves by itself and electronic ink', { timeout: 100000 }, async (t) => {
+  const app = await open(tempDir(t));
+  const shot = (name) => process.env.SHOTS && app.screenshot(path.join(process.env.SHOTS, name));
+  const KEYS = `const key = (code) => document.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Escape' ? code : code.at(-1).toLowerCase(), bubbles: true }));
+    const habits = (more) => localStorage.setItem('reader-habits', JSON.stringify({ ...JSON.parse(localStorage.getItem('reader-habits') ?? '{}'), ...more }));
+    const place = () => view().lastLocation.cfi;`;
+  const run = (js) => app.run(TOOLS + KEYS + js);
+  await app.add(path.join(samples, BOOKS[0]), path.join(samples, BOOKS[3]));
+  const titles = await run(`habits({ pace: 5 }); return (await core('books')).map(({ title, format }) => [format, title])`);
+  const { epub, pdf } = Object.fromEntries(titles);
+
+  // the ruler goes to the pointer, and the pointer is over the iframe of the chapter
+  await app.read(epub);
+  const off = await run(`await view().goTo(3); await sleep(300); key('KeyR'); const ruler = await until(() => $('.ruler'));
+    const { doc } = view().renderer.getContents()[0]; const frame = doc.defaultView.frameElement;
+    doc.dispatchEvent(new doc.defaultView.PointerEvent('pointermove', { view: doc.defaultView, clientX: 50, clientY: 200, bubbles: true })); await sleep(50);
+    const style = getComputedStyle(ruler, '::before'); const middle = ruler.getBoundingClientRect().top + parseFloat(style.top) + parseFloat(style.height) / 2;
+    return middle - (frame.getBoundingClientRect().top + 200);`);
+  assert.ok(Math.abs(off) < 2, `the ruler is ${off} px away`);
+  await run(`await sleep(300)`);
+  await shot('ruler.png');
+
+  // pages are turned after the time, Escape stops it
+  await run(`key('KeyR'); const before = place(); key('KeyA'); await until(() => $('.auto-bar')); await until(() => place() !== before, 9000);
+    key('Escape'); await until(() => !$('.auto-bar')); if (!$('.reader')) throw new Error('Escape closed the book');`);
+  // a long text goes smoothly
+  const moved = await run(`await click('[aria-label="Text and page settings"]');
+    (await until(() => byText('button', 'Scroll'))).click(); await until(() => view().renderer.scrolled); await sleep(500);
+    $('.reader-stage').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await sleep(100);
+    const { renderer } = view(); const from = renderer.start; key('KeyA'); await sleep(1000); const middle = renderer.start; await sleep(1000); const to = renderer.start;
+    key('KeyA'); await sleep(100); const end = renderer.start; await sleep(400); return { size: renderer.size, steps: [middle - from, to - middle], still: renderer.start === end };`);
+  for (const step of moved.steps) assert.ok(step > moved.size * 0.1 && step < moved.size * 0.35, JSON.stringify(moved));
+  assert.ok(moved.still);
+  await app.toShelf();
+  await app.read(pdf);
+  await run(`await until(() => view()?.lastLocation); const before = place(); key('KeyA'); await until(() => place() !== before, 30000);`);
+  await shot('auto-pdf.png');
+  await run(`key('KeyA')`);
+  await app.toShelf();
+
+  // black on white everywhere, also when the theme is dark
+  await run(`await click('a[href="/settings"]'); await until(() => $('.settings .sample')); pick('Theme', 'Dark'); await sleep(50);
+    byText('.settings label', 'Electronic ink: black and white, bigger buttons, nothing moves').click(); await until(() => document.documentElement.hasAttribute('data-eink')); await sleep(300);`);
+  await shot('eink-settings.png');
+  const ink = await run(`const style = getComputedStyle(document.body); return { mode: look().mode, color: style.color, small: $$('.settings .btn').filter((one) => one.offsetHeight < 44).length };`);
+  assert.deepEqual(ink, { mode: 'light', color: 'rgb(0, 0, 0)', small: 0 });
+  await run(`await click('a[href="/library"]')`);
+  await app.toShelf();
+  await run(`await sleep(300)`);
+  await shot('eink-shelf.png');
+  await app.read(epub);
+  const page = await run(`await until(() => view()?.lastLocation); const { doc } = view().renderer.getContents()[0]; await sleep(300);
+    return [getComputedStyle($('.reader')).getPropertyValue('--paper'), getComputedStyle(doc.querySelector('p')).color];`);
+  assert.deepEqual(page, ['#ffffff', 'rgb(0, 0, 0)']);
+  await shot('eink-book.png');
 });

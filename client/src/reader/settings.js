@@ -15,11 +15,15 @@ export const PAPERS = {
   black: { kind: 'dark', label: 'Black', bg: '#000000', fg: '#b8b8b8', link: '#99c1f1', code: '#ffffff14' },
 };
 
+// a screen of electronic ink has no colors, and gray letters on it are hard to read
+const EINK = { kind: 'light', bg: '#ffffff', fg: '#000000', link: '#000000', code: '#00000000' };
+
 const HEX = /^#[\da-f]{6}$/i;
 const brightness = (color) => [0.299, 0.587, 0.114].reduce((sum, part, i) => sum + part * Number.parseInt(color.slice(1 + i * 2, 3 + i * 2), 16), 0);
 
 // 'own' = two colors that the reader picked, the others are made from them
 export function paperOf({ paper, colors }) {
+  if (paper === 'eink') return EINK;
   if (paper !== 'own') return PAPERS[paper];
   const { bg, fg } = colors;
   return { kind: brightness(bg) < brightness(fg) ? 'dark' : 'sepia', bg, fg, link: `color-mix(in srgb, ${fg}, #3584e4)`, code: `${fg}12` };

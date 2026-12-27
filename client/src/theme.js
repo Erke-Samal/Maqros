@@ -16,8 +16,9 @@ export const COLORS = {
 export const SIZES = [90, 100, 115, 130];
 export const VEILS = { faint: 94, normal: 88, clear: 80 }; // how much of the picture the color of the window hides, in %
 
+// eink = a screen of electronic ink: black and white, nothing moves
 // mode: 'auto' = like the system. back: 'plain', 'warm' or 'picture'
-export const LOOK = { mode: 'auto', color: 'blue', back: 'plain', veil: 'normal', font: 'system', size: 100 };
+export const LOOK = { mode: 'auto', color: 'blue', back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
 
 const known = {
   mode: (value) => ['auto', 'light', 'dark'].includes(value),
@@ -26,6 +27,7 @@ const known = {
   veil: (value) => Object.hasOwn(VEILS, value),
   font: (value) => value === 'system' || Object.hasOwn(FONTS, value),
   size: (value) => SIZES.includes(value),
+  eink: (value) => typeof value === 'boolean',
 };
 
 // anything unknown goes back to the usual value. oldMode = from the versions before the settings page
@@ -47,7 +49,7 @@ export function saveLook(look) {
 }
 
 const darkSystem = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-export const isDark = (look) => (look.mode === 'auto' ? Boolean(darkSystem?.matches) : look.mode === 'dark');
+export const isDark = (look) => !look.eink && (look.mode === 'auto' ? Boolean(darkSystem?.matches) : look.mode === 'dark');
 
 // the system can change it in the evening while the window is open
 export function onSystemMode(listener) {
@@ -89,14 +91,15 @@ async function applyPicture(wanted) {
 export function applyLook(look) {
   const root = document.documentElement;
   root.dataset.mode = isDark(look) ? 'dark' : 'light';
-  root.dataset.back = look.back;
+  root.dataset.back = look.eink ? 'plain' : look.back;
+  root.toggleAttribute('data-eink', look.eink);
   const { hue, light } = COLORS[look.color];
   root.style.setProperty('--accent-hue', hue);
   root.style.setProperty('--accent-light', `${light}%`);
   root.style.setProperty('--veil', `${VEILS[look.veil]}%`);
   root.style.setProperty('--zoom', look.size / 100);
   applyFont(look.font);
-  applyPicture(look.back === 'picture');
+  applyPicture(root.dataset.back === 'picture');
 }
 
 // ---------- the picture behind the pages ----------

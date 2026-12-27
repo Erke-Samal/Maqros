@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // habits of the reader, the same for all books. saved in the browser like the page settings
 // break = minutes of reading before a reminder, goal = minutes a day, 0 = off
+// ruler = only a few lines are bright. pace = seconds for one screen when the book moves by itself
 // evening and night = hours when the "Auto" paper changes
-const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22 };
+const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22, ruler: false, pace: 40 };
 const MORNING = 7;
 
 export function loadHabits() {

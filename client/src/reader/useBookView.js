@@ -180,6 +180,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       let settled;
       doc.addEventListener('pointerdown', (e) => {
         finger = e.pointerType === 'touch';
+        latest.current.onMove(e); // a finger does not move over the page before it touches it
         tapUsed = hasSelection(doc) || latest.current.onTap();
         setSelection(null);
       });

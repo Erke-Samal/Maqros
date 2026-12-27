@@ -101,6 +101,8 @@ const KEYS = [
   ['+  −', 'zoom or text size'],
   ['B', 'bookmark'],
   ['F', 'only the book'],
+  ['R', 'reading ruler'],
+  ['A', 'the book moves by itself'],
 ];
 
 export function Papers({ settings, onChange }) {
@@ -167,6 +169,10 @@ export function TextLook({ settings, onChange, fonts, onAddFonts, onDeleteFont }
 export function Rest({ settings, habits, onHabits }) {
   return (
     <>
+      <label className="switch">
+        <input type="checkbox" checked={habits.ruler} onChange={(e) => onHabits({ ...habits, ruler: e.target.checked })} />
+        {t('Reading ruler: only the lines under the pointer are bright')}
+      </label>
       <Choice label="Remind me to rest" value={habits.break} onChange={(minutes) => onHabits({ ...habits, break: minutes })} options={[[0, 'Off'], [25, '25 min'], [45, '45 min']]} />
       {settings.paper === 'auto' && (
         <div className="hours">
@@ -189,7 +195,7 @@ export function Keys() {
 }
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onAuto, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -231,6 +237,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       </label>
       <details className="more">
         <summary>{t('More')}</summary>
+        <button type="button" className="btn btn-small" onClick={onAuto}>{t('Move the book by itself')}</button>
         <Rest settings={settings} habits={habits} onHabits={onHabits} />
         <Keys />
       </details>

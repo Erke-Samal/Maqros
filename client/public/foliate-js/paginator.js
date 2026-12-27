@@ -444,6 +444,7 @@ export class Paginator extends HTMLElement {
     #mediaQuery = matchMedia('(prefers-color-scheme: dark)')
     #mediaQueryListener
     #scrollBounds
+    #movedAt // Maqros
     #touchState
     #touchScrolled
     #lastVisibleRange
@@ -798,6 +799,17 @@ export class Paginator extends HTMLElement {
         const max = rtl ? offset + a : offset + b
         element[scrollProp] = Math.max(min, Math.min(max,
             element[scrollProp] + delta))
+    }
+    // Maqros: the text moves by itself in the "scrolled" flow. false = the end of the chapter is on the screen
+    scrollOn(distance) {
+        if (!this.#view || this.viewSize - this.end <= 2) return false
+        this.#container[this.scrollProp] += this.#vertical && this.#rtl ? -distance : distance
+        // the place is reported when the scrolling stops, and here it may not stop for a long time
+        if (!(performance.now() - this.#movedAt < 2000)) {
+            this.#movedAt = performance.now()
+            this.#afterScroll('scroll')
+        }
+        return true
     }
     snap(vx, vy) {
         const velocity = this.#vertical ? vy : vx

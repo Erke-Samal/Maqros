@@ -9,6 +9,7 @@ import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
+import { loadLook } from '../theme.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import CutLayer from '../reader/CutLayer.jsx';
 import Footnote from '../reader/Footnote.jsx';
@@ -16,7 +17,8 @@ import Lookup from '../reader/Lookup.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
-import { loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
+import { LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
+import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { isComic } from '../utils/bookFiles.js';
 import { useFontCss } from '../utils/fonts.js';
 import { useBookView } from '../reader/useBookView.js';
@@ -61,7 +63,9 @@ export default function ReaderPage() {
   const [notes, setNotes] = useState([]);
   const [settings, setSettings] = useState(() => loadSettings(ebookId));
   const [habits, setHabits] = useState(loadHabits);
-  const paperName = useAutoPaper(settings.paper, habits);
+  const [eink] = useState(() => loadLook().eink);
+  const autoPaper = useAutoPaper(settings.paper, habits);
+  const paperName = eink ? 'eink' : autoPaper;
   const { fonts, addFonts, deleteFont } = useFonts();
   const freeFont = useFontCss(settings.font, OWN_FONT);
   const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
@@ -75,10 +79,27 @@ export default function ReaderPage() {
   const [focus, setFocus] = useState(false); // only the book, no bars
   const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = the text is a question, picture = { jpeg, url } instead of the quote
   const [cutting, setCutting] = useState(false); // the reader draws a rectangle on the page
+  const [auto, setAuto] = useState(false); // the book moves by itself
+  const rulerRef = useRef(null);
 
   const highlights = useMemo(() => notes.filter((n) => n.kind === 'highlight' && !n.hasPicture), [notes]);
 
-  const [idle, onMove] = useIdle(focus);
+  const [idle, onIdleMove] = useIdle(focus);
+
+  // the pages are iframes, a pointer over them has its own coordinates
+  function moveRuler(e) {
+    const ruler = rulerRef.current;
+    if (!ruler) return;
+    const frame = e.view?.frameElement;
+    const box = frame?.getBoundingClientRect();
+    const y = box ? box.top + (e.clientY * box.height) / frame.offsetHeight : e.clientY;
+    ruler.style.setProperty('--y', `${y - ruler.getBoundingClientRect().top}px`);
+  }
+
+  function onMove(e) {
+    onIdleMove(e);
+    moveRuler(e);
+  }
 
   // click on a colored place in the book -> show its comment
   function openNote(note) {
@@ -188,6 +209,12 @@ export default function ReaderPage() {
   const pictureShown = comment?.picture?.url;
   useEffect(() => () => pictureShown && URL.revokeObjectURL(pictureShown), [pictureShown]);
 
+  // it waits while something is open over the page
+  const waits = Boolean(selection || lookup || footnote || comment || cutting || showSettings || (tab && window.innerWidth < 800));
+  useAutoRead({ view: book.view, on: auto && !waits && book.status === 'ready', seconds: habits.pace, jumps: eink, place: place?.cfi, onEnd: () => setAuto(false) });
+  const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
+  const lines = fixed ? 72 : Math.round(settings.size * 0.16 * LINES[settings.spacing] * 2.4); // two lines and a bit
+
   // letters, zoom and Ctrl+F. true = this key is mine, the browser must not use it
   function handleKey(e) {
     const key = e.key.toLowerCase();
@@ -207,6 +234,8 @@ export default function ReaderPage() {
     if (key === '+' || key === '=') zoom(1);
     else if (key === '-') zoom(-1);
     else if (e.code === 'KeyF') toggleFocus(); // code and not key: works with the Russian layout too
+    else if (e.code === 'KeyR') changeHabits({ ...habits, ruler: !habits.ruler });
+    else if (e.code === 'KeyA') setAuto(!auto);
     else if (e.code === 'KeyB' && place) toggleBookmark();
     else if (e.key === 'Escape') {
       if (cutting) {
@@ -216,6 +245,10 @@ export default function ReaderPage() {
       if (lookup || footnote) {
         setLookup(null); // the first Esc closes only the small window
         setFootnote(null);
+        return true;
+      }
+      if (auto) {
+        setAuto(false);
         return true;
       }
       if (focus) leaveFocus();
@@ -354,11 +387,11 @@ export default function ReaderPage() {
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onAuto={() => { setAuto(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
       </header>
 
       <div className="reader-body">
-        <div className="reader-stage" onPointerDown={() => setShowSettings(false)}>
+        <div className="reader-stage" onPointerMove={moveRuler} onPointerDown={() => setShowSettings(false)}>
           {book.status !== 'ready' && (
             <>
               <FetchState status={book.status} error={book.error} what="the book" />
@@ -366,6 +399,15 @@ export default function ReaderPage() {
             </>
           )}
           <div ref={hostRef} className="reader-host" />
+          {habits.ruler && <div ref={rulerRef} className="ruler" style={{ '--lines': `${lines}px` }} />}
+          {auto && (
+            <div className="auto-bar" role="group" aria-label={t('The book moves by itself')}>
+              <button type="button" aria-label={t('Slower')} title={t('Slower')} onClick={() => setPace(PACE.step)}>−</button>
+              <output title={t('Time for one screen')}>{t('{seconds} s', { seconds: habits.pace })}</output>
+              <button type="button" aria-label={t('Faster')} title={t('Faster')} onClick={() => setPace(-PACE.step)}>+</button>
+              <button type="button" aria-label={t('Stop')} title={t('Stop (A)')} onClick={() => setAuto(false)}><Icon name="close" size={16} /></button>
+            </div>
+          )}
           {cutting && <CutLayer hint={fixed ? t('Draw a rectangle around the formula or the picture') : t('Press a picture')} onCut={cutOut} />}
         </div>
         {tab && (

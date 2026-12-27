@@ -43,6 +43,8 @@
 /* the look that the reader picked in the settings, theme.js writes these on <html> */
 [data-back='warm'][data-mode='light'] { --window: #f8f4ea; --sidebar: #ede6d6; --card: #fffdf7; --text: #2f2a22; --muted: #6a6153; }
 [data-back='warm'][data-mode='dark'] { --window: #211d18; --sidebar: #2c2721; --card: #342e27; --text: #efe7da; --muted: #b0a593; }
+/* electronic ink: every line is black, a gray one would be drawn with dots */
+[data-eink] { --window: #fff; --sidebar: #fff; --card: #fff; --text: #000; --muted: #000; --line: #000; --hover: #0000001f; --pressed: #fff; --primary: #000; --accent: #000; --accent-text: #000; --danger: #000; --shadow: none; }
 [data-back='picture'] { --muted: color-mix(in srgb, var(--text) 85%, var(--window)); }
 [data-back='picture'] body::before {
   content: '';
@@ -358,6 +360,13 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .cut-layer { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #0000001a; cursor: crosshair; touch-action: none; user-select: none; }
 .cut-layer p { position: absolute; top: 14px; left: 50%; width: max-content; max-width: 90%; padding: 8px 14px; translate: -50% 0; border-radius: 10px; background: #1e1e1eeb; color: #fff; font-size: 14px; }
 .cut-box { position: absolute; border: 2px solid var(--accent); background: #ffffff40; }
+.ruler { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.ruler::before { content: ''; position: absolute; inset-inline: 0; top: calc(var(--y, 30%) - var(--lines) / 2); height: var(--lines); box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--paper) 72%, transparent); }
+[data-eink] .ruler::before { border-block: 2px solid #000; }
+.auto-bar { position: absolute; right: 16px; bottom: 12px; z-index: 6; display: flex; align-items: center; border-radius: 20px; background: #2e2e32; color: #fff; font-size: 14px; }
+.auto-bar button { display: flex; padding: 9px 13px; border: 0; background: none; color: inherit; font-weight: 600; cursor: pointer; }
+.auto-bar output { min-width: 38px; text-align: center; }
+.reader-idle .auto-bar { opacity: 0; }
 .reader-host, foliate-view { display: block; width: 100%; height: 100%; }
 .reader-fixed .reader-stage { background: #0000001f; }
 .reader-print.paper-dark foliate-view::part(filter) { filter: invert(0.88) hue-rotate(180deg); }
@@ -514,6 +523,16 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .login .muted { text-align: center; overflow-wrap: anywhere; }
 .login-lead { text-align: center; color: var(--muted); }
 .about { display: grid; justify-items: center; gap: 14px; max-width: 580px; margin: 8vh auto 0; text-align: center; }
+
+[data-eink] .reader { --window: #fff; --sidebar: #fff; --card: #fff; --text: #000; --muted: #000; --line: #000; --pressed: #fff; --accent: #000; --accent-text: #000; }
+[data-eink] *, [data-eink] *::before, [data-eink] *::after { transition: none !important; animation: none !important; box-shadow: none !important; }
+[data-eink] :is(.btn, .segmented, input, textarea, select) { border: 1px solid #000; }
+[data-eink] .btn-flat { border-color: transparent; }
+[data-eink] .btn-icon { min-width: 46px; }
+[data-eink] :is(.btn, select, .segmented button) { min-height: 46px; }
+[data-eink] :is(.btn-primary, .btn-danger, [aria-pressed='true']:not(.papers *, .look-colors *, .btn-icon)) { background: #000; color: #fff; }
+[data-eink] .btn.on { outline: 2px solid #000; }
+[data-eink] .focus-exit { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation-duration: 3s !important; }
