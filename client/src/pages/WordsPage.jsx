@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { hasDictionaries } from '#api/dictionaryApi.js';
 import { saveFile } from '#api/platform.js';
 import { deleteWord, getWordDeck, getWords, updateWord } from '#api/wordsApi.js';
+import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
@@ -54,6 +56,7 @@ export default function WordsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [book, setBook] = useState('');
+  const [choosing, setChoosing] = useState(false); // the dialog with the dictionaries
 
   const load = useCallback(async () => {
     try {
@@ -87,10 +90,13 @@ export default function WordsPage() {
     <section>
       <PageHeader title="Words" count={status === 'ready' ? shown.length : undefined}>
         <SearchField value={search} onChange={setSearch} placeholder="Search words" />
+        {hasDictionaries && <button type="button" className="btn" onClick={() => setChoosing(true)}><Icon name="library" size={14} /> Dictionaries</button>}
         <button type="button" className="btn" disabled={!words.length} onClick={() => getWordDeck().then((deck) => saveFile('Maqros words.apkg', deck)).catch((err) => toast(err.message))}>
           <Icon name="download" size={14} /> Anki
         </button>
       </PageHeader>
+
+      {choosing && <DictionariesDialog onClose={() => setChoosing(false)} />}
 
       {books.length > 1 && (
         <div className="filters">

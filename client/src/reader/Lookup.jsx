@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { lookUp } from '#api/dictionaryApi.js';
 import { createWord } from '#api/wordsApi.js';
 import { isApp, openUrl } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';
@@ -16,6 +17,7 @@ export default function Lookup({ what, ebookId, onClose }) {
   const [whole, setWhole] = useState(false); // the whole paragraph instead of the selected words
   const [state, setState] = useState({ status: 'loading' });
   const [own, setOwn] = useState(''); // my own translation of a word
+  const [articles, setArticles] = useState([]); // from the dictionaries on this computer
   const [saved, setSaved] = useState(false);
 
   const text = whole ? what.paragraph : what.quote;
@@ -33,6 +35,13 @@ export default function Lookup({ what, ebookId, onClose }) {
       .catch((err) => !old && setState({ status: 'error', error: err.message }));
     return () => { old = true; };
   }, [text, to, what]);
+
+  useEffect(() => {
+    let old = false;
+    setArticles([]);
+    if (isWord) lookUp(what.quote, what.lang).then((found) => !old && setArticles(found), () => {});
+    return () => { old = true; };
+  }, [isWord, what]);
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
@@ -75,6 +84,18 @@ export default function Lookup({ what, ebookId, onClose }) {
         {canSpeak && <button type="button" className="btn btn-flat btn-small" onClick={speak}>Listen</button>}
         <button type="button" className="btn btn-flat btn-icon btn-small" aria-label="Close translation" onClick={onClose}><Icon name="close" size={15} /></button>
       </header>
+
+      {articles.length > 0 && (
+        <div className="lookup-articles" aria-label="Dictionaries">
+          {articles.map((article, i) => (
+            <article key={i} dir="auto">
+              <b>{article.word}</b>
+              <p>{article.text}</p>
+              {article.dictionary !== articles[i + 1]?.dictionary && <small className="muted">{article.dictionary}</small>}
+            </article>
+          ))}
+        </div>
+      )}
 
       <div className="lookup-text" aria-live="polite">
         {state.status === 'loading' && <p className="muted">{state.part > 0 && state.part < 1 ? `Loading the language, only once: ${Math.round(state.part * 100)}%` : 'Translating…'}</p>}

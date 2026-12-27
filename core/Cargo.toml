@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+flate2 = "1.1.10"
 percent-encoding = "2"
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint", "serialize"] }
 rust-stemmers = { version = "2.0.0", default-features = false }

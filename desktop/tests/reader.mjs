@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { BOOKS, open, samples, tempDir } from './page.mjs';
 
@@ -52,6 +53,39 @@ test('six formats: open, turn, highlight, search, words, decks', { timeout: 1200
     assert.deepEqual(words.map((one) => [one.word, one.translation]), [[word, 'сөз']]);
     assert.deepEqual(decks, ['PK', 'PK']); // zip
   });
+});
+
+test('a word is found in a dictionary without internet', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  await (await open(dir)).close();
+  const db = new DatabaseSync(path.join(dir, 'dictionaries.db')); // the window of the system can't be clicked from a test
+  db.exec(`INSERT INTO dictionaries VALUES (1, 'My words', 1)`);
+  db.close();
+  const id = 2 ** 32; // the first article of dictionary 1
+  const app = await open(dir);
+  await app.add(path.join(samples, BOOKS[0]));
+  await app.read(await app.run(`return titles()[0]`));
+  await app.run(`await view().goToFraction(0.3); await sleep(500);`);
+  const word = await app.select();
+  await app.close();
+  const again = new DatabaseSync(path.join(dir, 'dictionaries.db'));
+  again.prepare('INSERT INTO articles VALUES (?, ?)').run(id, 'first <img src=x>\nsecond');
+  again.prepare('INSERT INTO words VALUES (?, ?, ?)').run(word.toLowerCase(), id, word);
+  again.close();
+
+  const next = await open(dir);
+  await next.read(await next.run(`return titles()[0]`));
+  await next.run(`await view().goToFraction(0.3); await sleep(500);`);
+  assert.equal(await next.select(), word);
+  await next.run(`byText('.selection-menu button', 'Translate').click(); await until(() => $('.lookup-articles article'));`);
+  if (process.env.SHOTS) await next.screenshot(path.join(process.env.SHOTS, 'lookup.png'));
+  const article = await next.run(`return [$('.lookup-articles b').textContent, $('.lookup-articles p').textContent, $('.lookup-articles small').textContent]`);
+  assert.deepEqual(article, [word, 'first <img src=x>\nsecond', 'My words']);
+  await next.toShelf();
+  await next.run(`await click('a[href="/words"]'); (await until(() => byText('button', 'Dictionaries'))).click(); await until(() => $('.dictionaries li'));`);
+  if (process.env.SHOTS) await next.screenshot(path.join(process.env.SHOTS, 'dictionaries.png'));
+  await next.run(`await click('.dictionaries button'); await until(() => !$('.dictionaries'));`);
+  assert.deepEqual(await next.run(`return core('look_up', { text: arguments[0], lang: 'en' })`, word), []);
 });
 
 test('a card from the selection goes to Anki, Alt and the left arrow go back', { timeout: 60000 }, async (t) => {

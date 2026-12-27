@@ -2044,6 +2044,7 @@ dependencies = [
 name = "maqros-core"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "percent-encoding",
  "rusqlite",
  "rust-stemmers",

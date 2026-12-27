@@ -411,6 +411,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .dialog-body h2 { margin-bottom: 12px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .dialog p + p { margin-top: 10px; }
+.dictionaries { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; max-height: 40vh; overflow: auto; list-style: none; }
+.dictionaries li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
 .folder-path { overflow-wrap: anywhere; }
 .dialog form { display: grid; gap: 12px; }
 

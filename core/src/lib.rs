@@ -4,6 +4,7 @@
 mod anki;
 mod books;
 mod db;
+mod dictionary;
 mod error;
 mod folder;
 mod import;
@@ -15,6 +16,7 @@ mod words;
 
 pub use books::{Book, NewBook};
 pub use db::Library;
+pub use dictionary::{Added, Article, Dictionaries, Dictionary};
 pub use error::{Error, Result};
 pub use folder::NewFile;
 pub use import::ImportReport;

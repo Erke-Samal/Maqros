@@ -169,6 +169,10 @@ time and never while a book is open), the core keeps it in `search.db` (`core/sr
 "rabbits" finds "rabbit". Kazakh has no stemmer, there the first five letters are compared. `search.db` can be deleted: it is made
 again from the books. A result remembers the section and the letters, and `findMarks` finds the same letters in the opened book.
 
+The app reads StarDict and dictd dictionaries (`core/src/dictionary.rs`). They are copied into `dictionaries.db`, a file of its
+own, because they are big and can be added again. Articles are kept as plain text, so a dictionary can't put its own HTML into
+the page. A word that is not in the dictionary is found by its stem ("rabbits" → "rabbit"), or by the longest common beginning.
+
 In EPUB the place is saved as a CFI, an address inside the document. It stays correct after the text size changes. PDF
 and DjVu save the page, and a highlight is found again by its text and painted with the CSS Highlight API
 (`reader/pageText.js`).

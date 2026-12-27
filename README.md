@@ -61,7 +61,8 @@ Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` siz
 ## App
 
 The same interface in its own window. Books are normal files in a folder, notes and words are in a SQLite database next
-to them. There is no account and no server. Translation opens in Google Translate.
+to them. There is no account and no server. Words are looked up in your own dictionaries, without internet, and a link opens
+Google Translate.
 
 You need [Rust](https://rustup.rs), Node.js 22.13 or newer and the
 [system libraries of Tauri](https://tauri.app/start/prerequisites/#linux).
@@ -79,6 +80,7 @@ command.
 | --- | --- |
 | Your books | `~/.local/share/app.maqros.reader`, copy this folder to have a backup |
 | Books folder | the folder button in the library: the books become ordinary files with readable names in a folder you choose, and every book you put there is added. The notes stay in the folder above |
+| Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
 | Links | "Open in the book" in the notes for Obsidian opens the app at that place |
 | `Ctrl Q` | closes the app |
 

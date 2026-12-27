@@ -12,7 +12,7 @@ pub(crate) struct Token {
 
 /// `lang` is a tag like "ru" or "en-GB". Words of an unknown language stay as they are.
 pub(crate) fn tokens(text: &str, lang: &str) -> Vec<Token> {
-    let lang = lang.split(['-', '_']).next().unwrap_or_default().to_lowercase();
+    let lang = main_part(lang);
     let rule = Rule::of(&lang);
     let mut tokens: Vec<Token> = Vec::new();
     let mut half = None; // the first half of a word that was divided at the end of a line, only in pdf and djvu
@@ -42,6 +42,16 @@ pub(crate) fn tokens(text: &str, lang: &str) -> Vec<Token> {
         tokens.push(Token { stem: rule.stem(&word, &lang), start, end });
     }
     tokens
+}
+
+/// en-GB -> en
+fn main_part(lang: &str) -> String {
+    lang.split(['-', '_']).next().unwrap_or_default().to_lowercase()
+}
+
+/// A word of this language is found by its beginning, there is no better rule.
+pub(crate) fn drops_endings(lang: &str) -> bool {
+    matches!(Rule::of(&main_part(lang)), Rule::FirstLetters)
 }
 
 fn is_hangul(sign: char) -> bool {

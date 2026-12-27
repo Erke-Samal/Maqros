@@ -2,7 +2,8 @@
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
 use maqros_core::{
-    Book, Error, FoundBook, Library, NewBook, NewFile, NewNote, NewWord, Note, Result, Search, Stats, Word,
+    Added, Article, Book, Dictionaries, Dictionary, Error, FoundBook, Library, NewBook, NewFile, NewNote, NewWord,
+    Note, Result, Search, Stats, Word,
 };
 use percent_encoding::percent_decode_str;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -34,6 +35,19 @@ impl Index {
     }
 
     fn lock(&self) -> MutexGuard<'_, Search> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Has its own lock too: a big dictionary is read for half a minute.
+pub struct Words(Mutex<Dictionaries>);
+
+impl Words {
+    pub fn new(dictionaries: Dictionaries) -> Self {
+        Words(Mutex::new(dictionaries))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Dictionaries> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -125,6 +139,29 @@ fn index_book(shelf: State<Shelf>, index: State<Index>, id: &str, lang: &str, se
 #[command(async)]
 fn find_in_books(index: State<Index>, text: &str, book_id: Option<&str>, limit: usize) -> Result<Vec<FoundBook>> {
     index.lock().find(text, book_id, limit)
+}
+
+#[command(async)]
+fn dictionaries(words: State<Words>) -> Result<Vec<Dictionary>> {
+    words.lock().list()
+}
+
+/// null = the reader closed the window without a folder.
+#[command(async)]
+fn add_dictionaries(app: AppHandle, words: State<Words>) -> Result<Option<Added>> {
+    let Some(folder) = app.dialog().file().blocking_pick_folder() else { return Ok(None) };
+    let folder = folder.into_path().map_err(|error| Error::new(400, error.to_string()))?;
+    words.lock().add_folder(&folder).map(Some)
+}
+
+#[command(async)]
+fn delete_dictionary(words: State<Words>, id: i64) -> Result<()> {
+    words.lock().delete(id)
+}
+
+#[command(async)]
+fn look_up(words: State<Words>, text: &str, lang: &str) -> Result<Vec<Article>> {
+    words.lock().find(text, lang)
 }
 
 #[command(async)]
@@ -319,6 +356,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         books_to_index,
         index_book,
         find_in_books,
+        dictionaries,
+        add_dictionaries,
+        delete_dictionary,
+        look_up,
         read_part,
         set_cover,
         books_folder,
