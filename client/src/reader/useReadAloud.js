@@ -146,7 +146,8 @@ export function useReadAloud({ view, waits, rate, lang, onError }) {
         if (stopped) return;
         markRange(now.doc, range);
         marked = now.doc;
-        const ended = await speak(now.text, languageOf(now.text, latest.current.lang), rate);
+        const after = all[all.indexOf(now) + 1]?.text;
+        const ended = await speak(now.text, languageOf(now.text, latest.current.lang), rate, { next: after && { text: after, lang: languageOf(after, latest.current.lang) } });
         if (stopped) return;
         markRange(now.doc, null);
         if (!ended) return setState('paused'); // something else has begun to speak

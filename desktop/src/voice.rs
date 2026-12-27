@@ -61,9 +61,12 @@ impl Voice {
             }
         }
         Err(if found {
-            Error::new(400, "this language has no voice on this device")
+            Error::new(400, "this language has no voice on this computer, look for one in the settings")
         } else {
-            Error::new(404, "there is no voice on this computer: install speech-dispatcher or espeak-ng")
+            Error::new(
+                404,
+                "there is no voice on this computer: download one in the settings, or install speech-dispatcher or espeak-ng",
+            )
         })
     }
 

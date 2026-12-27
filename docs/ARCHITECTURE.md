@@ -273,6 +273,13 @@ WebKitGTK has no voice, so on Linux `desktop/src/voice.rs` starts `spd-say` or `
 the system, elsewhere it is `speechSynthesis`. The language is chosen by the letters of the sentence and the language of
 the book. `desktop/tests/aloud.mjs` puts a silent script in the place of `spd-say`.
 
+A downloaded voice (`desktop/src/voices.rs`, only on a computer) comes before all of these. The list of voices with their
+checksums is in the program, the page knows only the names. espeak-ng turns a sentence into sounds, a Piper model in
+sherpa-onnx turns them into speech, `rodio` plays it. The page also says which sentence comes next, and it is made while
+this one sounds. The full models are used and not the int8 ones: on an ordinary processor they are two to four times
+faster, a sentence is ready in 0.09–0.14 of its own length. After two quiet minutes the model leaves the memory.
+`MAQROS_TEST_SOUND` writes down what would be played, so the tests are silent.
+
 Lines of a pen (`core/src/ink.rs`, `client/src/reader/ink.js`) are kept only for pages that do not flow. A row is one line, and its
 points are in parts of the page width, so zoom and another screen do not move it. The lines are an svg inside the document of the
 page. With sync every book has its own file of lines, and the lines of two devices come together because nobody ever changes one,

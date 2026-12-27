@@ -93,7 +93,7 @@ command.
 | Books folder | the folder button in the library: the books become ordinary files with readable names in a folder you choose, and every book you put there is added. The notes stay in the folder above |
 | Several devices | turn on “Sync between devices” in the same window and carry the whole folder with [Syncthing](https://syncthing.net) or a cloud. On the other device choose the same folder and turn it on too. Notes, words, places and reading time go into `maqros-sync` next to the books. These files can be put under a password: set the same one on every device. The books themselves stay ordinary files, and a cloud may keep old copies from before the password |
 | Drawing with a pen (`P`) | on the pages of a PDF, DjVu or comic, only in the app. After the first touch of a real pen a finger moves the page and draws nothing. A picture cut out for a card has no lines on it |
-| Reading aloud on Linux | needs `speech-dispatcher` (the app uses the voice chosen there) or `espeak-ng`. Windows, Android and browsers have voices of their own |
+| Reading aloud | Settings → Voices for reading aloud: voices for Kazakh, Russian and English, 25–65 MB each, only on a computer. A voice is downloaded once from GitHub, then it reads without internet and the text stays on this device. Without them the voice of the system reads: on Linux it needs `speech-dispatcher` (the app uses the voice chosen there) or `espeak-ng`, Windows, Android and browsers have their own |
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Covers and descriptions | Edit a book → Find the cover and the description, or Select → Find covers for many books. Only the title and the author go to openlibrary.org, and only when you press the button. A cover can take a minute |
@@ -138,7 +138,7 @@ Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons
 
 ```bash
 npm run build:app && cargo build -p maqros --features tauri/custom-protocol
-node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder, scan
+node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder, scan, voices
 node desktop/tests/speed.mjs
 ```
 
@@ -256,3 +256,8 @@ libarchive (with libarchive.js, MIT) and mammoth are BSD (folders `ocr`, `foliat
 the license is at the top of every file in `client/public/hyphen`. The fonts Literata, Lora, PT Serif, Inter and Golos Text are under the SIL
 Open Font License, the texts are in `client/public/fonts-license`. The table of Chinese signs `core/src/han.txt` is made from
 [OpenCC](https://github.com/BYVoid/OpenCC), Apache 2.0.
+
+Reading aloud on a computer uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) and piper-phonemize with
+[espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later). The voices are not a part of the program: Raya and Iseke are
+trained on [Kazakh TTS](https://github.com/IS2AI/Kazakh_TTS) of ISSAI (CC BY 4.0), Denis and Dmitri on recordings under CC0,
+Linda and Norman on recordings in the public domain.

@@ -4,6 +4,8 @@
 use crate::catalogs::{Catalogs, Download, Page};
 use crate::finder::{self, Finder};
 use crate::translator::{Translator, Usage};
+#[cfg(desktop)]
+use crate::voices::{VoiceInfo, Voices};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
@@ -15,6 +17,8 @@ use serde::Serialize;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
+#[cfg(desktop)]
+use std::sync::Arc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::ipc::{Invoke, InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow, command};
@@ -825,16 +829,87 @@ fn paint_bars(app: AppHandle, color: &str, dark: bool) -> Result<()> {
     Ok(())
 }
 
-/// Reads one sentence aloud and answers at its end. false = it was stopped. `lang` = "ru", "en".
+/// Voices that can be downloaded, only on a computer: a phone has good ones of its own.
+#[command(async)]
+#[cfg(desktop)]
+fn voices(own: State<Arc<Voices>>) -> Result<Vec<VoiceInfo>> {
+    Ok(own.list())
+}
+
+#[command(async)]
+#[cfg(mobile)]
+fn voices() -> Result<Vec<String>> {
+    Ok(Vec::new())
+}
+
+/// Comes back when the voice is ready. false = the reader has cancelled it.
 #[command]
-async fn say(app: AppHandle, text: String, lang: String, rate: f64) -> Result<bool> {
-    if text.len() > 20_000 || !(2..=8).contains(&lang.len()) || !lang.bytes().all(|letter| letter.is_ascii_alphabetic())
+async fn download_voice(app: AppHandle, id: String) -> Result<bool> {
+    slowly(app, move |app| {
+        #[cfg(desktop)]
+        return app.state::<Arc<Voices>>().download(&id);
+        #[cfg(mobile)]
+        {
+            drop((app, id));
+            return Err(Error::new(404, "there is no such voice"));
+        }
+    })
+    .await
+}
+
+#[command(async)]
+fn cancel_voice(app: AppHandle) -> Result<()> {
+    #[cfg(desktop)]
+    app.state::<Arc<Voices>>().cancel();
+    #[cfg(mobile)]
+    drop(app);
+    Ok(())
+}
+
+#[command]
+async fn delete_voice(app: AppHandle, id: String) -> Result<()> {
+    slowly(app, move |app| {
+        #[cfg(desktop)]
+        return app.state::<Arc<Voices>>().delete(&id);
+        #[cfg(mobile)]
+        {
+            drop((app, id));
+            return Err(Error::new(404, "there is no such voice"));
+        }
+    })
+    .await
+}
+
+/// Reads one sentence aloud and answers at its end. false = it was stopped. `lang` = "ru", "en".
+/// `voice` = a downloaded one instead of the voice of the system, `next` = what it will read after this.
+#[command]
+async fn say(
+    app: AppHandle,
+    text: String,
+    lang: String,
+    rate: f64,
+    voice: Option<String>,
+    next: Option<String>,
+) -> Result<bool> {
+    let long = |text: &str| text.len() > 20_000;
+    if long(&text)
+        || next.as_deref().is_some_and(long)
+        || !(2..=8).contains(&lang.len())
+        || !lang.bytes().all(|letter| letter.is_ascii_alphabetic())
     {
         return Err(Error::new(400, "this text can't be read aloud"));
     }
     let spoken = tauri::async_runtime::spawn_blocking(move || {
         #[cfg(desktop)]
-        return app.state::<crate::voice::Voice>().say(&text, &lang, rate);
+        {
+            let (system, own) = (app.state::<crate::voice::Voice>(), app.state::<Arc<Voices>>());
+            if let Some(voice) = voice {
+                system.hush();
+                return own.say(&voice, &text, rate, next.as_deref());
+            }
+            own.hush();
+            system.say(&text, &lang, rate)
+        }
         #[cfg(mobile)]
         return app.state::<crate::system::System>().say(&text, &lang, rate);
     });
@@ -844,7 +919,10 @@ async fn say(app: AppHandle, text: String, lang: String, rate: f64) -> Result<bo
 #[command(async)]
 fn hush(app: AppHandle) -> Result<()> {
     #[cfg(desktop)]
-    app.state::<crate::voice::Voice>().hush();
+    {
+        app.state::<crate::voice::Voice>().hush();
+        app.state::<Arc<Voices>>().hush();
+    }
     #[cfg(mobile)]
     app.state::<crate::system::System>().hush()?;
     Ok(())
@@ -977,6 +1055,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         paint_bars,
         say,
         hush,
+        voices,
+        download_voice,
+        cancel_voice,
+        delete_voice,
         close_window,
         goodbye
     ]

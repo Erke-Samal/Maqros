@@ -30,4 +30,10 @@ ureq = "3.6.1"
 tauri-plugin-fs = "2" # the system gives a place for a file as content://, not as a path
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
+bzip2 = "0.6"
+piper-phonemize-sys = "1.6.1" # GPL-3.0-or-later, has espeak-ng inside
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
+sha2 = "0.11"
+sherpa-onnx = "2.0.4"
+tar = "0.4"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }

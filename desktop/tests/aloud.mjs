@@ -82,11 +82,13 @@ test('sentences are read one after another and the pages follow', { timeout: 100
 test('the end of a chapter, selected words and a pdf', { timeout: 100000 }, async (t) => {
   const it = await start(t, 0.05);
   await read(it, 'alice-in-wonderland.epub');
+  await it.run(`await view().goTo(4); await until(() => view().lastLocation.section.current === 4);`); // the cover has no text
   await it.app.select();
   const chosen = await it.run(`
     const words = view().renderer.getContents()[0].doc.getSelection().toString().replaceAll('\\u00AD', '');
     key('KeyS'); await until(bar); return words;`);
   await it.run(`const chapter = view().lastLocation.section.current; await until(() => view().lastLocation.section.current > chapter, 60000); key('KeyS'); await until(() => !bar());`);
+  assert.ok(chosen);
   assert.ok(it.lines()[0][2].includes(chosen), `${it.lines()[0][2]} has ${chosen}`);
 
   await it.app.toShelf();

@@ -6,6 +6,7 @@ import { hasDictionaries } from '#api/dictionaryApi.js';
 import { isApp } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
+import OwnVoices from '../components/OwnVoices.jsx';
 import TranslatorKey from '../components/TranslatorKey.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
@@ -175,6 +176,8 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
           </label>
           <Rest settings={settings} habits={habits} onHabits={changeHabits} />
         </section>
+
+        <OwnVoices />
 
         {canTranslateChapters && (
           <section>

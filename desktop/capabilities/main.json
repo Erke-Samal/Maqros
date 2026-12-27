@@ -99,6 +99,10 @@
     "allow-paint-bars",
     "allow-say",
     "allow-hush",
+    "allow-voices",
+    "allow-download-voice",
+    "allow-cancel-voice",
+    "allow-delete-voice",
     "allow-close-window",
     "allow-goodbye"
   ]

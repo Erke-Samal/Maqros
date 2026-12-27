@@ -92,6 +92,10 @@ const COMMANDS: &[&str] = &[
     "paint_bars",
     "say",
     "hush",
+    "voices",
+    "download_voice",
+    "cancel_voice",
+    "delete_voice",
     "close_window",
     "goodbye",
 ];

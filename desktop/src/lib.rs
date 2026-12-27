@@ -7,12 +7,16 @@ mod system;
 mod translator;
 #[cfg(desktop)]
 mod voice;
+#[cfg(desktop)]
+mod voices;
 
 use catalogs::Catalogs;
 use commands::{Calibre, Found, Index, OpenedLink, Parcels, Shelf, Words};
 use finder::Finder;
 use maqros_core::{Dictionaries, Library, Search};
 use std::path::PathBuf;
+#[cfg(desktop)]
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -27,7 +31,10 @@ const PAGE_SAVES: Duration = Duration::from_millis(500);
 /// and then says goodbye. A page that hangs is closed anyway.
 fn close(window: WebviewWindow) {
     #[cfg(desktop)]
-    window.state::<voice::Voice>().hush();
+    {
+        window.state::<voice::Voice>().hush();
+        window.state::<Arc<voices::Voices>>().hush();
+    }
     if window.eval("window.dispatchEvent(new Event('maqros-close'))").is_err() {
         drop(window.destroy());
         return;
@@ -116,7 +123,10 @@ pub fn run() {
             app.manage(Calibre::default());
             app.manage(Found::default());
             #[cfg(desktop)]
-            app.manage(voice::Voice::default());
+            {
+                app.manage(voice::Voice::default());
+                app.manage(Arc::new(voices::Voices::new(dir.join("voices"))));
+            }
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Finder::new());
             app.manage(Translator::new());
