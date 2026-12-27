@@ -3,8 +3,9 @@
 // break = minutes of reading before a reminder, goal = minutes a day, 0 = off
 // ruler = only a few lines are bright. pace = seconds for one screen when the book moves by itself
 // voice = the speed of reading aloud, 1 is the usual one
+// shift = a page moves a little to the side when it is turned
 // evening and night = hours when the "Auto" paper changes
-const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22, ruler: false, pace: 40, voice: 1 };
+const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22, ruler: false, pace: 40, voice: 1, shift: true };
 const MORNING = 7;
 
 export function loadHabits() {

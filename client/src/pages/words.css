@@ -1,20 +1,20 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 .words { display: grid; gap: 10px; max-width: 860px; }
-.word { padding: 12px 14px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
+.word { padding: 12px 14px; border-radius: var(--r-m); background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
 .word > div { display: flex; align-items: center; gap: 10px; }
-.word strong { flex: 0 1 200px; font-size: 17px; }
+.word strong { flex: 0 1 200px; font-size: var(--fs-l); }
 .word input { flex: 1; min-width: 0; padding: 6px 10px; }
-.word p { margin-top: 6px; font-family: Georgia, serif; }
+.word p { margin-top: 6px; font-family: var(--book-font); }
 .word small { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--muted); }
 .word a { color: var(--accent-text); }
-.review { display: grid; gap: 18px; max-width: 620px; margin: 6vh auto 0; padding: 32px 28px 24px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--line); text-align: center; overflow-wrap: anywhere; }
-.review h2 { font-size: 30px; }
-.review h2.review-question { font-size: 22px; line-height: 1.4; white-space: pre-line; }
-.review blockquote { max-height: 36vh; overflow: auto; font-size: 17px; line-height: 1.55; }
-.review-sentence { font-family: Georgia, serif; font-size: 18px; line-height: 1.55; }
+.review { display: grid; gap: 18px; max-width: 620px; margin: 6vh auto 0; padding: 32px 28px 24px; border-radius: var(--r-l); background: var(--card); box-shadow: 0 0 0 1px var(--line); text-align: center; overflow-wrap: anywhere; }
+.review h2 { font-size: var(--fs-xxl); }
+.review h2.review-question { font-size: var(--fs-xl); line-height: 1.4; white-space: pre-line; }
+.review blockquote { max-height: 36vh; overflow: auto; font-size: var(--fs-l); line-height: 1.55; }
+.review-sentence { font-family: var(--book-font); font-size: var(--fs-l); line-height: 1.55; }
 .review-answer { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); }
-.review-answer p { max-height: 36vh; overflow: auto; font-size: 18px; line-height: 1.5; white-space: pre-line; }
-.review-answer a { color: var(--accent-text); font-size: 13px; }
+.review-answer p { max-height: 36vh; overflow: auto; font-size: var(--fs-l); line-height: 1.5; white-space: pre-line; }
+.review-answer a { color: var(--accent-text); font-size: var(--fs-s); }
 .review-buttons { display: flex; gap: 8px; margin-top: 6px; }
 .review-buttons .btn { flex: 1; flex-wrap: wrap; justify-content: center; }
 .review-buttons small { font-weight: 400; opacity: .75; }

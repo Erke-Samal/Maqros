@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.book-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 980px; }
+.book-back { justify-self: start; margin: 18px 0 -18px -10px; color: var(--muted); }
+.book-top { position: relative; display: flex; align-items: center; gap: 40px; padding: 36px; border-radius: var(--r-l); overflow: hidden; }
+.book-cover { flex: none; width: 220px; }
+.book-cover .cover { view-transition-name: book-cover; }
+.book-main { display: grid; flex: 1; justify-items: start; gap: 8px; min-width: 0; }
+.book-main h1 { font-size: var(--fs-xxl); line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.book-by { font-size: var(--fs-l); color: var(--muted); }
+.book-read { display: grid; gap: 4px; width: min(360px, 100%); margin-top: 10px; }
+.book-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.book-actions .btn-icon { min-height: 42px; min-width: 42px; }
+.book-actions [aria-pressed='true'] { color: #c98a00; }
+[data-mode='dark'] .book-actions [aria-pressed='true'] { color: #ffd54a; }
+.book-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px 24px; }
+.book-facts dt { color: var(--muted); font-size: var(--fs-s); }
+.book-facts dd { overflow-wrap: anywhere; }
+.book-page h2 { margin-bottom: 12px; }
+.book-about { max-width: 68ch; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: start; }
+.book-about.folded { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+.book-page .btn-flat.btn-small { margin-left: -10px; }
+.book-page .note .btn-flat.btn-small { margin-left: 0; }
+@media (max-width: 600px) {
+  .book-page { gap: 24px; }
+  .book-top { flex-direction: column; align-items: stretch; gap: 20px; margin-inline: -16px; padding: 20px 16px; border-radius: 0; }
+  .book-cover { width: 140px; margin-inline: auto; }
+  .book-main { justify-items: center; text-align: center; }
+  .book-main h1 { font-size: var(--fs-xl); }
+  .book-actions { justify-content: center; }
+}

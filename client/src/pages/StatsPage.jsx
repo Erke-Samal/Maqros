@@ -8,14 +8,8 @@ import FetchState from '../components/FetchState.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { locale, t } from '../i18n/index.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
+import { formatTime } from '../utils/format.js';
 import './stats.css';
-
-function formatTime(seconds) {
-  if (seconds > 0 && seconds < 60) return t('< 1 min');
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return t('{minutes} min', { minutes });
-  return minutes % 60 ? t('{hours} h {minutes} min', { hours: Math.floor(minutes / 60), minutes: minutes % 60 }) : t('{hours} h', { hours: minutes / 60 });
-}
 
 // 'T00:00' = local midnight, without it the date would be read as London time
 const formatDay = (day, options) => new Date(`${day}T00:00`).toLocaleDateString(locale(), options);
@@ -88,7 +82,7 @@ export default function StatsPage() {
     <section>
       <PageHeader title={t('Reading time')} />
       {books.length === 0 ? (
-        <EmptyState icon="library" title={t('Nothing here yet')} text={t('Open a book and read for a minute. The time is counted by itself while you turn the pages.')}>
+        <EmptyState drawing="time" title={t('Nothing here yet')} text={t('Open a book and read for a minute. The time is counted by itself while you turn the pages.')}>
           <Link to="/library" className="btn btn-primary">{t('Open my library')}</Link>
         </EmptyState>
       ) : (

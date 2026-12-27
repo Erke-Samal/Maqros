@@ -30,7 +30,7 @@ async function start(t, serve) {
     const row = (id) => $('[data-voice="' + id + '"]');
     const button = (id, name) => [...(row(id)?.querySelectorAll('button') ?? [])].find((one) => one.textContent === name && !one.disabled);
     const press = async (id, name) => (await until(() => button(id, name), 30000)).click();
-    const settings = async () => { await click('a[href="/settings"]'); await until(() => row('raya')); };
+    const settings = async () => { await click('a[href="/settings"]'); await tab('Languages and voices'); await until(() => row('raya')); };
     ${js}`);
   // [voice, seconds, loudness, text]
   const lines = () => fs.readFileSync(heard, 'utf8').split('\n').filter(Boolean).map((line) => line.split('|'));

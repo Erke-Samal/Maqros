@@ -4,4 +4,8 @@ export const COLORS = { yellow: '#f5c211', green: '#2ec27e', blue: '#3584e4', pi
 
 export const colorOf = (note) => COLORS[note.color] ?? COLORS.yellow;
 
+// the color of the last mark: H marks the next text with it
+export const lastColor = () => (COLORS[localStorage.getItem('last-color')] ? localStorage.getItem('last-color') : 'yellow');
+export const rememberColor = (color) => localStorage.setItem('last-color', color);
+
 export const SEARCH_COLOR = '#ff7800'; // found words

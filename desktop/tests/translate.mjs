@@ -31,7 +31,7 @@ async function serve(t) {
 const TOOLS = `
   const pane = () => $('.translation');
   const now = () => $$('.translation .now').map((one) => one.textContent);
-  const openPane = async () => { await click('[aria-label="Text and page settings"]'); (await until(() => byText('.popover button', 'Translation of the chapter'))).click(); await until(pane); };
+  const openPane = async () => { await more('Translation of the chapter'); await until(pane); };
   const language = async (code) => { const select = await until(() => $('.translation select')); select.value = code; select.dispatchEvent(new Event('change', { bubbles: true })); };
 `;
 
@@ -95,7 +95,7 @@ test('a chapter and its translation side by side', { timeout: 100000 }, async (t
   // one word uses the same key
   assert.deepEqual(await run(`return core('translate', { texts: ['rabbit'], from: 'en', to: 'ru' })`), [{ text: 'RU: rabbit', lang: 'en' }]);
   await app.toShelf();
-  await run(`await click('a[href="/settings"]'); (await until(() => byText('.settings button', 'Remove the key'))).click(); await until(() => $('input[name="deepl"]'));`);
+  await run(`await click('a[href="/settings"]'); await tab('Languages and voices'); (await until(() => byText('.settings button', 'Remove the key'))).click(); await until(() => $('input[name="deepl"]'));`);
   assert.equal(await run(`return core('has_translator')`), false);
   assert.deepEqual([...deepl.keys], ['DeepL-Auth-Key bad:fx', 'DeepL-Auth-Key good:fx']);
 });

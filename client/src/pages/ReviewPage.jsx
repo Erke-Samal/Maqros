@@ -88,7 +88,7 @@ export default function ReviewPage() {
       </PageHeader>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your words" />}
-      {status === 'ready' && !card && <EmptyState icon="check" title={t('Done for today')} text={t('The words and questions come back just before you forget them.')} />}
+      {status === 'ready' && !card && <EmptyState drawing="done" title={t('Done for today')} text={t('The words and questions come back just before you forget them.')} />}
 
       {card && (
         <article className="review" key={`${id} ${cards.length}`}>

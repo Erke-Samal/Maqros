@@ -34,8 +34,15 @@ const PATHS = {
   globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   link: 'M10 14a4 4 0 005.7 0l3-3A4 4 0 0013 5.300l-1 1M14 10a4 4 0 00-5.700 0l-3 3A4 4 0 0011 18.700l1-1',
-  review: 'M4 12a8 8 0 0113.500-5.800L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.500 5.800L4 15.500M4 20v-4.500h4.500',
+  review: 'M4 12a8 8 0 0113.5-5.800L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 01-13.5 5.800L4 15.500M4 20v-4.500h4.500',
   cut: 'M7 3v14h14M3 7h14v14',
+  chart: 'M5 20v-6M12 20V4M19 20v-10',
+  aloud: 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
+  translate: 'M4 6h9M8.5 4v2M11 6c-1 4-3.5 6.5-7 8M6 9c1 2.5 3.5 4.500 6 5M12 20l4-10 4 10M13.5 17h5',
+  beside: 'M4 5h7v14H4zM13 5h7v14h-7z',
+  pen: 'M4 20c3-1 4-4 7-4 3 0 3 4 6 4M12 12l6-8 2 1.5-6 8z',
+  scroll: 'M12 4v14M7 13l5 5 5-5M6 21h12',
+  ruler: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v2',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',
   rubber: 'M9 19l-5-5L14 4l6 6-9 9zM9 9l6 6M9 19h11',
@@ -51,7 +58,7 @@ export default function Icon({ name, size = 18, filled = false }) {
       viewBox="0 0 24 24"
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={name === 'more' ? 2.8 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

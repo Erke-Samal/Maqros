@@ -44,13 +44,14 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
   const [canGoBack, setCanGoBack] = useState(false); // after a link or a search result
   const [loaded, setLoaded] = useState(0); // 0..1 while the file is coming
   const viewRef = useRef(null);
+  const turnRef = useRef(null); // for the buttons of the lower bar
   const pagesRef = useRef(new Map()); // pages on the screen now (only fixed): doc -> { index, marks }
   const queryRef = useRef('');
   const hitRef = useRef(null); // { index, places, words } while the found words are on the screen
@@ -66,7 +67,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onActive };
+  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -275,7 +276,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       getBox: () => view?.renderer,
       isFixed: () => view.isFixedLayout,
       isBusy: () => view.renderer.getContents().some(({ doc }) => doc && hasSelection(doc)),
-      onSwipe: (side) => turn(view.book.dir === 'rtl' ? -side : side),
+      onSwipe: (side) => turn(view.book.dir === 'rtl' ? -side : side, true),
       onPinch(ratio, point) {
         if (!view.isFixedLayout) return latest.current.onPinch(ratio);
         const box = view.renderer;
@@ -290,19 +291,27 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       },
     });
 
-    async function turn(direction) {
+    // withFinger: the page is already moving under it. keepScroll: the arrows leave a zoomed page where it is
+    async function turn(direction, withFinger, keepScroll) {
+      if (!view.lastLocation) return; // the first page is not there yet
+      const before = view.lastLocation.cfi;
       if (direction > 0) await view.next();
       else await view.prev();
-      if (view.isFixedLayout) view.renderer.scrollTop = direction > 0 ? 0 : view.renderer.scrollHeight;
+      if (!withFinger && view.lastLocation?.cfi !== before) latest.current.onTurned(direction > 0, view.book.dir === 'rtl');
+      if (view.isFixedLayout && !keepScroll) view.renderer.scrollTop = direction > 0 ? 0 : view.renderer.scrollHeight;
     }
+
+    // side: -1 = left, 1 = right
+    const turnSide = (side) => turn(view.book.dir === 'rtl' ? -side : side, false, true);
+    turnRef.current = turnSide;
 
     function handleKey(e) {
       if (!view?.renderer || e.defaultPrevented || e.target.closest?.('input, textarea, select, dialog')) return;
       if (e.currentTarget === document && !latest.current.active) return; // two books are open, the key is for the other one
       if (latest.current.onKey(e)) return e.preventDefault();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'ArrowLeft') view.goLeft();
-      else if (e.key === 'ArrowRight') view.goRight();
+      if (e.key === 'ArrowLeft') turnSide(-1);
+      else if (e.key === 'ArrowRight') turnSide(1);
       else if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !e.target.closest?.('button, a'))) {
         e.preventDefault();
         if (!scrollPage(1)) turn(1);
@@ -600,5 +609,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, isMine, search, stopSearch, view: viewRef };
+  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.(side) };
 }

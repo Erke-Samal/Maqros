@@ -71,7 +71,7 @@ test('chm and pdb', { timeout: 90000 }, async (t) => {
     // a link in the text, then a title in the contents, then a page that is not in the contents
     const at = `const shown = () => view().renderer.getContents()[0];
       const press = (words) => [...shown().doc.querySelectorAll('a')].find((a) => a.textContent.replaceAll('\u00ad', '') === words).click();`;
-    assert.equal(await app.run(`${at} press('Первая глава'); await until(() => shown().index === 1); return shown().doc.querySelector('img').naturalWidth;`), 80);
+    assert.equal(await app.run(`${at} press('Первая глава'); return (await until(() => shown()?.index === 1 && shown().doc?.querySelector('img')?.naturalWidth));`), 80);
     await shot(app, 'chm');
     await app.run(`${at} await view().goTo(view().book.toc[1].subitems[2].href); await until(() => shown().index === 2 && view().lastLocation?.tocItem?.label === 'Примечание');
       press('приложение'); await until(() => shown().index === 3);`);

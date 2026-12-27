@@ -57,7 +57,7 @@ test('books from a catalog', { timeout: 90000 }, async (t) => {
   assert.equal(await add(`${home}/opds`), 'this catalog needs a name and a password');
   assert.equal(await add(`${home}/opds`, 'me', 'sécret'), null);
 
-  const heading = (text) => app.run(`await until(() => $('h1').textContent === arguments[0])`, text);
+  const heading = (text) => app.run(`await until(() => $('h1')?.textContent === arguments[0])`, text);
   await heading('Test library');
   await app.run(`byText('.catalog-open strong', 'New books').click()`);
   await heading('New books');

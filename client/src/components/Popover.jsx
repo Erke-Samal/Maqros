@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// a button and a small window under it. a press outside or Esc closes it
+import { useEffect, useId, useRef, useState } from 'react';
+import useBack from '../utils/useBack.js';
+import Icon from './Icon.jsx';
+
+export default function Popover({ icon, label, className = 'btn btn-flat', children }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const button = useRef(null);
+  const id = useId();
+  useBack(open, () => setOpen(false));
+
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (e) => !box.current?.contains(e.target) && setOpen(false);
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPress);
+    document.addEventListener('focusin', onPress); // Tab goes out of it
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPress);
+      document.removeEventListener('focusin', onPress);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="popover-place" ref={box}>
+      <button type="button" className={className} ref={button} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <Icon name={icon} size={16} /> {label}
+      </button>
+      <div id={id} className="popover popover-under" role="group" aria-label={label} hidden={!open}>{children}</div>
+    </div>
+  );
+}

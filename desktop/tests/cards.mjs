@@ -75,7 +75,7 @@ test('a formula cut out of a page becomes a card', { timeout: 110000 }, async (t
     await app.read(title);
     const size = await app.run(`${DRAW}
       await until(() => frames().some((frame) => frame.getBoundingClientRect().height > 100));
-      await click('[aria-label="Cut out a picture"]');
+      await more('Cut out a picture');
       const stage = $('.reader-stage').getBoundingClientRect();
       const frame = frames().map((one) => one.getBoundingClientRect()).find((box) => box.width && box.left < stage.right && box.right > stage.left);
       await draw(frame, [0.25, 0.2], [0.75, 0.4]);
@@ -104,9 +104,9 @@ test('a formula cut out of a page becomes a card', { timeout: 110000 }, async (t
     };
     for (let i = 0; i < 40 && !shown(); i++) { await view().next(); await sleep(150); }
     const box = await until(shown);
-    await click('[aria-label="Cut out a picture"]'); await until(() => $('.cut-layer'));
+    await more('Cut out a picture'); await until(() => $('.cut-layer'));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await until(() => !$('.cut-layer'));
-    await click('[aria-label="Cut out a picture"]');
+    await more('Cut out a picture');
     await draw(box, [0.5, 0.5], [0.5, 0.5]);
     await pictureSize('.dialog .note-picture');
     byText('.dialog button', 'Save').click(); await until(() => !$('.dialog'));`);

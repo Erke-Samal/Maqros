@@ -16,14 +16,21 @@ export const COLORS = {
 export const SIZES = [90, 100, 115, 130];
 export const VEILS = { faint: 94, normal: 88, clear: 80 }; // how much of the picture the color of the window hides, in %
 
+// warm = paper colors and headings in a font of books, strict = like the other programs of the system. color = its usual one
+export const APP_STYLES = {
+  warm: { label: 'Warm', about: 'Paper, ink and a book font in headings', color: 'green' },
+  strict: { label: 'Strict', about: 'Plain colors and the font of the system', color: 'blue' },
+};
+
 // eink = a screen of electronic ink: black and white, nothing moves
-// mode: 'auto' = like the system. back: 'plain', 'warm' or 'picture'
-export const LOOK = { mode: 'auto', color: 'blue', back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
+// mode: 'auto' = like the system. back: 'plain' or 'picture'
+export const LOOK = { style: 'warm', mode: 'auto', color: 'green', back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
 
 const known = {
+  style: (value) => Object.hasOwn(APP_STYLES, value),
   mode: (value) => ['auto', 'light', 'dark'].includes(value),
   color: (value) => Object.hasOwn(COLORS, value),
-  back: (value) => ['plain', 'warm', 'picture'].includes(value),
+  back: (value) => ['plain', 'picture'].includes(value),
   veil: (value) => Object.hasOwn(VEILS, value),
   font: (value) => value === 'system' || Object.hasOwn(FONTS, value),
   size: (value) => SIZES.includes(value),
@@ -33,6 +40,11 @@ const known = {
 // anything unknown goes back to the usual value. oldMode = from the versions before the settings page
 export function cleanLook(saved, oldMode) {
   const wanted = { ...(oldMode && { mode: oldMode }), ...saved };
+  // before the two styles there was one, and "warm" was a background. nobody's program changes by itself
+  if (!wanted.style && Object.keys(wanted).length) {
+    wanted.style = wanted.back === 'warm' ? 'warm' : 'strict';
+    wanted.color ??= 'blue';
+  }
   return Object.fromEntries(Object.entries(LOOK).map(([key, usual]) => [key, known[key](wanted[key]) ? wanted[key] : usual]));
 }
 
@@ -48,6 +60,11 @@ export function saveLook(look) {
   localStorage.setItem('look', JSON.stringify(look));
 }
 
+// a color that was picked by hand stays, the usual one changes together with the style
+export function withStyle(look, style) {
+  return { ...look, style, color: look.color === APP_STYLES[look.style].color ? APP_STYLES[style].color : look.color };
+}
+
 const darkSystem = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
 export const isDark = (look) => !look.eink && (look.mode === 'auto' ? Boolean(darkSystem?.matches) : look.mode === 'dark');
 
@@ -58,20 +75,32 @@ export function onSystemMode(listener) {
 }
 
 const UI_FONT = 'MaqrosUi';
+const BOOK_FONT = 'MaqrosBook'; // titles, quotes and drawn covers, see --book-font in index.css
 let shownFont = 'system';
+
+function addStyle(id, css) {
+  let style = document.getElementById(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.id = id;
+    document.head.append(style);
+  }
+  style.textContent = css;
+}
+
+let bookFont;
+function loadBookFont() {
+  bookFont ??= fontCss('literata', BOOK_FONT).then((css) => addStyle('book-font', css)).catch(() => {
+    bookFont = undefined; // Georgia until the next time
+  });
+}
 
 async function applyFont(id) {
   if (id === shownFont) return;
   shownFont = id;
   const css = id === 'system' ? '' : await fontCss(id, UI_FONT).catch(() => '');
   if (id !== shownFont) return; // another one was picked meanwhile
-  let style = document.getElementById('ui-font');
-  if (!style) {
-    style = document.createElement('style');
-    style.id = 'ui-font';
-    document.head.append(style);
-  }
-  style.textContent = css;
+  addStyle('ui-font', css);
   document.documentElement.style.setProperty('--ui-font', css ? UI_FONT : '');
 }
 
@@ -90,6 +119,7 @@ async function applyPicture(wanted) {
 
 export function applyLook(look) {
   const root = document.documentElement;
+  root.dataset.style = look.style;
   root.dataset.mode = isDark(look) ? 'dark' : 'light';
   root.dataset.back = look.eink ? 'plain' : look.back;
   root.toggleAttribute('data-eink', look.eink);
@@ -98,6 +128,7 @@ export function applyLook(look) {
   root.style.setProperty('--accent-light', `${light}%`);
   root.style.setProperty('--veil', `${VEILS[look.veil]}%`);
   root.style.setProperty('--zoom', look.size / 100);
+  loadBookFont();
   applyFont(look.font);
   applyPicture(root.dataset.back === 'picture');
 }

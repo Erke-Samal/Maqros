@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hasStyle, PAPERS, STYLES, DEFAULTS, bookCss } from '../src/reader/settings.js';
-import { cleanLook, COLORS, LOOK } from '../src/theme.js';
+import { cleanLook, COLORS, LOOK, withStyle } from '../src/theme.js';
 import { FONTS, renamed } from '../src/utils/fonts.js';
 
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -26,8 +26,8 @@ test('letters are readable on every paper', () => {
 test('buttons and links are readable in every color', () => {
   for (const [name, { hue, light: l }] of Object.entries(COLORS)) {
     assert.ok(contrast(hsl(hue, 0.78, l / 100), [1, 1, 1]) >= 4.5, `${name}, button`);
-    for (const back of ['#ebebed', '#ede6d6']) assert.ok(contrast(hsl(hue, 0.78, (l - 3) / 100), rgb(back)) >= 4.5, `${name}, link on ${back}`);
-    for (const back of ['#2e2e32', '#2c2721']) assert.ok(contrast(hsl(hue, 0.85, 0.72), rgb(back)) >= 4.5, `${name}, link on ${back}`);
+    for (const back of ['#f4f4f6', '#f3ecdf']) assert.ok(contrast(hsl(hue, 0.78, (l - 3) / 100), rgb(back)) >= 4.5, `${name}, link on ${back}`);
+    for (const back of ['#2a2a2f', '#302a24']) assert.ok(contrast(hsl(hue, 0.6, 0.68), rgb(back)) >= 4.5, `${name}, link on ${back}`);
   }
 });
 
@@ -35,7 +35,20 @@ test('a look from an old version or a damaged one is usable', () => {
   assert.deepEqual(cleanLook({}, null), LOOK);
   assert.equal(cleanLook({}, 'dark').mode, 'dark');
   assert.equal(cleanLook({ mode: 'light' }, 'dark').mode, 'light');
-  assert.deepEqual(cleanLook({ color: 'constructor', size: 900, font: 'x', back: 1, veil: null, extra: 1 }, null), LOOK);
+  assert.deepEqual(cleanLook({ style: 'x', color: 'constructor', size: 900, font: 'x', back: 1, veil: null, extra: 1 }, null), LOOK);
+});
+
+test('the program of an old reader does not change by itself', () => {
+  const old = { mode: 'light', color: 'pink', back: 'plain', veil: 'normal', font: 'lora', size: 115, eink: false };
+  assert.deepEqual(cleanLook(old, null), { ...old, style: 'strict' });
+  assert.deepEqual(cleanLook({ ...old, back: 'warm' }, null), { ...old, style: 'warm' });
+  assert.equal(cleanLook({}, 'dark').color, 'blue');
+});
+
+test('a color picked by hand stays when the style changes', () => {
+  assert.equal(withStyle(LOOK, 'strict').color, 'blue');
+  assert.equal(withStyle({ ...LOOK, color: 'pink' }, 'strict').color, 'pink');
+  assert.deepEqual(withStyle(withStyle(LOOK, 'strict'), 'warm'), LOOK);
 });
 
 test('a style is only a set of the usual settings', () => {

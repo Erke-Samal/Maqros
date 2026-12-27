@@ -8,6 +8,7 @@ import { t } from '../i18n/index.js';
 export default function ThoughtForm({ ebookId, onSaved }) {
   const { toast } = useApp();
   const [text, setText] = useState('');
+  const [open, setOpen] = useState(false); // one line until I start to write
   const [sending, setSending] = useState(false);
 
   async function save(e) {
@@ -24,9 +25,11 @@ export default function ThoughtForm({ ebookId, onSaved }) {
   }
 
   return (
-    <form className="thought-form" onSubmit={save}>
+    <form className={`thought-form${open ? ' open' : ''}`} onSubmit={save}>
       <textarea
-        rows="4"
+        rows={open ? 4 : 1}
+        onFocus={() => setOpen(true)}
+        onBlur={() => !text && setOpen(false)}
         maxLength={5000}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -34,7 +37,7 @@ export default function ThoughtForm({ ebookId, onSaved }) {
         placeholder={t('What do you think? (Ctrl+Enter to save)')}
         aria-label={t('New thought')}
       />
-      <button type="submit" className="btn btn-primary btn-small" disabled={!text.trim() || sending}>{t('Save thought')}</button>
+      {(open || text) && <button type="submit" className="btn btn-primary btn-small" disabled={!text.trim() || sending}>{t('Save thought')}</button>}
     </form>
   );
 }

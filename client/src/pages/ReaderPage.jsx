@@ -19,8 +19,9 @@ import Lookup from '../reader/Lookup.jsx';
 import PenLayer from '../reader/PenLayer.jsx';
 import TranslationPane from '../reader/TranslationPane.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
+import ReaderMore from '../reader/ReaderMore.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
-import { colorOf } from '../reader/colors.js';
+import { colorOf, lastColor, rememberColor } from '../reader/colors.js';
 import { familyOf, LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
@@ -38,6 +39,8 @@ import { useBreak } from '../reader/useBreak.js';
 import { useReadingTime } from '../reader/useReadingTime.js';
 import { useRecognizer } from '../reader/useRecognizer.js';
 import { finishAllTrash, onRestored, withoutTrash } from '../utils/noteTrash.js';
+import { savePlace } from '../utils/lastPlace.js';
+import { shiftPage } from '../utils/moves.js';
 import useBack from '../utils/useBack.js';
 
 // "12 / 1312", type a number and press Enter to go there
@@ -121,7 +124,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const freeFont = useFontCss(settings.font === 'serif' && isKazakh ? 'literata' : settings.font, OWN_FONT);
   const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
   const look = useMemo(() => ({ ...settings, paper: paperName, fontCss }), [settings, paperName, fontCss]); // "auto" is already a real paper here
-  const [showSettings, setShowSettings] = useState(false);
+  const [small, setSmall] = useState(null); // the open window of the bar: 'look' or 'more'
   const [tab, setTab] = useState(null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -153,6 +156,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     moveRuler(e);
   }
 
+  function turned(forward, rtl) {
+    if (habits.shift && (book.fixed || settings.flow === 'paginated')) shiftPage(hostRef.current, forward, rtl);
+  }
+
   const ink = useInk(ebookId, { onError: (err) => toast(message(err.message)), onSaved: () => tell() });
 
   // click on a colored place in the book -> show its comment
@@ -162,7 +169,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove, onActive: () => onActive(side) });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove, onTurned: turned, onActive: () => onActive(side) });
   const { place, selection } = book;
   const recognizer = useRecognizer({
     book, ebookId, isCopy, page: place?.page ?? place?.section.current,
@@ -209,6 +216,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const page = (place?.page ?? place?.section.current ?? 0) + 1;
   const tocLabel = place?.tocItem?.label?.trim();
   const chapter = paged ? t('Page {page}', { page }) : tocLabel;
+  const left = paged ? null : place?.time?.total; // minutes, pages of a file are not counted
+  useEffect(() => { // the library shows it
+    if (place && !isCopy) savePlace(ebookId, { chapter: tocLabel, minutes: left });
+  }, [ebookId, isCopy, place, tocLabel, left]);
   const bookmark = place && notes.find((n) => n.kind === 'bookmark' && book.isHere(n.position));
 
   const putNote = (saved) =>
@@ -251,6 +262,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
 
   function highlight(color) {
     const { quote, position } = selection;
+    rememberColor(color);
     addAtOnce({ kind: 'highlight', quote, position, color });
   }
 
@@ -286,7 +298,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => () => pictureShown && URL.revokeObjectURL(pictureShown), [pictureShown]);
 
   // it waits while something is open over the page
-  const waits = Boolean(selection || lookup || footnote || comment || cutting || drawing || showSettings || (tab && (two || window.innerWidth < 800)));
+  const waits = Boolean(selection || lookup || footnote || comment || cutting || drawing || small || (tab && (two || window.innerWidth < 800)));
   useAutoRead({ view: book.view, on: auto && !waits && book.status === 'ready', seconds: habits.pace, jumps: eink, place: place?.cfi, onEnd: () => setAuto(false) });
   const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
   useEffect(() => setIsKazakh(/^kk\b/i.test(book.lang ?? '')), [book.lang]);
@@ -296,22 +308,28 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   function toggleAloud() {
     if (aloud.on) return aloud.stop();
     setAuto(false);
-    setShowSettings(false);
+    setSmall(null);
     aloud.start();
     book.clearSelection();
+  }
+
+  // the panel and a window of the bar would lie over each other on a phone
+  function showTab(next) {
+    setSmall(null);
+    setTab(next);
   }
 
   const mayDraw = canDraw && book.fixed && book.status === 'ready';
   function toggleDrawing() {
     book.clearSelection();
     setCutting(false);
-    setShowSettings(false);
+    setSmall(null);
     setDrawing(!drawing);
   }
 
   function toggleAuto() {
     aloud.stop();
-    setShowSettings(false);
+    setSmall(null);
     setAuto(!auto);
   }
 
@@ -322,7 +340,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (isApp && e.code === 'KeyQ') finishAllTrash().then(quit);
-      else if (key === 'f') setTab('search');
+      else if (key === 'f') showTab('search');
       else if (drawing && e.code === 'KeyZ') ink.undo();
       else if (key === '=' || key === '+') zoom(1);
       else if (key === '-') zoom(-1);
@@ -341,7 +359,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     else if (e.code === 'KeyA') toggleAuto();
     else if (e.code === 'KeyS' && canSpeak && book.status === 'ready') toggleAloud();
     else if (e.code === 'KeyP' && mayDraw) toggleDrawing();
-    else if (e.code === 'KeyB' && place) toggleBookmark();
+    else if (e.code === 'KeyH' && selection) {
+      highlight(lastColor());
+      book.clearSelection();
+    } else if (e.code === 'KeyB' && place) toggleBookmark();
     else if (e.key === 'Escape') {
       if (cutting || drawing) {
         setCutting(false);
@@ -363,23 +384,27 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       }
       if (focus) leaveFocus();
       setTab(null);
-      setShowSettings(false);
+      setSmall(null);
     } else return false;
     return true;
   }
 
-  useBack(Boolean(cutting || drawing || lookup || footnote || tab || showSettings), () => {
+  useBack(Boolean(cutting || drawing || lookup || footnote || tab || small), () => {
     if (cutting) return setCutting(false);
     if (drawing) return setDrawing(false);
     if (footnote) return setFootnote(null);
     if (lookup) return setLookup(null);
     setTab(null);
-    setShowSettings(false);
+    setSmall(null);
   });
 
   // the panel is gone together with the focus, the book gets it
   const stageRef = useRef(null);
-  const isOpen = Boolean(tab || showSettings);
+  // the window where the second book was chosen gives the focus back to the first one, the new book takes it
+  useEffect(() => {
+    if (side === 'second') stageRef.current?.focus({ preventScroll: true });
+  }, [side]);
+  const isOpen = Boolean(tab || small);
   useEffect(() => {
     if (!isOpen) return;
     return () => {
@@ -392,13 +417,13 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     if (focus) return leaveFocus();
     setFocus(true);
     setTab(null);
-    setShowSettings(false);
+    setSmall(null);
     document.documentElement.requestFullscreen?.().catch(() => {});
   }
 
   function toggleCutting() {
     setDrawing(false);
-    setShowSettings(false);
+    setSmall(null);
     setCutting(!cutting);
   }
 
@@ -427,8 +452,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   function closeSmall() {
     setLookup(null);
     setFootnote(null);
-    setShowSettings(false);
-    return Boolean(lookup || footnote || showSettings);
+    setSmall(null);
+    return Boolean(lookup || footnote || small);
   }
 
   function changeSettings(next) {
@@ -462,7 +487,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     if (selection) book.clearSelection();
     setLookup(null);
     setFootnote(null);
-    setShowSettings(false);
+    setSmall(null);
   };
   useEffect(() => {
     if (!active) leave.current();
@@ -503,33 +528,42 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         >
           <Icon name="bookmark" filled={Boolean(bookmark)} />
         </button>
-        {hasCards && (
-          <button type="button" className={`btn btn-flat btn-icon only-wide${cutting ? ' on' : ''}`} disabled={!place} aria-pressed={cutting} aria-label={t('Cut out a picture')} title={t('Cut out a formula or a picture for a card')} onClick={toggleCutting}>
-            <Icon name="cut" />
-          </button>
-        )}
-        {mayDraw && (
-          <button type="button" className={`btn btn-flat btn-icon only-wide${drawing ? ' on' : ''}`} aria-pressed={drawing} aria-label={t('Draw on the page')} title={t('Draw on the page (P)')} onClick={toggleDrawing}>
-            <Icon name="edit" />
-          </button>
-        )}
-        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={t('Find in the book (Ctrl F)')} onClick={() => setTab(tab === 'search' ? null : 'search')}>
+        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={t('Find in the book (Ctrl F)')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
           <Icon name="search" />
         </button>
-        <button type="button" className="btn btn-flat btn-icon only-wide" aria-label={t('Only the book')} title={t('Only the book (F)')} onClick={toggleFocus}>
-          <Icon name="expand" />
-        </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-expanded={showSettings} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setShowSettings(!showSettings)}>
+        <button type="button" className="btn btn-flat btn-icon" aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
           Aa
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
+        <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} onDraw={mayDraw ? toggleDrawing : undefined} onCut={hasCards && place ? toggleCutting : undefined} onFocus={toggleFocus} onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setShowSettings(false); } : undefined} onAuto={toggleAuto} onAloud={canSpeak ? toggleAloud : undefined} onBeside={() => { setChoosing(true); setShowSettings(false); }} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
+        <button type="button" className={`btn btn-flat btn-icon${cutting || drawing ? ' on' : ''}`} aria-expanded={small === 'more'} aria-label={t('More')} title={t('More')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
+          <Icon name="more" />
+        </button>
+        {small === 'look' && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} onZoom={zoom} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
+        {small === 'more' && (
+          <ReaderMore
+            ebookId={ebookId}
+            onAloud={canSpeak && book.status === 'ready' ? toggleAloud : undefined}
+            aloud={aloud.on}
+            onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setSmall(null); } : undefined}
+            translating={translating}
+            onAuto={toggleAuto}
+            auto={auto}
+            onRuler={() => { changeHabits({ ...habits, ruler: !habits.ruler }); setSmall(null); }}
+            ruler={habits.ruler}
+            onDraw={mayDraw ? toggleDrawing : undefined}
+            drawing={drawing}
+            onCut={hasCards && place ? toggleCutting : undefined}
+            cutting={cutting}
+            onBeside={() => { setChoosing(true); setSmall(null); }}
+            onFocus={toggleFocus}
+          />
+        )}
       </header>
 
       <div className="reader-body">
-        <div ref={stageRef} tabIndex={-1} className="reader-stage" onPointerMove={moveRuler} onPointerDown={() => setShowSettings(false)}>
+        <div ref={stageRef} tabIndex={-1} className="reader-stage" onPointerMove={moveRuler} onPointerDown={() => setSmall(null)}>
           {book.status !== 'ready' && (
             <>
               <FetchState status={book.status} error={book.error} what="the book" />
@@ -584,7 +618,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       </div>
 
       <footer className="reader-bar">
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goLeft()} aria-label={book.rtl ? t('Next page') : t('Previous page')}><Icon name="back" /></button>
+        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(-1)} aria-label={book.rtl ? t('Next page') : t('Previous page')}><Icon name="back" /></button>
         <input
           type="range"
           dir={book.rtl ? 'rtl' : undefined}
@@ -598,7 +632,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           aria-valuetext={paged ? t('Page {page}', { page }) : `${percent}%`}
         />
         {paged ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.view.current?.goRight()} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>
+        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(1)} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>
       </footer>
 
       {further && (
@@ -625,7 +659,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
             menu.style.left = `${Math.max(Math.min(selection.x, window.innerWidth - half), half)}px`;
           }}
         >
-          <ColorDots label={t('Highlight')} onPick={(color) => { highlight(color); book.clearSelection(); }} />
+          <ColorDots label={t('Highlight')} last={lastColor()} onPick={(color) => { highlight(color); book.clearSelection(); }} />
           <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); }}>{t('Comment')}</button>
           {isApp && <button type="button" onClick={() => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); }}>{t('Card')}</button>}
           {!selection.finger && ( // the menu of the phone has it already

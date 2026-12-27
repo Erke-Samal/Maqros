@@ -5,21 +5,25 @@ import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { isApp, onLink, paintBars, quit } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
-import { hasReview } from '#api/reviewApi.js';
+import { getEbooks } from '#api/libraryApi.js';
+import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, setTexts, t } from './i18n/index.js';
 import { applyLook, isDark, loadLook, onSystemMode, saveLook } from './theme.js';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
+import QuickJump from './components/QuickJump.jsx';
 import Icon from './components/Icon.jsx';
 import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import { finishAllTrash } from './utils/noteTrash.js';
+import { shelvesOf } from './utils/shelves.js';
 import useBack from './utils/useBack.js';
 
 // the library is here at once, the other pages come right after it, so the first screen does not wait for them
 const PAGES = {
+  Book: () => import('./pages/BookPage.jsx'),
   Catalogs: () => import('./pages/CatalogsPage.jsx'),
   Notes: () => import('./pages/NotesPage.jsx'),
   Settings: () => import('./pages/SettingsPage.jsx'),
@@ -29,7 +33,7 @@ const PAGES = {
   About: () => import('./pages/AboutPage.jsx'),
   Reader: () => import('./pages/ReaderPage.jsx'),
 };
-const [CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.values(PAGES).map(lazy);
+const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.values(PAGES).map(lazy);
 
 export default function App({ firstLanguage }) {
   const navigate = useNavigate();
@@ -41,6 +45,9 @@ export default function App({ firstLanguage }) {
   const [look, setLook] = useState(loadLook);
   const [language, setLanguage] = useState(firstLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shelves, setShelves] = useState([]); // in the sidebar, the pages with the list of books send it
+  const [due, setDue] = useState(0); // cards for the review of today
+  const [jumping, setJumping] = useState(false); // Ctrl K
   useBack(menuOpen, () => setMenuOpen(false));
   const menuButton = useRef(null);
   const toastTimer = useRef();
@@ -128,6 +135,29 @@ export default function App({ firstLanguage }) {
     return onSystemMode(show);
   }, [look, reading]);
 
+  const onBooks = useCallback((books) => setShelves(shelvesOf(books)), []);
+  const loggedIn = Boolean(user);
+  useEffect(() => {
+    if (loggedIn && !reading && !location.pathname.startsWith('/library')) getEbooks().then(onBooks, () => {});
+    // only for the first page: the library and the page of a book send every change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedIn, onBooks]);
+  useEffect(() => {
+    if (!hasReview || !loggedIn || reading) return;
+    Promise.all([getReview(), getNoteReview()]).then(([words, notes]) => setDue(words.length + notes.length), () => {});
+  }, [loggedIn, reading, location.pathname]);
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== 'KeyK' || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      setJumping(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [loggedIn]);
+
   setTexts(language); // before the pages are drawn
   useEffect(() => {
     document.documentElement.lang = language;
@@ -164,7 +194,7 @@ export default function App({ firstLanguage }) {
     }
   }
 
-  const shared = useMemo(() => ({ user, toast, confirm: setQuestion }), [user, toast]);
+  const shared = useMemo(() => ({ user, toast, confirm: setQuestion, onBooks }), [user, toast, onBooks]);
 
   const forLook = { look, onLook: changeLook, language, onLanguage: changeLanguage };
 
@@ -179,7 +209,7 @@ export default function App({ firstLanguage }) {
       <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : ''}`}>
         {!plain && (
           <>
-            <Sidebar user={user} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar user={user} shelves={shelves} due={due} onJump={() => { setMenuOpen(false); setJumping(true); }} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
             <div className="backdrop" onClick={() => setMenuOpen(false)} />
             <div className="topbar" inert={menuOpen}>
               <button type="button" className="btn btn-flat btn-icon" ref={menuButton} aria-label={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
@@ -196,6 +226,7 @@ export default function App({ firstLanguage }) {
               <Route path="/" element={<Navigate to="/library" replace />} />
               <Route path="/library" element={priv(<LibraryPage {...forLook} />)} />
               <Route path="/library/:shelf" element={priv(<LibraryPage {...forLook} />)} />
+              <Route path="/book/:ebookId" element={priv(<BookPage key={location.pathname} />)} />
               {hasCatalogs && <Route path="/catalogs" element={priv(<CatalogsPage />)} />}
               <Route path="/read/:ebookId" element={priv(<ReaderPage key={location.key} />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
@@ -210,6 +241,7 @@ export default function App({ firstLanguage }) {
           </Suspense>
         </main>
 
+        {jumping && loggedIn && <QuickJump onClose={() => setJumping(false)} />}
         {question && (
           <Dialog title={question.title} onClose={() => answer(false)}>
             <p>{question.text}</p>

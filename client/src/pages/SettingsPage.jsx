@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // everything that can be changed, in one place. all of it is only for this device
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { hasDictionaries } from '#api/dictionaryApi.js';
 import { isApp } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import OwnVoices from '../components/OwnVoices.jsx';
 import Translators from '../components/Translators.jsx';
+import StyleChoice from '../components/StyleChoice.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, message, t } from '../i18n/index.js';
@@ -67,6 +68,7 @@ function Look({ look, onLook }) {
   return (
     <section>
       <h2>{t('Look')}</h2>
+      <StyleChoice look={look} onLook={onLook} />
       <label className="switch">
         <input type="checkbox" checked={look.eink} onChange={(e) => set('eink')(e.target.checked)} />
         {t('Electronic ink: black and white, bigger buttons, nothing moves')}
@@ -80,13 +82,13 @@ function Look({ look, onLook }) {
           ))}
         </div>
       </div>
-      <Choice label="Background" value={look.back} onChange={set('back')} options={[['plain', 'Plain'], ['warm', 'Warm'], ...(mine ? [['picture', 'My picture']] : [])]} />
+      {mine && <Choice label="Background" value={look.back} onChange={set('back')} options={[['plain', 'Plain'], ['picture', 'My picture']]} />}
       {mine && look.back === 'picture' && (
         <Choice label="The picture is" value={look.veil} onChange={set('veil')} options={[['faint', 'Faint'], ['normal', 'Normal'], ['clear', 'Clear']]} />
       )}
       <div className="settings-row">
         <label className="btn btn-small">
-          {mine ? t('Another picture') : t('Choose a picture')}
+          {mine ? t('Another picture') : t('Picture for the background')}
           <input type="file" accept="image/*" hidden onChange={(e) => { choose(e.target.files[0]); e.target.value = ''; }} />
         </label>
         {mine && <button type="button" className="btn btn-flat btn-small" onClick={remove}>{t('Delete the picture')}</button>}
@@ -97,6 +99,14 @@ function Look({ look, onLook }) {
     </section>
   );
 }
+
+// the test of the translations finds these texts by the word label
+const TABS = [
+  { id: 'look', label: 'Look' },
+  { id: 'reading', label: 'Reading' },
+  { id: 'languages', label: 'Languages and voices' },
+  { id: 'books', label: 'Books and notes' },
+];
 
 // a piece of a book with the settings of now
 function Sample({ settings, habits, fonts }) {
@@ -122,6 +132,8 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
   const [target, setTarget] = useState(getTarget);
   const [vault, setVaultName] = useState(getVault);
   const [choosing, setChoosing] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some(({ id }) => id === params.get('tab')) ? params.get('tab') : 'look';
   const { fonts, addFonts, deleteFont } = useFonts();
 
   const change = (next) => setSettings(saveSettings(next));
@@ -150,56 +162,66 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
           {t('Reset the look')}
         </button>
       </PageHeader>
+      <div className="tabs" role="group" aria-label={t('Settings')}>
+        {TABS.map(({ id, label }) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}</button>)}
+      </div>
       <div className="settings">
-        <section>
-          <h2>{t('Language')}</h2>
-          <Select label="Language of the program" value={language} onChange={onLanguage} options={Object.entries(LANGUAGES)} />
-          <Select label="Translate words into" value={target} onChange={(code) => { saveTarget(code); setTarget(code); }} options={languageOptions()} />
-        </section>
+        {tab === 'look' && <Look look={look} onLook={onLook} />}
 
-        <Look look={look} onLook={onLook} />
+        {tab === 'reading' && (
+          <>
+            <section>
+              <h2>{t('Reading')}</h2>
+              <p className="muted">{t('For all books. A book can also have its own settings: open it and choose “Only for this book”.')}</p>
+              <Sample settings={settings} habits={habits} fonts={fonts} />
+              <Papers settings={settings} onChange={change} />
+              <label className="field">
+                <span>{t('Text size')} <output className="muted">{settings.size}%</output></span>
+                <input type="range" min="70" max="200" step="10" value={settings.size} onChange={(e) => change({ ...settings, size: Number(e.target.value) })} />
+              </label>
+              <TextLook settings={settings} onChange={change} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} />
+              <Choice label="On a wide screen" value={settings.columns} onChange={(columns) => change({ ...settings, columns })} options={[[1, 'One page'], [2, 'Two pages']]} />
+              <label className="switch">
+                <input type="checkbox" checked={settings.crop} onChange={(e) => change({ ...settings, crop: e.target.checked })} />
+                {t('Cut empty margins of PDF, DjVu and comics')}
+              </label>
+              <Rest settings={settings} habits={habits} onHabits={changeHabits} />
+            </section>
+            <section>
+              <h2>{t('Keys in a book')}</h2>
+              <Keys />
+            </section>
+          </>
+        )}
 
-        <section>
-          <h2>{t('Reading')}</h2>
-          <p className="muted">{t('For all books. A book can also have its own settings: open it and choose “Only for this book”.')}</p>
-          <Sample settings={settings} habits={habits} fonts={fonts} />
-          <Papers settings={settings} onChange={change} />
-          <label className="field">
-            <span>{t('Text size')} <output className="muted">{settings.size}%</output></span>
-            <input type="range" min="70" max="200" step="10" value={settings.size} onChange={(e) => change({ ...settings, size: Number(e.target.value) })} />
-          </label>
-          <TextLook settings={settings} onChange={change} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} />
-          <Choice label="On a wide screen" value={settings.columns} onChange={(columns) => change({ ...settings, columns })} options={[[1, 'One page'], [2, 'Two pages']]} />
-          <label className="switch">
-            <input type="checkbox" checked={settings.crop} onChange={(e) => change({ ...settings, crop: e.target.checked })} />
-            {t('Cut empty margins of PDF, DjVu and comics')}
-          </label>
-          <Rest settings={settings} habits={habits} onHabits={changeHabits} />
-        </section>
+        {tab === 'languages' && (
+          <>
+            <section>
+              <h2>{t('Language')}</h2>
+              <Select label="Language of the program" value={language} onChange={onLanguage} options={Object.entries(LANGUAGES)} />
+              <Select label="Translate words into" value={target} onChange={(code) => { saveTarget(code); setTarget(code); }} options={languageOptions()} />
+            </section>
+            <OwnVoices />
+            {canTranslateChapters && <Translators />}
+          </>
+        )}
 
-        <OwnVoices />
-
-        {canTranslateChapters && <Translators />}
-
-        <section>
-          <h2>{t('Books and notes')}</h2>
-          {isApp && (
-            <div className="settings-row">
-              <Link to="/library" state={{ folder: true }} className="btn btn-small">{t('Books folder, sync, calibre')}</Link>
-              {hasDictionaries && <button type="button" className="btn btn-small" onClick={() => setChoosing(true)}>{t('Dictionaries')}</button>}
-              <Link to="/catalogs" className="btn btn-small">{t('Catalogs')}</Link>
-            </div>
-          )}
-          <label className="field">
-            {t('Obsidian vault')}
-            <input value={vault} placeholder={t('Name of the vault, empty = the last one')} onChange={(e) => { setVaultName(e.target.value); setVault(e.target.value); }} />
-          </label>
-        </section>
-
-        <section>
-          <h2>{t('Keys in a book')}</h2>
-          <Keys />
-        </section>
+        {tab === 'books' && (
+          <section>
+            <h2>{t('Books and notes')}</h2>
+            {isApp && (
+              <div className="settings-row">
+                <Link to="/library" state={{ folder: true }} className="btn btn-small">{t('Books folder, sync, calibre')}</Link>
+                {hasDictionaries && <button type="button" className="btn btn-small" onClick={() => setChoosing(true)}>{t('Dictionaries')}</button>}
+                <Link to="/catalogs" className="btn btn-small">{t('Catalogs')}</Link>
+              </div>
+            )}
+            <label className="field">
+              {t('Obsidian vault')}
+              <input value={vault} placeholder={t('Name of the vault, empty = the last one')} onChange={(e) => { setVaultName(e.target.value); setVault(e.target.value); }} />
+            </label>
+          </section>
+        )}
       </div>
       {choosing && <DictionariesDialog onClose={() => setChoosing(false)} />}
     </section>

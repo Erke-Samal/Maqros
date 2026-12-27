@@ -141,7 +141,7 @@ test('a whole folder, categories and many books at once', { timeout: 100000 }, a
   assert.deepEqual([solaris.language, solaris.year, solaris.publisher, solaris.genres], ['ru', 1977, 'Наука', ['sf_space']]);
   assert.equal(books.find((book) => book.title === 'The Hound').language, 'en', 'the language of a silent file is guessed');
 
-  const pick = (label, value) => app.run(`const select = $('[aria-label="' + arguments[0] + '"]');
+  const pick = (label, value) => app.run(`const select = $('[aria-label="' + arguments[0] + '"]') ?? $$('.filters .field').find((one) => one.firstChild.data === arguments[0]).querySelector('select');
     await until(() => [...select.options].some((option) => option.value === arguments[1]), 10000);
     select.value = arguments[1]; select.dispatchEvent(new Event('change', { bubbles: true })); await sleep(150); return titles();`, label, value);
   assert.deepEqual(await pick('Shelf or category', 'category:sf'), ['Солярис']);
@@ -167,7 +167,7 @@ test('a whole folder, categories and many books at once', { timeout: 100000 }, a
 
   // several books: two of them go to a shelf
   await app.run(`byText('.filters button', 'Select').click(); await until(() => $('.picked-bar'));
-    for (const link of $$('.book-link').filter((el) => /hound/i.test(el.textContent))) link.click();
+    for (const book of $$('.book').filter((el) => /hound/i.test(el.textContent))) book.querySelector('.book-link').click();
     await until(() => $('.picked-bar strong').innerText === '2 selected');`);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'picked.png'));
   await app.run(`byText('.picked-bar button', 'To a shelf').click(); await until(() => $('dialog [name=shelf]'));
@@ -393,7 +393,7 @@ test('the window speaks the language of the system, then the one I pick', { time
   assert.deepEqual(await heading(), ['ru', 'Все книги']);
   await app.add(path.join(samples, BOOKS[0]));
   await shot('ru.png');
-  await app.run(`await click('a[href="/settings"]'); const list = await until(() => $('.settings select'));
+  await app.run(`await click('a[href="/settings"]'); await click('.tabs button:nth-child(3)'); const list = await until(() => $$('.settings select').find((one) => [...one.options].some(({ value }) => value === 'kk')));
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, 'kk');
     list.dispatchEvent(new Event('change', { bubbles: true })); await until(() => document.documentElement.lang === 'kk');`);
   assert.deepEqual(await heading(), ['kk', 'Баптаулар']);

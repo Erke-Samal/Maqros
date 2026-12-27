@@ -34,9 +34,10 @@ has to be hosted.
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB (Palm), TXT, Markdown, HTML, comics in CBZ, CBR, CB7 and CBT, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day, a reading ruler (`R`), a book that moves by itself (`A`), reading aloud with the sentence marked (`S`) |
-| Two books | side by side in one window, also the same book twice, to look at the notes at its end without losing the place. `Aa`, More, “Another book beside” |
+| Two books | side by side in one window, also the same book twice, to look at the notes at its end without losing the place. More (the three dots), “Another book beside” |
 | Electronic ink | black on white, bigger buttons, nothing moves, one switch in the settings |
 | Page | eight papers from white to black, or your own two colors. Five text styles, five fonts that also have the Kazakh letters, your own TTF and OTF fonts. Own settings for a book, text size, line spacing, one or two pages, zoom for scans |
+| Look | two styles: warm, like paper and ink, or strict, like the system. Each one is light or dark |
 | Settings | all in one place: language, light or dark, a color, a warm background or your own picture, the font and the size of the program |
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, highlights in four colors, comments |
@@ -55,7 +56,7 @@ has to be hosted.
 | Speed | big PDFs open before they are downloaded, the last 5 books stay on the device until logout |
 | Library | drag and drop, favorites, "Reading now", "Finished", the last page is remembered |
 
-Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` size, `B` bookmark, `F` only the book.
+Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` size, `B` bookmark, `H` highlight with the last color, `F` only the book. `Ctrl K` anywhere: jump to a book or a page.
 
 ## Screenshots
 
@@ -97,9 +98,9 @@ command.
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
 | Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | Covers and descriptions | Edit a book → Find the cover and the description, or Select → Find covers for many books. Only the title and the author go to openlibrary.org, and only when you press the button. A cover can take a minute |
-| Translation | Settings → Translation. English → Russian and Russian → English (about 35 MB each) are downloaded once from Mozilla, then words and chapters are translated without internet and the text stays on this device. For other languages, Kazakh too, and for a better translation: a key of the [DeepL API](https://www.deepl.com/pro-api), a free one is enough. Then `Aa`, More, “Translation of the chapter”. With DeepL only the page that is open and a little after it are sent, and a paragraph is never paid for twice. A downloaded language comes before DeepL, with both you choose in the settings. The key is kept on this device as ordinary text |
+| Translation | Settings → Translation. English → Russian and Russian → English (about 35 MB each) are downloaded once from Mozilla, then words and chapters are translated without internet and the text stays on this device. For other languages, Kazakh too, and for a better translation: a key of the [DeepL API](https://www.deepl.com/pro-api), a free one is enough. Then More (the three dots), “Translation of the chapter”. With DeepL only the page that is open and a little after it are sent, and a paragraph is never paid for twice. A downloaded language comes before DeepL, with both you choose in the settings. The key is kept on this device as ordinary text |
 | Dictionaries | Words → Dictionaries: choose a folder with StarDict (`.ifo`) or dictd (`.index`) dictionaries. Free ones are on [freedict.org](https://freedict.org/downloads/) |
-| Learning words | Words → Review: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
+| Learning words | Review in the side bar: the saved words come again just before you forget them (FSRS, as in Anki), at most 20 new ones a day. `Space` shows the answer, `1`–`4` answer |
 | Learning from books | Question under a note, or Card in the menu of a selection: the question comes in the same review, the quote is the answer. The cut button in the reader takes a formula or a drawing from the page, then the picture is the answer. Link under a note joins it with notes of other books |
 | Language | English, Қазақша or Русский, in Settings. At first it is the language of the system |
 | Links | "Open in the book" in the notes for Obsidian opens the app at that place |

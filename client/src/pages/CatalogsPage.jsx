@@ -155,7 +155,7 @@ export default function CatalogsPage() {
 
       {!place && status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your catalogs" />}
       {!place && status === 'ready' && catalogs.length === 0 && (
-        <EmptyState icon="globe" title={t('No catalogs yet')} text={t('An OPDS catalog is a library on the internet, or calibre on your computer at home. Maqros goes to the internet only for the catalogs that you add.')} />
+        <EmptyState drawing="globe" title={t('No catalogs yet')} text={t('An OPDS catalog is a library on the internet, or calibre on your computer at home. Maqros goes to the internet only for the catalogs that you add.')} />
       )}
       {!place && (
         <ul className="catalogs">
@@ -185,7 +185,7 @@ export default function CatalogsPage() {
         </ul>
       )}
 
-      {place && place.page.entries.length === 0 && <EmptyState icon="books" title={t('Nothing found')} />}
+      {place && place.page.entries.length === 0 && <EmptyState drawing="nothing" title={t('Nothing found')} />}
       {place && (
         <ul className="catalogs">
           {place.page.entries.map((entry, i) => (entry.open !== null ? (

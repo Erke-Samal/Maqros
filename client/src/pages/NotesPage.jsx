@@ -93,7 +93,7 @@ export default function NotesPage() {
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your notes" />}
       {status === 'ready' && shown.length === 0 && (
-        <EmptyState icon="note" title={notes.length ? t('Nothing found') : t('No notes yet')} text={!notes.length && t('Write a thought above, or open a book and select some text.')} />
+        <EmptyState drawing={notes.length ? 'nothing' : 'note'} title={notes.length ? t('Nothing found') : t('No notes yet')} text={!notes.length && t('Write a thought above, or open a book and select some text.')} />
       )}
       {asMap ? <NoteMap notes={shown} /> : (
       <ul className="notes notes-wide">

@@ -14,13 +14,13 @@ const TOOLS = `
   const row = (id) => $('[data-language="' + id + '"]');
   const button = (id, name) => [...(row(id)?.querySelectorAll('button') ?? [])].find((one) => one.textContent === name && !one.disabled);
   const press = async (id, name) => (await until(() => button(id, name), 30000)).click();
-  const settings = async () => { await click('a[href="/settings"]'); await until(() => row('en-ru')); };
+  const settings = async () => { await click('a[href="/settings"]'); await tab('Languages and voices'); await until(() => row('en-ru')); };
   const mistake = () => $('.downloads:not(.own-voices) [role=alert]')?.textContent;
   const pane = () => $('.translation');
   const now = () => $$('.translation .now').map((one) => one.textContent);
   const isRussian = (text) => (text?.match(/[а-яё]/gi)?.length ?? 0) > 3;
   const allRussian = () => now().length > 0 && now().every(isRussian);
-  const openPane = async () => { await click('[aria-label="Text and page settings"]'); (await until(() => byText('.popover button', 'Translation of the chapter'))).click(); await until(pane); };
+  const openPane = async () => { await more('Translation of the chapter'); await until(pane); };
   const language = async (code) => { const select = await until(() => $('.translation select')); select.value = code; select.dispatchEvent(new Event('change', { bubbles: true })); };
 `;
 

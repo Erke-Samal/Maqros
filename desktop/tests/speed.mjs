@@ -43,7 +43,7 @@ async function measureBooks(app) {
     let result;
     for (let i = 0; i < 3; i++) {
       result = await app.run(`${READY}
-        const link = await until(() => $$('.book-link').find((a) => a.querySelector('.book-title').textContent === arguments[0]));
+        const link = await until(() => bookLink((title) => title === arguments[0]));
         let start = performance.now();
         link.click();
         await until(ready);

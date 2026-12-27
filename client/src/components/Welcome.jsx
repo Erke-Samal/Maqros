@@ -6,12 +6,13 @@ import { hasCatalogs } from '#api/catalogApi.js';
 import { isApp, MAX_MB } from '#api/platform.js';
 import { LANGUAGES, t } from '../i18n/index.js';
 import { Choice } from '../reader/ReaderSettings.jsx';
-import Icon from './Icon.jsx';
+import Drawing from './Drawing.jsx';
+import StyleChoice from './StyleChoice.jsx';
 
 export default function Welcome({ look, onLook, language, onLanguage, onFiles, onFolder, onCalibre }) {
   return (
     <div className="empty welcome">
-      <Icon name="library" size={56} />
+      <Drawing name="shelf" />
       <h2>{t('Your library is empty')}</h2>
       <p>{t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB, TXT, Markdown, HTML and comics (CBZ, CBR, CB7, CBT), up to {size} MB each.', { size: MAX_MB })}{!isApp && ` ${t('Only you can see your files.')}`}</p>
       <div className="welcome-ways">
@@ -25,6 +26,7 @@ export default function Welcome({ look, onLook, language, onLanguage, onFiles, o
         </div>
       )}
       <div className="welcome-look">
+        <StyleChoice look={look} onLook={onLook} />
         <div className="field">
           {t('Language')}
           <div className="segmented" role="group" aria-label={t('Language')}>

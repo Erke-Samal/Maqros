@@ -12,8 +12,7 @@ const TOOLS = `
   const press = (n) => side(n).querySelector('.reader-title').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   const beside = async (name) => {
     press(0); await sleep(50);
-    side(0).querySelector('[aria-label="Text and page settings"]').click();
-    (await until(() => byText('.popover button', 'Another book beside'))).click();
+    await more('Another book beside');
     (await until(() => $$('.pick-book button').find((one) => one.textContent.includes(name)))).click();
     await until(() => $$('.reader').length === 2 && place(1) !== undefined);
   };

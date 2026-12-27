@@ -1,20 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { hasCatalogs } from '#api/catalogApi.js';
+import { hasReview } from '#api/reviewApi.js';
 import { isApp } from '#api/platform.js';
 import { t } from '../i18n/index.js';
 import Icon from './Icon.jsx';
 
-function Item({ to, icon, label }) {
+function Item({ to, icon, label, count }) {
   return (
     <NavLink to={to} end className="side-item">
       <Icon name={icon} />
       <span>{label}</span>
+      {count > 0 && <b className="side-count">{count}</b>}
     </NavLink>
   );
 }
 
-export default function Sidebar({ user, onLogout, onNavigate }) {
+// a group of the library is in the address after "?", NavLink does not look there
+function LibraryItem({ to = '/library', icon, label }) {
+  const { pathname, search } = useLocation();
+  const here = `${pathname}${search}` === to || (pathname === '/library' && to === '/library' && !new URLSearchParams(search).get('shelf'));
+  return (
+    <Link to={to} className={`side-item${here ? ' active' : ''}`} aria-current={here ? 'page' : undefined}>
+      <Icon name={icon} />
+      <span>{label}</span>
+    </Link>
+  );
+}
+
+const shelfPath = (name) => `/library?${new URLSearchParams({ shelf: name })}`; // the same letters as setSearchParams writes
+
+// shelves = own shelves of the reader, due = cards that wait for the review
+export default function Sidebar({ user, shelves, due, onJump, onLogout, onNavigate }) {
   return (
     // any click on a link closes the panel on a phone
     <aside className="sidebar" onClick={(e) => e.target.closest('a') && onNavigate()}>
@@ -23,23 +40,24 @@ export default function Sidebar({ user, onLogout, onNavigate }) {
         Maqros
       </Link>
 
+      <button type="button" className="side-jump" onClick={onJump}><Icon name="search" size={16} /> <span>{t('Quick jump')}</span> <kbd>Ctrl K</kbd></button>
+
       <nav aria-label={t('Main')}>
         <h2>{t('Library')}</h2>
-        <Item to="/library" icon="books" label={t('All books')} />
+        <LibraryItem icon="books" label={t('All books')} />
         <Item to="/library/reading" icon="library" label={t('Reading now')} />
         <Item to="/library/favorites" icon="star" label={t('Favorites')} />
         <Item to="/library/finished" icon="check" label={t('Finished')} />
         {hasCatalogs && <Item to="/catalogs" icon="globe" label={t('Catalogs')} />}
 
+        {shelves.length > 0 && <h2>{t('Shelves')}</h2>}
+        {shelves.map((name) => <LibraryItem key={name} to={shelfPath(name)} icon="folder" label={name} />)}
+
         <h2>{t('Notes')}</h2>
         <Item to="/notes" icon="note" label={t('Notes & thoughts')} />
         <Item to="/words" icon="tag" label={t('Words')} />
-        <NavLink to="/stats" className="side-item">
-          <svg className="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M5 20v-6M12 20V4M19 20v-10" />
-          </svg>
-          <span>{t('Reading time')}</span>
-        </NavLink>
+        {hasReview && <Item to="/words/review" icon="review" label={t('Review')} count={due} />}
+        <Item to="/stats" icon="chart" label={t('Reading time')} />
       </nav>
 
       <div className="side-bottom">

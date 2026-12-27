@@ -112,7 +112,7 @@ export default function WordsPage() {
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your words" />}
       {status === 'ready' && shown.length === 0 && (
-        <EmptyState icon="tag" title={words.length ? t('Nothing found') : t('No words yet')} text={!words.length && t('Select a word in a book, press Translate, then Save word.')} />
+        <EmptyState drawing={words.length ? 'nothing' : 'words'} title={words.length ? t('Nothing found') : t('No words yet')} text={!words.length && t('Select a word in a book, press Translate, then Save word.')} />
       )}
       <ul className="words">
         {shown.map((word) => (

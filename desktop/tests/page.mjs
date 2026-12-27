@@ -31,12 +31,18 @@ const HELPERS = `
   };
   const click = async (selector) => (await until(() => $(selector + ':not(:disabled)'))).click();
   const byText = (selector, text) => $$(selector).find((element) => element.textContent.trim() === text);
+  // a row of the list behind the three dots of the reader
+  const more = async (text) => { if (!$('.popover-menu')) await click('.reader-bar [aria-label="More"]');
+    (await until(() => $$('.popover-menu button').find((row) => row.querySelector('span').textContent === text))).click(); };
+  const tab = async (text) => (await until(() => byText('.tabs button', text))).click(); // of the settings
   const type = (input, value) => { // React listens to the real setter
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const core = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
   const titles = () => $$('.book-title').map((element) => element.textContent);
+  // a card is a link with the cover, and the title is a link to the page of the book
+  const bookLink = (check) => $$('.book').find((book) => check(book.querySelector('.book-title').textContent))?.querySelector('.book-link');
   const choose = (files) => {
     const list = new DataTransfer();
     for (const file of files) list.items.add(file);
@@ -69,7 +75,7 @@ export async function open(dataDir, ...args) {
     },
 
     // opens a book from the shelf and waits for its first page
-    read: (title) => run(`(await until(() => $$('.book-link').find((a) => a.querySelector('.book-title').textContent === arguments[0]))).click();
+    read: (title) => run(`(await until(() => bookLink((title) => title === arguments[0]))).click();
       await until(() => $('.reader input[type=range]:not(:disabled)'));`, title),
     toShelf: () => run(`if ($('.reader-bar')) await click('.reader-bar a'); await until(() => $('.shelf-grid') && !$('.library .empty[role=status]'));`),
 

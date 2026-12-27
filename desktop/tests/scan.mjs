@@ -43,7 +43,7 @@ test('a scan can be searched, marked and read as text', async (t) => {
   // the letters lie over the picture
   const place = await app.run(`await click('.found button');
     const span = await until(() => view().renderer.getContents()
-      .flatMap(({ doc }) => [...doc?.querySelectorAll('.words span') ?? []]).find((word) => /remembers/.test(word.textContent)));
+      .flatMap(({ doc }) => [...doc?.querySelectorAll('.words span') ?? []]).find((word) => /remembers/.test(word.textContent) && word.getBoundingClientRect().width)); // it gets a size later
     const range = span.ownerDocument.createRange();
     range.setStart(span.firstChild, 0);
     range.setEnd(span.firstChild, 'remembers'.length);

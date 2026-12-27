@@ -5,15 +5,15 @@
 .settings input:not([type]), .settings input[type='range'] { width: 320px; max-width: 100%; font-weight: 400; }
 .settings select { max-width: 100%; }
 .settings .papers, .settings .sample, .settings .keys { width: 100%; }
-.settings .keys { padding-top: 0; border: 0; font-size: 14px; }
+.settings .keys { padding-top: 0; border: 0; font-size: var(--fs-s); }
 .settings .own-fonts { margin-top: -8px; }
 .settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .look-colors { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px; }
 .look-colors button { width: 28px; height: 28px; border: 0; border-radius: 50%; cursor: pointer; }
 .look-colors button[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 3px; }
-.sample { max-height: 320px; overflow: hidden; padding: 18px 22px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.sample { max-height: 320px; overflow: hidden; padding: 18px 22px; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--line); }
 .own-voices .voices { display: grid; justify-items: start; gap: 10px; width: 100%; }
-.own-voices h3 { margin: 0; font-size: 15px; }
+.own-voices h3 { margin: 0; font-size: var(--fs-m); }
 .own-voices h3::first-letter, .download-name::first-letter { text-transform: uppercase; }
 .downloads ul { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .download-name { display: block; flex: 1 1 220px; }

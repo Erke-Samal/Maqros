@@ -43,7 +43,7 @@ export default function TranslationPane({ view, place, lang, settings, family, o
         </select>
         <button type="button" className="btn btn-flat btn-icon btn-small" aria-label={t('Close translation')} title={t('Close translation')} onClick={onClose}><Icon name="close" size={15} /></button>
       </header>
-      {status === 'none' && <p className="translation-note">{t('Download a language and chapters are translated without internet, or add your own key of DeepL, a free one is enough.')} <Link to="/settings">{t('Open the settings')}</Link></p>}
+      {status === 'none' && <p className="translation-note">{t('Download a language and chapters are translated without internet, or add your own key of DeepL, a free one is enough.')} <Link to="/settings?tab=languages">{t('Open the settings')}</Link></p>}
       {status === 'same' && <p className="translation-note">{t('The book is already in this language')}</p>}
       {status === 'ready' && !seen && <p className="translation-note">{t('There is no text on this page')}</p>}
       {error && <p className="translation-note" role="alert">{message(error)} <button type="button" className="btn btn-small" onClick={again}>{t('Try again')}</button></p>}

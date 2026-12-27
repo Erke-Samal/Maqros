@@ -21,13 +21,13 @@ test('the look of the program and of the books', { timeout: 100000 }, async (t) 
   const dir = tempDir(t);
   const shot = (name) => process.env.SHOTS && app.screenshot(path.join(process.env.SHOTS, name));
   const run = (js, ...args) => app.run(TOOLS + js, ...args);
-  const settings = () => run(`await click('a[href="/settings"]'); await until(() => $('.settings .sample'));`);
+  const settings = () => run(`await click('a[href="/settings"]'); await until(() => $('.settings .look-colors'));`);
 
   let app = await open(dir);
   await app.add(path.join(samples, 'alice-in-wonderland.epub'));
   await settings();
   await shot('settings.png');
-  await run(`pick('Theme', 'Dark'); await sleep(50); $('.look-colors [aria-label=Green]').click(); await sleep(50); pick('Size of the program', '115%'); await sleep(50);
+  await run(`pick('Theme', 'Dark'); await sleep(50); $('.look-colors [aria-label=Red]').click(); await sleep(50); pick('Size of the program', '115%'); await sleep(50);
     select('Font of the program', 'golos'); await until(() => [...document.fonts].some((font) => font.status === 'loaded' && font.family.includes('Maqros')));`);
   const bad = await run(`const list = new DataTransfer(); list.items.add(new File(['text'], 'a.png', { type: 'image/png' })); const input = $('.settings-row input'); input.files = list.files;
     input.dispatchEvent(new Event('change', { bubbles: true })); return (await until(() => $('.settings .error'))).textContent;`);
@@ -42,7 +42,7 @@ test('the look of the program and of the books', { timeout: 100000 }, async (t) 
   await shot('settings-picture.png');
 
   // a style is one press, the font of it really comes into the book
-  await run(`pick('Text style', 'Classic'); await sleep(100); byText('.papers button', 'Aa Cream').click(); await sleep(300);
+  await run(`await tab('Reading'); await until(() => $('.sample')); pick('Text style', 'Classic'); await sleep(100); byText('.papers button', 'Aa Cream').click(); await sleep(300);
     $('.sample').scrollIntoView({ block: 'center' }); await sleep(300);`);
   await shot('settings-reading.png');
   await run(`await sleep(1500)`); // WebKit writes localStorage to the disk a little later
@@ -65,8 +65,8 @@ test('the look of the program and of the books', { timeout: 100000 }, async (t) 
 
   await settings();
   await run(`byText('button', 'Reset the look').click(); (await until(() => byText('dialog button', 'Reset'))).click(); await until(() => look().back === 'plain');
-    if (field('Text style').querySelector('[aria-pressed=true]').textContent !== 'As in the book') throw new Error('the style stays');
-    await until(() => byText('.settings button', 'Delete the picture'), 3000);`);
+    await until(() => byText('.settings button', 'Delete the picture'), 3000); await tab('Reading');
+    if ((await until(() => field('Text style'))).querySelector('[aria-pressed=true]').textContent !== 'As in the book') throw new Error('the style stays');`);
   assert.equal((await run(`return look()`)).zoom, '1');
 });
 
@@ -111,7 +111,7 @@ test('the ruler, the book that moves by itself and electronic ink', { timeout: 1
   await app.toShelf();
 
   // black on white everywhere, also when the theme is dark
-  await run(`await click('a[href="/settings"]'); await until(() => $('.settings .sample')); pick('Theme', 'Dark'); await sleep(50);
+  await run(`await click('a[href="/settings"]'); await until(() => $('.settings .look-colors')); pick('Theme', 'Dark'); await sleep(50);
     byText('.settings label', 'Electronic ink: black and white, bigger buttons, nothing moves').click(); await until(() => document.documentElement.hasAttribute('data-eink')); await sleep(300);`);
   await shot('eink-settings.png');
   const ink = await run(`const style = getComputedStyle(document.body); return { mode: look().mode, color: style.color, small: $$('.settings .btn').filter((one) => one.offsetHeight < 44).length };`);

@@ -454,7 +454,7 @@ test('pages of a pdf are drawn by pdfium, and by pdf.js where it can not', { tim
   await app.add(path.join(samples, 'calculus-made-easy.pdf'), file);
   const DRAW = `const draw = (index, size) => view().book.drawPage(index, size); const started = (index) => until(() => draw(index, { width: 60, height: 80 }), 15000);`;
 
-  await app.run(`[...$$('.book-link')].find((a) => a.textContent.includes('Calculus')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
+  await app.run(`bookLink((title) => title.includes('Calculus')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
   const compared = await app.run(`${DRAW} await started(50);
     // ink in squares of 10x10, because the edges of letters are always a bit different
     const ink = ({ data, width, height }) => {
@@ -485,7 +485,7 @@ test('pages of a pdf are drawn by pdfium, and by pdf.js where it can not', { tim
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'pdfium.png'));
   await app.toShelf();
 
-  await app.run(`[...$$('.book-link')].find((a) => a.textContent.includes('fonts')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
+  await app.run(`bookLink((title) => title.includes('fonts')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
   const answers = await app.run(`${DRAW} const red = await started(1); await view().goTo(0);
     const ink = await until(() => { const canvas = view().renderer.getContents().map(({ doc }) => doc?.querySelector('canvas')).find((one) => one?.width); if (!canvas) return;
       return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 === 0 && value < 100) && 'letters'; });

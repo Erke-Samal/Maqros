@@ -12,7 +12,7 @@
 .map li li:first-child::after { top: 50%; }
 .map li li:last-child::after { bottom: 50%; }
 .map li li:only-child::after { display: none; }
-.map-node { flex: none; box-sizing: border-box; padding: 7px 12px; border: 0; border-radius: 9px; background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); font: inherit; font-size: 13px; line-height: 1.4; text-align: start; text-decoration: none; overflow-wrap: anywhere; }
+.map-node { flex: none; box-sizing: border-box; padding: 7px 12px; border: 0; border-radius: var(--r-m); background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); font: inherit; font-size: var(--fs-s); line-height: 1.4; text-align: start; text-decoration: none; overflow-wrap: anywhere; }
 button.map-node { cursor: pointer; }
 .map-node small { color: var(--muted); }
 .map-book { width: 170px; font-weight: 600; }

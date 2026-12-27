@@ -5,7 +5,7 @@
 .translation header .btn { color: inherit; }
 .translation-note { margin: 12px 24px; }
 .translation-note a { color: inherit; }
-.translation-text { position: relative; flex: 1; padding: 8px 7% 60vh; overflow: auto; font-family: Literata, Georgia, 'Noto Serif', serif; overflow-wrap: anywhere; user-select: text; }
+.translation-text { position: relative; flex: 1; padding: 8px 7% 60vh; overflow: auto; font-family: var(--book-font); overflow-wrap: anywhere; user-select: text; }
 /* what is on the page now is dark, the rest is only near */
 .translation-text p { max-width: 720px; margin: 0 auto 0.8em; opacity: 0.45; cursor: pointer; }
 .translation-text .now { opacity: 1; }

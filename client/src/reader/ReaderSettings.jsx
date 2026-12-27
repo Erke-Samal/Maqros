@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { message, t } from '../i18n/index.js';
 import { FONTS } from '../utils/fonts.js';
@@ -101,6 +102,7 @@ const KEYS = [
   ['Ctrl F', 'find in the book'],
   ['+  −', 'zoom or text size'],
   ['B', 'bookmark'],
+  ['H', 'mark the selected text with the last color'],
   ['F', 'only the book'],
   ['R', 'reading ruler'],
   ['A', 'the book moves by itself'],
@@ -176,6 +178,10 @@ export function Rest({ settings, habits, onHabits }) {
         <input type="checkbox" checked={habits.ruler} onChange={(e) => onHabits({ ...habits, ruler: e.target.checked })} />
         {t('Reading ruler: only the lines under the pointer are bright')}
       </label>
+      <label className="switch">
+        <input type="checkbox" checked={habits.shift} onChange={(e) => onHabits({ ...habits, shift: e.target.checked })} />
+        {t('Pages move a little when they are turned')}
+      </label>
       <Choice label="Remind me to rest" value={habits.break} onChange={(minutes) => onHabits({ ...habits, break: minutes })} options={[[0, 'Off'], [25, '25 min'], [45, '45 min']]} />
       {settings.paper === 'auto' && (
         <div className="hours">
@@ -198,7 +204,7 @@ export function Keys() {
 }
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, onDraw, onCut, onFocus, onAuto, onAloud, onBeside, onTranslate, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -239,18 +245,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
         <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />
         {t('Only for this book')}
       </label>
-      <details className="more">
-        <summary>{t('More')}</summary>
-        <button type="button" className="btn btn-small only-narrow" onClick={onFocus}>{t('Only the book')}</button>
-        {onCut && <button type="button" className="btn btn-small only-narrow" onClick={onCut}>{t('Cut out a picture')}</button>}
-        {onDraw && <button type="button" className="btn btn-small" onClick={onDraw}>{t('Draw on the page')}</button>}
-        {onAloud && <button type="button" className="btn btn-small" onClick={onAloud}>{t('Read aloud')}</button>}
-        {onTranslate && <button type="button" className="btn btn-small" onClick={onTranslate}>{t('Translation of the chapter')}</button>}
-        <button type="button" className="btn btn-small" onClick={onAuto}>{t('Move the book by itself')}</button>
-        <button type="button" className="btn btn-small only-wide" onClick={onBeside}>{t('Another book beside')}</button>
-        <Rest settings={settings} habits={habits} onHabits={onHabits} />
-        <Keys />
-      </details>
+      <Link to="/settings?tab=reading" className="muted">{t('All settings of reading')}</Link>
     </div>
   );
 }

@@ -40,7 +40,7 @@ for (const [number, name] of [[3, 'pdf'], [4, 'djvu'], [5, 'cbz']]) {
     await app.read(title);
     const line = [0.2, 0.3, 0.6, 0.5];
     const place = await app.run(`${PEN} await until(() => frame()?.getBoundingClientRect().height > 100); await sleep(500);
-      await click('[aria-label="Draw on the page"]');
+      await more('Draw on the page');
       await draw([[0.2, 0.3], [0.4, 0.4], [0.6, 0.5]]); await count(1); return placeOf(lines()[0]);`);
     near(place, line, 'drawn');
     await app.run(`${PEN} await click('[aria-label="Marker"]'); await draw([[0.2, 0.7], [0.7, 0.7]]); await count(2);`);
@@ -76,5 +76,6 @@ test('a flowing book has no pen', { timeout: 60000 }, async (t) => {
   const app = await open(tempDir(t));
   await app.add(path.join(samples, BOOKS[0]));
   await app.read((await app.run(`return await core('books')`))[0].title);
-  assert.equal(await app.run(`await until(() => $('[aria-label="Cut out a picture"]:not(:disabled)')); return $('[aria-label="Draw on the page"]')`), null);
+  assert.equal(await app.run(`await click('.reader-bar [aria-label="More"]');
+    const rows = () => $$('.popover-menu button span').map((row) => row.textContent); await until(() => rows().includes('Cut out a picture')); return rows().includes('Draw on the page')`), false);
 });
