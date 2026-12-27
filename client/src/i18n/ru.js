@@ -362,4 +362,11 @@ export default {
   'the translation limit is used up, try later': 'лимит переводов исчерпан, попробуйте позже',
   'the translation service does not answer': 'сервис перевода не отвечает',
   'this language is not supported by the translator': 'переводчик не знает этот язык',
+  'My colors': 'Мои цвета',
+  'Paper color': 'Цвет бумаги',
+  'Letters color': 'Цвет букв',
+  'Add a font': 'Добавить шрифт',
+  'TTF or OTF. Bold and italic files can be added together': 'TTF или OTF. Файлы с жирным и курсивом можно добавить вместе',
+  'Delete the font {family}': 'Удалить шрифт {family}',
+  'this is not a TTF or OTF font': 'это не шрифт TTF или OTF',
 };

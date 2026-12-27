@@ -34,7 +34,7 @@ has to be hosted.
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown, HTML, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day |
-| Page | light, sepia or dark paper, own settings for a book, font, text size, line spacing, one or two pages, zoom for scans |
+| Page | light, sepia or dark paper or your own two colors, own settings for a book, your own TTF and OTF fonts, text size, line spacing, one or two pages, zoom for scans |
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, highlights in four colors, comments |
 | Footnotes | in a small window next to the number, the page stays |

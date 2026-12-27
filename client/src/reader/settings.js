@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // how the page looks. saved in the browser, because a phone and a laptop need different sizes
+// kind: how pictures look on it. light = as they are, sepia = the paper is seen through, dark = turned to dark
 export const PAPERS = {
-  light: { label: 'Light', bg: '#ffffff', fg: '#1d1d20', link: '#1c71d8', code: '#0000000a' },
-  sepia: { label: 'Sepia', bg: '#f3e9d2', fg: '#4b3a26', link: '#8a4b08', code: '#5b3a0014' },
-  dark: { label: 'Dark', bg: '#222226', fg: '#deddda', link: '#99c1f1', code: '#ffffff12' },
+  light: { kind: 'light', label: 'Light', bg: '#ffffff', fg: '#1d1d20', link: '#1c71d8', code: '#0000000a' },
+  sepia: { kind: 'sepia', label: 'Sepia', bg: '#f3e9d2', fg: '#4b3a26', link: '#8a4b08', code: '#5b3a0014' },
+  dark: { kind: 'dark', label: 'Dark', bg: '#222226', fg: '#deddda', link: '#99c1f1', code: '#ffffff12' },
 };
 
+const HEX = /^#[\da-f]{6}$/i;
+const brightness = (color) => [0.299, 0.587, 0.114].reduce((sum, part, i) => sum + part * Number.parseInt(color.slice(1 + i * 2, 3 + i * 2), 16), 0);
+
+// 'own' = two colors that the reader picked, the others are made from them
+export function paperOf({ paper, colors }) {
+  if (paper !== 'own') return PAPERS[paper];
+  const { bg, fg } = colors;
+  return { kind: brightness(bg) < brightness(fg) ? 'dark' : 'sepia', bg, fg, link: `color-mix(in srgb, ${fg}, #3584e4)`, code: `${fg}12` };
+}
+
+export const OWN_FONT = 'MaqrosOwn'; // settings.font is 'own:' + name of the family
 const FONTS = {
   book: '',
   serif: "Literata, 'Source Serif 4', Georgia, 'Noto Serif', serif",
@@ -18,10 +30,10 @@ const SPACING = { small: 1.35, normal: 1.55, big: 1.85 };
 const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', width: '720px' }, big: { gap: '12%', width: '580px' } };
 
 // align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
-// paper: a name from PAPERS or 'auto' (by the clock)
+// paper: a name from PAPERS, 'own' (colors) or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
 // crop: pdf, djvu and cbz without their empty margins. asText: a pdf as text that fits the screen
-const DEFAULTS = { paper: 'light', size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
+const DEFAULTS = { paper: 'light', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
 
@@ -30,7 +42,7 @@ export function loadSettings(ebookId) {
   try {
     const own = ebookId ? localStorage.getItem(bookKey(ebookId)) : null;
     const saved = { ...DEFAULTS, ...JSON.parse(own ?? localStorage.getItem('reader')), own: Boolean(own) };
-    const known = (PAPERS[saved.paper] || saved.paper === 'auto') && SPACING[saved.spacing] && MARGINS[saved.margins];
+    const known = (PAPERS[saved.paper] || ['auto', 'own'].includes(saved.paper)) && HEX.test(saved.colors.bg) && HEX.test(saved.colors.fg) && SPACING[saved.spacing] && MARGINS[saved.margins];
     return known ? saved : DEFAULTS;
   } catch {
     return DEFAULTS;
@@ -53,15 +65,18 @@ export function saveSettings(settings, ebookId) {
 }
 
 // css that goes inside the book. !important, because the book has its own styles
-export function bookCss({ paper, size, font, spacing, align, hyphens }) {
-  const { bg, fg, link, code } = PAPERS[paper];
+// fontCss = the files of the reader's own font, empty when it is not on this device
+export function bookCss({ paper, colors, size, font, fontCss, spacing, align, hyphens }) {
+  const { kind, bg, fg, link, code } = paperOf({ paper, colors });
+  const family = fontCss ? `${OWN_FONT}, serif` : FONTS[font];
   return `
+    ${fontCss ?? ''}
     html { font-size: ${size}% !important; background: ${bg} !important; color: ${fg} !important; }
     body { background: transparent !important; color: inherit !important; }
-    ${paper === 'light' ? '' : 'body * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }'}
-    ${paper === 'dark' ? 'img { background-color: #fff !important; }' : ''}
-    ${paper === 'light' ? '' : `img.cut-ink { background: none !important; ${paper === 'dark' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }`}
-    ${FONTS[font] ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${FONTS[font]} !important; }` : ''}
+    ${kind === 'light' ? '' : 'body * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }'}
+    ${kind === 'dark' ? 'img { background-color: #fff !important; }' : ''}
+    ${kind === 'light' ? '' : `img.cut-ink { background: none !important; ${kind === 'dark' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }`}
+    ${family ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${family} !important; }` : ''}
     a:any-link { color: ${link} !important; }
     p, li, blockquote, dd { line-height: ${SPACING[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }
     ${hyphens || align === 'justify' ? '' : 'body, body * { hyphens: none !important; }'}

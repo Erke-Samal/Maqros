@@ -15,8 +15,9 @@ import Lookup from '../reader/Lookup.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
 import { colorOf } from '../reader/colors.js';
-import { loadSettings, saveSettings, PAPERS } from '../reader/settings.js';
+import { loadSettings, paperOf, saveSettings } from '../reader/settings.js';
 import { useBookView } from '../reader/useBookView.js';
+import { useFonts } from '../reader/useFonts.js';
 import { useIdle } from '../reader/useIdle.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
 import { useAutoPaper } from '../reader/useAutoPaper.js';
@@ -57,7 +58,9 @@ export default function ReaderPage() {
   const [settings, setSettings] = useState(() => loadSettings(ebookId));
   const [habits, setHabits] = useState(loadHabits);
   const paperName = useAutoPaper(settings.paper, habits);
-  const look = useMemo(() => ({ ...settings, paper: paperName }), [settings, paperName]); // "auto" is already a real paper here
+  const { fonts, addFonts, deleteFont } = useFonts();
+  const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : undefined;
+  const look = useMemo(() => ({ ...settings, paper: paperName, fontCss }), [settings, paperName, fontCss]); // "auto" is already a real paper here
   const [showSettings, setShowSettings] = useState(false);
   const [tab, setTab] = useState(null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
@@ -264,18 +267,18 @@ export default function ReaderPage() {
     if (window.innerWidth < 800) setTab(null); // on a phone the panel covers the book
   }
 
-  const paper = PAPERS[paperName];
+  const paper = useMemo(() => paperOf(look), [look]);
   useEffect(() => {
     const bar = getComputedStyle(document.querySelector('.reader')).getPropertyValue('--sidebar');
-    const gray = fixed && !(paperName === 'sepia' && book.ebook?.format !== 'cbz'); // the same as .reader-stage in the css
+    const gray = fixed && !(paper.kind === 'sepia' && book.ebook?.format !== 'cbz'); // the same as .reader-stage in the css
     const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
-    paintBars(focus ? page : bar, paperName === 'dark');
-  }, [focus, paper, paperName, fixed, book.ebook]);
+    paintBars(focus ? page : bar, paper.kind === 'dark');
+  }, [focus, paper, fixed, book.ebook]);
   const minutes = Math.round(place?.time?.section ?? 0);
   const percent = Math.round((place?.fraction ?? 0) * 100);
 
   return (
-    <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paperName}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={paperName === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
+    <div className={`reader${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && book.ebook?.format !== 'cbz' ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {t('Show the menu (Esc)')}</span>
@@ -316,7 +319,7 @@ export default function ReaderPage() {
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => setTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
-        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} habits={habits} onHabits={changeHabits} onZoom={zoom} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
+        {showSettings && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} habits={habits} onHabits={changeHabits} onZoom={zoom} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} />}
       </header>
 
       <div className="reader-body">

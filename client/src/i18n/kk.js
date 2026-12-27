@@ -362,4 +362,11 @@ export default {
   'the translation limit is used up, try later': 'аударма шегі таусылды, кейінірек көріңіз',
   'the translation service does not answer': 'аударма қызметі жауап бермейді',
   'this language is not supported by the translator': 'аудармашы бұл тілді білмейді',
+  'My colors': 'Өз түстерім',
+  'Paper color': 'Қағаз түсі',
+  'Letters color': 'Әріп түсі',
+  'Add a font': 'Қаріп қосу',
+  'TTF or OTF. Bold and italic files can be added together': 'TTF немесе OTF. Қалың және көлбеу файлдарды бірге қосуға болады',
+  'Delete the font {family}': '{family} қарпін жою',
+  'this is not a TTF or OTF font': 'бұл TTF немесе OTF қарпі емес',
 };

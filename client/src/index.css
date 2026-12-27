@@ -341,7 +341,7 @@ mark { padding: 0 1px; border-radius: 3px; background: hsl(var(--accent-hue) 80%
 .page-box { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .page-box input { width: 54px; padding: 4px 6px; text-align: right; color: var(--text); }
 .load-progress { position: absolute; top: calc(50% + 60px); left: calc(50% - 110px); width: 220px; }
-.papers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.papers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .papers button { background: none; color: inherit; }
 .papers .paper-auto { width: 20px; height: 20px; margin: 4px; border-radius: 50%; background: linear-gradient(110deg, #fff 35%, #e3cf9f 35% 65%, #222226 65%); box-shadow: 0 0 0 1px var(--line); }
 .papers button { display: grid; justify-items: center; padding: 8px; border: 0; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); font-size: 12px; cursor: pointer; }
@@ -351,6 +351,12 @@ mark { padding: 0 1px; border-radius: 3px; background: hsl(var(--accent-hue) 80%
 .more summary { font-size: 14px; font-weight: 600; cursor: pointer; }
 .more[open] summary { margin-bottom: 12px; }
 .more > * + * { margin-top: 14px; }
+.own-fonts { display: grid; justify-items: start; gap: 6px; margin-top: -6px; }
+.own-font { display: flex; align-items: center; gap: 4px; width: 100%; }
+.own-font button:first-child { flex: 1; padding: 5px 10px; border: 0; border-radius: 7px; background: none; text-align: left; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
+.own-font button:first-child:hover { background: var(--hover); }
+.own-font button[aria-pressed='true'] { background: var(--pressed); font-weight: 600; }
+.hours input[type='color'] { width: 100%; min-width: 96px; height: 34px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
 .hours { display: flex; gap: 16px; }
 .hours label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
 .keys { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }

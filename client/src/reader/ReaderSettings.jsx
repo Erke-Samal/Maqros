@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { t } from '../i18n/index.js';
+import { useState } from 'react';
+import Icon from '../components/Icon.jsx';
+import { message, t } from '../i18n/index.js';
 import { PAPERS } from './settings.js';
 
 function Choice({ label, value, options, onChange }) {
@@ -11,6 +13,62 @@ function Choice({ label, value, options, onChange }) {
           <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{t(text)}</button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// my own two colors: of the paper and of the letters
+function Colors({ value, onChange }) {
+  return (
+    <div className="hours">
+      {[['bg', t('Paper color')], ['fg', t('Letters color')]].map(([key, label]) => (
+        <label key={key}>
+          {label}
+          <input type="color" value={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function OwnFonts({ value, fonts, onChange, onAdd, onDelete }) {
+  const [error, setError] = useState('');
+
+  async function add(files) {
+    if (!files.length) return;
+    setError('');
+    try {
+      onChange(`own:${await onAdd(files)}`);
+    } catch (err) {
+      setError(message(err.message));
+    }
+  }
+
+  async function remove(family) {
+    setError('');
+    try {
+      await onDelete(family);
+      if (value === `own:${family}`) onChange('book');
+    } catch (err) {
+      setError(message(err.message));
+    }
+  }
+
+  return (
+    <div className="own-fonts">
+      {fonts.map((family) => (
+        <div key={family} className="own-font">
+          <button type="button" aria-pressed={value === `own:${family}`} onClick={() => onChange(`own:${family}`)}>{family}</button>
+          <button type="button" className="btn btn-flat btn-icon" aria-label={t('Delete the font {family}', { family })} title={t('Delete the font {family}', { family })} onClick={() => remove(family)}>
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      ))}
+      <label className="btn btn-small" title={t('TTF or OTF. Bold and italic files can be added together')}>
+        {t('Add a font')}
+        <input type="file" accept=".ttf,.otf" multiple hidden onChange={(e) => { add([...e.target.files]); e.target.value = ''; }} />
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }
@@ -39,7 +97,7 @@ const KEYS = [
 ];
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, fixed, isPdf, noText }) {
+export default function ReaderSettings({ settings, onChange, habits, onHabits, onZoom, fixed, isPdf, noText, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
@@ -53,7 +111,11 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
         <button type="button" aria-pressed={settings.paper === 'auto'} onClick={() => set('paper')('auto')} title={t('Light by day, sepia in the evening, dark at night')}>
           <span className="paper-auto" /> {t('Auto')}
         </button>
+        <button type="button" aria-pressed={settings.paper === 'own'} style={{ background: settings.colors.bg, color: settings.colors.fg }} onClick={() => set('paper')('own')}>
+          <span>Aa</span> {t('My colors')}
+        </button>
       </div>
+      {settings.paper === 'own' && <Colors value={settings.colors} onChange={set('colors')} />}
       <div className="field">
         {fixed ? t('Zoom') : t('Text size')}
         <div className="stepper">
@@ -77,6 +139,7 @@ export default function ReaderSettings({ settings, onChange, habits, onHabits, o
       {!fixed && (
         <>
           <Choice label="Font" value={settings.font} onChange={set('font')} options={[['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']]} />
+          <OwnFonts value={settings.font} fonts={fonts} onChange={set('font')} onAdd={onAddFonts} onDelete={onDeleteFont} />
           <Choice label="Line spacing" value={settings.spacing} onChange={set('spacing')} options={SIZES} />
           <Choice label="Margins" value={settings.margins} onChange={set('margins')} options={SIZES} />
           <Choice label="Text edges" value={settings.align} onChange={set('align')} options={[['book', 'Original'], ['left', 'Left'], ['justify', 'Even']]} />

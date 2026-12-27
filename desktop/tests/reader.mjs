@@ -493,6 +493,49 @@ test('pages of a pdf are drawn by pdfium, and by pdf.js where it can not', { tim
   assert.deepEqual(answers, { red: [255, 0, 0, 255], first: null, ink: 'letters' });
 });
 
+test('own font and own colors stay after a restart', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  const fonts = path.join(import.meta.dirname, '../../client/public/foliate-js/vendor/pdfjs/standard_fonts');
+  const font = (name) => ({ name, data: fs.readFileSync(path.join(fonts, name)).toString('base64') });
+  const PAGE = `const shown = () => { const { doc } = view().renderer.getContents()[0]; const text = doc.querySelector('p') ?? doc.body;
+    const css = (element) => doc.defaultView.getComputedStyle(element);
+    return { font: css(text).fontFamily, faces: [...doc.fonts].filter((face) => face.status === 'loaded').map((face) => face.weight).sort(), paper: css(doc.documentElement).backgroundColor, ink: css(text).color }; };
+    const settings = async () => { if (!$('.popover')) await click('[aria-label="Text and page settings"]'); await until(() => $('.popover')); };
+    const add = (files) => { const list = new DataTransfer(); for (const { name, data } of files) list.items.add(new File([bytes(data)], name));
+      const input = $('.own-fonts input'); input.files = list.files; input.dispatchEvent(new Event('change', { bubbles: true })); };`;
+  const paint = `const paint = (i, color) => type($$('.popover input[type=color]')[i], color);`;
+
+  let app = await open(dir);
+  await app.add(path.join(samples, 'alice-in-wonderland.epub'), path.join(samples, 'calculus-made-easy.pdf'));
+  const titles = Object.fromEntries((await app.run(`return core('books')`)).map(({ format, title }) => [format, title]));
+  await app.read(titles.epub);
+  const bad = await app.run(`${PAGE} await view().goTo(3); await settings(); add([{ name: 'bad.ttf', data: btoa('not a font at all') }]);
+    await until(() => $('.own-fonts .error')); return { ...shown(), list: $$('.own-font').length };`);
+  assert.deepEqual([bad.faces, bad.list], [[], 0]);
+
+  const mine = await app.run(`${PAGE} add(arguments[0]); await until(() => $('.own-font [aria-pressed=true]') && shown().faces.length); return { ...shown(), list: $$('.own-font').map((one) => one.textContent), error: Boolean($('.own-fonts .error')) };`,
+    [font('LiberationSans-Regular.ttf'), font('LiberationSans-Bold.ttf')]);
+  assert.match(mine.font, /^MaqrosOwn/);
+  assert.deepEqual([mine.list, mine.error], [['Liberation Sans'], false]);
+
+  const colors = await app.run(`${PAGE} ${paint} $$('.papers button').at(-1).click(); await until(() => $('.popover input[type=color]')); paint(0, '#102030'); await sleep(50); paint(1, '#e0d0c0'); await sleep(500);
+    return { ...shown(), mode: $('.reader').dataset.mode };`);
+  assert.deepEqual([colors.paper, colors.ink, colors.mode], ['rgb(16, 32, 48)', 'rgb(224, 208, 192)', 'dark']);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'own.png'));
+  await app.close();
+
+  app = await open(dir);
+  await app.read(titles.epub);
+  const again = await app.run(`${PAGE} await until(() => shown().faces.length); return shown();`);
+  assert.deepEqual([again.font, again.paper], [mine.font, 'rgb(16, 32, 48)']);
+  const removed = await app.run(`${PAGE} await settings(); await click('.own-font .btn-icon'); await until(() => !$('.own-font')); await sleep(300); return shown();`);
+  assert.doesNotMatch(removed.font, /MaqrosOwn/);
+  await app.toShelf();
+  await app.read(titles.pdf);
+  assert.equal(await app.run(`await sleep(500); return $('.reader').classList.contains('paper-dark')`), true);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'own-pdf.png'));
+});
+
 test('a book of 200 MB', { timeout: 90000 }, async (t) => {
   const app = await open(tempDir(t));
   // a real pdf, then 200 MB that no page uses, then its end again
