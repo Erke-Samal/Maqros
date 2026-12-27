@@ -78,18 +78,60 @@ fn a_book_from_a_file_is_the_same_as_from_bytes() {
 fn the_first_bytes_decide_and_inside_zip_the_name() {
     let (_dir, mut library) = empty();
     let azw3 = [&[0; 60][..], b"BOOKMOBI"].concat();
-    let files: [(&str, &[u8], &str); 5] = [
+    let files: [(&str, &[u8], &str); 10] = [
         ("a.txt", b"%PDF-1.7", "pdf"),
         ("a.azw3", &azw3, "mobi"),
         ("a.FB2.zip", b"PK\x03\x04 1", "fbz"),
         ("a.CBZ", b"PK\x03\x04 2", "cbz"),
         ("a.epub", b"PK\x03\x04 3", "epub"),
+        ("b.txt", b"<?xml?><FictionBook>", "fb2"),
+        ("b.TXT", b"Just words", "txt"),
+        ("a.markdown", b"# Title", "md"),
+        ("a.htm", b"<p>Words", "html"),
+        ("utf16.txt", b"\xff\xfeA\x00", "txt"),
     ];
     for (name, data, format) in files {
         assert_eq!(add(&mut library, name, "T", data).unwrap().format, format, "{name}");
     }
     assert_eq!(status(add(&mut library, "virus.epub", "T", b"MZ not a book")), 400);
     assert_eq!(status(add(&mut library, "empty.epub", "T", b"")), 400);
+    assert_eq!(status(add(&mut library, "virus.txt", "T", b"MZ\x00\x00")), 400);
+    assert_eq!(status(add(&mut library, "empty.txt", "T", b"")), 400);
+}
+
+#[test]
+fn an_old_library_learns_the_new_formats_and_loses_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = sql(&dir);
+    for file in ["001_start", "002_folder", "003_reviews"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("migrations/{file}.sql"));
+        old.execute_batch(&fs::read_to_string(path).unwrap()).unwrap();
+    }
+    old.execute_batch(
+        "INSERT INTO books (id, sha256, file_name, title, format, size_bytes, favorite, anki_deck, file, created_at, updated_at)
+           VALUES ('b', 'hash', 'a.pdf', 'Old', 'pdf', 3, 1, 7, 'x/Old.pdf', 1, 2);
+         INSERT INTO reading_state VALUES ('b', 'device', 'place', 0.5, 1, 1);
+         INSERT INTO notes (id, book_id, kind, position, anki_guid, created_at, updated_at)
+           VALUES ('n', 'b', 'bookmark', 'place', 'guid', 1, 1);
+         PRAGMA user_version = 3;",
+    )
+    .unwrap();
+    drop(old);
+
+    let mut library = Library::open(dir.path()).unwrap();
+    let book = library.books().unwrap().remove(0);
+    assert_eq!((book.title.as_str(), book.progress, book.favorite), ("Old", 0.5, true));
+    assert_eq!(library.notes(Some("b")).unwrap().len(), 1);
+    assert_eq!(add(&mut library, "a.txt", "T", b"words").unwrap().format, "txt");
+    let db = sql(&dir);
+    let row: (i64, String) = db
+        .query_row("SELECT anki_deck, file FROM books WHERE id = 'b'", [], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap();
+    assert_eq!(row, (7, "x/Old.pdf".into()));
+    assert!(!db.prepare("PRAGMA foreign_key_check").unwrap().exists([]).unwrap());
+    db.pragma_update(None, "foreign_keys", true).unwrap();
+    assert!(db.execute("DELETE FROM books WHERE id = 'b'", []).is_err(), "the note still belongs to the book");
+    assert!(db.execute("UPDATE books SET format = '../x'", []).is_err());
 }
 
 #[test]

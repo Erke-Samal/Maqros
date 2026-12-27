@@ -7,6 +7,7 @@ import { findMine } from "./findMine.js";
 const myBook = (req) => findMine(ebooks.findById, req.params.id, req.user, "book");
 
 // the first bytes say what the file really is. epub, cbz and fb2.zip are all zip inside,
+// and a text has no sign at all,
 // only there the name decides
 function detectFormat(data, name) {
   const text = (from, to) => data.subarray(from, to).toString("latin1");
@@ -18,7 +19,11 @@ function detectFormat(data, name) {
     return /\.(fb2\.zip|fbz)$/i.test(name) ? "fbz" : "epub";
   }
   if (text(0, 2000).includes("<FictionBook")) return "fb2";
-  return null;
+  const utf16 = ["\xff\xfe", "\xfe\xff"].includes(text(0, 2)); // two bytes for a letter, so zeros are normal there
+  if (!utf16 && data.subarray(0, 4096).includes(0)) return null;
+  if (/\.txt$/i.test(name)) return "txt";
+  if (/\.(md|markdown)$/i.test(name)) return "md";
+  return /\.x?html?$/i.test(name) ? "html" : null;
 }
 
 const cleanTitle = (value) => String(value ?? "").replace(/[\s;,]+$/, "").trim().slice(0, 300);
@@ -36,7 +41,7 @@ export async function upload(req, res) {
   const data = req.body;
   if (!Buffer.isBuffer(data) || !data.length) throw new HttpError(400, "send the file as application/octet-stream");
   const format = detectFormat(data, String(req.query.name ?? ""));
-  if (!format) throw new HttpError(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ");
+  if (!format) throw new HttpError(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, MD, HTML");
 
   const title = cleanTitle(req.query.title) || "Untitled";
   const author = cleanTitle(req.query.author) || null;

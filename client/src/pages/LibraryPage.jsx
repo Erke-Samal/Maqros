@@ -217,7 +217,7 @@ export default function LibraryPage() {
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
       {status === 'ready' && ebooks.length === 0 && !uploading && (
-        <EmptyState icon="library" title={t('Your library is empty')} text={`${t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to {size} MB each.', { size: MAX_MB })}${isApp ? '' : ` ${t('Only you can see your files.')}`}`}>
+        <EmptyState icon="library" title={t('Your library is empty')} text={`${t('Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown or HTML, up to {size} MB each.', { size: MAX_MB })}${isApp ? '' : ` ${t('Only you can see your files.')}`}`}>
           <button type="button" className="btn btn-primary btn-big" onClick={choose}>{t('Choose files')}</button>
         </EmptyState>
       )}

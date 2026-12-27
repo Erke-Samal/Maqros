@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod common;
 use common::{book, empty, note, sql, status};
-use maqros_core::{Library, NewNote};
+use maqros_core::{Library, NewBook, NewNote};
 use std::fs::{self, File};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -133,6 +133,25 @@ fn renamed_changed_and_copied_files_are_the_same_book() {
     assert_eq!(text(&library, &book.id), "%PDF-One with a new title");
     assert_eq!(library.books().unwrap().len(), 1);
     assert_eq!(library.notes(Some(&book.id)).unwrap().len(), 1);
+}
+
+#[test]
+fn a_text_becomes_a_book_only_by_hand() {
+    let (_dir, mut library) = empty();
+    let folder = tempfile::tempdir().unwrap();
+    library.set_books_folder(Some(folder.path())).unwrap();
+    put(&folder, "notes/my note.md", b"# Note");
+    put(&folder, "LICENSE.txt", b"words");
+    assert!(new_names(&mut library).is_empty());
+
+    let new = NewBook { file_name: "a.txt".into(), title: "One".into(), author: None };
+    let book = library.add_book(new, b"story").unwrap(); // as long as the license
+    assert!(new_names(&mut library).is_empty());
+    fs::remove_file(folder.path().join("One.txt")).unwrap();
+    put(&folder, "shelf/Two.txt", b"story");
+    assert!(new_names(&mut library).is_empty());
+    assert_eq!(text(&library, &book.id), "story");
+    assert_eq!(library.books().unwrap().len(), 1);
 }
 
 #[test]

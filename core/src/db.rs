@@ -11,10 +11,11 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 3] = [
+const MIGRATIONS: [&str; 4] = [
     include_str!("../migrations/001_start.sql"),
     include_str!("../migrations/002_folder.sql"),
     include_str!("../migrations/003_reviews.sql"),
+    include_str!("../migrations/004_formats.sql"),
 ];
 
 /// A file that is not complete yet.
@@ -94,6 +95,8 @@ fn migrate(db: &mut Connection) -> Result<()> {
     if version > MIGRATIONS.len() {
         return Err(Error::new(500, "this library was opened in a newer Maqros, update the program"));
     }
+    // a table that is made again is gone for a moment, its notes must not go with it
+    db.pragma_update(None, "foreign_keys", false)?;
     for (i, sql) in MIGRATIONS.iter().enumerate().skip(version) {
         let change = db.transaction()?;
         change.execute_batch(sql)?;

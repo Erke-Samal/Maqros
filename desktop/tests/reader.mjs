@@ -216,7 +216,8 @@ test('a pdf as text: one place, notes and search in both views', { timeout: 9000
   await flip(true);
   await app.run(`await click('[aria-label="Find in the book"]'); const input = await until(() => $('.book-search input:not(:disabled)'));
     type(input, 'tangent'); await sleep(50); input.form.requestSubmit(); await until(() => $$('.found').length > 3, 30000);`);
-  const found = await app.run(`const group = $$('.found')[2]; group.querySelector('button').click(); await sleep(1500); return group.querySelector('h3').textContent;`);
+  const found = await app.run(`const group = $$('.found')[2]; const old = view().lastLocation; group.querySelector('button').click();
+    await until(() => view().lastLocation.section.current !== old.section.current, 20000); await sleep(500); return group.querySelector('h3').textContent;`);
   assert.equal(`Page ${await page()}`, found);
   assert.ok(await app.run(`return view().lastLocation.range.toString().replaceAll('\\u00AD', '').toLowerCase().includes('tangent')`));
   await shot('search');
@@ -363,6 +364,67 @@ test('a footnote opens next to its number', { timeout: 60000 }, async (t) => {
     await app.run(`await until(() => view().lastLocation.section.current !== arguments[0]); if ($('.lookup')) throw new Error('a window over the note');
       await click('[aria-label="Return"]'); await until(() => view().lastLocation.section.current === arguments[0]);`, before);
   }
+});
+
+const WORDS = 'The quick brown fox jumps over the lazy dog and runs away into the dark forest. ';
+const PAGE = `<html lang="en"><head><title>A page</title><style>body { display: none }</style><script>top.hacked = 'script'</script></head>
+  <body onload="top.hacked = 'onload'"><header><nav><a href="#two">to the second</a> <a href="other.html">other file</a></nav></header>
+  <main><h1>First</h1><p style="position: fixed" onclick="top.hacked = 'click'">${WORDS.repeat(100)}</p>
+  <img src="x" onerror="top.hacked = 'onerror'" alt="lost picture"><iframe srcdoc="<script>top.hacked = 'iframe'</script>"></iframe>
+  <svg><script>top.hacked = 'svg'</script></svg><a href="javascript:top.hacked = 'link'">bad link</a>
+  <h2 id="two">Second</h2><p>${WORDS.repeat(100)}</p></main></body></html>`;
+
+test('plain text, markdown and a page of html', { timeout: 60000 }, async (t) => {
+  const dir = tempDir(t);
+  const files = {
+    'my story.txt': new TextEncoder().encode(`CHAPTER I\n\n${WORDS.repeat(60).replace(/(.{50,68}) /g, '$1\n')}\n\nCHAPTER II\n\nThe cheshire cat.\n\n${WORDS.repeat(60)}`),
+    'guide.md': new TextEncoder().encode(`---\nauthor: Me\n---\n# My guide\n\n- one\n- **two**\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<script>top.hacked = 'md'</script>\n\n${WORDS.repeat(100)}\n\n## End\n\n\`code\` and the cheshire cat, ${WORDS.repeat(100)}`),
+    'page.htm': new TextEncoder().encode(PAGE),
+  };
+  const paths = Object.entries(files).map(([name, bytes]) => {
+    fs.writeFileSync(path.join(dir, name), bytes);
+    return path.join(dir, name);
+  });
+  const app = await open(dir);
+  await app.add(...paths);
+  const books = await app.run(`return core('books')`);
+  assert.deepEqual(books.map((book) => [book.title, book.author, book.format]).sort(), [['A page', null, 'html'], ['My guide', 'Me', 'md'], ['my story', null, 'txt']]);
+
+  const look = () => app.run(`await sleep(400); const { doc } = view().renderer.getContents()[0];
+    return { html: doc.body.innerHTML.replaceAll('\\u00ad', ''), toc: view().book.toc.map(({ label, subitems }) => [label, ...(subitems ?? []).map((one) => one.label)]), parts: view().book.sections.length };`);
+  const shot = (name) => process.env.SHOTS && app.screenshot(path.join(process.env.SHOTS, `${name}.png`));
+
+  await app.read('my story');
+  const story = await look();
+  assert.deepEqual(story.toc, [['CHAPTER I'], ['CHAPTER II']]);
+  assert.equal(story.html.match(/<p/g).length, 1, 'the cut lines are one paragraph');
+  await shot('txt');
+  const [mark] = await app.run(`await click('[aria-label="Find in the book"]'); type(await until(() => $('.book-search input:not(:disabled)')), 'cheshire'); await sleep(50);
+    $('.book-search').requestSubmit(); await until(() => $('.found mark')); return $$('.found mark').map((one) => one.textContent);`);
+  assert.equal(mark, 'cheshire');
+  await app.toShelf();
+
+  await app.read('My guide');
+  const guide = await look();
+  assert.deepEqual(guide.toc, [['My guide', 'End']]);
+  assert.match(guide.html, /<li><strong>two<\/strong><\/li>[\s\S]*<td>1<\/td>/);
+  await shot('md');
+  // the place in the book stays
+  const place = await app.run(`await view().goTo('#end'); await sleep(1200); return view().lastLocation.cfi;`);
+  await app.toShelf();
+  await app.read('My guide');
+  assert.equal(await app.run(`await sleep(400); return view().lastLocation.cfi;`), place);
+  await app.toShelf();
+
+  await app.read('A page');
+  const page = await look();
+  assert.deepEqual([page.toc, page.parts], [[['First', 'Second']], 2]);
+  assert.match(page.html, /lost picture/);
+  assert.doesNotMatch(page.html, /<(script|iframe|svg|img|style)|\son\w+=|javascript:|style=|other\.html/);
+  await shot('html');
+  await app.run(`const { doc } = view().renderer.getContents()[0]; [...doc.querySelectorAll('a')].find((a) => a.textContent.startsWith('to the')).click();
+    await until(() => view().lastLocation.section.current === 1);`);
+  assert.equal(await app.run(`return window.hacked ?? '';`), '');
 });
 
 test('a book of 200 MB', { timeout: 90000 }, async (t) => {

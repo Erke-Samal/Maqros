@@ -19,7 +19,7 @@ export default {
   'no pages': 'нет страниц',
   'Book deleted': 'Книга удалена',
   'Drop the books here': 'Отпустите книги здесь',
-  'Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3 or CBZ, up to {size} MB each.': 'Перетащите книги сюда: EPUB, PDF, DjVu, FB2, MOBI, AZW3 или CBZ, до {size} МБ каждая.',
+  'Drop books here: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown or HTML, up to {size} MB each.': 'Перетащите книги сюда: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown или HTML, до {size} МБ каждая.',
   'Only you can see your files.': 'Ваши файлы видите только вы.',
   'Your library is empty': 'Библиотека пуста',
   'Choose files': 'Выбрать файлы',
@@ -300,8 +300,8 @@ export default {
   'only the book': 'только книга',
 
   // about, account
-  'I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF, DjVu, FB2, MOBI, AZW3 and CBZ in one place, with the same bookmarks, search and notes.':
-    'Мне нравится, как выглядит программа Foliate, но многие мои книги — сканы PDF и файлы DjVu. Maqros открывает EPUB, PDF, DjVu, FB2, MOBI, AZW3 и CBZ в одном месте, с одинаковыми закладками, поиском и заметками.',
+  'I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown and HTML in one place, with the same bookmarks, search and notes.':
+    'Мне нравится, как выглядит программа Foliate, но многие мои книги — сканы PDF и файлы DjVu. Maqros открывает EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown и HTML в одном месте, с одинаковыми закладками, поиском и заметками.',
   'Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and djvu-rs (MIT).': 'Книги открывают foliate-js (MIT), PDF.js (Apache 2.0) и djvu-rs (MIT).',
   'Open the library': 'Открыть библиотеку',
   'There is no such page.': 'Такой страницы нет.',
@@ -332,7 +332,7 @@ export default {
   'keep the books inside Maqros first, then import': 'сначала верните книги внутрь Maqros, потом импортируйте',
   'no highlighted quotes yet, select some text in a book first': 'цитат пока нет, сначала выделите текст в книге',
   'no saved words yet': 'сохранённых слов пока нет',
-  'supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ': 'поддерживаются EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ',
+  'supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, MD, HTML': 'поддерживаются EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, MD, HTML',
   'the copy of {name} is damaged': 'копия {name} повреждена',
   'the dictionary is broken': 'словарь повреждён',
   'the dictionary is empty': 'словарь пуст',

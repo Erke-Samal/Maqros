@@ -154,9 +154,14 @@ test("library: formats, big files in parts, edit title", async () => {
     ["a.fb2.zip", zip, "fbz"],
     ["a.cbz", zip, "cbz"],
     ["a.epub", zip, "epub"],
+    ["a.TXT", Buffer.from("Just words"), "txt"],
+    ["a.markdown", Buffer.from("# Title"), "md"],
+    ["a.htm", Buffer.from("<p>Words"), "html"],
+    ["b.txt", Buffer.from("\xff\xfeA\x00", "latin1"), "txt"], // utf-16
   ];
   for (const [name, bytes, format] of files) assert.equal((await send(name, bytes)).body.format, format, name);
   assert.equal((await send("virus.epub", Buffer.from("MZ not a book"))).status, 400);
+  assert.equal((await send("virus.txt", Buffer.from("MZ\x00\x00"))).status, 400);
 
   // 9 MB = three parts, every byte must come back in the right order
   const big = Buffer.concat([Buffer.from("%PDF-"), Buffer.from(Array.from({ length: 9_000_000 }, (_, i) => (i * 7 + (i >> 12)) % 251))]);

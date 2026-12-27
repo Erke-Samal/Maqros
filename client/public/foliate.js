@@ -94,7 +94,12 @@ async function openBook(file) {
     return withCrop(await makeDjVu(file), file);
   }
   if (start.startsWith('%PDF-')) await (pdfReady ??= preparePdf());
-  const book = await makeBook(/\.(fb2|fb2\.zip|fbz)$/i.test(file.name) ? await splitFb2(file) : file);
+  let isFb2 = /\.(fb2|fb2\.zip|fbz)$/i.test(file.name);
+  if (/\.(txt|md|markdown|x?html?)$/i.test(file.name) && !start.startsWith('%PDF-')) {
+    isFb2 = (await file.slice(0, 2000).text()).includes('<FictionBook');
+    if (!isFb2) return (await import('./text-book.js')).makeTextFileBook(file);
+  }
+  const book = await makeBook(isFb2 ? await splitFb2(file) : file);
   if (start.startsWith('%PDF-')) fixPdf(book, file);
   return withCrop(book, file);
 }

@@ -60,8 +60,11 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
     })
 }
 
-/// The first bytes say what the file really is. epub, cbz and fb2.zip are all zip inside,
-/// only there the name decides.
+/// Everything that a file in the library can be. The format is a part of the path, so there is nothing else.
+pub(crate) const FORMATS: [&str; 10] = ["epub", "pdf", "djvu", "fb2", "fbz", "mobi", "cbz", "txt", "md", "html"];
+
+/// The first bytes say what the file really is. epub, cbz and fb2.zip are all zip inside, and a text has no sign
+/// at all, only there the name decides.
 pub(crate) fn detect_format(data: &[u8], name: &str) -> Option<&'static str> {
     let name = name.to_lowercase();
     if data.starts_with(b"%PDF-") {
@@ -81,7 +84,21 @@ pub(crate) fn detect_format(data: &[u8], name: &str) -> Option<&'static str> {
     } else if data[..data.len().min(2000)].windows(12).any(|part| part == b"<FictionBook") {
         Some("fb2")
     } else {
-        None
+        text_format(data, &name)
+    }
+}
+
+fn text_format(data: &[u8], name: &str) -> Option<&'static str> {
+    // two bytes for a letter, a program begins with other ones
+    let utf16 = data.starts_with(b"\xff\xfe") || data.starts_with(b"\xfe\xff");
+    if data.is_empty() || (!utf16 && data[..data.len().min(4096)].contains(&0)) {
+        return None;
+    }
+    match name.rsplit_once('.')?.1 {
+        "txt" => Some("txt"),
+        "md" | "markdown" => Some("md"),
+        "html" | "htm" | "xhtml" => Some("html"),
+        _ => None,
     }
 }
 
@@ -116,7 +133,7 @@ impl Library {
         put: impl FnOnce(&Path) -> Result<()>,
     ) -> Result<Book> {
         let format = detect_format(start, &new.file_name)
-            .ok_or_else(|| Error::new(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ"))?;
+            .ok_or_else(|| Error::new(400, "supported: EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, MD, HTML"))?;
         let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();
         if self.find_book(&id)?.is_some() {
             return Err(Error::new(409, "this book is already in your library"));

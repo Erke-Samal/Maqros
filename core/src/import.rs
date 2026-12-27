@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The books from the old Maqros with a server. server/scripts/export.js makes the folder.
 use crate::anki::QUOTE_MODEL;
-use crate::books::{BOOK_IDS, detect_format, hex};
+use crate::books::{BOOK_IDS, FORMATS, detect_format, hex};
 use crate::db::{Library, write_file};
 use crate::{Error, Result};
 use rusqlite::{OptionalExtension, Transaction, params};
@@ -99,7 +99,7 @@ fn made_from(guid: &str) -> String {
 fn read_book(dir: &Path, book: &OldBook) -> Result<(Vec<u8>, &'static str)> {
     let wrong = |what: &str| Error::new(400, format!("{what}: {}", book.title));
     // the format becomes a part of the path, so it must be one of ours
-    let known = ["epub", "pdf", "djvu", "fb2", "fbz", "mobi", "cbz"].into_iter().find(|known| *known == book.format);
+    let known = FORMATS.into_iter().find(|known| *known == book.format);
     let format = known.ok_or_else(|| wrong("unknown format"))?;
     let data = fs::read(dir.join("books").join(format!("{}.{format}", book.id)))?;
     if hex(&Sha256::digest(&data)) != book.sha256 {

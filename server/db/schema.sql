@@ -26,7 +26,7 @@ CREATE TABLE ebooks (
   user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title      TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 300),
   author     TEXT,
-  format     TEXT NOT NULL CHECK (format IN ('epub', 'pdf', 'djvu', 'fb2', 'fbz', 'mobi', 'cbz')),
+  format     TEXT NOT NULL CHECK (format IN ('epub', 'pdf', 'djvu', 'fb2', 'fbz', 'mobi', 'cbz', 'txt', 'md', 'html')),
   size_bytes INT NOT NULL,
   position   TEXT,                       -- where I stopped reading (EPUB CFI)
   progress   REAL NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 1),

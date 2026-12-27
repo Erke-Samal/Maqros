@@ -31,7 +31,7 @@ has to be hosted.
 
 | | |
 | --- | --- |
-| Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, up to 150 MB per book on the site |
+| Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, CBZ, TXT, Markdown, HTML, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day |
 | Page | light, sepia or dark paper, own settings for a book, font, text size, line spacing, one or two pages, zoom for scans |
@@ -234,6 +234,6 @@ documentation.
 [AGPL-3.0-or-later](LICENSE): you may use, change and share Maqros. If you give your version to others, also as a website,
 it must stay open under the same license.
 
-Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, djvu-rs is MIT
-(`client/public/foliate-js`, `client/public/djvu`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
+Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, djvu-rs and marked are MIT
+(`client/public/foliate-js`, `client/public/djvu`, `client/public/marked`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
 the license is at the top of every file in `client/public/hyphen`.

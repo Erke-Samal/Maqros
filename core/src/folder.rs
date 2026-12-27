@@ -21,8 +21,11 @@ const DELETED: &str = ".deleted";
 const MAX_ENTRIES: usize = 50_000;
 /// A file that is still being copied changes all the time.
 const COPIED_AFTER: Duration = Duration::from_secs(3);
-pub(crate) const ENDINGS: [&str; 11] =
+const ENDINGS: [&str; 11] =
     [".epub", ".pdf", ".djvu", ".djv", ".fb2", ".fb2.zip", ".fbz", ".mobi", ".azw3", ".azw", ".cbz"];
+/// Such a file can be a note, a license or a page of a program, so in the folder it does not become a book by itself.
+/// The reader adds it by hand, after that it is a book like the others.
+const TEXTS: [&str; 6] = [".txt", ".md", ".markdown", ".html", ".htm", ".xhtml"];
 
 /// A file in the folder that is not in the library.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
@@ -36,9 +39,14 @@ struct Entry {
     changed: SystemTime,
 }
 
-fn is_book(name: &str) -> bool {
+fn is_text(name: &str) -> bool {
     let name = name.to_lowercase();
-    ENDINGS.iter().any(|ending| name.ends_with(ending))
+    TEXTS.iter().any(|ending| name.ends_with(ending))
+}
+
+pub(crate) fn is_book(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    ENDINGS.iter().any(|ending| lower.ends_with(ending)) || is_text(name)
 }
 
 /// All book files, also in the folders inside. Hidden ones belong to other programs, links could lead in a circle.
@@ -312,6 +320,7 @@ impl Library {
             return Ok(Vec::new());
         }
         let entries = scan(self.check_folder()?)?;
+        self.find_texts(&entries)?;
         let mut known = std::collections::HashMap::new();
         {
             let mut books = self.db.prepare_cached(
@@ -345,12 +354,37 @@ impl Library {
                     }
                     self.db.execute("UPDATE books SET size_bytes = ?2 WHERE id = ?1", params![id, file.size])?;
                 }
-                None if self.ignored.contains(&file) => {}
+                None if self.ignored.contains(&file) || is_text(&file.name) => {}
                 None => new.push(file),
             }
         }
         self.found = new.iter().cloned().collect();
         Ok(new)
+    }
+
+    /// A book that is a text got a new name, or its file came from another device.
+    fn find_texts(&self, entries: &[Entry]) -> Result<()> {
+        let here: HashSet<&str> = entries.iter().map(|entry| entry.file.name.as_str()).collect();
+        let mut lost: Vec<(String, u64)> = {
+            let mut books = self.db.prepare_cached(
+                "SELECT id, size_bytes, file FROM books WHERE deleted_at IS NULL AND format IN ('txt', 'md', 'html')",
+            )?;
+            let rows = books.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, Option<String>>(2)?)))?;
+            let rows: Vec<_> = rows.collect::<rusqlite::Result<_>>()?;
+            let is_lost = |file: &Option<String>| file.as_deref().is_none_or(|file| !here.contains(file));
+            rows.into_iter().filter(|(.., file)| is_lost(file)).map(|(id, size, _)| (id, size)).collect()
+        };
+        for file in entries.iter().map(|entry| &entry.file).filter(|file| is_text(&file.name)) {
+            if !lost.iter().any(|(_, size)| *size == file.size) {
+                continue; // most files are not even opened
+            }
+            let id = Uuid::new_v5(&BOOK_IDS, &sha256(&self.check_folder()?.join(&file.name))?).to_string();
+            if let Some(i) = lost.iter().position(|(book, _)| *book == id) {
+                self.db.execute("UPDATE books SET file = ?2 WHERE id = ?1", [&id, &file.name])?;
+                lost.swap_remove(i);
+            }
+        }
+        Ok(())
     }
 
     /// The window can ask only for a file from the last answer of `new_files`.

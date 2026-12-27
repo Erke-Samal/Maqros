@@ -4,7 +4,7 @@
 //! same one. Reading a file twice or in another order changes nothing: of two versions of a row the newer one stays.
 use crate::books::{BOOK_IDS, hex};
 use crate::db::{Library, remove_file, write_file};
-use crate::folder::ENDINGS;
+use crate::folder::is_book;
 use crate::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -189,8 +189,7 @@ fn parse_name(name: &str) -> Option<(&str, &'static Table)> {
 fn is_safe(file: &str) -> bool {
     let inside = Path::new(file).components().all(|part| matches!(part, Component::Normal(_)));
     let hidden = file.split('/').any(|part| part.starts_with('.') || part.is_empty());
-    let name = file.to_lowercase();
-    inside && !hidden && !file.contains(['\\', ':']) && ENDINGS.iter().any(|ending| name.ends_with(ending))
+    inside && !hidden && !file.contains(['\\', ':']) && is_book(file)
 }
 
 fn is_book_id(id: &str, sha256: &str) -> bool {
