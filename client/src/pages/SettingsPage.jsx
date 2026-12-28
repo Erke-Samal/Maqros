@@ -107,10 +107,11 @@ const TABS = [
 ];
 
 // a piece of a book with the settings of now
-function Sample({ settings, habits, fonts }) {
+function Sample({ settings, habits, fonts, eink }) {
+  const { theme } = useApp();
   const free = useFontCss(settings.font, OWN_FONT);
   const css = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : free;
-  const { bg, fg } = paperOf({ ...settings, paper: settings.paper === 'auto' ? paperNow(habits) : settings.paper });
+  const { bg, fg } = paperOf({ ...settings, theme, paper: eink ? 'eink' : settings.paper === 'auto' ? paperNow(habits) : settings.paper });
   const paragraph = PARAGRAPHS[settings.paragraphs]?.replaceAll(' !important', '') ?? 'margin-block: 0 0.4em;';
   return (
     <div className="sample" lang="ru" style={{ background: bg, color: fg, fontFamily: familyOf(settings.font, css) || 'serif', fontSize: `${settings.size * 0.16}px`, lineHeight: LINES[settings.spacing], textAlign: settings.align === 'justify' ? 'justify' : 'start', WebkitTextStroke: settings.bolder ? '0.022em' : undefined }}>
@@ -171,7 +172,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
             <section>
               <h2>{t('Reading')}</h2>
               <p className="muted">{t('For all books. A book can also have its own settings: open it and choose “Only for this book”.')}</p>
-              <Sample settings={settings} habits={habits} fonts={fonts} />
+              <Sample settings={settings} habits={habits} fonts={fonts} eink={look.eink} />
               <Papers settings={settings} onChange={change} />
               <label className="field">
                 <span>{t('Text size')} <output className="muted">{settings.size}%</output></span>

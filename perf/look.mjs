@@ -174,6 +174,44 @@ async function opening() {
   check(await run('return !document.querySelector(\'.opening\') && location.pathname.startsWith(\'/library\')'), 'the book is closed, the layer is gone');
 }
 
+// ---------- the paper of a book ----------
+const system = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+const colorOf = (hex) => `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+async function paper() {
+  // the first page is a cover, the colors are seen on a page with text
+  async function read(id) {
+    await open(`/read/${id}`, 'foliate-view');
+    await until(() => run(`return Boolean(${booked})`), 'the first page of the book');
+    await run(`await document.querySelector('foliate-view').goToFraction(0.3)`);
+    await until(() => run(`return ${booked}?.body.textContent.trim().length > 200`), 'a page with text');
+  }
+  // the same page goes from one look to another one, nobody opens it again
+  async function follows(what, bg, change) {
+    const before = Date.now();
+    await change();
+    const good = await until(() => run(`const doc = ${booked}; return getComputedStyle(doc.documentElement).backgroundColor === '${colorOf(bg)}' && getComputedStyle(document.querySelector('.reader')).getPropertyValue('--paper') === '${bg}'`), what, 1000).catch(() => false);
+    check(good, `${what}: the page is ${bg}${good ? ` after ${Date.now() - before} ms` : ''}`);
+  }
+  const ids = Object.keys(THEMES);
+  await system('light');
+  await setLook({ theme: ids[0], night: 'forest', auto: true });
+  await read(books.epub);
+  await follows('the first theme', THEMES[ids[0]].bg, () => {});
+  await follows('the system goes to the night', THEMES.forest.bg, () => system('dark'));
+  await follows('and back to the day', THEMES[ids[0]].bg, () => system('light'));
+  for (const id of ids.slice(1)) {
+    await follows(`the next theme, ${id}`, THEMES[id].bg, () => run('window.dispatchEvent(new KeyboardEvent("keydown", { key: "t", code: "KeyT", altKey: true, bubbles: true }))'));
+  }
+  for (const theme of ids) {
+    await setLook({ theme });
+    for (const kind of ['epub', 'pdf']) {
+      await read(books[kind]);
+      await sleep(500);
+      await shot(`${theme}-${kind}`);
+    }
+  }
+}
+
 // ---------- every theme ----------
 async function themes() {
   const tones = `[...document.querySelectorAll('.cover-drawn')].map((one) => getComputedStyle(one).backgroundImage).join()`;
@@ -195,7 +233,7 @@ async function themes() {
   }
 }
 
-const parts = { open: opening, themes };
+const parts = { open: opening, paper, themes };
 try {
   for (const domain of ['Page', 'Runtime']) await send(`${domain}.enable`);
   await size(WIDTH, HEIGHT);

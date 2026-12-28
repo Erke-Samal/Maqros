@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // a theme is a few numbers, all the other colors of the program are counted from them
-import { alpha, brightness, contrast, HEX, hsl, mix, reach } from './utils/colors.js';
+import { alpha, brightness, contrast, HEX, hsl, mix, reach, worst } from './utils/colors.js';
 
 // r = roundness of corners, glass = how clear the panels are, in %. serif = headings in a font of books
 export const THEMES = {
@@ -113,6 +113,25 @@ export function derive(theme, flat = false) {
 
 // colors of the bars around a book: the paper is from the settings of the book, the rest is from the theme
 export const readerTheme = (theme, paper) => derive({ ...theme, bg: paper.bg, text: paper.fg, glows: undefined }, true);
+
+// the paper of a book in the colors of the theme. letters are read for hours, so they need more contrast than the buttons.
+// a gray in the middle has no readable letters at all: it goes to its nearer end
+export function paperOfTheme({ bg: wanted, text, accent }) {
+  const dark = isDarkTheme({ bg: wanted });
+  const [page, ink] = dark ? ['#000000', '#ffffff'] : ['#ffffff', '#000000'];
+  let bg = wanted;
+  const codeOn = (color) => mix(color, ink, 0.05);
+  for (let share = 0.04; share < 1 && worst(ink, [bg, codeOn(bg)]) < 7; share += 0.04) bg = mix(wanted, page, share);
+  const code = codeOn(bg);
+  return {
+    kind: dark ? 'dark' : brightness(bg) > 0.97 ? 'light' : 'sepia',
+    bg,
+    fg: reach(text, [bg, code], 7),
+    link: reach(accent, [bg, code], 4.5),
+    code,
+    selection: alpha(accent, 0.3),
+  };
+}
 
 // ---------- themes of the reader ----------
 export const MOST_OWN = 30;

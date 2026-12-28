@@ -250,6 +250,7 @@ export default {
   // settings of the reader
   Paper: 'Қағаз',
   Sepia: 'Сепия',
+  'As in the theme': 'Тақырыптағыдай',
   Auto: 'Авто',
   'Light by day, sepia in the evening, dark at night': 'Күндіз ашық, кешке сепия, түнде қараңғы',
   Zoom: 'Масштаб',

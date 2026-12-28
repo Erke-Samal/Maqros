@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { paperOfTheme } from '../themes.js';
 import { FONTS } from '../utils/fonts.js';
 
 // how the page looks. saved in the browser, because a phone and a laptop need different sizes
@@ -21,8 +22,9 @@ const EINK = { kind: 'light', bg: '#ffffff', fg: '#000000', link: '#000000', cod
 const HEX = /^#[\da-f]{6}$/i;
 const brightness = (color) => [0.299, 0.587, 0.114].reduce((sum, part, i) => sum + part * Number.parseInt(color.slice(1 + i * 2, 3 + i * 2), 16), 0);
 
-// 'own' = two colors that the reader picked, the others are made from them
-export function paperOf({ paper, colors }) {
+// 'theme' = the colors of the program. 'own' = two colors that the reader picked, the others are made from them
+export function paperOf({ paper, colors, theme }) {
+  if (paper === 'theme') return theme ? paperOfTheme(theme) : PAPERS.light;
   if (paper === 'eink') return EINK;
   if (paper !== 'own') return PAPERS[paper];
   const { bg, fg } = colors;
@@ -54,19 +56,22 @@ export const hasStyle = (settings, id) => Object.entries(STYLES[id]).every(([key
 
 // paragraphs: 'book', 'indent' (the first line goes in) or 'space' (an empty line between them)
 // align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
-// paper: a name from PAPERS, 'own' (colors) or 'auto' (by the clock)
+// paper: a name from PAPERS, 'theme' (as the program), 'own' (colors) or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
 // crop: pdf, djvu and cbz without their empty margins. asText: a pdf as text that fits the screen
-export const DEFAULTS = { paper: 'light', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false, hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
+export const DEFAULTS = { v: 2, paper: 'theme', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false, hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
+
+// before the paper of the theme (v: 2) the light one was the usual one, almost nobody has chosen it
+export const upgraded = (saved) => (saved && !saved.v ? { ...saved, v: 2, paper: !saved.paper || saved.paper === 'light' ? 'theme' : saved.paper } : saved);
 
 // a book can have its own settings (own: true), all other books share one set
 export function loadSettings(ebookId) {
   try {
     const own = ebookId ? localStorage.getItem(bookKey(ebookId)) : null;
-    const saved = { ...DEFAULTS, ...JSON.parse(own ?? localStorage.getItem('reader')), own: Boolean(own) };
-    const known = (PAPERS[saved.paper] || ['auto', 'own'].includes(saved.paper)) && HEX.test(saved.colors.bg) && HEX.test(saved.colors.fg) && LINES[saved.spacing] && MARGINS[saved.margins];
+    const saved = { ...DEFAULTS, ...(own ? JSON.parse(own) : upgraded(JSON.parse(localStorage.getItem('reader')))), own: Boolean(own) };
+    const known = (PAPERS[saved.paper] || ['auto', 'own', 'theme'].includes(saved.paper)) && HEX.test(saved.colors.bg) && HEX.test(saved.colors.fg) && LINES[saved.spacing] && MARGINS[saved.margins];
     return known ? saved : DEFAULTS;
   } catch {
     return DEFAULTS;
@@ -95,8 +100,8 @@ export const PARAGRAPHS = { indent: 'margin-block: 0 !important; text-indent: 1.
 
 // css that goes inside the book. !important, because the book has its own styles
 // fontCss = the files of the reader's own font, empty when it is not on this device
-export function bookCss({ paper, colors, size, font, fontCss, spacing, align, paragraphs, bolder, hyphens }) {
-  const { kind, bg, fg, link, code } = paperOf({ paper, colors });
+export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, align, paragraphs, bolder, hyphens }) {
+  const { kind, bg, fg, link, code, selection = 'hsl(206 90% 60% / 0.35)' } = paperOf({ paper, colors, theme });
   const family = familyOf(font, fontCss);
   return `
     ${fontCss ?? ''}
@@ -130,7 +135,7 @@ export function bookCss({ paper, colors, size, font, fontCss, spacing, align, pa
       tab-size: 4;
     }
     pre code { font-size: 1em !important; }
-    ::selection { background: hsl(206 90% 60% / 0.35); }
+    ::selection { background: ${selection}; }
   `;
 }
 

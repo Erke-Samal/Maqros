@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import BesideDialog from '../components/BesideDialog.jsx';
 import { useApp } from '../context/AppContext.js';
-import { themeOf } from '../theme.js';
 import { readerTheme } from '../themes.js';
 import { actionOf, withKey } from '../utils/keys.js';
 import { bookIsReady } from '../utils/openBook.js';
@@ -113,7 +112,7 @@ export default function ReaderPage() {
 
 // isCopy = the same book is open on the other side, and the place of that one is remembered
 function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, onBeside, onClose, news, onNews, focus, setFocus, habits, setHabits }) {
-  const { toast, look: theme } = useApp();
+  const { toast, theme } = useApp();
   const readerRef = useRef(null);
   const [choosing, setChoosing] = useState(false); // the book for the other side
   const hostRef = useRef(null);
@@ -127,7 +126,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   // nobody knows if the serif font of this computer has the Kazakh letters, Literata has them
   const freeFont = useFontCss(settings.font === 'serif' && isKazakh ? 'literata' : settings.font, OWN_FONT);
   const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
-  const look = useMemo(() => ({ ...settings, paper: paperName, fontCss }), [settings, paperName, fontCss]); // "auto" is already a real paper here
+  const look = useMemo(() => ({ ...settings, paper: paperName, theme: paperName === 'theme' ? theme : undefined, fontCss }), [settings, paperName, theme, fontCss]); // "auto" is already a real paper here
   const [small, setSmall] = useState(null); // the open window of the bar: 'look' or 'more'
   const [tab, setTab] = useState(null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
@@ -485,10 +484,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => {
     if (!active) return;
     const bar = getComputedStyle(readerRef.current).getPropertyValue('--sidebar');
-    const gray = fixed && !(paper.kind === 'sepia' && !isComic(book.ebook?.format)); // the same as .reader-stage in the css
+    const gray = fixed && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !isComic(book.ebook?.format)); // the same as .reader-stage in the css
     const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
     paintBars(focus ? page : bar, paper.kind === 'dark');
-  }, [active, focus, paper, fixed, book.ebook]);
+  }, [active, focus, paper, paperName, fixed, book.ebook]);
 
   // the small windows of this book close when I go to the other one
   const leave = useRef();
@@ -506,7 +505,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const percent = Math.round((place?.fraction ?? 0) * 100);
 
   return (
-    <div ref={readerRef} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(themeOf(theme), paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
+    <div ref={readerRef} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(theme, paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {t('Show the menu (Esc)')}</span>

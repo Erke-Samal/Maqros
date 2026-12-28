@@ -2,7 +2,9 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import { useApp } from '../context/AppContext.js';
 import { message, t } from '../i18n/index.js';
+import { paperOfTheme } from '../themes.js';
 import { FONTS } from '../utils/fonts.js';
 import useLeave from '../utils/useLeave.js';
 import Recognizer from './Recognizer.jsx';
@@ -99,10 +101,14 @@ function Hour({ label, value, hours, onChange }) {
 }
 
 export function Papers({ settings, onChange }) {
+  const ofTheme = paperOfTheme(useApp().theme);
   const set = (paper) => onChange({ ...settings, paper });
   return (
     <>
       <div className="papers" role="group" aria-label={t('Paper')}>
+        <button type="button" aria-pressed={settings.paper === 'theme'} style={{ background: ofTheme.bg, color: ofTheme.fg }} onClick={() => set('theme')}>
+          <span>Aa</span> {t('As in the theme')}
+        </button>
         {Object.entries(PAPERS).map(([id, paper]) => (
           <button key={id} type="button" aria-pressed={settings.paper === id} style={{ background: paper.bg, color: paper.fg }} onClick={() => set(id)}>
             <span>Aa</span> {t(paper.label)}

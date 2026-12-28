@@ -43,9 +43,9 @@ const PAGES = {
 };
 const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.values(PAGES).map(lazy);
 
-const paperOfBook = (id) => {
+const paperOfBook = (id, look) => {
   const settings = loadSettings(id);
-  return paperOf(settings.paper === 'auto' ? { ...settings, paper: paperNow(loadHabits()) } : settings).bg;
+  return paperOf({ ...settings, theme: themeOf(look), paper: look.eink ? 'eink' : settings.paper === 'auto' ? paperNow(loadHabits()) : settings.paper }).bg;
 };
 
 export default function App({ firstLanguage }) {
@@ -56,6 +56,10 @@ export default function App({ firstLanguage }) {
   const [message, setMessage] = useState(null); // { text, action }
   const [question, setQuestion] = useState(null); // { title, text, action, onYes, onNo, calm }, calm = nothing is deleted
   const [look, setLook] = useState(loadLook);
+  const shown = shownId(look); // "like the system" changes it in the evening
+  const [, setEvening] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const theme = useMemo(() => themeOf(look), [look, shown]);
   const [language, setLanguage] = useState(firstLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shelves, setShelves] = useState([]); // in the sidebar, the pages with the list of books send it
@@ -146,7 +150,10 @@ export default function App({ firstLanguage }) {
       if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--sidebar'), isDarkTheme(themeOf(look)));
     };
     show();
-    return onSystemMode(show);
+    return onSystemMode(() => {
+      show();
+      setEvening((n) => n + 1);
+    });
   }, [look, reading]);
 
   const onBooks = useCallback((books) => setShelves(shelvesOf(books)), []);
@@ -235,11 +242,11 @@ export default function App({ firstLanguage }) {
       const cover = link.querySelector('.cover') ?? link.closest('.book, .continue, .book-top')?.querySelector('.cover');
       e.preventDefault();
       PAGES.Reader(); // its code is loaded while the cover moves
-      openBook(cover, paperOfBook(id), () => navigate(link.pathname + link.search + link.hash));
+      openBook(cover, paperOfBook(id, look), () => navigate(link.pathname + link.search + link.hash));
     } else if (reading && /^\/library/.test(link.pathname) && link.closest('.reader-bar')) {
       const last = location.pathname.split('/')[2];
       e.preventDefault();
-      closeBook(() => [...document.querySelectorAll(`a[href="/read/${CSS.escape(last)}"] .cover`)].find((one) => one.getBoundingClientRect().width), paperOfBook(last), () => navigate(link.pathname + link.search + link.hash));
+      closeBook(() => [...document.querySelectorAll(`a[href="/read/${CSS.escape(last)}"] .cover`)].find((one) => one.getBoundingClientRect().width), paperOfBook(last, look), () => navigate(link.pathname + link.search + link.hash));
     }
   }
 
@@ -260,7 +267,7 @@ export default function App({ firstLanguage }) {
     }
   }
 
-  const shared = useMemo(() => ({ user, toast, confirm: setQuestion, onBooks, look }), [user, toast, onBooks, look]);
+  const shared = useMemo(() => ({ user, toast, confirm: setQuestion, onBooks, look, theme }), [user, toast, onBooks, look, theme]);
 
   const forLook = { look, onLook: changeLook, language, onLanguage: changeLanguage };
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hasStyle, PAPERS, STYLES, DEFAULTS, bookCss } from '../src/reader/settings.js';
 import { cleanLook, LOOK, ownFrom, themeOf } from '../src/theme.js';
-import { cleanOwn, derive, PLAIN_STYLE, readerTheme, styleOf, STYLES_OF, THEMES } from '../src/themes.js';
+import { cleanOwn, derive, paperOfTheme, PLAIN_STYLE, readerTheme, styleOf, STYLES_OF, THEMES } from '../src/themes.js';
 import { contrast, hsl, worst } from '../src/utils/colors.js';
 import { FONTS, renamed } from '../src/utils/fonts.js';
 
@@ -114,4 +114,19 @@ test('a style is only a set of the usual settings', () => {
 test('files of a font get the full address, the name is mine', () => {
   const css = "@font-face{font-family:Lora Variable;src:url(/assets/a.woff2)}@font-face{font-family:'PT Serif';src:url(\"/b.woff2\"),url(data:font/woff2;base64,AA)}";
   assert.equal(renamed(css, 'Mine', 'tauri://localhost'), '@font-face{font-family:Mine;src:url(tauri://localhost/assets/a.woff2)}@font-face{font-family:Mine;src:url("tauri://localhost/b.woff2"),url(data:font/woff2;base64,AA)}');
+});
+
+test('the paper of every theme is readable', () => {
+  const own = (bg, text, accent) => ({ id: 'own-1', bg, text, accent, r: 8, glass: 0 });
+  const bad = ['#ffffff', '#000000', '#7f7f7f', '#6d6d6d', '#8c8c8c', '#ff0000', '#00ff00', '#3344ff'].flatMap((bg) => [own(bg, bg, bg), own(bg, '#ffffff', '#000000'), own(bg, '#000000', '#ffffff')]);
+  for (const theme of [...Object.values(THEMES), ...bad]) {
+    const { kind, bg, fg, link, code } = paperOfTheme(theme);
+    for (const back of [bg, code]) {
+      assert.ok(contrast(back, fg) >= 7, `${theme.bg} ${theme.text}: ${fg} on ${back}`);
+      assert.ok(contrast(back, link) >= 4.5, `${theme.bg} ${theme.accent}: ${link} on ${back}`);
+    }
+    assert.equal(kind === 'dark', contrast('#ffffff', bg) > contrast('#000000', bg), theme.bg);
+  }
+  for (const theme of Object.values(THEMES)) assert.equal(paperOfTheme(theme).bg, theme.bg, 'a ready theme keeps its color');
+  assert.deepEqual(['strict', 'paper', 'forest'].map((id) => paperOfTheme(THEMES[id]).kind), ['light', 'sepia', 'dark']);
 });

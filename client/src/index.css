@@ -443,6 +443,9 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 /* multiply: the white of a scan takes the color of the paper under it, black and the marks stay */
 .reader-print.paper-sepia .reader-stage { background: none; }
 .reader-print.paper-sepia foliate-view::part(filter) { mix-blend-mode: multiply; }
+/* screen: the white is turned to black, and black takes the color of the dark paper under it */
+.reader-print.paper-tint.paper-dark .reader-stage { background: none; }
+.reader-print.paper-tint.paper-dark foliate-view::part(filter) { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
 .reader-panel { display: flex; flex-direction: column; width: 392px; background: var(--window); border-left: 1px solid var(--line); }
 .panel-top .segmented { min-width: 0; }
 .panel-top .segmented button { padding-inline: 9px; }
