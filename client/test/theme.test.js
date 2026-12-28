@@ -37,7 +37,7 @@ test('every theme has a whole style', () => {
   assert.deepEqual(Object.keys(STYLES_OF), Object.keys(THEMES));
   for (const [id, style] of [...Object.entries(STYLES_OF), ['plain', PLAIN_STYLE]]) {
     assert.ok(FONTS[style.title], id);
-    assert.ok(style.time >= 100 && style.time <= 400 && style.lift >= 0, id);
+    assert.ok(style.time >= 100 && style.time <= 420 && style.lift >= 0, id);
     assert.equal(style.ease.length, 4, id);
     for (const key of ['from', 'span', 's', 'top', 'bottom']) assert.ok(Number.isFinite(style.covers[key]), `${id}, ${key}`);
     const { vars } = derive({ id, ...(THEMES[id] ?? THEMES.paper) });

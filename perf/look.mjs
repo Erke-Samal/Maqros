@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// checks of the look: node perf/look.mjs [label] [open|paper|glass|themes]
+// checks of the look: node perf/look.mjs [label] [open|paper|glass|sky|themes]
 // a real Chromium with the built site and an empty database in memory. pictures are in perf/results, look at them
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { THEMES } from '../client/src/themes.js';
 const [label = 'last', only] = process.argv.slice(2);
 const here = import.meta.dirname;
 const root = path.dirname(here);
-const place = ['open', 'paper', 'glass', 'themes'].indexOf(only) + 1; // the parts can run at the same time
+const place = ['open', 'paper', 'glass', 'sky', 'themes'].indexOf(only) + 1; // the parts can run at the same time
 const PORT = 3980 + place;
 const CDP = 9340 + place;
 const SITE = `http://127.0.0.1:${PORT}`;
@@ -268,6 +268,67 @@ async function glass() {
   await shot('switches');
 }
 
+// ---------- the light that moves ----------
+async function sky() {
+  const moving = (state = 'running') => run(`return document.getAnimations().filter((one) => one.effect.target?.matches?.('.sky canvas') && one.playState === '${state}').length`);
+  const layers = () => run('return document.querySelectorAll(".sky canvas").length');
+  // UTC+0 and 14 hours before and after it: some zone always has the wanted hour
+  const hour = (wanted) => {
+    let shift = wanted - new Date().getUTCHours();
+    if (shift > 12) shift -= 24;
+    if (shift < -12) shift += 24;
+    return send('Emulation.setTimezoneOverride', { timezoneId: `Etc/GMT${shift > 0 ? '-' : '+'}${Math.abs(shift)}` });
+  };
+  await setLook({ theme: 'aurora' });
+  for (const [name, at] of [['morning', 7], ['day', 12], ['evening', 19], ['night', 23]]) {
+    await hour(at);
+    await open('/library', '.book .cover');
+    check(await layers() === 3 && await moving() === 3, `${name}: three clouds move`);
+    await shot(`sky-${name}`);
+  }
+  // no edge of a cloud comes into the window, at every end of its way
+  const edges = await run(`const bad = []; for (const one of document.getAnimations().filter(({ effect }) => effect.target?.matches?.('.sky canvas'))) { one.pause(); for (const part of [0, 0.5, 1]) { one.currentTime = one.effect.getTiming().duration * part; const { left, top, right, bottom } = one.effect.target.getBoundingClientRect(); if (left > 0 || top > 0 || right < innerWidth || bottom < innerHeight) bad.push([left, top, right, bottom].map(Math.round).join()); } one.play(); } return bad.join(' ')`);
+  check(!edges, `the clouds are wider than their way ${edges}`);
+  // another time of the day
+  const back = () => run('return document.documentElement.style.getPropertyValue("--aurora")');
+  const before = await back();
+  await hour(7);
+  await run('document.dispatchEvent(new Event("visibilitychange"))');
+  await sleep(2000);
+  check(await layers() === 6, 'the new sky comes over the old one');
+  await shot('sky-change');
+  await sleep(2800);
+  check(await layers() === 3 && await moving() === 3, 'the old one is gone');
+  check(await back() !== before, 'the still picture is of the new sky too');
+  // peace
+  await run('Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange"))');
+  await sleep(200);
+  check(await moving('paused') === 3, 'a hidden window: the clouds stand');
+  await run('delete document.hidden; document.dispatchEvent(new Event("visibilitychange"))');
+  await sleep(200);
+  check(await moving() === 3, 'and move again');
+  await run('document.documentElement.setAttribute("data-simple", "")');
+  check(await moving('paused') === 3, 'a slow computer: they stand');
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await open('/library', '.book .cover');
+  check(await moving() === 0 && await layers() === 3, 'less motion in the system: the picture stays, nothing moves');
+  await send('Emulation.setEmulatedMedia', { features: [] });
+  await setLook({ theme: 'aurora', motion: false });
+  await open('/library', '.book .cover');
+  check(await moving() === 0 && await layers() === 3, 'no animations in the settings: the same');
+  await setLook({ theme: 'aurora' });
+  await open('/library', '.book .cover');
+  const { x, y } = await middle(books.epub);
+  await click(x, y);
+  await until(() => run(`return Boolean(${booked})`), 'the book');
+  await sleep(800);
+  check(await layers() === 0 && await moving() === 0, 'nothing moves behind a book');
+  await run('document.querySelector(\'.reader-bar a[href^="/library"]\').click()');
+  await sleep(1500);
+  check(await layers() === 3 && await moving() === 3, 'the clouds are back after the book');
+  await send('Emulation.setTimezoneOverride', { timezoneId: '' });
+}
+
 // ---------- every theme ----------
 async function themes() {
   const tones = `[...document.querySelectorAll('.cover-drawn')].map((one) => getComputedStyle(one).backgroundImage).join()`;
@@ -289,7 +350,7 @@ async function themes() {
   }
 }
 
-const parts = { open: opening, paper, glass, themes };
+const parts = { open: opening, paper, glass, sky, themes };
 try {
   for (const domain of ['Page', 'Runtime']) await send(`${domain}.enable`);
   await size(WIDTH, HEIGHT);

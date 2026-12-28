@@ -3,6 +3,7 @@
 import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, likeOf, MOST_OWN, THEMES, TITLE_FONT } from './themes.js';
 import { auroraPicture } from './utils/aurora.js';
 import { fontCss, FONTS } from './utils/fonts.js';
+import { SKIES, skyNow } from './utils/sky.js';
 import { finished, withStore } from './utils/store.js';
 
 export const SIZES = [90, 100, 115, 130];
@@ -69,10 +70,10 @@ export function nextTheme(look) {
 // a copy of the theme that is on now, the reader changes the copy
 export function ownFrom(look, name) {
   if (look.own.length >= MOST_OWN) return look;
-  const { bg, text, accent, r, glass, serif, glows } = themeOf(look);
+  const { bg, text, accent, r, glass, serif, glows, live } = themeOf(look);
   const like = likeOf(themeOf(look));
   const id = `own-${Date.now().toString(36)}`;
-  return withTheme({ ...look, own: [...look.own, { id, name, bg, text, accent, r, glass, serif, glows, ...(like && { like }) }] }, id);
+  return withTheme({ ...look, own: [...look.own, { id, name, bg, text, accent, r, glass, serif, glows: live ? SKIES[skyNow()] : glows, ...(like && { like }) }] }, id);
 }
 
 export function removeOwn(look, id) {
@@ -144,14 +145,15 @@ let aurora; // address of the painted picture
 let painted; // for which theme the clouds were painted
 
 async function applyAurora(theme, wanted) {
-  const key = wanted ? JSON.stringify([theme.bg, glowsOf(theme), theme.glass]) : '';
+  const glows = theme.live ? SKIES[skyNow()] : glowsOf(theme);
+  const key = wanted ? JSON.stringify([theme.bg, glows, theme.glass]) : '';
   if (key === painted) return;
   painted = key;
   clearTimeout(paintTimer);
   // the colors are being moved in the editor: not a new picture for every step
   if (wanted && document.documentElement.style.getPropertyValue('--aurora')) await new Promise((resolve) => { paintTimer = setTimeout(resolve, 90); });
   if (key !== painted) return;
-  const url = wanted ? await auroraPicture({ bg: theme.bg, glows: glowsOf(theme), power: glowPower(theme) }).catch(() => null) : null;
+  const url = wanted ? await auroraPicture({ bg: theme.bg, glows, power: glowPower(theme) }).catch(() => null) : null;
   if (key !== painted) return; // another theme was picked meanwhile
   if (aurora) URL.revokeObjectURL(aurora);
   aurora = url;

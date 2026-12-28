@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // a theme is a few numbers, all the other colors of the program are counted from them
 import { alpha, brightness, contrast, HEX, hsl, mix, reach, worst } from './utils/colors.js';
+import { SKIES, skyBacks } from './utils/sky.js';
 
-// r = roundness of corners, glass = how clear the panels are, in %. serif = headings in a font of books
+// r = roundness of corners, glass = how clear the panels are, in %. serif = headings in a font of books.
+// live = the light behind the glass moves and follows the time of the day
 export const THEMES = {
   paper: { label: 'Paper', bg: '#f9f4ea', text: '#2d2720', accent: '#1f6b49', r: 12, glass: 0, serif: true },
   strict: { label: 'Strict', bg: '#ffffff', text: '#232326', accent: '#1264a3', r: 10, glass: 0, serif: false },
@@ -10,6 +12,7 @@ export const THEMES = {
   night: { label: 'Night', bg: '#0b0c0e', text: '#f4f4f6', accent: '#ff7a5e', r: 11, glass: 0, serif: false },
   forest: { label: 'Forest', bg: '#101a15', text: '#e8efe9', accent: '#6fcf97', r: 12, glass: 0, serif: true },
   sunset: { label: 'Sunset', bg: '#1c1016', text: '#fbede6', accent: '#ffa25e', r: 14, glass: 55, serif: true, glows: ['#d0552f', '#8f3468', '#2b5a76'] },
+  aurora: { label: 'Aurora', bg: '#0c1220', text: '#f2f5fb', accent: '#8fd9c4', r: 16, glass: 60, serif: true, glows: SKIES.night, live: true },
 };
 
 // what the numbers of a theme do not say. title = the font of headings, time (ms) and ease = how things move, lift (px) =
@@ -22,6 +25,7 @@ export const STYLES_OF = {
   night: { title: 'inter', time: 160, ease: [0.2, 0.8, 0.2, 1], lift: 2, covers: { from: 0, span: 360, s: 18, top: 28, bottom: 16 } },
   forest: { title: 'lora', time: 280, ease: [0.2, 0.7, 0.2, 1], lift: 3, covers: { from: 90, span: 90, s: 34, top: 32, bottom: 18 } },
   sunset: { title: 'lora', time: 300, ease: [0.2, 0.7, 0.2, 1], lift: 4, covers: { from: 330, span: 65, s: 52, top: 38, bottom: 22 } },
+  aurora: { title: 'literata', time: 420, ease: [0.2, 0.7, 0.2, 1], lift: 5, covers: { from: 150, span: 150, s: 46, top: 32, bottom: 18 } },
 };
 // own themes from the time before the styles do not change by themselves
 export const PLAIN_STYLE = { title: 'literata', time: 200, ease: [0.2, 0.8, 0.2, 1], lift: 4, covers: { from: 0, span: 360, s: 42, top: 38, bottom: 22 } };
@@ -65,7 +69,9 @@ export function derive(theme, flat = false) {
   const glass = theme.glass / 100;
   const solid = mix(bg, '#ffffff', dark ? 0.08 : 0.6);
   const side = mix(bg, theme.text, dark ? 0.045 : 0.04);
-  const clouds = glass && !flat ? glowsOf(theme).map((glow) => mix(bg, glow, glowPower(theme))) : [];
+  // the letters stay the same all day, so they are counted for every sky
+  const skies = theme.live ? Object.keys(SKIES).flatMap((sky) => skyBacks(bg, sky)) : [];
+  const clouds = glass && !flat ? [...glowsOf(theme).map((glow) => mix(bg, glow, glowPower(theme))), ...skies] : [];
   const still = [bg, solid, side, ...clouds];
   const backs = glass && !flat ? [...still, ...still.map((back) => mix(back, '#ffffff', SHINE))] : still;
   const text = reach(theme.text, backs, 4.5);

@@ -651,6 +651,22 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   :root { --blur: none !important; --float: var(--solid) !important; --panel: var(--sidebar) !important; }
 }
 
+/* the light that moves, see LivingSky.jsx. every sky hides the one under it, so two of them are not brighter than one */
+.skies { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.sky { position: absolute; inset: 0; background: var(--window); }
+.sky + .sky { animation: sky-in 4s ease-in-out both; }
+.sky canvas { position: absolute; top: -15%; left: -15%; width: 130%; height: 130%; will-change: transform; animation: drift-a 47s ease-in-out infinite alternate; }
+.sky canvas:nth-child(2) { animation-name: drift-b; animation-duration: 61s; }
+.sky canvas:nth-child(3) { animation-name: drift-c; animation-duration: 79s; }
+/* not more than 11.5% of the layer, or its edge is seen */
+@keyframes drift-a { from { transform: translate(-10%, -6%); } to { transform: translate(10%, 8%); } }
+@keyframes drift-b { from { transform: translate(9%, -9%); } to { transform: translate(-10%, 7%); } }
+@keyframes drift-c { from { transform: translate(-7%, 10%); } to { transform: translate(9%, -9%); } }
+@keyframes sky-in { from { opacity: 0; } }
+/* it stops where it is */
+.asleep canvas, [data-simple] .sky canvas { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .skies * { animation: none !important; } }
+
 /* the themes: every card is a small window of the program */
 .theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; width: 100%; }
 .theme-card { display: grid; gap: 8px; padding: 0; border: 0; background: none; font-size: var(--fs-s); text-align: start; cursor: pointer; }

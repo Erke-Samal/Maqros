@@ -296,7 +296,8 @@ class View {
         })
     }
     render(layout) {
-        if (!layout) return
+        // the page can be gone before the book is closed: its frame has no document then
+        if (!layout || !this.document) return
         this.#column = layout.flow !== 'scrolled'
         this.#layout = layout
         if (this.#column) this.columnize(layout)

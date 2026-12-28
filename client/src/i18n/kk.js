@@ -759,6 +759,7 @@ export default {
   Glass: 'Шыны',
   Forest: 'Орман',
   Sunset: 'Күн батуы',
+  Aurora: 'Шұғыла',
   'For the day': 'Күндізге',
   'For the night': 'Түнге',
   'Go to': 'Өту',

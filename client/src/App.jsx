@@ -14,6 +14,7 @@ import { isDarkTheme, THEMES } from './themes.js';
 import { loadHabits, paperNow } from './reader/habits.js';
 import { loadSettings, paperOf } from './reader/settings.js';
 import GlassLens from './components/GlassLens.jsx';
+import LivingSky from './components/LivingSky.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
 import KeyList from './components/KeyList.jsx';
@@ -281,6 +282,7 @@ export default function App({ firstLanguage }) {
   return (
     <AppContext.Provider value={shared}>
       {theme.glass > 0 && !look.eink && <GlassLens />}
+      {theme.live && !reading && !look.eink && look.back !== 'picture' && <LivingSky onSky={() => applyLook(look)} />}
       <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : ''}`}>
         {!plain && (
           <>

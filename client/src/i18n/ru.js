@@ -759,6 +759,7 @@ export default {
   Glass: 'Стекло',
   Forest: 'Лес',
   Sunset: 'Закат',
+  Aurora: 'Сияние',
   'For the day': 'Для дня',
   'For the night': 'Для ночи',
   'Go to': 'Перейти',
