@@ -209,6 +209,18 @@ async function paper() {
       await sleep(500);
       await shot(`${theme}-${kind}`);
     }
+    // the middle of a turn: the page fades in over the paper, not over a black or white sheet
+    const spot = async () => {
+      await sleep(300);
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      return run(`const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${data}'), (one) => one.charCodeAt(0))])); const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d'); canvas.drawImage(picture, 0, 0); return [...canvas.getImageData(picture.width / 2 + 40, 90, 1, 1).data.slice(0, 3)]`);
+    };
+    const turn = await run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true })); const end = performance.now() + 3000; while (performance.now() < end) { window.turning = document.querySelector('.reader-host').getAnimations()[0]; if (window.turning) { window.turning.pause(); window.turning.currentTime = window.turning.effect.getComputedTiming().duration * 0.3; return true; } await new Promise((resolve) => requestAnimationFrame(resolve)); } return false`);
+    const half = turn && await spot();
+    if (turn) await run('window.turning.finish()');
+    const whole = turn && await spot();
+    const gray = await run("return getComputedStyle(document.querySelector('.reader-stage')).backgroundColor !== 'rgba(0, 0, 0, 0)'"); // a white page comes in over a gray table
+    check(turn && half.every((v, i) => Math.abs(v - whole[i]) <= (gray ? 16 : 4)), `${theme}: a PDF page is turned over the same paper: ${half}, then ${whole}`);
   }
 }
 
