@@ -4,7 +4,7 @@ import test from 'node:test';
 import { hasStyle, PAPERS, STYLES, DEFAULTS, bookCss } from '../src/reader/settings.js';
 import { cleanLook, LOOK, ownFrom, themeOf } from '../src/theme.js';
 import { cleanOwn, derive, paperOfTheme, PLAIN_STYLE, readerTheme, styleOf, STYLES_OF, THEMES } from '../src/themes.js';
-import { contrast, hsl, worst } from '../src/utils/colors.js';
+import { contrast, hsl, mix, worst } from '../src/utils/colors.js';
 import { FONTS, renamed } from '../src/utils/fonts.js';
 
 test('letters are readable on every paper', () => {
@@ -129,4 +129,17 @@ test('the paper of every theme is readable', () => {
   }
   for (const theme of Object.values(THEMES)) assert.equal(paperOfTheme(theme).bg, theme.bg, 'a ready theme keeps its color');
   assert.deepEqual(['strict', 'paper', 'forest'].map((id) => paperOfTheme(THEMES[id]).kind), ['light', 'sepia', 'dark']);
+});
+
+test('letters over the soft colors of a cover are readable, a white cover or a black one', () => {
+  for (const theme of Object.values(THEMES)) {
+    const { vars, backs, dark } = derive(theme);
+    // the second half of the backs is with the shine, it does not come to these blocks
+    const cards = theme.glass ? backs.slice(0, backs.length / 2).map((back) => mix(back, '#ffffff', dark ? 0.075 : 0.5)) : [vars['--solid']];
+    for (const cover of ['#ffffff', '#000000', '#808080']) {
+      for (const back of cards.map((card) => mix(card, cover, Number(vars['--tint'])))) {
+        for (const name of ['--tint-text', '--tint-muted', '--tint-accent']) assert.ok(contrast(back, vars[name]) >= 4.5, `${theme.label} ${name}: ${vars[name]} on ${back}`);
+      }
+    }
+  }
 });

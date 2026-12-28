@@ -60,6 +60,8 @@ const glassEdge = (dark, glass) => [
 
 // the light that follows the pointer over the glass, see .glass-light. letters are counted for it too
 export const SHINE = 0.1;
+// how much of a cover is seen under the block about its book, see .cover-tint. less of it when no letters could be read
+const TINT = 0.26;
 
 // flat = the bars of a book: there is no colored background behind them
 export function derive(theme, flat = false) {
@@ -77,6 +79,12 @@ export function derive(theme, flat = false) {
   const text = reach(theme.text, backs, 4.5);
   const pressed = backs.map((back) => mix(back, text, 0.11));
   const accentText = reach(theme.accent, backs, 4.5);
+  // under a block about a book lie the colors of its cover, a white or a black one too. the shine does not come there
+  const cards = glass && !flat ? still.map((back) => mix(back, '#ffffff', dark ? 0.075 : 0.5)) : [solid];
+  const under = (share) => cards.flatMap((card) => [card, mix(card, '#ffffff', share), mix(card, '#000000', share)]);
+  let tint = TINT;
+  while (tint > 0.02 && worst(dark ? '#ffffff' : '#000000', under(tint)) < 4.5) tint = Math.round((tint - 0.02) * 100) / 100;
+  const tinted = under(tint);
   return {
     dark,
     backs,
@@ -87,6 +95,10 @@ export function derive(theme, flat = false) {
       '--card': glass && !flat ? alpha('#ffffff', dark ? 0.075 : 0.5) : solid,
       '--text': text,
       '--muted': reach(mix(text, bg, 0.38), [...backs, ...pressed], 4.5),
+      '--tint': tint,
+      '--tint-text': reach(text, tinted, 4.5),
+      '--tint-muted': reach(mix(text, bg, 0.38), tinted, 4.5),
+      '--tint-accent': reach(theme.accent, tinted, 4.5),
       '--line': alpha(text, 0.11),
       '--hover': alpha(text, 0.055),
       '--pressed': alpha(text, 0.1),
