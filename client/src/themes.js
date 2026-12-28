@@ -54,6 +54,9 @@ const glassEdge = (dark, glass) => [
   ...(dark ? [] : ['0 0 0 1px #0000000f']),
 ].join(', ');
 
+// the light that follows the pointer over the glass, see .glass-light. letters are counted for it too
+export const SHINE = 0.1;
+
 // flat = the bars of a book: there is no colored background behind them
 export function derive(theme, flat = false) {
   const { bg, r } = theme;
@@ -63,7 +66,8 @@ export function derive(theme, flat = false) {
   const solid = mix(bg, '#ffffff', dark ? 0.08 : 0.6);
   const side = mix(bg, theme.text, dark ? 0.045 : 0.04);
   const clouds = glass && !flat ? glowsOf(theme).map((glow) => mix(bg, glow, glowPower(theme))) : [];
-  const backs = [bg, solid, side, ...clouds];
+  const still = [bg, solid, side, ...clouds];
+  const backs = glass && !flat ? [...still, ...still.map((back) => mix(back, '#ffffff', SHINE))] : still;
   const text = reach(theme.text, backs, 4.5);
   const pressed = backs.map((back) => mix(back, text, 0.11));
   const accentText = reach(theme.accent, backs, 4.5);
@@ -104,6 +108,7 @@ export function derive(theme, flat = false) {
       '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.38 * glass) : bg,
       '--panel': glass ? alpha(solid, 1 - 0.7 * glass) : side,
       '--blur': glass ? `blur(${Math.round(10 + 20 * glass)}px) saturate(1.8)` : 'none',
+      '--shine': SHINE,
       '--edge': glass ? glassEdge(dark, glass) : dark ? 'inset 0 1px #ffffff1f, 0 0 0 1px #ffffff14' : `0 0 0 1px ${alpha(text, 0.11)}`,
       '--lift': dark ? '0 2px 6px #00000059, 0 28px 64px -12px #000000b3' : `0 2px 6px ${alpha(text, 0.1)}, 0 24px 56px -14px ${alpha(text, 0.32)}`,
       '--pill': glass ? alpha('#24262e', 0.74) : '#2e2e32',

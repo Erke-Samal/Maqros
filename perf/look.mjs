@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// checks of the look: node perf/look.mjs [label] [open|paper|themes]
+// checks of the look: node perf/look.mjs [label] [open|paper|glass|themes]
 // a real Chromium with the built site and an empty database in memory. pictures are in perf/results, look at them
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { THEMES } from '../client/src/themes.js';
 const [label = 'last', only] = process.argv.slice(2);
 const here = import.meta.dirname;
 const root = path.dirname(here);
-const place = ['open', 'paper', 'themes'].indexOf(only) + 1; // the parts can run at the same time
+const place = ['open', 'paper', 'glass', 'themes'].indexOf(only) + 1; // the parts can run at the same time
 const PORT = 3980 + place;
 const CDP = 9340 + place;
 const SITE = `http://127.0.0.1:${PORT}`;
@@ -212,6 +212,62 @@ async function paper() {
   }
 }
 
+// ---------- the glass ----------
+async function glass() {
+  const point = (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  const simple = () => run('return document.documentElement.hasAttribute("data-simple")');
+  const edge = (selector) => run(`const { filter, display } = getComputedStyle(document.querySelector('${selector}'), '::before'); return display === 'none' ? '' : filter`);
+  await setLook({ theme: 'glass' });
+  await open('/library', '.sidebar');
+  await sleep(500);
+  check((await edge('.sidebar')).includes('#lens'), 'the edge of the side panel bends the light');
+  await point(130, 420);
+  await sleep(400);
+  const lightAt = (selector) => run(`const spot = document.querySelector('${selector} > .glass-light.on > div'); if (!spot) return null; const { left, top, width } = spot.getBoundingClientRect(); return [Math.round(left + width / 2), Math.round(top + width / 2)]`);
+  check(String(await lightAt('.sidebar')) === '130,420', `the shine is under the pointer: ${await lightAt('.sidebar')}`);
+  await shot('sidebar');
+  await point(700, 500);
+  await sleep(400);
+  check(!await lightAt('.sidebar'), 'it is gone with the pointer');
+  await run(`document.querySelector('.popover-place > button').click()`);
+  await sleep(500);
+  check((await edge('.popover:not([hidden])')).includes('#lens'), 'the same edge on a menu');
+  const middleOf = (selector) => run(`const { left, top, width, height } = document.querySelector('${selector}').getBoundingClientRect(); return [Math.round(left + width / 2), Math.round(top + height / 2)]`);
+  await point(...await middleOf('.popover:not([hidden])'));
+  await sleep(400);
+  await shot('menu');
+  await run('document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", code: "Slash", shiftKey: true, bubbles: true }))');
+  await until(() => run('return Boolean(document.querySelector("dialog[open]"))'), 'the window with the keys');
+  await sleep(400);
+  const [x, y] = await middleOf('dialog[open]');
+  await point(x, y);
+  await sleep(300);
+  check(Boolean(await lightAt('dialog')), 'the shine is in a window too');
+  await shot('dialog');
+  // the time of a frame while the pointer moves over the glass
+  const frames = run('const all = []; let before; const end = performance.now() + 2000; await new Promise((done) => { const next = (now) => { if (before) all.push(now - before); before = now; if (now > end) done(); else requestAnimationFrame(next); }; requestAnimationFrame(next); }); return all');
+  for (let i = 0; i < 100; i += 1) { await point(x + Math.round(150 * Math.sin(i / 9)), y + Math.round(120 * Math.cos(i / 7))); await sleep(16); }
+  const all = (await frames).sort((a, b) => a - b);
+  console.log(`     ${all.length} frames, 95% are not longer than ${Math.round(all[Math.floor(all.length * 0.95)])} ms, simple glass: ${await simple()}`);
+  await run('const list = document.querySelector("dialog[open]"); list.scrollTop = 100');
+  await sleep(200);
+  check(await run('const list = document.querySelector("dialog[open]"); return list.scrollTop === 0 || getComputedStyle(list, "::before").visibility === "hidden"'), 'a scrolled window does not carry its edge away');
+  await run('document.documentElement.setAttribute("data-simple", "")');
+  check(!await edge('dialog[open]') && !await edge('.sidebar') && await run('return getComputedStyle(document.querySelector("dialog[open]")).backdropFilter === "none"'), 'the simple glass has no lens and no blur');
+  await sleep(200);
+  await shot('simple');
+  await setLook({ theme: 'glass', motion: false });
+  await open('/settings', '.theme-cards');
+  await point(130, 420);
+  await sleep(300);
+  check(!await lightAt('.sidebar'), 'no shine when nothing may move');
+  await open('/settings', '.switch');
+  await sleep(300);
+  await run('document.querySelector(".switch").scrollIntoView({ block: "center" })');
+  await sleep(200);
+  await shot('switches');
+}
+
 // ---------- every theme ----------
 async function themes() {
   const tones = `[...document.querySelectorAll('.cover-drawn')].map((one) => getComputedStyle(one).backgroundImage).join()`;
@@ -233,7 +289,7 @@ async function themes() {
   }
 }
 
-const parts = { open: opening, paper, themes };
+const parts = { open: opening, paper, glass, themes };
 try {
   for (const domain of ['Page', 'Runtime']) await send(`${domain}.enable`);
   await size(WIDTH, HEIGHT);

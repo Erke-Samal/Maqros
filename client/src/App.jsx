@@ -13,6 +13,7 @@ import { applyLook, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, shownI
 import { isDarkTheme, THEMES } from './themes.js';
 import { loadHabits, paperNow } from './reader/habits.js';
 import { loadSettings, paperOf } from './reader/settings.js';
+import GlassLens from './components/GlassLens.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Dialog from './components/Dialog.jsx';
 import KeyList from './components/KeyList.jsx';
@@ -279,6 +280,7 @@ export default function App({ firstLanguage }) {
 
   return (
     <AppContext.Provider value={shared}>
+      {theme.glass > 0 && !look.eink && <GlassLens />}
       <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : ''}`}>
         {!plain && (
           <>
