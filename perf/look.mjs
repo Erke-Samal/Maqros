@@ -174,7 +174,28 @@ async function opening() {
   check(await run('return !document.querySelector(\'.opening\') && location.pathname.startsWith(\'/library\')'), 'the book is closed, the layer is gone');
 }
 
-const parts = { open: opening };
+// ---------- every theme ----------
+async function themes() {
+  const tones = `[...document.querySelectorAll('.cover-drawn')].map((one) => getComputedStyle(one).backgroundImage).join()`;
+  const seen = new Set();
+  for (const theme of Object.keys(THEMES)) {
+    await setLook({ theme });
+    await open('/library', '.book .cover-drawn');
+    const { drawn, font, loaded } = await run(`await document.fonts.ready; const { fontFamily: font } = getComputedStyle(document.querySelector('.book-title')); return { drawn: ${tones}, font, loaded: [...document.fonts].some((one) => one.family === font.split(',')[0] && one.status === 'loaded') }`);
+    check(drawn.includes('gradient') && !seen.has(drawn), `${theme}: drawn covers of its own`);
+    seen.add(drawn);
+    check(loaded, `${theme}: titles are in ${font.split(',')[0]}`);
+    await shot(`${theme}-shelf`);
+    await run('document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", code: "Slash", shiftKey: true, bubbles: true }))');
+    await until(() => run('return Boolean(document.querySelector("dialog[open]"))'), 'the window with the keys');
+    await sleep(500);
+    await shot(`${theme}-dialog`);
+    await open('/settings', '.theme-cards');
+    await shot(`${theme}-settings`);
+  }
+}
+
+const parts = { open: opening, themes };
 try {
   for (const domain of ['Page', 'Runtime']) await send(`${domain}.enable`);
   await size(WIDTH, HEIGHT);

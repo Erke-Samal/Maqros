@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hasStyle, PAPERS, STYLES, DEFAULTS, bookCss } from '../src/reader/settings.js';
-import { cleanLook, LOOK, themeOf } from '../src/theme.js';
-import { cleanOwn, derive, readerTheme, THEMES } from '../src/themes.js';
-import { contrast, worst } from '../src/utils/colors.js';
+import { cleanLook, LOOK, ownFrom, themeOf } from '../src/theme.js';
+import { cleanOwn, derive, PLAIN_STYLE, readerTheme, styleOf, STYLES_OF, THEMES } from '../src/themes.js';
+import { contrast, hsl, worst } from '../src/utils/colors.js';
 import { FONTS, renamed } from '../src/utils/fonts.js';
 
 test('letters are readable on every paper', () => {
@@ -31,6 +31,41 @@ test('an own theme with bad colors is still readable', () => {
   for (const [bg, text, accent] of [['#ffffff', '#ffffff', '#ffffff'], ['#000000', '#000000', '#000000'], ['#777777', '#777777', '#777777'], ['#ffff00', '#ffffff', '#ff00ff']]) {
     for (const glass of [0, 100]) readable({ bg, text, accent, r: 8, glass }, `${bg} ${glass}`);
   }
+});
+
+test('every theme has a whole style', () => {
+  assert.deepEqual(Object.keys(STYLES_OF), Object.keys(THEMES));
+  for (const [id, style] of [...Object.entries(STYLES_OF), ['plain', PLAIN_STYLE]]) {
+    assert.ok(FONTS[style.title], id);
+    assert.ok(style.time >= 100 && style.time <= 400 && style.lift >= 0, id);
+    assert.equal(style.ease.length, 4, id);
+    for (const key of ['from', 'span', 's', 'top', 'bottom']) assert.ok(Number.isFinite(style.covers[key]), `${id}, ${key}`);
+    const { vars } = derive({ id, ...(THEMES[id] ?? THEMES.paper) });
+    for (const key of ['--time', '--move', '--ease', '--lift-by', '--cover-from', '--cover-span', '--cover-s', '--cover-top', '--cover-bottom']) assert.ok(vars[key] !== undefined, `${id}, ${key}`);
+  }
+});
+
+test('white letters are readable on every drawn cover', () => {
+  for (const [id, { covers: { from, span, s, top } }] of Object.entries(STYLES_OF)) {
+    for (let hue = from; hue <= from + span; hue += 1) {
+      const color = hsl(hue % 360, s / 100, top / 100);
+      assert.ok(contrast('#ffffff', color) >= 4.5, `${id}, ${hue}: ${contrast('#ffffff', color)}`);
+    }
+  }
+});
+
+test('an own theme keeps the style of the theme it was made from', () => {
+  const old = { id: 'own-1', name: '', bg: '#102030', text: '#ffffff', accent: '#ff0000', r: 6, glass: 20, serif: true };
+  assert.equal(styleOf(old), PLAIN_STYLE, 'an old own theme looks as before');
+  assert.equal(styleOf({ ...old, like: 'night' }), STYLES_OF.night);
+  assert.deepEqual(cleanOwn([{ ...old, like: 'night' }]), [{ ...old, like: 'night' }]);
+  assert.deepEqual(cleanOwn([{ ...old, like: 'constructor' }]), [old], 'a wrong like is dropped');
+  const once = ownFrom({ ...LOOK, theme: 'forest' }, 'Mine');
+  assert.equal(themeOf(once).like, 'forest');
+  assert.equal(themeOf(ownFrom(once, 'Copy')).like, 'forest', 'a copy of a copy');
+  // the switch "Titles in the font of a book" still works
+  assert.match(derive({ ...old, like: 'night' }).vars['--title-font'], /book-font/);
+  assert.doesNotMatch(derive({ ...old, like: 'forest', serif: false }).vars['--title-font'], /book-font|lora/);
 });
 
 test('a damaged look is usable', () => {

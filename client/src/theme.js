@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // how the program looks on this device. the themes themselves are in themes.js
-import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, MOST_OWN, THEMES } from './themes.js';
+import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, likeOf, MOST_OWN, THEMES, TITLE_FONT } from './themes.js';
 import { auroraPicture } from './utils/aurora.js';
 import { fontCss, FONTS } from './utils/fonts.js';
 import { finished, withStore } from './utils/store.js';
@@ -70,8 +70,9 @@ export function nextTheme(look) {
 export function ownFrom(look, name) {
   if (look.own.length >= MOST_OWN) return look;
   const { bg, text, accent, r, glass, serif, glows } = themeOf(look);
+  const like = likeOf(themeOf(look));
   const id = `own-${Date.now().toString(36)}`;
-  return withTheme({ ...look, own: [...look.own, { id, name, bg, text, accent, r, glass, serif, glows }] }, id);
+  return withTheme({ ...look, own: [...look.own, { id, name, bg, text, accent, r, glass, serif, glows, ...(like && { like }) }] }, id);
 }
 
 export function removeOwn(look, id) {
@@ -105,6 +106,14 @@ let bookFont;
 function loadBookFont() {
   bookFont ??= fontCss('literata', BOOK_FONT).then((css) => addStyle('book-font', css)).catch(() => {
     bookFont = undefined; // Georgia until the next time
+  });
+}
+
+// the fonts of headings of all themes: the cards in the settings show them too. a browser loads only the files that it needs
+let titleFonts;
+function loadTitleFonts() {
+  titleFonts ??= Promise.all(['inter', 'golos', 'lora'].map((id) => fontCss(id, `${TITLE_FONT}-${id}`))).then((css) => addStyle('title-fonts', css.join('\n'))).catch(() => {
+    titleFonts = undefined;
   });
 }
 
@@ -160,9 +169,12 @@ export function applyLook(look) {
   root.toggleAttribute('data-still', !look.motion);
   // not in the style of the element: electronic ink has its own colors in index.css
   addStyle('theme', look.eink ? '' : `html:root { ${Object.entries(vars).map(([key, value]) => `${key}: ${value};`).join(' ')} }`);
+  // the font that the reader has chosen is more important than the one of the theme. book letters of an own theme were chosen too
+  root.style.setProperty('--title-font', look.font !== 'system' && (Object.hasOwn(THEMES, theme.id) || !theme.serif) ? 'var(--sans)' : '');
   root.style.setProperty('--veil', `${VEILS[look.veil]}%`);
   root.style.setProperty('--zoom', look.size / 100);
   loadBookFont();
+  loadTitleFonts();
   applyFont(look.font);
   applyPicture(root.dataset.back === 'picture');
   applyAurora(theme, theme.glass > 0 && !look.eink && look.back !== 'picture');

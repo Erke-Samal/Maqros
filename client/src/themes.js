@@ -12,6 +12,32 @@ export const THEMES = {
   sunset: { label: 'Sunset', bg: '#1c1016', text: '#fbede6', accent: '#ffa25e', r: 14, glass: 55, serif: true, glows: ['#d0552f', '#8f3468', '#2b5a76'] },
 };
 
+// what the numbers of a theme do not say. title = the font of headings, time (ms) and ease = how things move, lift (px) =
+// how far a book rises under the mouse. covers = the hues of drawn covers: span degrees after from, s = saturation,
+// top and bottom = how light the two ends are. white letters must be readable on all of them
+export const STYLES_OF = {
+  paper: { title: 'literata', time: 220, ease: [0.2, 0.8, 0.2, 1], lift: 4, covers: { from: 15, span: 145, s: 38, top: 34, bottom: 20 } },
+  strict: { title: 'inter', time: 140, ease: [0.3, 0, 0.2, 1], lift: 2, covers: { from: 200, span: 60, s: 30, top: 42, bottom: 28 } },
+  glass: { title: 'golos', time: 320, ease: [0.3, 1.3, 0.5, 1], lift: 5, covers: { from: 215, span: 90, s: 50, top: 40, bottom: 22 } },
+  night: { title: 'inter', time: 160, ease: [0.2, 0.8, 0.2, 1], lift: 2, covers: { from: 0, span: 360, s: 18, top: 28, bottom: 16 } },
+  forest: { title: 'lora', time: 280, ease: [0.2, 0.7, 0.2, 1], lift: 3, covers: { from: 90, span: 90, s: 34, top: 32, bottom: 18 } },
+  sunset: { title: 'lora', time: 300, ease: [0.2, 0.7, 0.2, 1], lift: 4, covers: { from: 330, span: 65, s: 52, top: 38, bottom: 22 } },
+};
+// own themes from the time before the styles do not change by themselves
+export const PLAIN_STYLE = { title: 'literata', time: 200, ease: [0.2, 0.8, 0.2, 1], lift: 4, covers: { from: 0, span: 360, s: 42, top: 38, bottom: 22 } };
+const isReady = (id) => typeof id === 'string' && Object.hasOwn(THEMES, id);
+// the ready theme an own one was made from
+export const likeOf = ({ id, like }) => [id, like].find(isReady);
+export const styleOf = (theme) => STYLES_OF[likeOf(theme)] ?? PLAIN_STYLE;
+
+export const TITLE_FONT = 'MaqrosTitle';
+// the reader can turn the book letters of an own theme on and off, then the font of the style does not fit any more
+function titleFont({ title }, serif) {
+  const isSerif = title === 'literata' || title === 'lora';
+  if (serif) return isSerif && title !== 'literata' ? `'${TITLE_FONT}-${title}', var(--book-font)` : 'var(--book-font)';
+  return isSerif ? 'initial' : `'${TITLE_FONT}-${title}', var(--sans)`;
+}
+
 export const glowsOf = ({ accent, glows }) => glows ?? [accent, mix(accent, '#b25cff', 0.6), mix(accent, '#0fa3b1', 0.6)];
 export const isDarkTheme = (theme) => brightness(theme.bg) < 0.2;
 // how strong the colors behind the glass are. bright clouds would eat the letters
@@ -31,6 +57,7 @@ const glassEdge = (dark, glass) => [
 // flat = the bars of a book: there is no colored background behind them
 export function derive(theme, flat = false) {
   const { bg, r } = theme;
+  const style = styleOf(theme);
   const dark = isDarkTheme(theme);
   const glass = theme.glass / 100;
   const solid = mix(bg, '#ffffff', dark ? 0.08 : 0.6);
@@ -62,8 +89,17 @@ export function derive(theme, flat = false) {
       '--r-s': `${Math.min(4, r)}px`,
       '--r-m': `${Math.round(r * 0.8)}px`,
       '--r-l': `${Math.round(r * 1.3)}px`,
-      '--title-font': theme.serif ? 'var(--book-font)' : 'initial',
+      '--title-font': titleFont(style, theme.serif),
       '--title-weight': theme.serif ? 600 : 700,
+      '--time': `${style.time}ms`,
+      '--ease': `cubic-bezier(${style.ease.join(', ')})`,
+      '--move': 'var(--time) var(--ease)',
+      '--lift-by': `${-style.lift}px`,
+      '--cover-from': style.covers.from,
+      '--cover-span': style.covers.span,
+      '--cover-s': `${style.covers.s}%`,
+      '--cover-top': `${style.covers.top}%`,
+      '--cover-bottom': `${style.covers.bottom}%`,
       // what lies over the page: menus, windows, messages
       '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.38 * glass) : bg,
       '--panel': glass ? alpha(solid, 1 - 0.7 * glass) : side,
@@ -98,6 +134,7 @@ export function cleanOwn(list) {
     r: between(one.r, 0, 24, 12),
     glass: between(one.glass, 0, 100, 0),
     serif: one.serif === true,
+    ...(isReady(one.like) && { like: one.like }),
     ...(Array.isArray(one.glows) && one.glows.length === 3 && one.glows.every((glow) => typeof glow === 'string' && HEX.test(glow)) && { glows: one.glows }),
   }));
 }

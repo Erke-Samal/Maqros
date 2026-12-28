@@ -6,7 +6,10 @@ export const isStill = () => {
   return root.hasAttribute('data-eink') || root.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 };
 
-const SOFT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+const valueOf = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// how the theme moves, see STYLES_OF in themes.js
+export const themeTime = () => Number.parseFloat(valueOf('--time'));
+const pace = (share) => ({ duration: (themeTime() || 200) * share, easing: valueOf('--ease') || 'ease-out' });
 const WAIT = 400; // ms, a slow page is shown without waiting for its cover
 
 // something new is found by the selector, or it takes too long
@@ -43,7 +46,7 @@ export function melt(change) {
 export function shiftPage(element, forward, rtl) {
   if (!element?.animate || isStill()) return;
   const from = (forward ? 1 : -1) * (rtl ? -1 : 1) * 22;
-  element.animate([{ transform: `translateX(${from}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 210, easing: SOFT });
+  element.animate([{ transform: `translateX(${from}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], pace(1));
 }
 
 // a window that React has just removed fades away: a copy of it stays for a moment
@@ -93,7 +96,7 @@ export function watchMarks() {
       const zoom = b.width / to.offsetWidth || 1;
       to.animate(
         [{ transform: `translate(${(a.left - b.left) / zoom}px, ${(a.top - b.top) / zoom}px) scale(${a.width / b.width}, 1)` }, { transform: 'none' }],
-        { duration: 240, easing: SOFT, pseudoElement: '::before' },
+        { ...pace(1.15), pseudoElement: '::before' },
       );
     }
   });
