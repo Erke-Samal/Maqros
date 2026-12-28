@@ -24,6 +24,7 @@ export const deleteEbook = (id) => ask('delete_book', { id });
 // a new cover needs a new address, otherwise the old picture stays on the screen
 const fresh = new Map();
 export const coverUrl = (id) => `${convertFileSrc(id, 'cover')}${fresh.has(id) ? `?${fresh.get(id)}` : ''}`;
+export const getCover = async (id) => new Blob([await ask('book_cover', { id })]);
 
 // on a phone the system gives the books straight to the app: the page would send a big one for minutes
 export const pickBooks = isAndroid ? () => ask('pick_books') : null; // [{ number, name, size }]

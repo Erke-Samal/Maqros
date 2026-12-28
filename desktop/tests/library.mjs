@@ -393,7 +393,7 @@ test('the window speaks the language of the system, then the one I pick', { time
   assert.deepEqual(await heading(), ['ru', 'Все книги']);
   await app.add(path.join(samples, BOOKS[0]));
   await shot('ru.png');
-  await app.run(`await click('a[href="/settings"]'); await click('.tabs button:nth-child(3)'); const list = await until(() => $$('.settings select').find((one) => [...one.options].some(({ value }) => value === 'kk')));
+  await app.run(`await click('a[href="/settings"]'); await click('.tabs button:nth-child(4)'); const list = await until(() => $$('.settings select').find((one) => [...one.options].some(({ value }) => value === 'kk')));
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, 'kk');
     list.dispatchEvent(new Event('change', { bubbles: true })); await until(() => document.documentElement.lang === 'kk');`);
   assert.deepEqual(await heading(), ['kk', 'Баптаулар']);

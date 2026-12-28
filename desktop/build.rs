@@ -27,6 +27,7 @@ const COMMANDS: &[&str] = &[
     "delete_dictionary",
     "look_up",
     "read_part",
+    "book_cover",
     "set_cover",
     "books_folder",
     "choose_books_folder",

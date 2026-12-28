@@ -34,6 +34,7 @@
     "allow-delete-dictionary",
     "allow-look-up",
     "allow-read-part",
+    "allow-book-cover",
     "allow-set-cover",
     "allow-books-folder",
     "allow-choose-books-folder",

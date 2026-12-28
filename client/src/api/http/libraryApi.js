@@ -24,6 +24,7 @@ export async function deleteEbook(id) {
   await forgetBook(id);
 }
 export const coverUrl = (id) => apiUrl(`/api/ebooks/${id}/cover`);
+export const getCover = async (id) => (await fetch(coverUrl(id))).blob();
 
 export const pickBooks = null; // the page chooses files by itself
 export const readPicked = async (file) => file;

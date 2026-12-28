@@ -3,21 +3,54 @@
 import { openBookFile } from '#api/bookFile.js';
 import { booksToIndex, canSearchText, indexBook } from '#api/searchApi.js';
 import { getRecognized } from '#api/recognizerApi.js';
-import { booksToAsk, suggestDetails, suggestSeries } from '#api/libraryApi.js';
+import { booksToAsk, getCover, suggestDetails, suggestSeries, uploadCover } from '#api/libraryApi.js';
 import { detailsFromFile } from '../utils/categories.js';
+import { biggerCover } from '../utils/coverAgain.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { loadEngine } from './engine.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const failed = new Set(); // these books are tried again after the next start
+const COVERS = 'covers-again'; // ids of books whose small covers were looked at once
+const covered = new Set(savedIds());
 let running = null;
 let again = false;
 let page = null; // { getBooks, onLeft, onChange } of the library page that is open now
+
+function savedIds() {
+  try {
+    return JSON.parse(localStorage.getItem(COVERS)) ?? [];
+  } catch {
+    return [];
+  }
+}
 
 // nobody reads and nothing is on the way: only then a next page is taken
 async function calm() {
   await sleep(0);
   while (window.location.pathname.startsWith('/read/') || document.querySelector('.uploading')) await sleep(500);
+}
+
+// a small cover of the time before is taken from the file again, one book at a time
+async function takeCover(ebook) {
+  let book;
+  try {
+    await calm();
+    const jpeg = await biggerCover(async () => {
+      const { openBook } = await loadEngine();
+      book = await openBook(await openBookFile(ebook));
+      return book;
+    }, () => getCover(ebook.id));
+    if (!jpeg) return;
+    await uploadCover(ebook.id, jpeg);
+    page.onChange();
+  } catch {
+    // the old cover stays
+  } finally {
+    book?.destroy?.();
+    covered.add(ebook.id);
+    localStorage.setItem(COVERS, JSON.stringify([...covered]));
+  }
 }
 
 async function run() {
@@ -30,7 +63,12 @@ async function run() {
       // what the files say about themselves is quick to read, so the categories of all books come first
       const books = page.getBooks();
       const ebook = books.find((book) => toAsk.has(book.id)) ?? books.find((book) => toIndex.has(book.id));
-      if (!ebook) break;
+      if (!ebook) {
+        const small = books.find((one) => one.hasCover && !covered.has(one.id));
+        if (!small) break;
+        await takeCover(small);
+        continue;
+      }
       let book;
       try {
         await calm();

@@ -370,6 +370,11 @@ fn read_part(shelf: State<Shelf>, id: &str, from: u64, to: u64) -> Result<Respon
 }
 
 #[command(async)]
+fn book_cover(shelf: State<Shelf>, id: &str) -> Result<Response> {
+    shelf.lock().cover(id).map(Response::new)
+}
+
+#[command(async)]
 fn set_cover(shelf: State<Shelf>, parcels: State<Parcels>, request: Request) -> Result<()> {
     shelf.lock().set_cover(&header(&request, "x-id")?, &bytes(&request, &parcels)?)
 }
@@ -1019,6 +1024,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         delete_dictionary,
         look_up,
         read_part,
+        book_cover,
         set_cover,
         books_folder,
         choose_books_folder,

@@ -28,10 +28,13 @@ function toText(value) {
   return toText(value.name ?? Object.values(value)[0]);
 }
 
+// enough for the biggest shelf (210 px) on a screen with two dots in a pixel
+export const COVER_WIDTH = 540;
+
 // a cover can be a huge photo, the shelf needs a small jpeg
 export async function shrinkCover(blob) {
   const image = await createImageBitmap(blob);
-  const width = Math.min(360, image.width);
+  const width = Math.min(COVER_WIDTH, image.width);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = Math.min(Math.round((image.height / image.width) * width), width * 2);
