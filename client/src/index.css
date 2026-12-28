@@ -668,10 +668,10 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 
 /* a book that opens from its cover, see utils/openBook.js */
 .opening { position: fixed; inset: 0; z-index: 1000; overflow: hidden; }
-.opening-veil, .opening-page { position: absolute; inset: 0; will-change: opacity; }
-.opening-book { position: absolute; transform-origin: 0 0; perspective-origin: 50% 50%; will-change: transform; }
-.opening-page { box-shadow: 0 1px 10px -2px #00000040; }
-.opening-book > .cover { position: absolute; inset: 0; transform-origin: 0 50%; transition: none; border-radius: 0; box-shadow: none; will-change: transform, opacity; }
+.opening-veil, .opening-page { position: absolute; inset: 0; }
+.opening-veil { will-change: opacity; }
+.opening-page { transform-origin: 0 0; box-shadow: 0 1px 10px -2px #00000040; will-change: transform; }
+.opening > .cover { position: absolute; transform-origin: 0 50%; transition: none; box-shadow: var(--shadow); will-change: transform, opacity; }
 
 /* a copy of a window that has just been closed, see fadeOut in utils/moves.js */
 .ghost { z-index: 901; animation: none !important; pointer-events: none; }

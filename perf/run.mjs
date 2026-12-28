@@ -139,12 +139,12 @@ try {
   const rows = {};
   jobs.forEach(({ name, again }, i) => {
     if (!name) return;
-    const { open, turns, error, search, frame95, busy, app } = results[i] ?? { error: 'no answer' };
+    const { open, turns, error, search, found, frame95, busy, app } = results[i] ?? { error: 'no answer' };
     const row = (rows[name] ??= {});
     if (error) row.error = error;
     row[again ? 'open again' : 'open'] = open;
     if (turns?.length) Object.assign(row, { turn: median([...(row.all ?? []), ...turns]), 'slowest turn': Math.max(row['slowest turn'] ?? 0, ...turns), all: [...(row.all ?? []), ...turns] });
-    if (search !== undefined) Object.assign(row, { search, frame95 });
+    if (search !== undefined) Object.assign(row, { search, found, frame95 });
     if (busy) row['app %'] = Math.round((app / busy) * 100);
   });
   for (const row of Object.values(rows)) delete row.all;

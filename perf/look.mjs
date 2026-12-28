@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// checks of the look: node perf/look.mjs [label] [open|paper|themes]
+// a real Chromium with the built site and an empty database in memory. pictures are in perf/results, look at them
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { THEMES } from '../client/src/themes.js';
+
+const [label = 'last', only] = process.argv.slice(2);
+const here = import.meta.dirname;
+const root = path.dirname(here);
+const place = ['open', 'paper', 'themes'].indexOf(only) + 1; // the parts can run at the same time
+const PORT = 3980 + place;
+const CDP = 9340 + place;
+const SITE = `http://127.0.0.1:${PORT}`;
+const [WIDTH, HEIGHT] = [1280, 860];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const children = [];
+const start = (...args) => children[children.push(spawn(...args)) - 1];
+const stop = () => children.forEach((child) => child.kill());
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { stop(); process.exit(1); });
+
+let failed = 0;
+function check(good, what) {
+  if (!good) failed += 1;
+  console.log(`${good ? 'ok  ' : 'FAIL'} ${what}`);
+}
+async function until(find, what, longest = 10000) {
+  const end = Date.now() + longest;
+  for (;;) {
+    const found = await find();
+    if (found) return found;
+    if (Date.now() > end) throw new Error(`waited too long: ${what}`);
+    await sleep(40);
+  }
+}
+
+// ---------- the server ----------
+start('node', ['src/index.js'], {
+  cwd: path.join(root, 'server'),
+  env: { ...process.env, PORT, PGLITE_DIR: 'memory://', DATABASE_URL: '', NODE_ENV: 'test' },
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
+await until(async () => (await fetch(`${SITE}/api/health`).catch(() => null))?.ok, 'the server', 15000);
+const user = { name: 'look', email: 'look@test.app', password: 'secret123' };
+const registered = await fetch(`${SITE}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(user) });
+const cookie = registered.headers.get('set-cookie').split(';')[0];
+const books = {};
+async function add(name, title, body, cover) {
+  const res = await fetch(`${SITE}/api/ebooks?${new URLSearchParams({ name, title })}`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/octet-stream' }, body });
+  if (!res.ok) throw new Error(`${name}: ${await res.text()}`);
+  const { id } = await res.json();
+  if (cover) await fetch(`${SITE}/api/ebooks/${id}/cover`, { method: 'PUT', headers: { cookie, 'Content-Type': 'image/jpeg' }, body: cover });
+  return id;
+}
+for (const title of ['A drawn cover', 'War and Peace', 'Abai', 'Physics', 'Short stories', 'The history of the steppe', 'Poems']) {
+  await add(`${title}.fb2`, title, `<FictionBook><body><p>${title}</p></body></FictionBook>`);
+}
+const samples = path.join(root, 'samples');
+for (const name of fs.readdirSync(samples).filter((one) => /\.(epub|pdf|djvu|fb2|mobi|cbz)$/.test(one)).sort()) {
+  const { name: base, ext } = path.parse(name);
+  const cover = path.join(samples, 'covers', `${base}.jpg`);
+  books[ext.slice(1)] = await add(name, base.replaceAll('-', ' '), fs.readFileSync(path.join(samples, name)), fs.existsSync(cover) && fs.readFileSync(cover));
+}
+
+// ---------- the browser ----------
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'maqros-look-'));
+const browser = start('chromium', ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, `--window-size=${WIDTH},${HEIGHT}`, 'about:blank'], { stdio: 'ignore' });
+const tab = await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json`).then((r) => r.json()).catch(() => [])).find((one) => one.type === 'page'), 'chromium', 15000);
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((resolve) => { ws.onopen = resolve; });
+const waiting = new Map();
+const problems = [];
+let count = 0;
+let slow = 0; // ms, how long the file of a book is held
+ws.onmessage = ({ data }) => {
+  const { id, result, error, method, params } = JSON.parse(data);
+  if (id) waiting.get(id)(result ?? { error });
+  if (method === 'Fetch.requestPaused') setTimeout(() => send('Fetch.continueRequest', { requestId: params.requestId }), slow);
+  if (method === 'Runtime.exceptionThrown') problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+};
+function send(method, params) {
+  return new Promise((resolve) => {
+    waiting.set(++count, resolve);
+    ws.send(JSON.stringify({ id: count, method, params }));
+  });
+}
+async function run(js) {
+  const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: `(async () => {${js}})()`, awaitPromise: true, returnByValue: true });
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+  return result.value;
+}
+const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+fs.mkdirSync(path.join(here, 'results'), { recursive: true });
+async function shot(name) {
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(here, 'results', `${label}-${name}.png`), Buffer.from(data, 'base64'));
+}
+async function click(x, y, times = 1) {
+  for (let i = 1; i <= times; i += 1) {
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: i });
+  }
+}
+async function open(address, ready) {
+  await send('Page.navigate', { url: SITE + address });
+  await until(() => run(`return location.pathname === ${JSON.stringify(address)} && Boolean(document.querySelector(${JSON.stringify(ready)}))`).catch(() => false), address);
+  await sleep(700); // pictures, fonts and the first animations
+}
+const cover = (id) => `[...document.querySelectorAll('.book a[href="/read/${id}"] .cover')].find((one) => one.getBoundingClientRect().width)`;
+const middle = (id, move = true) => run(`const it = ${cover(id)}; if (${move}) { it.scrollIntoView({ block: 'nearest', behavior: 'instant' }); await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); } const box = it.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2, top: box.top, bottom: box.bottom };`);
+const setLook = (look) => run(`localStorage.setItem('look', JSON.stringify(${JSON.stringify(look)}))`);
+const booked = `(() => { for (const view of document.querySelectorAll('foliate-view')) for (const { doc } of view.renderer?.getContents?.() ?? []) if (doc?.documentElement) return doc; })()`;
+
+// ---------- a book opens ----------
+async function opening() {
+  const gone = () => run('return !document.querySelector(\'.opening\') && location.pathname.startsWith(\'/read/\')');
+  const cases = {
+    'a cover': async (id) => { const { x, y } = await middle(id); await click(x, y); },
+    'a double click': async (id) => { const { x, y } = await middle(id); await click(x, y, 2); },
+    'a drawn cover': async () => {
+      const box = await run('const box = document.querySelector(".book-link .cover-drawn").getBoundingClientRect(); return { x: box.left + 60, y: box.top + 60 }');
+      await click(box.x, box.y);
+    },
+    'a cover half behind the edge': async (id) => {
+      await size(WIDTH, 420);
+      await run(`const box = ${cover(id)}.getBoundingClientRect(); window.scrollBy(0, box.top + box.height / 2)`);
+      await sleep(300);
+      const { x, bottom, top } = await middle(id, false);
+      check(top < 0 && bottom > 0, `the cover is cut by the edge: ${Math.round(top)}..${Math.round(bottom)}`);
+      const y = await run(`for (let y = Math.round(${bottom}) - 3; y > 0; y -= 4) if (${cover(id)}.contains(document.elementFromPoint(${x}, y))) return y; return 0`);
+      check(y > 0, 'the cut cover can be pressed');
+      await click(x, y);
+    },
+    'a file that comes in 3 s': async (id) => {
+      slow = 3000;
+      await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/ebooks/*/file*' }] });
+      const { x, y } = await middle(id);
+      await click(x, y);
+    },
+  };
+  const ids = [books.epub, books.mobi, null, books.pdf, books.cbz];
+  for (const [i, [name, press]] of Object.entries(cases).entries()) {
+    await open('/library', '.book .cover');
+    await run('window.layers = 0; new MutationObserver((records) => records.forEach((one) => one.addedNodes.forEach((node) => { if (node.classList?.contains("opening")) window.layers += 1; }))).observe(document.body, { childList: true });');
+    await press(ids[i]);
+    await sleep(1500);
+    check(await gone(), `${name}: the layer is gone after 1.5 s`);
+    check(await run('return window.layers') === 1, `${name}: it was there once`);
+    if (slow) await send('Fetch.disable');
+    slow = 0;
+    await size(WIDTH, HEIGHT);
+  }
+
+  // every frame is stopped at its moment. the page is changed under it as usual
+  await open('/library', '.book .cover');
+  const { x, y } = await middle(books.epub);
+  await run(`window.frames95 = []; let last = performance.now(); const next = (now) => { window.frames95.push(now - last); last = now; if (window.frames95.length < 45) requestAnimationFrame(next); }; requestAnimationFrame(next);`);
+  await click(x, y);
+  await sleep(1500);
+  console.log(`     95% of frames are shorter than ${Math.round(await run('return window.frames95.slice(1).sort((a, b) => a - b)[Math.floor(window.frames95.length * 0.95) - 1]'))} ms`);
+  await open('/library', '.book .cover');
+  await run(`${cover(books.epub)}.click(); window.motions = document.getAnimations().filter((one) => one.effect.target?.closest?.('.opening')); window.motions.forEach((one) => one.pause());`);
+  for (const at of [0, 120, 240, 360]) {
+    await run(`window.motions.forEach((one) => { one.currentTime = ${at}; }); await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));`);
+    await shot(`open-${at}`);
+  }
+  await run('window.motions.forEach((one) => one.finish())');
+  await sleep(1200);
+  check(await gone(), 'the stopped layer is gone too');
+
+  await run('document.querySelector(\'.reader-bar a[href^="/library"]\').click()');
+  await sleep(1500);
+  check(await run('return !document.querySelector(\'.opening\') && location.pathname.startsWith(\'/library\')'), 'the book is closed, the layer is gone');
+}
+
+const parts = { open: opening };
+try {
+  for (const domain of ['Page', 'Runtime']) await send(`${domain}.enable`);
+  await size(WIDTH, HEIGHT);
+  await send('Page.navigate', { url: `${SITE}/login` });
+  await until(() => run('return location.pathname === "/login" && document.readyState === "complete"').catch(() => false), 'the first page');
+  await run(`await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ email: user.email, password: user.password }))} }); localStorage.setItem('language', 'ru');`);
+  if (only && !parts[only]) throw new Error(`no such part: ${only}`);
+  for (const [name, part] of Object.entries(parts)) {
+    if (only && only !== name) continue;
+    console.log(`\n${name}`);
+    await part();
+  }
+  check(!problems.length, `no errors in the page ${problems.join('\n')}`);
+} catch (err) {
+  console.error(err);
+  failed += 1;
+} finally {
+  ws.close();
+  const closed = new Promise((resolve) => { browser.once('exit', resolve); });
+  stop();
+  await closed;
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+}
+process.exitCode = failed ? 1 : 0;

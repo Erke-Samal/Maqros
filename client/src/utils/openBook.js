@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// a book opens from its cover on the shelf and goes back there. the library melts into the color of the paper, the book
-// comes to the middle of the window and its cover swings open. the real page is loaded under it meanwhile
+// a book opens from its cover on the shelf and goes back there. the library melts into the color of the paper, the cover
+// rises a little and swings open at its own place, the page under it grows to the whole window. the real page is loaded
+// under it meanwhile. the cover itself almost does not grow, so it is never blurred
 import { isStill } from './moves.js';
 
 const VEIL = 130; // the page is changed only under the paper, so nobody sees how it is done
-const OPEN = 440;
+const OPEN = 420;
 const CLOSE = 300;
 const EASE = 'cubic-bezier(0.3, 0.1, 0.1, 1)'; // starts at once and stops softly
 const LONGEST = 900; // ms, a slow book shows honestly that it is loading
+const BIGGER = 1.12;
+
+// a page of the size of the window that lies exactly on the cover
+export const pageFrom = (box, width, height) => `translate(${box.left}px, ${box.top}px) scale(${box.width / width}, ${box.height / height})`;
+// how much a cover can grow and stay sharp. a drawn one has no picture, its width is 0
+export const coverScale = (box, naturalWidth, density) => (naturalWidth ? Math.min(BIGGER, Math.max(1, naturalWidth / (box.width * density))) : BIGGER);
 
 let now = null; // { layer, timer, show }
 
@@ -33,16 +40,27 @@ function start(paper) {
   return { layer, veil };
 }
 
-// the first page and the cover glued to its left edge, over the place of the cover on the shelf
+// the page and the cover over it, both at the place of the cover on the shelf
 function putBook(layer, cover, box, paper) {
-  const book = add('div', 'opening-book', layer, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, perspective: `${box.width * 6}px` });
-  add('div', 'opening-page', book, { background: paper });
+  const page = add('div', 'opening-page', layer, { background: paper });
   const copy = cover.cloneNode(true);
-  Object.assign(copy.style, { width: '100%', height: '100%', maxHeight: 'none', viewTransitionName: 'none' });
-  book.append(copy);
-  const tall = innerHeight / box.height;
-  const middle = (innerWidth - box.width * tall) / 2;
-  return { book, copy, big: `translate(${middle - box.left}px, ${-box.top}px) scale(${tall})` };
+  Object.assign(copy.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, maxHeight: 'none', viewTransitionName: 'none' });
+  layer.append(copy);
+  const scale = coverScale(box, cover.querySelector('img')?.naturalWidth ?? 0, devicePixelRatio);
+  const turned = (up, by, angle) => `translateY(${up}px) scale(${by}) perspective(${box.width * 6}px) rotateY(${angle}deg)`;
+  return {
+    page,
+    copy,
+    small: pageFrom(box, innerWidth, innerHeight),
+    // from a closed book on the shelf to an open one.
+    swing: (time) => [
+      { transform: turned(0, 1, 0), opacity: 1, easing: 'ease-out' },
+      { transform: turned(-6, scale, 0), opacity: 1, offset: 100 / time, easing: 'ease-in-out' },
+      { opacity: 1, offset: (100 + 260 * 0.6) / time },
+      { transform: turned(-6, scale, -105), opacity: 0, offset: 360 / time },
+      { transform: turned(-6, scale, -105), opacity: 0 },
+    ],
+  };
 }
 
 const isSeen = (box) => box.width > 0 && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
@@ -54,11 +72,10 @@ export function openBook(cover, paper, go) {
   const box = cover?.getBoundingClientRect();
   if (!box || !isSeen(box) || isStill()) return go();
   const { layer, veil } = start(paper);
-  const { book, copy, big } = putBook(layer, cover, box, paper);
-  const how = { duration: OPEN, easing: EASE, fill: 'both' };
+  const { page, copy, small, swing } = putBook(layer, cover, box, paper);
   fade(veil, 0, 1, VEIL);
-  copy.animate([{ transform: 'rotateY(0deg)', opacity: 1 }, { transform: 'rotateY(-20deg)', opacity: 1, offset: 0.35 }, { opacity: 1, offset: 0.6 }, { transform: 'rotateY(-112deg)', opacity: 0 }], { ...how, easing: 'linear' });
-  const grown = book.animate([{ transform: 'none' }, { transform: big }], how).finished.catch(() => {});
+  copy.animate(swing(OPEN), { duration: OPEN, fill: 'both' });
+  const grown = page.animate([{ transform: small }, { transform: 'none' }], { delay: 100, duration: OPEN - 100, easing: EASE, fill: 'both' }).finished.catch(() => {});
   now.show = () => {
     if (now?.layer !== layer) return;
     clearTimeout(now.timer);
@@ -97,10 +114,9 @@ export async function closeBook(find, paper, go) {
   if (!isMine()) return;
   const box = cover?.getBoundingClientRect();
   if (box && isSeen(box)) {
-    const { book, copy, big } = putBook(layer, cover, box, paper);
-    const how = { duration: CLOSE, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'both' };
-    copy.animate([{ transform: 'rotateY(-100deg)', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'rotateY(0deg)', opacity: 1, offset: 0.8 }, { transform: 'none', opacity: 1 }], { ...how, easing: 'linear' });
-    book.animate([{ transform: big }, { transform: 'none' }], how);
+    const { page, copy, small, swing } = putBook(layer, cover, box, paper);
+    page.animate([{ transform: 'none' }, { transform: small }], { duration: CLOSE * 0.76, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'both' });
+    copy.animate(swing(OPEN), { duration: CLOSE, direction: 'reverse', fill: 'both' });
   }
   veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: box ? CLOSE : 160, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {}).finally(() => isMine() && clear());
 }

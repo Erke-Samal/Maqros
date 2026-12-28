@@ -14,8 +14,9 @@ const type = (text) => {
 };
 let start = performance.now();
 type('Book 49');
-while (cards() !== 11 && performance.now() - start < 5000) await sleep(1);
+while (cards() === BOOKS && performance.now() - start < 5000) await sleep(1);
 result.search = Math.round(performance.now() - start);
+result.found = cards();
 type('');
 while (cards() < BOOKS) await sleep(1);
 await sleep(300);
