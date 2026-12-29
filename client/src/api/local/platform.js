@@ -21,6 +21,9 @@ export const bookLink = (id, at) =>
 
 export const paintBars = (color, dark) => ask('paint_bars', { color, dark }).catch(() => {}); // only for beauty
 
+// { light, dark } from the wallpaper, null = the system has none
+export const systemColors = async () => (isAndroid ? ask('system_colors') : null);
+
 // a sentence aloud, the answer comes at its end. false = it was stopped
 // voice = a downloaded one, null = the system speaks. next = what this voice reads after it
 export const say = (text, lang, rate, voice = null, next = null) => ask('say', { text, lang, rate, voice, next });

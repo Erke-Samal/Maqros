@@ -91,6 +91,7 @@ const COMMANDS: &[&str] = &[
     "copy_text",
     "opened_link",
     "paint_bars",
+    "system_colors",
     "say",
     "hush",
     "voices",

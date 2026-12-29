@@ -34,7 +34,7 @@ test('an own theme with bad colors is still readable', () => {
 });
 
 test('every theme has a whole style', () => {
-  assert.deepEqual(Object.keys(STYLES_OF), Object.keys(THEMES));
+  assert.deepEqual(Object.keys(STYLES_OF), [...Object.keys(THEMES), 'material']);
   for (const [id, style] of [...Object.entries(STYLES_OF), ['plain', PLAIN_STYLE]]) {
     assert.ok(FONTS[style.title], id);
     assert.ok(style.time >= 100 && style.time <= 420 && style.lift >= 0, id);

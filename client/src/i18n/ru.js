@@ -761,6 +761,7 @@ export default {
   Forest: 'Лес',
   Sunset: 'Закат',
   Aurora: 'Сияние',
+  'Like Android': 'Как на Android',
   'For the day': 'Для дня',
   'For the night': 'Для ночи',
   'Go to': 'Перейти',

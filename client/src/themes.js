@@ -26,10 +26,11 @@ export const STYLES_OF = {
   forest: { title: 'lora', time: 280, ease: [0.2, 0.7, 0.2, 1], lift: 3, covers: { from: 90, span: 90, s: 34, top: 32, bottom: 18 } },
   sunset: { title: 'lora', time: 300, ease: [0.2, 0.7, 0.2, 1], lift: 4, covers: { from: 330, span: 65, s: 52, top: 38, bottom: 22 } },
   aurora: { title: 'literata', time: 420, ease: [0.2, 0.7, 0.2, 1], lift: 5, covers: { from: 150, span: 150, s: 46, top: 32, bottom: 18 } },
+  material: { title: 'literata', time: 250, ease: [0.2, 0, 0, 1], lift: 2, covers: { from: 0, span: 360, s: 30, top: 36, bottom: 22 } }, // only on Android, see material.js
 };
 // own themes from the time before the styles do not change by themselves
 export const PLAIN_STYLE = { title: 'literata', time: 200, ease: [0.2, 0.8, 0.2, 1], lift: 4, covers: { from: 0, span: 360, s: 42, top: 38, bottom: 22 } };
-const isReady = (id) => typeof id === 'string' && Object.hasOwn(THEMES, id);
+const isReady = (id) => typeof id === 'string' && Object.hasOwn(STYLES_OF, id);
 // the ready theme an own one was made from
 export const likeOf = ({ id, like }) => [id, like].find(isReady);
 export const styleOf = (theme) => STYLES_OF[likeOf(theme)] ?? PLAIN_STYLE;
@@ -85,6 +86,8 @@ export function derive(theme, flat = false) {
   let tint = TINT;
   while (tint > 0.02 && worst(dark ? '#ffffff' : '#000000', under(tint)) < 4.5) tint = Math.round((tint - 0.02) * 100) / 100;
   const tinted = under(tint);
+  // around a book the colors of the phone would not suit the paper
+  const soft = theme.soft && (flat ? mix(bg, theme.accent, 0.2) : theme.soft);
   return {
     dark,
     backs,
@@ -110,7 +113,7 @@ export function derive(theme, flat = false) {
       '--shadow': dark ? '0 1px 3px #00000080, 0 6px 18px #00000059' : `0 1px 2px ${alpha(mix(text, '#000000', 0.3), 0.14)}, 0 6px 18px ${alpha(mix(text, '#000000', 0.3), 0.11)}`,
       '--r-s': `${Math.min(4, r)}px`,
       '--r-m': `${Math.round(r * 0.8)}px`,
-      '--r-l': `${Math.round(r * 1.3)}px`,
+      '--r-l': `${theme.big ?? Math.round(r * 1.3)}px`,
       '--title-font': titleFont(style, theme.serif),
       '--title-weight': theme.serif ? 600 : 700,
       '--time': `${style.time}ms`,
@@ -123,13 +126,14 @@ export function derive(theme, flat = false) {
       '--cover-top': `${style.covers.top}%`,
       '--cover-bottom': `${style.covers.bottom}%`,
       // what lies over the page: menus, windows, messages
-      '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.38 * glass) : bg,
+      '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.38 * glass) : soft ? side : bg,
       '--panel': glass ? alpha(solid, 1 - 0.7 * glass) : side,
       '--blur': glass ? `blur(${Math.round(10 + 20 * glass)}px) saturate(1.8)` : 'none',
       '--shine': SHINE,
       '--edge': glass ? glassEdge(dark, glass) : dark ? 'inset 0 1px #ffffff1f, 0 0 0 1px #ffffff14' : `0 0 0 1px ${alpha(text, 0.11)}`,
       '--lift': dark ? '0 2px 6px #00000059, 0 28px 64px -12px #000000b3' : `0 2px 6px ${alpha(text, 0.1)}, 0 24px 56px -14px ${alpha(text, 0.32)}`,
       '--pill': glass ? alpha('#24262e', 0.74) : '#2e2e32',
+      ...(soft && { '--soft': soft, '--soft-text': reach(text, [soft], 4.5) }),
     },
   };
 }

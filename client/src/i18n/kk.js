@@ -761,6 +761,7 @@ export default {
   Forest: 'Орман',
   Sunset: 'Күн батуы',
   Aurora: 'Шұғыла',
+  'Like Android': 'Android-тағыдай',
   'For the day': 'Күндізге',
   'For the night': 'Түнге',
   'Go to': 'Өту',

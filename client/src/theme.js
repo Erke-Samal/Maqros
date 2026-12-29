@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // how the program looks on this device. the themes themselves are in themes.js
+import { cleanColors, materialTheme } from './material.js';
 import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, likeOf, MOST_OWN, THEMES, TITLE_FONT } from './themes.js';
 import { auroraPicture } from './utils/aurora.js';
+import { isAndroid } from './utils/device.js';
 import { fontCss, FONTS } from './utils/fonts.js';
 import { SKIES, skyNow } from './utils/sky.js';
 import { finished, withStore } from './utils/store.js';
@@ -13,7 +15,7 @@ export const VEILS = { faint: 94, normal: 88, clear: 80 }; // how much of the pi
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 export const LOOK = { theme: 'paper', night: 'night', auto: false, own: [], motion: true, back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
 
-const isTheme = (value, { own }) => typeof value === 'string' && (Object.hasOwn(THEMES, value) || own.some(({ id }) => id === value));
+const isTheme = (value, { own }) => typeof value === 'string' && (Object.hasOwn(THEMES, value) || (isAndroid && value === 'material') || own.some(({ id }) => id === value));
 const yesOrNo = (value) => typeof value === 'boolean';
 const known = {
   theme: isTheme,
@@ -54,16 +56,39 @@ export function saveLook(look) {
 }
 
 const darkSystem = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-export const themeById = (look, id) => (Object.hasOwn(THEMES, id) ? { id, ...THEMES[id] } : look.own.find((one) => one.id === id)) ?? { id: 'paper', ...THEMES.paper };
-export const shownId = (look, dark = Boolean(darkSystem?.matches)) => (look.auto && dark ? look.night : look.theme);
+const isDark = () => Boolean(darkSystem?.matches);
+
+// the colors of the wallpaper. they are kept, so the next start has them before the phone answers
+const COLORS = 'system-colors';
+let systemColors = null;
+try {
+  systemColors = cleanColors(JSON.parse(localStorage.getItem(COLORS)));
+} catch { /* the usual ones */ }
+
+// true = they have changed. null = this phone has none
+export function setSystemColors(colors) {
+  const next = cleanColors(colors);
+  if (JSON.stringify(next) === JSON.stringify(systemColors)) return false;
+  systemColors = next;
+  localStorage.setItem(COLORS, JSON.stringify(next));
+  return true;
+}
+
+// the theme of the phone is light and dark in one
+export function themeById(look, id, dark = isDark()) {
+  if (id === 'material' && isAndroid) return materialTheme(systemColors, dark);
+  return (Object.hasOwn(THEMES, id) ? { id, ...THEMES[id] } : look.own.find((one) => one.id === id)) ?? { id: 'paper', ...THEMES.paper };
+}
+export const allThemes = (look) => [...(isAndroid ? ['material'] : []), ...Object.keys(THEMES), ...look.own.map(({ id }) => id)].map((id) => themeById(look, id));
+export const shownId = (look, dark = isDark()) => (look.auto && dark ? look.night : look.theme);
 // the theme that is on now
-export const themeOf = (look, dark) => themeById(look, shownId(look, dark));
+export const themeOf = (look, dark) => themeById(look, shownId(look, dark), dark);
 // picking a theme changes the one that is seen now
-export const withTheme = (look, id) => ({ ...look, [shownId(look) === look.night && look.auto && darkSystem?.matches ? 'night' : 'theme']: id });
+export const withTheme = (look, id) => ({ ...look, [shownId(look) === look.night && look.auto && isDark() ? 'night' : 'theme']: id });
 
 // the next one in the list, the themes of the reader are after the ready ones
 export function nextTheme(look) {
-  const all = [...Object.keys(THEMES), ...look.own.map(({ id }) => id)];
+  const all = allThemes(look).map(({ id }) => id);
   return withTheme(look, all[(all.indexOf(shownId(look)) + 1) % all.length]);
 }
 
@@ -168,11 +193,12 @@ export function applyLook(look) {
   root.dataset.back = look.eink ? 'plain' : look.back;
   root.toggleAttribute('data-eink', look.eink);
   root.toggleAttribute('data-glass', theme.glass > 0 && !look.eink);
+  root.toggleAttribute('data-material', theme.id === 'material' && !look.eink);
   root.toggleAttribute('data-still', !look.motion);
   // not in the style of the element: electronic ink has its own colors in index.css
   addStyle('theme', look.eink ? '' : `html:root { ${Object.entries(vars).map(([key, value]) => `${key}: ${value};`).join(' ')} }`);
   // the font that the reader has chosen is more important than the one of the theme. book letters of an own theme were chosen too
-  root.style.setProperty('--title-font', look.font !== 'system' && (Object.hasOwn(THEMES, theme.id) || !theme.serif) ? 'var(--sans)' : '');
+  root.style.setProperty('--title-font', look.font !== 'system' && (theme.label || !theme.serif) ? 'var(--sans)' : '');
   root.style.setProperty('--veil', `${VEILS[look.veil]}%`);
   root.style.setProperty('--zoom', look.size / 100);
   loadBookFont();

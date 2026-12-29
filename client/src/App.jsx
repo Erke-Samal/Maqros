@@ -4,13 +4,13 @@ import { flushSync } from 'react-dom';
 import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
-import { isApp, onLink, paintBars, quit } from '#api/platform.js';
+import { isApp, onLink, paintBars, quit, systemColors } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { getEbooks } from '#api/libraryApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, setTexts, t } from './i18n/index.js';
-import { applyLook, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, shownId, themeById, themeOf, withTheme } from './theme.js';
-import { isDarkTheme, THEMES } from './themes.js';
+import { allThemes, applyLook, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shownId, themeOf, withTheme } from './theme.js';
+import { isDarkTheme } from './themes.js';
 import { loadHabits, paperNow } from './reader/habits.js';
 import { loadSettings, paperOf } from './reader/settings.js';
 import GlassLens from './components/GlassLens.jsx';
@@ -60,9 +60,9 @@ export default function App({ firstLanguage }) {
   const [question, setQuestion] = useState(null); // { title, text, action, onYes, onNo, calm }, calm = nothing is deleted
   const [look, setLook] = useState(loadLook);
   const shown = shownId(look); // "like the system" changes it in the evening
-  const [, setEvening] = useState(0);
+  const [evening, setEvening] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const theme = useMemo(() => themeOf(look), [look, shown]);
+  const theme = useMemo(() => themeOf(look), [look, shown, evening]);
   const [language, setLanguage] = useState(firstLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shelves, setShelves] = useState([]); // in the sidebar, the pages with the list of books send it
@@ -152,11 +152,20 @@ export default function App({ firstLanguage }) {
       applyLook(look);
       if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--window'), isDarkTheme(themeOf(look)));
     };
-    show();
-    return onSystemMode(() => {
+    const again = () => {
       show();
       setEvening((n) => n + 1);
-    });
+    };
+    // another wallpaper is chosen while the program waits behind the others
+    const ask = () => document.hidden || systemColors().then((colors) => setSystemColors(colors) && again(), () => {});
+    show();
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    const stop = onSystemMode(again);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', ask);
+    };
   }, [look, reading]);
 
   const onBooks = useCallback((books) => setShelves(shelvesOf(books)), []);
@@ -228,8 +237,8 @@ export default function App({ firstLanguage }) {
   }
 
   const commands = !jumping ? [] : [
-    ...[...Object.entries(THEMES).map(([id, theme]) => ({ id, name: t(theme.label) })), ...look.own.map(({ id, name }) => ({ id, name: name || t('My theme') }))]
-      .map(({ id, name }) => ({ id, icon: isDarkTheme(themeById(look, id)) ? 'moon' : 'sun', title: t('Theme: {name}', { name }), more: shownId(look) === id ? t('on now') : '', run: () => changeLook(withTheme(look, id)) })),
+    ...allThemes(look).map((theme) => ({ id: theme.id, dark: isDarkTheme(theme), name: theme.label ? t(theme.label) : theme.name || t('My theme') }))
+      .map(({ id, dark, name }) => ({ id, icon: dark ? 'moon' : 'sun', title: t('Theme: {name}', { name }), more: shownId(look) === id ? t('on now') : '', run: () => changeLook(withTheme(look, id)) })),
     { id: 'next-theme', icon: 'next', title: t('Next theme'), key: 'theme', run: actions.theme },
     { id: 'own-theme', icon: 'edit', title: t('Make my own theme from this one'), run: () => { changeLook(ownFrom(look, t('My theme'))); navigate('/settings'); } },
     { id: 'motion', icon: 'play', title: look.motion ? t('Switch the animations off') : t('Switch the animations on'), run: () => changeLook({ ...look, motion: !look.motion }) },

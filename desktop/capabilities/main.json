@@ -98,6 +98,7 @@
     "allow-copy-text",
     "allow-opened-link",
     "allow-paint-bars",
+    "allow-system-colors",
     "allow-say",
     "allow-hush",
     "allow-voices",

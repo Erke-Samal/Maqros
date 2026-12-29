@@ -840,6 +840,16 @@ fn paint_bars(app: AppHandle, color: &str, dark: bool) -> Result<()> {
     Ok(())
 }
 
+/// The colors that Android makes from the wallpaper. A computer has none.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables, clippy::unnecessary_wraps))]
+fn system_colors(app: AppHandle) -> Result<Option<serde_json::Value>> {
+    #[cfg(mobile)]
+    return app.state::<crate::system::System>().colors();
+    #[cfg(desktop)]
+    Ok(None)
+}
+
 /// Voices that can be downloaded, only on a computer: a phone has good ones of its own.
 #[command(async)]
 #[cfg(desktop)]
@@ -1132,6 +1142,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         copy_text,
         opened_link,
         paint_bars,
+        system_colors,
         say,
         hush,
         voices,

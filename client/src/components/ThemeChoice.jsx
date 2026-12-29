@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
-import { ownFrom, removeOwn, shownId, themeById, withTheme } from '../theme.js';
-import { derive, glowsOf, isDarkTheme, THEMES } from '../themes.js';
+import { allThemes, ownFrom, removeOwn, shownId, themeById, withTheme } from '../theme.js';
+import { derive, glowsOf, isDarkTheme } from '../themes.js';
 import { contrast, mix, reach } from '../utils/colors.js';
 import Icon from './Icon.jsx';
 
@@ -31,7 +31,6 @@ export default function ThemeChoice({ look, onLook }) {
   const [part, setPart] = useState(() => (look.auto && shownId(look) === look.night ? 'night' : 'theme'));
   const chosen = look.auto ? look[part] : look.theme;
   const pick = (id) => onLook(look.auto ? { ...look, [part]: id } : { ...look, theme: id });
-  const all = [...Object.entries(THEMES).map(([id, theme]) => ({ id, ...theme })), ...look.own];
   return (
     <>
       <label className="switch">
@@ -45,7 +44,7 @@ export default function ThemeChoice({ look, onLook }) {
         </div>
       )}
       <div className="theme-cards" role="group" aria-label={t('Theme')}>
-        {all.map((theme) => <Card key={theme.id} theme={theme} on={chosen === theme.id} onPick={() => pick(theme.id)} />)}
+        {allThemes(look).map((theme) => <Card key={theme.id} theme={theme} on={chosen === theme.id} onPick={() => pick(theme.id)} />)}
       </div>
     </>
   );

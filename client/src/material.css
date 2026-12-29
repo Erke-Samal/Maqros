@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* the shapes of Android for the theme "Like Android", its colors are in material.js. only the look: every button stays where
+   it is in the other themes. :where, so the rules of a page and of a finger are stronger, as they are for the other themes */
+:root[data-material] { --title-weight: 500; }
+
+/* ---------- buttons ---------- */
+:where([data-material]) .btn { border-radius: var(--r-full); font-weight: 500; }
+:where([data-material]) .btn:not(.btn-icon) { padding-inline: 20px; }
+:where([data-material]) .btn-small:not(.btn-icon) { padding-inline: 14px; }
+:where([data-material]) .btn:not(.btn-primary, .btn-danger, .btn-flat) { background: var(--soft); color: var(--soft-text); }
+:where([data-material]) .btn-flat:not(.btn-icon, .btn-danger) { color: var(--accent-text); }
+:where([data-material]) .btn-icon.on { background: var(--soft); color: var(--soft-text); }
+
+:where([data-material]) .segmented { border-radius: 24px; }
+:where([data-material]) .segmented button { border-radius: 21px; }
+:where([data-material]) .segmented button[aria-pressed='true'] { color: var(--soft-text); font-weight: 500; }
+:where([data-material]) .segmented button[aria-pressed='true']::before { background: var(--soft); box-shadow: none; }
+
+:where([data-material]) .chip { border-radius: 8px; background: var(--soft); color: var(--soft-text); font-weight: 500; }
+:where([data-material]) .shelf-names button { border-radius: 8px; }
+
+/* ---------- switches and fields ---------- */
+:where([data-material]) .switch input[type='checkbox'] { width: 52px; height: 32px; border-width: 2px; border-radius: 16px; background: var(--pressed); }
+:where([data-material]) .switch input[type='checkbox']::before { top: 2px; left: 2px; width: 24px; height: 24px; transform: scale(0.67); }
+:where([data-material]) .switch input[type='checkbox']:checked { border-color: var(--accent); background: var(--accent); }
+:where([data-material]) .switch input[type='checkbox']:checked::before { background: var(--on); transform: translateX(20px); }
+
+:where([data-material]) :is(textarea, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'])) { border-radius: 4px 4px 0 0; border-bottom-color: var(--muted); }
+:where([data-material]) .search input { border-color: transparent; border-radius: var(--r-full); }
+
+/* ---------- places ---------- */
+:where([data-material]) .tabs button { font-weight: 500; }
+:where([data-material]) .tabs button[aria-pressed='true'] { color: var(--accent-text); }
+:where([data-material]) .tabs button[aria-pressed='true']::before { height: 3px; border-radius: 3px 3px 0 0; }
+:where([data-material]) .side-jump { border-radius: var(--r-full); }
+:where([data-material]) .side-item { padding-inline: 16px; border-radius: var(--r-full); }
+:where([data-material]) .side-item[aria-current] { color: var(--soft-text); }
+:where([data-material]) .side-item[aria-current]::before { background: var(--soft); }
+:where([data-material]) .side-item.active .icon { color: inherit; }
+
+/* ---------- windows ---------- */
+:where([data-material]) .dialog-body { padding: 24px; }
+:where([data-material]) .toast { border-radius: 8px; }
+
+@media (max-width: 800px) {
+  [data-material] .app:not(.app-plain) { --tabs: 68px; }
+  :where([data-material]) .bottom-tabs { border-top: 0; }
+  :where([data-material]) .bottom-tab { font-weight: 500; }
+  :where([data-material]) .bottom-tab .icon { box-sizing: content-box; padding: 5px 19px; border-radius: 16px; transition: background-color var(--move); }
+  :where([data-material]) .bottom-tab:is([aria-current], .active) { color: var(--text); }
+  :where([data-material]) .bottom-tab:is([aria-current], .active) .icon { background: var(--soft); color: var(--soft-text); }
+}

@@ -2,6 +2,7 @@
 package app.maqros.reader
 
 import android.Manifest
+import android.R
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
@@ -75,6 +76,28 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
             }
             invoke.resolve()
         }
+    }
+
+    private fun color(id: Int) = String.format(Locale.ROOT, "#%06x", activity.getColor(id) and 0xffffff)
+
+    private fun half(bg: Int, text: Int, accent: Int, soft: Int) = JSObject().apply {
+        put("bg", color(bg))
+        put("text", color(text))
+        put("accent", color(accent))
+        put("soft", color(soft))
+    }
+
+    /** The colors that Android 12 and newer make from the wallpaper, the light ones and the dark ones. */
+    @Command
+    fun colors(invoke: Invoke) {
+        val answer = JSObject()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            answer.put("colors", JSObject().apply {
+                put("light", half(R.color.system_neutral1_10, R.color.system_neutral1_900, R.color.system_accent1_600, R.color.system_accent2_100))
+                put("dark", half(R.color.system_neutral1_900, R.color.system_neutral1_100, R.color.system_accent1_200, R.color.system_accent2_700))
+            })
+        }
+        invoke.resolve(answer)
     }
 
     private fun mayUseFiles() =

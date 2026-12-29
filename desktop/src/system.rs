@@ -42,6 +42,11 @@ struct Bars<'a> {
     dark: bool,
 }
 
+#[derive(Deserialize)]
+struct Colors {
+    colors: Option<serde_json::Value>,
+}
+
 #[derive(Serialize)]
 struct Speech<'a> {
     text: &'a str,
@@ -84,6 +89,11 @@ impl System {
 
     pub fn paint_bars(&self, color: &str, dark: bool) -> Result<()> {
         self.ask::<serde_json::Value>("paintBars", Bars { color, dark }).map(drop)
+    }
+
+    /// The colors of the wallpaper. None = this Android is older than 12.
+    pub fn colors(&self) -> Result<Option<serde_json::Value>> {
+        self.ask::<Colors>("colors", ()).map(|answer| answer.colors)
     }
 
     /// Waits for the end of the sentence. false = it was stopped before the end.

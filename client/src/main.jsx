@@ -6,6 +6,7 @@ import App from './App.jsx';
 import { getLanguage, loadTexts, setTexts } from './i18n/index.js';
 import { applyLook, loadLook } from './theme.js';
 import './index.css';
+import './material.css';
 
 applyLook(loadLook()); // before the first render, so a dark page doesn't blink white
 const language = await loadTexts(getLanguage()).then(getLanguage, () => 'en'); // without the texts everything is English
