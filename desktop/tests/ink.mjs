@@ -62,7 +62,9 @@ for (const [number, name] of [[3, 'pdf'], [4, 'djvu'], [5, 'cbz']]) {
     await app.run(`${PEN} press('Escape'); await until(() => !$('.pen-layer'));`);
     await app.toShelf();
     await app.read(title);
-    near(await app.run(`${PEN} await until(() => lines().length === 1); await sleep(300); return placeOf(lines()[0]);`), line, 'opened again');
+    near(await app.run(`${PEN} await until(() => lines().length === 1); await sleep(300);
+      // a busy computer shows the page a bit later in its right size
+      await until(() => placeOf(lines()[0]).every((side) => side <= 1)); return placeOf(lines()[0]);`), line, 'opened again');
     await app.run(`${PEN} await click('[aria-label="Contents and notes"]'); (await until(() => byText('.reader-panel button', 'Marks'))).click();
       await until(() => $('.drawn-pages button'));`);
     if (process.env.SHOTS && name === 'pdf') await app.run('await sleep(300)').then(() => app.screenshot(path.join(process.env.SHOTS, 'ink-list.png')));

@@ -112,7 +112,8 @@ It is the same program: `core`, `desktop` and the pages. Only these things are d
   second later it goes into the sync folder.
 
 A book is somebody else's file. It is shown in an iframe without scripts, and the commands of the app are allowed only for
-its own page. `desktop/tests/fixtures/evil.epub` tries to break this.
+its own page. Before that `client/public/safe-page.js` takes everything out of the page that could run, so one mistake in
+one of the two walls is not enough. `desktop/tests/security.mjs` tries to break both, together and one without the other.
 
 ## Stack
 

@@ -1,3 +1,4 @@
+import { safePage } from '../safe-page.js' // Maqros
 const parseViewport = str => str
     ?.split(/[,;\s]/) // NOTE: technically, only the comma is valid
     ?.filter(x => x)
@@ -126,8 +127,10 @@ export class FixedLayout extends HTMLElement {
         iframe.setAttribute('part', 'filter')
         this.#root.append(element)
         if (!src) return { blank: true, element, iframe }
+        const page = await safePage(src) // Maqros
         return new Promise(resolve => {
             iframe.addEventListener('load', async () => {
+                page.free()
                 const doc = iframe.contentDocument
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
                 const { width, height } = getViewport(doc, this.defaultViewport)
@@ -139,7 +142,7 @@ export class FixedLayout extends HTMLElement {
                     onZoom,
                 })
             }, { once: true })
-            iframe.src = src
+            iframe.src = page.url
         })
     }
     #render(side = this.#side) {

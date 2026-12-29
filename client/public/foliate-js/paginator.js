@@ -1,3 +1,4 @@
+import { safePage } from '../safe-page.js' // Maqros
 const debounce = (f, wait, immediate) => {
     let timeout
     return (...args) => {
@@ -264,8 +265,10 @@ class View {
     }
     async load(src, afterLoad, beforeRender) {
         if (typeof src !== 'string') throw new Error(`${src} is not string`)
+        const page = await safePage(src) // Maqros
         return new Promise(resolve => {
             this.#iframe.addEventListener('load', () => {
+                page.free()
                 const doc = this.document
                 afterLoad?.(doc)
 
@@ -292,7 +295,7 @@ class View {
 
                 resolve()
             }, { once: true })
-            this.#iframe.src = src
+            this.#iframe.src = page.url
         })
     }
     render(layout) {

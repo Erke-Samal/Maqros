@@ -106,6 +106,13 @@ fn listen_to_links(app: &AppHandle) -> Result<(), tauri_plugin_deep_link::Error>
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[allow(unused_mut)] // a release changes nothing here
+    let mut context = tauri::generate_context!();
+    // the test of the second wall against code in a book takes the first one away
+    #[cfg(debug_assertions)]
+    if std::env::var_os("MAQROS_TEST_WITHOUT_CSP").is_some() {
+        context.config_mut().app.security.csp = None;
+    }
     let builder = tauri::Builder::default();
     // the first plugin, so a second start ends before it opens anything
     #[cfg(desktop)]
@@ -205,6 +212,6 @@ pub fn run() {
             _ => {}
         })
         .invoke_handler(commands::all())
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("the window did not open");
 }

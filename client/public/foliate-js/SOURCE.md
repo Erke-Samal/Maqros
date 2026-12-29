@@ -6,6 +6,7 @@ My changes:
 - paginator.js: no 100 ms pause after every page, and a chapter that did not open no longer blocks the next page. A chapter that starts on a new page no longer gets an empty column before its title in WebKit.
   `scrollOn` moves the text by itself.
   The empty edges between two chapters are not reported as a place, so the progress no longer jumps there and back.
+- paginator.js and fixed-layout.js: every page goes through `../safe-page.js` before it is shown, so nothing in a book can run.
 - pdf.js: closes a book the way PDF.js 6 does it. `book.drawPage` can draw a page instead of PDF.js (`../pdf-pages.js`).
 - fixed-layout.js: shows a page without its empty margins. pdf.js and comic-book.js give a small picture to find them.
 - epub.js: a series of EPUB 3 is not lost. fb2.js gives the series too, and the year of the paper book when there is no date.
