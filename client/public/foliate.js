@@ -10,6 +10,7 @@ import { addWords, isScan, startRecognizer } from './ocr.js';
 import { startTranslator } from './translator.js';
 import { pdfPages } from './pdf-pages.js';
 import { findQuote, letters } from './quote.js';
+import { openZip } from './unpack-limits.js';
 import { mustCarry, readFile, scriptUrl } from './worker-files.js';
 
 // a pdf can have broken links in its table of contents. one bad link must not stop the whole book
@@ -61,11 +62,9 @@ function openPdf(file, options) {
 async function splitFb2(file) {
   let blob = file;
   if ((await file.slice(0, 2).text()) === 'PK') {
-    const { ZipReader, BlobReader, BlobWriter, configure } = await import('./foliate-js/vendor/zip.js');
-    configure({ useWebWorkers: false });
-    const entries = await new ZipReader(new BlobReader(file)).getEntries();
+    const { entries, blob: unpack } = await openZip(file);
     const entry = entries.find(({ filename }) => filename.toLowerCase().endsWith('.fb2')) ?? entries[0];
-    blob = await entry.getData(new BlobWriter());
+    blob = await unpack(entry);
   }
   const bytes = await blob.arrayBuffer();
   const encoding = new TextDecoder().decode(bytes.slice(0, 200)).match(/encoding=["']([\w-]+)["']/)?.[1] ?? 'utf-8';

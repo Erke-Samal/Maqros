@@ -5,7 +5,7 @@ import { uploadCover } from '#api/libraryApi.js';
 import { addFile, canChooseFolder, getBooksFolder, getNewFiles, isNewFile, readNewFile } from '#api/folderApi.js';
 import { MAX_MB } from '#api/platform.js';
 import { t } from '../i18n/index.js';
-import { inspectBook } from './engine.js';
+import { inspectBook, whyNot } from './engine.js';
 
 const LOOK_EVERY = 5000;
 const refused = new Set(); // the message about a broken file is shown once, not every five seconds
@@ -13,8 +13,8 @@ const refused = new Set(); // the message about a broken file is shown once, not
 async function addOne({ name, size }) {
   if (size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
   if (!(await isNewFile(name))) return;
-  const info = await inspectBook(await readNewFile({ name, size })).catch(() => {
-    throw new Error(t('the file is broken or protected'));
+  const info = await inspectBook(await readNewFile({ name, size })).catch((err) => {
+    throw whyNot(err);
   });
   const book = await addFile(name, info);
   if (info.cover) await uploadCover(book.id, info.cover).catch(() => {}); // the book is already added

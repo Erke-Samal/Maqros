@@ -1,3 +1,5 @@
+import { MAX_FILE, MAX_FONT, TOO_BIG } from '../unpack-limits.js'
+
 const unescapeHTML = str => {
     if (!str) return ''
     const textarea = document.createElement('textarea')
@@ -100,7 +102,10 @@ const FDST_HEADER = {
     numEntries: [8, 4, 'uint'],
 }
 
+const MAX_RECORD = 64 * 1024
+
 const FONT_HEADER = {
+    size: [4, 4, 'uint'],
     flags: [8, 4, 'uint'],
     dataStart: [12, 4, 'uint'],
     keyLength: [16, 4, 'uint'],
@@ -309,6 +314,8 @@ const huffcdic = async (mobi, loadRecord) => {
                     codeLength += 1
                 value = table2[codeLength][1]
             }
+            // Maqros: a code without length would never end
+            if (!codeLength) throw new Error(TOO_BIG)
             if ((i += codeLength) > bitLength) break
 
             const code = value - (bits >>> (32 - codeLength))
@@ -320,6 +327,8 @@ const huffcdic = async (mobi, loadRecord) => {
                 dictionary[code] = [result, true]
             }
             output = concatTypedArray(output, result)
+            // Maqros: a record is 4 KB of text, but words made of words can grow without end
+            if (output.length > MAX_RECORD) throw new Error(TOO_BIG)
         }
         return output
     }
@@ -459,7 +468,7 @@ const getEXTH = (buf, encoding) => {
 }
 
 const getFont = async (buf, unzlib) => {
-    const { flags, dataStart, keyLength, keyStart } = getStruct(FONT_HEADER, buf)
+    const { size, flags, dataStart, keyLength, keyStart } = getStruct(FONT_HEADER, buf)
     const array = new Uint8Array(buf.slice(dataStart))
     // deobfuscate font
     if (flags & 0b10) {
@@ -470,7 +479,9 @@ const getFont = async (buf, unzlib) => {
     }
     // decompress font
     if (flags & 1) try {
-        return await unzlib(array)
+        // Maqros: not more than the header says, a small font can be huge inside
+        if (size > MAX_FONT) throw new Error(TOO_BIG)
+        return await unzlib(array, { out: new Uint8Array(size) })
     } catch (e) {
         console.warn(e)
         console.warn('Failed to decompress font')
@@ -514,6 +525,7 @@ export class MOBI extends PDB {
     #decoder
     #encoder
     #decompress
+    #unpacked = 0
     #removeTrailingEntries
     constructor({ unzlib }) {
         super()
@@ -603,6 +615,12 @@ export class MOBI extends PDB {
             .then(buf => new Uint8Array(buf))
             .then(this.#removeTrailingEntries)
             .then(this.#decompress)
+            .then(text => {
+                // Maqros: all the text of a book is kept in the memory
+                this.#unpacked += text.length
+                if (this.#unpacked > MAX_FILE) throw new Error(TOO_BIG)
+                return text
+            })
     }
     async loadResource(index) {
         const buf = await super.loadRecord(this.#resourceStart + index)

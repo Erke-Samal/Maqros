@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';
 import { getRecognized } from '#api/recognizerApi.js';
+import { message } from '../i18n/index.js';
 import { ACTIONS, actionOf } from '../utils/keys.js';
 import { openUrl } from '#api/platform.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
@@ -440,7 +441,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     setLoaded(0);
     setCanGoBack(false);
     open().catch((err) => {
-      if (!cancelled) setState({ ...LOADING, status: 'error', error: err.message });
+      if (!cancelled) setState({ ...LOADING, status: 'error', error: message(err.message) });
     });
     document.addEventListener('keydown', handleKey);
     host.addEventListener('wheel', handleWheel, { passive: true });

@@ -45,6 +45,11 @@ export async function shrinkCover(blob) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
 }
 
+// what to tell the reader when inspectBook failed
+export const whyNot = ({ message }) => new Error(
+  message === 'the book is damaged or too big' ? t('the book is damaged or too big') : t('the file is broken or protected'), // public/unpack-limits.js
+);
+
 // opens the file in the browser before uploading: takes title, author, cover and finds broken files
 export async function inspectBook(file) {
   const { openBook } = await loadEngine();

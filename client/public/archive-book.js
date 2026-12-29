@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // comics in .cbr, .cb7 and .cbt. inside they are the same pictures as in a .cbz
 import { makeComicBook } from './foliate-js/comic-book.js';
+import { MAX_FILE, MAX_FILES, maxTotal, SILENCE, TOO_BIG } from './unpack-limits.js';
 import { mustCarry, readFile, scriptUrl, startWorker } from './worker-files.js';
 
 // on Android: both scripts of the decoder in one, and its wasm
@@ -15,10 +16,11 @@ async function carryDecoder() {
 
 export async function makeArchiveBook(file) {
   const { url, wasm } = mustCarry ? await carryDecoder() : { url: '/archive/worker.js' };
-  const worker = startWorker(url, 'module');
+  const worker = startWorker(url, 'module', { silence: SILENCE, reason: TOO_BIG });
   try {
     const bytes = await file.arrayBuffer();
-    const files = new Map((await worker.ask('open', { bytes, wasm }, [bytes])).map((one) => [one.name, one]));
+    const limits = { files: MAX_FILES, total: maxTotal(file.size), file: MAX_FILE, error: TOO_BIG };
+    const files = new Map((await worker.ask('open', { bytes, wasm, limits }, [bytes])).map((one) => [one.name, one]));
     const book = makeComicBook({
       entries: [...files.keys()].map((filename) => ({ filename })),
       loadBlob: (name) => worker.ask('file', files.get(name).index),

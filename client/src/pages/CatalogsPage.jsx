@@ -12,7 +12,7 @@ import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
-import { inspectBook } from '../reader/engine.js';
+import { inspectBook, whyNot } from '../reader/engine.js';
 import useBack from '../utils/useBack.js';
 import './catalogs.css';
 
@@ -121,8 +121,8 @@ export default function CatalogsPage() {
     const file = await visit(catalog.id, (hosts) => downloadBook(catalog.id, link, hosts));
     if (!file) return;
     if (file.size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
-    const info = await readDownload(file).then(inspectBook).catch(() => {
-      throw new Error(t('the file is broken or protected'));
+    const info = await readDownload(file).then(inspectBook).catch((err) => {
+      throw whyNot(err);
     });
     try {
       // the catalog knows the names better than most files

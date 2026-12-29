@@ -6,6 +6,8 @@ let core;
 let call;
 let size;
 let start; // where the archive is in the memory of the decoder
+let tooBig;
+let maxFile;
 let archive = 0;
 let next = 0; // the entry that is read next. an archive can only be read forward
 
@@ -17,12 +19,15 @@ function rewind() {
 
 function step() {
   const entry = call.next(archive);
+  postMessage({}); // a long way to a page of a solid archive is not silence
   if (entry) next++;
   return entry;
 }
 
 const jobs = {
-  async open({ bytes, wasm }) {
+  async open({ bytes, wasm, limits: { files: most, total, file, error } }) {
+    tooBig = error;
+    maxFile = file;
     core = await libarchive({ print() {}, printErr() {}, ...(wasm && { wasmBinary: wasm }) });
     const number = 'number';
     call = {
@@ -40,11 +45,14 @@ const jobs = {
     };
     size = bytes.byteLength;
     start = call.malloc(size);
-    if (!start) throw new Error('the file is too big');
+    if (!start) throw new Error(tooBig);
     core.HEAPU8.set(new Uint8Array(bytes), start);
     rewind();
     const files = [];
+    let left = total; // a solid archive is unpacked to the next file, so the sum is checked before the next step
     for (let entry = step(); entry; entry = step()) {
+      left -= Math.max(0, call.size(entry));
+      if (left < 0 || next > most) throw new Error(tooBig);
       if (call.isLocked(entry)) throw new Error('the archive has a password');
       if (call.isFile(entry)) files.push({ index: next - 1, name: call.name(entry) || `${next}`, size: call.size(entry) });
     }
@@ -58,6 +66,7 @@ const jobs = {
     do entry = step(); while (entry && next <= index);
     if (!entry) throw new Error(call.error(archive) || 'the archive is damaged');
     const length = call.size(entry);
+    if (length > maxFile) throw new Error(tooBig);
     const data = call.read(archive, length);
     if (!data) {
       const message = call.error(archive) || 'the archive is damaged';

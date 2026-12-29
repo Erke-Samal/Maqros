@@ -16,6 +16,7 @@ export default {
   'this format is not supported': 'этот формат не поддерживается',
   'more than {size} MB': 'больше {size} МБ',
   'the file is broken or protected': 'файл повреждён или защищён',
+  'the book is damaged or too big': 'книга повреждена или слишком большая',
   'no pages': 'нет страниц',
   'Book deleted': 'Книга удалена',
   'Drop the books here': 'Отпустите книги здесь',

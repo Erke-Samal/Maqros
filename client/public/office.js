@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // .docx and .odt -> { html, title, author, language }. both are a zip with xml inside.
 // the html is not trusted, text-book.js takes only the allowed tags from it
+import { openZip } from './unpack-limits.js';
+
 const WORD = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const SHOWN = /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/; // the browser has no decoder for wmf and emf
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml' };
@@ -11,14 +13,14 @@ const all = (root, name) => [...root.getElementsByTagName(name)];
 const textOf = (doc, name) => (doc && all(doc, name)[0]?.textContent.trim()) || '';
 
 async function unzip(file) {
-  const { BlobReader, BlobWriter, TextWriter, ZipReader, configure } = await import('./foliate-js/vendor/zip.js');
-  configure({ useWebWorkers: false });
-  const entries = new Map((await new ZipReader(new BlobReader(file)).getEntries()).map((entry) => [entry.filename, entry]));
+  const zip = await openZip(file);
+  const entries = new Map(zip.entries.map((entry) => [entry.filename, entry]));
+  const text = async (name) => (entries.has(name) ? zip.text(entries.get(name)) : null);
   return {
     names: [...entries.keys()],
-    text: async (name) => entries.get(name)?.getData(new TextWriter()) ?? '',
-    xml: async (name) => (entries.has(name) ? parse(await entries.get(name).getData(new TextWriter())) : null),
-    blob: async (name) => entries.get(name)?.getData(new BlobWriter()) ?? null,
+    text: async (name) => (await text(name)) ?? '',
+    xml: async (name) => (entries.has(name) ? parse(await text(name)) : null),
+    blob: async (name) => (entries.has(name) ? zip.blob(entries.get(name)) : null),
   };
 }
 

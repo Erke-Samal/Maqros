@@ -22,7 +22,7 @@ import SaveSearchDialog from '../components/SaveSearchDialog.jsx';
 import Welcome from '../components/Welcome.jsx';
 import { locale, message, t } from '../i18n/index.js';
 import { Choice } from '../reader/ReaderSettings.jsx';
-import { inspectBook, shrinkCover } from '../reader/engine.js';
+import { inspectBook, shrinkCover, whyNot } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
 import { useBooksFolder } from '../reader/useBooksFolder.js';
 import { addFound, addFromCalibre, canChooseFolder, chooseCalibre, chooseFolder, getCalibreCover, hasCopy, onSync, readFound } from '#api/folderApi.js';
@@ -164,8 +164,8 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
     if (!isBookFile(file.name)) throw new Error(t('this format is not supported'));
     if (file.size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
     const book = pickBooks ? await readPicked(file) : file;
-    const info = await inspectBook(book).catch(() => {
-      throw new Error(t('the file is broken or protected'));
+    const info = await inspectBook(book).catch((err) => {
+      throw whyNot(err);
     });
     const ebook = await uploadEbook(file, info);
     if (info.cover) await uploadCover(ebook.id, info.cover).catch(() => {}); // the book is already saved
@@ -176,8 +176,8 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   async function takeFromFolder(file) {
     if (file.size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
     if (await hasCopy(file.number)) return false;
-    const info = await inspectBook(await readFound(file)).catch(() => {
-      throw new Error(t('the file is broken or protected'));
+    const info = await inspectBook(await readFound(file)).catch((err) => {
+      throw whyNot(err);
     });
     const book = await addFound(file.number, info);
     if (info.cover) await uploadCover(book.id, info.cover).catch(() => {});

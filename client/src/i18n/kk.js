@@ -16,6 +16,7 @@ export default {
   'this format is not supported': 'бұл пішімге қолдау жоқ',
   'more than {size} MB': '{size} МБ-тан үлкен',
   'the file is broken or protected': 'файл бүлінген немесе қорғалған',
+  'the book is damaged or too big': 'кітап бүлінген немесе тым үлкен',
   'no pages': 'беттері жоқ',
   'Book deleted': 'Кітап жойылды',
   'Drop the books here': 'Кітаптарды осы жерге тастаңыз',

@@ -3,9 +3,11 @@
 // fixtures/evil.epub tries to reach the commands of the app in every way a book can: scripts, onload, onerror, svg,
 // iframes, a form and links. each attack adds a thought and writes its name to window.hacked
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { open, tempDir } from './page.mjs';
+import { makeTar, makeZip } from './bombs.mjs';
+import { open, samples, tempDir } from './page.mjs';
 
 // the CSP of the app is the first wall. without it only client/public/safe-page.js is left
 const WALLS = { 'with both walls': {}, 'without the CSP': { MAQROS_TEST_WITHOUT_CSP: '1' } };
@@ -123,4 +125,26 @@ test('what can not run stays as it was', { timeout: 60000 }, async (t) => {
   assert.equal(page.same, true);
   assert.deepEqual(page.places[1], page.places[0]); // the notes find their places
   assert.deepEqual({ ...page, same: 0, places: 0 }, { same: 0, places: 0, script: 0, id: true, links: ['#p', 'https://example.org/'], image: 'data:image/png;base64,AA==', css: 'p > a::after { content: "\\3c b>" }' });
+});
+
+test('a small file that is huge inside is refused, and the app goes on', { timeout: 120000 }, async (t) => {
+  const dir = tempDir(t);
+  const huge = Buffer.alloc(600 * 1024 * 1024);
+  const bombs = {
+    'bomb.epub': makeZip([{ name: 'META-INF/container.xml', data: huge }]),
+    'bomb.cbz': makeZip([{ name: '1.jpg', data: huge }]),
+    'bomb.fb2.zip': makeZip([{ name: 'bomb.fb2', data: huge }]),
+    'bomb.docx': makeZip([{ name: 'word/document.xml', data: huge }]),
+    'bomb.cbt': makeTar('1.jpg', huge),
+  };
+  const app = await open(dir);
+  for (const [name, data] of Object.entries(bombs)) {
+    fs.writeFileSync(path.join(dir, name), data);
+    await t.test(name, async () => {
+      await assert.rejects(app.add(path.join(dir, name)), new RegExp(`${name}: the book is damaged or too big`));
+      await app.run(`await click('.failed button'); await until(() => !$('.failed'));`);
+    });
+  }
+  await app.add(path.join(samples, 'alice-illustrations.cbz'));
+  await app.read((await app.run('return titles();'))[0]);
 });
