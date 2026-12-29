@@ -12,25 +12,31 @@ export const sizeOf = (bytes) => t('{size} MB', { size: Math.round(bytes / MB) }
 export function useDownloads(load) {
   const [list, setList] = useState([]);
   const [error, setError] = useState('');
+  const [running, setRunning] = useState(0);
   const loading = list.some(({ got }) => got !== null);
 
   const look = useCallback(() => load().then(setList, (err) => setError(message(err.message))), [load]);
   useEffect(() => { look(); }, [look]);
-  // it goes on when the reader leaves this page and comes back
+  // it goes on when the reader leaves this page and comes back.
+  // running: the first look can come before the download has begun
+  const active = loading || running > 0;
   useEffect(() => {
-    if (!loading) return;
+    if (!active) return;
     const timer = setInterval(look, LOOK_EVERY);
     return () => clearInterval(timer);
-  }, [loading, look]);
+  }, [active, look]);
 
   async function run(work) {
     setError('');
+    setRunning((many) => many + 1);
     try {
-      const running = work();
+      const done = work();
       look();
-      await running;
+      await done;
     } catch (err) {
       setError(message(err.message));
+    } finally {
+      setRunning((many) => many - 1);
     }
     look();
   }
