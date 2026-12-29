@@ -197,7 +197,7 @@ export function Rest({ settings, habits, onHabits }) {
 let wasOpen = false; // the rest of the settings stays open until the program is closed
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, onZoom, fixed, comic, onComic, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const box = useRef(null);
   useLeave(box);
@@ -218,6 +218,12 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPd
           )}
         </div>
       </div>
+      {comic && (
+        <>
+          <Choice label="Layout" value={comic.strip} onChange={(strip) => onComic({ strip })} options={[[false, 'Pages'], [true, 'Strip']]} />
+          {!comic.strip && <Choice label="Reading direction" value={comic.dir} onChange={(dir) => onComic({ dir })} options={[['ltr', 'Left to right'], ['rtl', 'Right to left']]} />}
+        </>
+      )}
       <Papers settings={settings} onChange={onChange} />
       {!fixed && <FontChoice settings={settings} onChange={onChange} own={fonts} />}
       {isPdf && (
@@ -227,7 +233,7 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPd
         </label>
       )}
       {recognizer && <Recognizer {...recognizer} />}
-      {fixed && (
+      {fixed && !comic?.strip && (
         <label className="switch">
           <input type="checkbox" checked={settings.crop} onChange={(e) => set('crop')(e.target.checked)} />
           {t('Cut empty margins')}
@@ -236,7 +242,7 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPd
       <details className="more" open={wasOpen} onToggle={(e) => { wasOpen = e.currentTarget.open; }}>
         <summary>{t('More settings')}</summary>
         {!fixed && <TextLook settings={settings} onChange={onChange} fonts={fonts} onAddFonts={onAddFonts} onDeleteFont={onDeleteFont} />}
-        {(fixed || settings.flow === 'paginated') && (
+        {(fixed ? !comic?.strip : settings.flow === 'paginated') && (
           <Choice label="On a wide screen" value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
         )}
         <label className="switch">

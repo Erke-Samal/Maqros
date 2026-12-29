@@ -87,7 +87,7 @@ export const makeBook = async file => {
         const loader = await makeZipLoader(file)
         if (isCBZ(file)) {
             const { makeComicBook } = await import('./comic-book.js')
-            book = makeComicBook(loader, file)
+            book = await makeComicBook(loader, file) // Maqros: it reads ComicInfo.xml first
         }
         else if (isFBZ(file)) {
             const { makeFB2 } = await import('./fb2.js')
@@ -249,7 +249,10 @@ export class View extends HTMLElement {
         }
 
         this.isFixedLayout = this.book.rendition?.layout === 'pre-paginated'
-        if (this.isFixedLayout) {
+        if (this.isFixedLayout && this.book.rendition.flow === 'scrolled-continuous') { // Maqros
+            await import('../comic-strip.js')
+            this.renderer = document.createElement('comic-strip')
+        } else if (this.isFixedLayout) {
             await import('./fixed-layout.js')
             this.renderer = document.createElement('foliate-fxl')
         } else {
@@ -324,11 +327,14 @@ export class View extends HTMLElement {
     #emit(name, detail, cancelable) {
         return this.dispatchEvent(new CustomEvent(name, { detail, cancelable }))
     }
-    #onRelocate({ reason, range, index, fraction, size }) {
+    #onRelocate({ reason, range, index, fraction, size, part }) {
         const progress = this.#sectionProgress?.getProgress(index, fraction, size) ?? {}
         const tocItem = this.#tocProgress?.getProgress(index, range)
         const pageItem = this.#pageProgress?.getProgress(index, range)
-        const cfi = this.getCFI(index, range)
+        // Maqros: a long page of a strip is not one place, so its part is written too, in percents of the height
+        const cfi = part > 0.001
+            ? CFI.joinIndir(this.getCFI(index), `epubcfi(/4/2@0:${Math.round(part * 1000) / 10})`)
+            : this.getCFI(index, range)
         this.lastLocation = { ...progress, tocItem, pageItem, cfi, range }
         if (reason === 'snap' || reason === 'page' || reason === 'scroll')
             this.history.replaceState(cfi)
@@ -441,6 +447,11 @@ export class View extends HTMLElement {
             return { index, anchor }
         }
     }
+    // Maqros: the part of a page of a strip, from 0 to 1
+    #partOf(cfi) {
+        const [, part] = /@[\d.]+:([\d.]+)\)$/.exec(cfi) ?? []
+        return part ? Number(part) / 100 : null
+    }
     resolveNavigation(target) {
         try {
             if (typeof target === 'number') return { index: target }
@@ -448,7 +459,11 @@ export class View extends HTMLElement {
                 const [index, anchor] = this.#sectionProgress.getSection(target.fraction)
                 return { index, anchor }
             }
-            if (CFI.isCFI.test(target)) return this.resolveCFI(target)
+            if (CFI.isCFI.test(target)) {
+                const resolved = this.resolveCFI(target)
+                const part = this.isFixedLayout ? this.#partOf(target) : null
+                return part === null ? resolved : { ...resolved, anchor: part }
+            }
             return this.book.resolveHref(target)
         } catch (e) {
             console.error(e)

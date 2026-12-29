@@ -32,14 +32,18 @@ export function makeZip(files) {
   return Buffer.concat([...parts, names, end]);
 }
 
-// a .tar.gz with one picture
-export function makeTar(name, data) {
-  const head = Buffer.alloc(512);
-  head.write(name);
-  head.write('0000644\0', 100);
-  head.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124);
-  head.write('        ', 148);
-  head.write('0ustar\x0000', 156);
-  head.write(`${head.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148);
-  return zlib.gzipSync(Buffer.concat([head, data, Buffer.alloc(1024 + (-data.length & 511))]));
+// a .tar, the caller can pack it
+export function makeTar(files) {
+  const parts = files.flatMap(({ name, data }) => {
+    const head = Buffer.alloc(512);
+    head.write(name);
+    head.write('0000644\0', 100);
+    head.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124);
+    head.write('        ', 148);
+    head.write('0', 156);
+    head.write('ustar\x0000', 257);
+    head.write(`${head.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148);
+    return [head, data, Buffer.alloc(-data.length & 511)];
+  });
+  return Buffer.concat([...parts, Buffer.alloc(1024)]);
 }

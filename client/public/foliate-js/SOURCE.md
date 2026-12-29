@@ -12,6 +12,8 @@ My changes:
 - epub.js: a series of EPUB 3 is not lost. fb2.js gives the series too, and the year of the paper book when there is no date.
 - view.js: a zip is opened through `../unpack-limits.js`, so a small file that is huge inside is refused. mobi.js: limits for fonts and for a compressed record.
 - comic-book.js: takes pictures with big letters in the ending too (.JPG), and skips the hidden files of a Mac.
+  It reads ComicInfo.xml (`../comic-info.js`) and gives the size of a picture.
+- fixed-layout.js: a picture over two pages stands alone. view.js: a comic can be one long strip (`../comic-strip.js`), and the place in it is also the part of the page.
 
 PDF.js in vendor/pdfjs is newer than in foliate-js: version 6.5.438 from the npm package pdfjs-dist, with its wasm decoders.
 It is the `legacy` build: a phone can have an older browser inside than a computer.

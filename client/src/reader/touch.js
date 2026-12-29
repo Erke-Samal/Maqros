@@ -23,7 +23,7 @@ export function sideOf(e, host) {
 }
 
 // getBox gives the element with the pages. onSwipe(side) returns a promise, onPinch(ratio, point) is called once at the end
-export function createTouch({ getBox, isFixed, isBusy, onSwipe, onPinch }) {
+export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwipe, onPinch }) {
   let start = null;
   let leaving = 0; // pages that are on their way out
   let last = Promise.resolve();
@@ -60,7 +60,7 @@ export function createTouch({ getBox, isFixed, isBusy, onSwipe, onPinch }) {
       move(box, `scale(${start.ratio})`);
       return;
     }
-    if (!isFixed() || isBusy()) return;
+    if (!canSwipe() || isBusy()) return;
     const dx = e.touches[0].screenX - start.x;
     const dy = e.touches[0].screenY - start.y;
     // the first centimetre decides: this is a swipe or the page is being moved up and down

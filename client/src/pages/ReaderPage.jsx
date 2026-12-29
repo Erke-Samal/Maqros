@@ -548,7 +548,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         <button type="button" className={`btn btn-flat btn-icon${cutting || drawing ? ' on' : ''}`} aria-expanded={small === 'more'} aria-label={t('More')} title={t('More')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
           <Icon name="more" />
         </button>
-        {small === 'look' && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} onZoom={zoom} fixed={fixed} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
+        {small === 'look' && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} onZoom={zoom} fixed={fixed} comic={book.comic} onComic={book.changeComic} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
         {small === 'more' && (
           <ReaderMore
             ebookId={ebookId}

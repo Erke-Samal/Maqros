@@ -249,6 +249,7 @@ export class FixedLayout extends HTMLElement {
     open(book) {
         this.book = book
         const { rendition } = book
+        this.#index = -1 // Maqros: called again when a page turned out to be wide
         this.spread = rendition?.spread
         this.defaultViewport = rendition?.viewport
 
@@ -267,7 +268,7 @@ export class FixedLayout extends HTMLElement {
                 return spread
             }
             if (pageSpread === 'center') {
-                const spread = last.left || last.right ? newSpread() : last
+                const spread = last.center || last.left || last.right ? newSpread() : last // Maqros: also two wide pages in a row
                 spread.center = section
             }
             else if (pageSpread === 'left') {
@@ -328,11 +329,26 @@ export class FixedLayout extends HTMLElement {
             const indexR = this.book.sections.indexOf(spread.right)
             const srcL = await spread.left?.load?.()
             const srcR = await spread.right?.load?.()
+            // Maqros: a picture over two pages stands alone, and only the opened picture says that it is so wide
+            const wide = await this.#findWide(spread)
+            if (turn !== this.#turn) return
+            if (wide.length) {
+                for (const page of wide) page.pageSpread = 'center'
+                const section = spread[side] ?? spread.left ?? spread.right
+                this.open(this.book)
+                const found = this.getSpreadOf(section)
+                return this.goToSpread(found.index, found.side, reason)
+            }
             const left = { index: indexL, src: srcL }
             const right = { index: indexR, src: srcR }
             if (turn !== this.#turn || !await this.#showSpread({ left, right, side })) return
         }
         this.#reportLocation(reason)
+    }
+    async #findWide({ left, right }) {
+        const pages = [left, right].filter(section => section?.getPictureSize && !section.pageSpread)
+        const sizes = await Promise.all(pages.map(section => section.getPictureSize()))
+        return pages.filter((_, i) => sizes[i].width > sizes[i].height)
     }
     async select(target) {
         await this.goTo(target)

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import zlib from 'node:zlib';
 import { makeTar, makeZip } from './bombs.mjs';
 import { open, samples, tempDir } from './page.mjs';
 
@@ -135,7 +136,7 @@ test('a small file that is huge inside is refused, and the app goes on', { timeo
     'bomb.cbz': makeZip([{ name: '1.jpg', data: huge }]),
     'bomb.fb2.zip': makeZip([{ name: 'bomb.fb2', data: huge }]),
     'bomb.docx': makeZip([{ name: 'word/document.xml', data: huge }]),
-    'bomb.cbt': makeTar('1.jpg', huge),
+    'bomb.cbt': zlib.gzipSync(makeTar([{ name: '1.jpg', data: huge }])),
   };
   const app = await open(dir);
   for (const [name, data] of Object.entries(bombs)) {

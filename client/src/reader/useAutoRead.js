@@ -44,7 +44,7 @@ export function useAutoRead({ view, on, seconds, jumps, place, onEnd }) {
           return;
         }
         await book.next();
-        if (!stopped && book.isFixedLayout) book.renderer.scrollTop = 0;
+        if (!stopped && book.isFixedLayout && !box.isStrip) book.renderer.scrollTop = 0;
       } finally {
         turning = false;
         left = seconds;

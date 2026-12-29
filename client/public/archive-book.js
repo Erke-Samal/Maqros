@@ -21,7 +21,7 @@ export async function makeArchiveBook(file) {
     const bytes = await file.arrayBuffer();
     const limits = { files: MAX_FILES, total: maxTotal(file.size), file: MAX_FILE, error: TOO_BIG };
     const files = new Map((await worker.ask('open', { bytes, wasm, limits }, [bytes])).map((one) => [one.name, one]));
-    const book = makeComicBook({
+    const book = await makeComicBook({
       entries: [...files.keys()].map((filename) => ({ filename })),
       loadBlob: (name) => worker.ask('file', files.get(name).index),
       getSize: (name) => files.get(name)?.size ?? 0,

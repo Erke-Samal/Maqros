@@ -6,7 +6,10 @@ import { getRecognized } from '#api/recognizerApi.js';
 import { message } from '../i18n/index.js';
 import { ACTIONS, actionOf } from '../utils/keys.js';
 import { openUrl } from '#api/platform.js';
+import { seriesFromFile } from '../utils/shelves.js';
+import { isComic } from '../utils/bookFiles.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
+import { loadComicMode, saveComicMode } from './comicMode.js';
 import { cutElement, cutPage } from './cut.js';
 import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
@@ -15,7 +18,7 @@ import { hitMark, paintPage, pdfPlace, searchPages } from './pageText.js';
 import { applySettings, markCentered } from './settings.js';
 import { createTouch, sideOf } from './touch.js';
 
-const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, asText: false, noText: false, pages: 0 };
+const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, asText: false, noText: false, pages: 0, comic: null };
 
 // the end of selecting text is a click too, it must not open a note under the mouse
 const hasSelection = (doc) => !(doc.getSelection()?.isCollapsed ?? true);
@@ -251,7 +254,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     // a zoomed page is higher than the screen: first scroll to its end, then turn it
     function scrollPage(direction) {
       const box = view.renderer;
-      if (!view.isFixedLayout) return false;
+      if (!view.isFixedLayout || box.isStrip) return false;
       const rest = direction > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop;
       if (rest < 4) return false;
       box.scrollBy({ top: direction * box.clientHeight * 0.85, behavior: 'smooth' });
@@ -266,7 +269,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         const used = tapUsed;
         tapUsed = false;
         if (used || e.defaultPrevented || !view?.renderer || (e.view?.document && hasSelection(e.view.document))) return;
-        const scrolled = !view.isFixedLayout && latest.current.settings.flow === 'scrolled';
+        const scrolled = view.renderer.isStrip || (!view.isFixedLayout && latest.current.settings.flow === 'scrolled');
         const side = scrolled ? 0 : sideOf(e, host);
         if (!side) return latest.current.onMiddle();
         const direction = view.book.dir === 'rtl' ? -side : side;
@@ -277,6 +280,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     const touch = createTouch({
       getBox: () => view?.renderer,
       isFixed: () => view.isFixedLayout,
+      canSwipe: () => view.isFixedLayout && !view.renderer.isStrip,
       isBusy: () => view.renderer.getContents().some(({ doc }) => doc && hasSelection(doc)),
       onSwipe: (side) => turn(view.book.dir === 'rtl' ? -side : side, true),
       onPinch(ratio, point) {
@@ -284,7 +288,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         const box = view.renderer;
         const page = box.getContents()[0]?.doc?.defaultView.frameElement.parentElement;
         // smaller than the screen = the whole page
-        const whole = page.offsetWidth * ratio <= box.clientWidth && page.offsetHeight * ratio <= box.clientHeight;
+        const whole = !box.isStrip && page.offsetWidth * ratio <= box.clientWidth && page.offsetHeight * ratio <= box.clientHeight;
         const zoom = whole ? 'fit-page' : Math.round(Math.min(4, Math.max(0.25, currentZoom() * ratio)) * 100) / 100;
         const { scrollLeft, scrollTop } = box;
         box.setAttribute('zoom', zoom);
@@ -299,6 +303,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       const before = view.lastLocation.cfi;
       if (direction > 0) await view.next();
       else await view.prev();
+      if (!view.renderer || view.renderer.isStrip) return; // it moved by itself
       if (!withFinger && view.lastLocation?.cfi !== before) latest.current.onTurned(direction > 0, view.book.dir === 'rtl');
       if (view.isFixedLayout && !keepScroll) view.renderer.scrollTop = direction > 0 ? 0 : view.renderer.scrollHeight;
     }
@@ -321,7 +326,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         return window.dispatchEvent(new KeyboardEvent('keydown', { key, code, ctrlKey, metaKey, altKey, shiftKey, cancelable: true }));
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !e.target.closest?.('button, a'))) {
+      if (view.renderer.isStrip && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+        e.preventDefault();
+        view.renderer.scrollBy({ top: e.key === 'ArrowDown' ? 90 : -90 });
+      } else if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !e.target.closest?.('button, a'))) {
         e.preventDefault();
         if (!scrollPage(1)) turn(1);
       } else if (e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
@@ -333,7 +341,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     // the wheel turns pages too, but one "scroll" of a touchpad is many events, so not more often than 350 ms
     function handleWheel(e) {
       if (!view?.renderer || e.ctrlKey || Math.abs(e.deltaY) < 8) return;
-      if (!view.isFixedLayout && latest.current.settings.flow === 'scrolled') return;
+      if (view.renderer.isStrip || (!view.isFixedLayout && latest.current.settings.flow === 'scrolled')) return;
       const now = Date.now();
       const direction = Math.sign(e.deltaY);
       const box = view.renderer;
@@ -365,6 +373,15 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (book.rendition?.layout === 'pre-paginated' && columns === 1) book.rendition.spread = 'none';
       if (book.rendition?.layout !== 'pre-paginated') pages = await preparePages(book);
       if (cancelled) return book.destroy?.();
+      let comic = null;
+      if (isComic(ebook.format)) {
+        // a new book gets its series in the library a bit later, the file knows it already
+        const owner = { id: ebook.id, series: ebook.series || seriesFromFile(book.metadata)?.series };
+        const { dir, strip = false } = loadComicMode(owner);
+        comic = { owner, dir: dir ?? book.dir ?? 'ltr', strip };
+        book.dir = strip ? 'ltr' : comic.dir; // a strip goes only down
+        if (strip) book.rendition.flow = 'scrolled-continuous';
+      }
 
       view = document.createElement('foliate-view');
       viewRef.current = view;
@@ -423,7 +440,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (cancelled) return;
       if (hitRef.current) hitRef.current.shown = true;
       opened.current = { columns, asText };
-      setState({ status: 'ready', error: '', ebook, lang: pages.lang || view.language?.canonical || book.wordsLang?.() || '', toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length });
+      setState({ status: 'ready', error: '', ebook, lang: pages.lang || view.language?.canonical || book.wordsLang?.() || '', toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length, comic });
       file.downloadRest?.().catch(() => {}); // the pages still come one by one
     }
 
@@ -537,6 +554,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   // what "Whole page" means in percents right now, so "+" continues from there
   function currentZoom() {
     // the first page can have an empty place beside it
+    if (viewRef.current?.renderer.isStrip) return viewRef.current.renderer.zoomNow;
     for (const { doc } of viewRef.current?.renderer.getContents() ?? []) {
       const shown = doc?.defaultView?.frameElement.getBoundingClientRect().width;
       const width = Number.parseFloat(doc?.querySelector('meta[name=viewport]')?.content.match(/width=([\d.]+)/)?.[1]) || doc?.querySelector('img')?.naturalWidth; // a comic has only a picture
@@ -570,6 +588,12 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // opens the book once more, at the same place
   const reopen = () => setAttempt((n) => n + 1);
+
+  // the direction or the strip of a comic, for its whole series
+  function changeComic(change) {
+    saveComicMode(state.comic.owner, change);
+    reopen();
+  }
 
   const isMine = (position) => saved.current.has(position);
 
@@ -618,5 +642,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.(side) };
+  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.(side) };
 }
