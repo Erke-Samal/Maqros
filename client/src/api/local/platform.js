@@ -34,6 +34,15 @@ export const quit = () => ask('close_window');
 
 export const copyText = (text) => ask('copy_text', { text });
 
+// the clipboard of Android takes only text from this program
+export const canCopyPicture = !isAndroid;
+
+// the picture goes without packing: the clipboard of the system wants it so
+export const copyPicture = (canvas) => {
+  const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  return sendBytes('copy_picture', new Blob([data]), { width, height });
+};
+
 // the Back button of the phone closes what was opened last. when nothing is open, the system does its own thing
 const opened = [];
 let button = Promise.resolve(null);

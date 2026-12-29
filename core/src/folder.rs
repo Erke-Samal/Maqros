@@ -209,6 +209,13 @@ pub fn books_in(folder: &Path) -> Result<Vec<BookFile>> {
 }
 
 impl BookFile {
+    /// One file from anywhere. Without a name it has the name of the file.
+    pub fn new(number: usize, name: Option<String>, path: PathBuf) -> Result<Self> {
+        let size = fs::metadata(&path)?.len();
+        let name = name.unwrap_or_else(|| path.file_name().unwrap_or_default().to_string_lossy().into_owned());
+        Ok(BookFile { number, name, size, path })
+    }
+
     /// Bytes from..to, `to` is not included.
     pub fn read(&self, from: u64, to: u64) -> Result<Vec<u8>> {
         read_bytes(&self.path, from, to.min(self.size))
@@ -218,6 +225,11 @@ impl BookFile {
 impl Library {
     pub fn has_copy(&self, found: &BookFile) -> Result<bool> {
         Ok(self.book_of(&sha256(&found.path)?)?.is_some())
+    }
+
+    /// The same book in the library. None = there is no such book, or its file was lost and `add_found` brings it back.
+    pub fn copy_of(&self, found: &BookFile) -> Result<Option<Book>> {
+        Ok(self.book_of(&sha256(&found.path)?)?.filter(|book| self.is_here(book)))
     }
 
     /// Copies the book into the library.

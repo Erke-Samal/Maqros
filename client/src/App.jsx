@@ -7,9 +7,10 @@ import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { hasBackups } from '#api/backupApi.js';
 import { isApp, onLink, paintBars, quit, systemColors } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
+import { onOpenedBooks } from '#api/folderApi.js';
 import { getEbooks } from '#api/libraryApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
-import { loadTexts, setTexts, t } from './i18n/index.js';
+import { loadTexts, message as translated, setTexts, t } from './i18n/index.js';
 import { allThemes, applyLook, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withHidden, withTheme } from './theme.js';
 import { isDarkTheme } from './themes.js';
 import { loadHabits, paperNow } from './reader/habits.js';
@@ -34,6 +35,7 @@ import { shelvesOf } from './utils/shelves.js';
 import { actionOf } from './utils/keys.js';
 import { isPlainClick, melt, watchMarks } from './utils/moves.js';
 import { closeBook, openBook } from './utils/openBook.js';
+import { takeOpened } from './utils/openedBooks.js';
 import { watchUpdates } from './utils/updates.js';
 import useBack from './utils/useBack.js';
 import { usePhone } from './utils/useWide.js';
@@ -168,6 +170,8 @@ export default function App({ firstLanguage }) {
   }, []);
 
   useEffect(() => onLink((path) => (path ? navigate(path) : toast(t('This link does not open a book')))), [navigate, toast]);
+
+  useEffect(() => onOpenedBooks((books) => takeOpened(books, { toast, navigate }), (err) => toast(translated(err.message))), [navigate, toast]);
 
   // the reader takes the whole window, a guest has nothing to see in the sidebar
   const reading = location.pathname.startsWith('/read/');

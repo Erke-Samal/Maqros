@@ -887,4 +887,9 @@ export default {
   'Round buttons': 'Круглые кнопки',
   Desk: 'Рабочий стол',
   Progress: 'Прочитано',
+  Smaller: 'Меньше',
+  Bigger: 'Больше',
+  'The picture is saved': 'Картинка сохранена',
+  'This picture could not be opened': 'Не получилось открыть эту картинку',
+  'Adding “{name}”…': 'Добавляю «{name}»…',
 };

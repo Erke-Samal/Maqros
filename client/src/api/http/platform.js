@@ -34,6 +34,9 @@ export const quit = async () => {}; // a tab is closed by the browser
 
 export const copyText = (text) => navigator.clipboard.writeText(text);
 
+export const canCopyPicture = Boolean(globalThis.navigator?.clipboard?.write && globalThis.ClipboardItem);
+export const copyPicture = (canvas) => navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((done) => { canvas.toBlob(done, 'image/png'); }) })]);
+
 export const onBack = () => () => {}; // a browser goes to the last page by itself
 
 export const onLink = () => () => {}; // a link to the site is opened by the browser

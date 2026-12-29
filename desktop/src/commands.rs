@@ -4,6 +4,7 @@
 use crate::catalogs::{Catalogs, Download, Page};
 use crate::finder::{self, Finder};
 use crate::languages::{LanguageInfo, Languages};
+use crate::opened::Opened;
 use crate::translator::{Translator, Usage};
 #[cfg(desktop)]
 use crate::updates;
@@ -486,6 +487,48 @@ fn add_found(
 ) -> Result<Book> {
     let book = found.book(number)?;
     shelf.lock().add_found(&book, title, author)
+}
+
+/// Books that another program gave to this one. Every book comes to the page once.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables, clippy::unnecessary_wraps))]
+fn opened_books(app: AppHandle, opened: State<Opened>) -> Result<Vec<BookFile>> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().take_opened(&app, &opened)?;
+    Ok(opened.take())
+}
+
+/// The id of the same book in the library.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn opened_copy(app: AppHandle, shelf: State<Shelf>, opened: State<Opened>, number: usize) -> Result<Option<String>> {
+    let copy = shelf.lock().copy_of(&opened.book(number)?)?;
+    #[cfg(mobile)]
+    if copy.is_some() {
+        crate::system::forget_opened(&app, number);
+    }
+    Ok(copy.map(|book| book.id))
+}
+
+#[command(async)]
+fn read_opened(opened: State<Opened>, number: usize, from: u64, to: u64) -> Result<Response> {
+    opened.book(number)?.read(from, to).map(Response::new)
+}
+
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn add_opened(
+    app: AppHandle,
+    shelf: State<Shelf>,
+    opened: State<Opened>,
+    number: usize,
+    title: &str,
+    author: Option<&str>,
+) -> Result<Book> {
+    let book = shelf.lock().add_found(&opened.book(number)?, title, author)?;
+    #[cfg(mobile)]
+    crate::system::forget_opened(&app, number);
+    Ok(book)
 }
 
 // another site can answer slowly, so its questions wait on threads that nobody else needs
@@ -996,6 +1039,25 @@ fn copy_text(app: AppHandle, text: String) -> Result<()> {
     app.clipboard().write_text(text).map_err(|error| Error::new(500, error.to_string()))
 }
 
+/// Four bytes for every point: red, green, blue and how much can be seen through it.
+#[command(async)]
+#[cfg_attr(mobile, allow(unused_variables))]
+fn copy_picture(app: AppHandle, parcels: State<Parcels>, request: Request) -> Result<()> {
+    #[cfg(desktop)]
+    {
+        let side = |name| header(&request, name)?.parse::<u32>().map_err(|_| Error::new(400, "a wrong size"));
+        let (width, height) = (side("x-width")?, side("x-height")?);
+        let points = bytes(&request, &parcels)?;
+        if width == 0 || u64::from(width) * u64::from(height) * 4 != points.len() as u64 {
+            return Err(Error::new(400, "a wrong size"));
+        }
+        let picture = tauri::image::Image::new(&points, width, height);
+        app.clipboard().write_image(&picture).map_err(|error| Error::new(500, error.to_string()))
+    }
+    #[cfg(mobile)]
+    Err(Error::new(400, "only on a computer"))
+}
+
 #[command]
 fn opened_link(link: State<OpenedLink>) -> Option<String> {
     link.take()
@@ -1321,6 +1383,11 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         save_file,
         open_url,
         copy_text,
+        copy_picture,
+        opened_books,
+        opened_copy,
+        read_opened,
+        add_opened,
         opened_link,
         paint_bars,
         system_colors,

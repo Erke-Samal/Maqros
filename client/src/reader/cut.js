@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // cuts a piece out of the open page: a formula, a drawing. rect = what the reader has drawn, in pixels of the window
+import { PICTURES, addressOf, innerImage, loadImage, svgFile } from './picture.js';
+
 const LONGEST = 1600; // pixels of the picture
 const PAGE = 3200; // a page is not drawn bigger than this, it takes too much memory
-const PICTURES = 'img, svg:not(.maqros-ink), canvas';
 
 const areaOf = (box) => Math.max(0, box.right - box.left) * Math.max(0, box.bottom - box.top);
 
@@ -39,31 +40,19 @@ async function toJpeg(source, part, size) {
   });
 }
 
-async function loadImage(src) {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return image;
-}
-
 // a picture inside of a text is taken whole
 async function drawElement(element, box) {
   const whole = { x: 0, y: 0, width: 1, height: 1 };
   if (element.localName === 'canvas') return toJpeg(element, whole, element);
-  const inner = element.localName === 'svg' ? element.querySelector('image') : null; // a cover is often an svg around a picture
-  if (element.localName === 'img' || inner) {
-    const image = await loadImage(inner ? inner.href.baseVal : element.currentSrc || element.src);
+  const source = element.localName === 'img' ? element : innerImage(element);
+  if (source) {
+    const image = await loadImage(addressOf(source));
     const [width, height] = [image.naturalWidth || box.width, image.naturalHeight || box.height];
     return toJpeg(image, whole, { width, height });
   }
-  const copy = element.cloneNode(true);
   const scale = Math.max(1, Math.min(3, LONGEST / Math.max(box.width, box.height)));
   const size = { width: box.width * scale, height: box.height * scale };
-  if (!copy.hasAttribute('viewBox')) copy.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
-  copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  copy.setAttribute('width', size.width);
-  copy.setAttribute('height', size.height);
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
+  const url = URL.createObjectURL(await svgFile(element, box, size));
   try {
     return await toJpeg(await loadImage(url), whole, size);
   } finally {

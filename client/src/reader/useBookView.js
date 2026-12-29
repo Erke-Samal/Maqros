@@ -14,6 +14,7 @@ import { cutElement, cutPage } from './cut.js';
 import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
 import { paintInk } from './ink.js';
+import { pictureAt } from './picture.js';
 import { hitMark, paintPage, pdfPlace, searchPages } from './pageText.js';
 import { applySettings, markCentered } from './settings.js';
 import { createTouch, sideOf } from './touch.js';
@@ -49,7 +50,7 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -72,7 +73,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive };
+  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -184,6 +185,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
           e.preventDefault();
           e.clipboardData.setData('text/plain', clean);
         });
+        doc.addEventListener('pointerover', (e) => {
+          const picture = pictureAt(e.target);
+          if (picture) picture.style.cursor = 'zoom-in';
+        });
       }
       doc.addEventListener('keydown', handleKey);
       doc.addEventListener('wheel', handleWheel, { passive: true });
@@ -261,22 +266,30 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       return true;
     }
 
+    // the edge of the page turns it over a wide picture too, but a small one at the edge could not be opened then
+    function isAside(picture, page) {
+      const box = picture.getBoundingClientRect();
+      return Boolean(sideOf({ view: page, clientX: box.left + box.width / 2 }, host));
+    }
+
     // only a finger: with a mouse people click in the text for nothing
     function handleTap(e) {
       const byMouse = e.pointerType !== 'touch';
       if (e.target.closest?.('a') || (byMouse && (e.button || e.detail > 1))) return;
+      const picture = view?.isFixedLayout ? null : pictureAt(e.target);
       // a tap on a link or on a highlight has its own work, it is known only after all listeners
       setTimeout(() => {
         const used = tapUsed;
         tapUsed = false;
         if (used || e.defaultPrevented || !view?.renderer || (e.view?.document && hasSelection(e.view.document))) return;
-        if (byMouse) return latest.current.onMiddle(true); // a mouse turns pages with the wheel, a click is always "the middle"
         const scrolled = view.renderer.isStrip || (!view.isFixedLayout && latest.current.settings.flow === 'scrolled');
-        const side = scrolled ? 0 : sideOf(e, host);
+        const side = byMouse || scrolled ? 0 : sideOf(e, host); // a mouse turns pages with the wheel, a click is always "the middle"
+        if (picture && (!side || isAside(picture, e.view))) return latest.current.onPicture(picture);
+        if (byMouse) return latest.current.onMiddle(true);
         if (!side) return latest.current.onMiddle();
         const direction = view.book.dir === 'rtl' ? -side : side;
         if (!scrollPage(direction)) turn(direction);
-      }, byMouse ? 250 : 0); // two clicks choose a word
+      }, byMouse && !picture ? 250 : 0); // two clicks choose a word
     }
 
     const touch = createTouch({

@@ -14,7 +14,9 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.webkit.WebView
 import androidx.activity.result.ActivityResult
+import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -59,6 +61,8 @@ class Speech {
  * reader about that before the first folder.
  *
  * Books: the reader chooses them one by one, no permission is needed. They can also be in a cloud.
+ *
+ * Books from other programs, "Open with" and "Share": the page asks for them when it starts and when it hears maqros-file.
  *
  * A voice: the one that the reader has chosen in the settings of Android reads one sentence at a time.
  */
@@ -144,6 +148,40 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
     fun booksChosen(invoke: Invoke, result: ActivityResult) = inBackground(invoke) {
         val several = result.data?.clipData
         val uris = if (several != null) List(several.itemCount) { several.getItemAt(it).uri } else listOfNotNull(result.data?.data)
+        val books = JSArray()
+        uris.forEach { books.put(describe(it)) }
+        JSObject().put("books", books)
+    }
+
+    private var page: WebView? = null
+    private val opened = mutableListOf<Uri>() // the page did not ask for them yet
+
+    override fun load(webView: WebView) {
+        page = webView
+        // from the list of the last programs Android starts it with the same book again
+        if (activity.intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) keep(activity.intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        if (keep(intent)) page?.post { page?.evaluateJavascript("window.dispatchEvent(new Event('maqros-file'))", null) }
+    }
+
+    private fun keep(intent: Intent): Boolean {
+        val uris = when (intent.action) {
+            Intent.ACTION_VIEW -> listOf(intent.data)
+            Intent.ACTION_SEND -> listOf(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        }
+        // another program must not point at the own files of this one, so there are no paths and no own addresses
+        val books = uris.orEmpty().filterNotNull().filter { it.scheme == "content" && it.authority?.contains(activity.packageName) == false }
+        synchronized(opened) { opened.addAll(books) }
+        return books.isNotEmpty()
+    }
+
+    @Command
+    fun openedBooks(invoke: Invoke) = inBackground(invoke) {
+        val uris = synchronized(opened) { opened.toList().also { opened.clear() } }
         val books = JSArray()
         uris.forEach { books.put(describe(it)) }
         JSObject().put("books", books)

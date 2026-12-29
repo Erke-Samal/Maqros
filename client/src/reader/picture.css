@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.picture-view { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #141414f2; color: #fff; touch-action: none; user-select: none; outline: 0; }
+.picture-view::backdrop { background: none; }
+/* many drawings are black lines on nothing, so there is always a paper under them */
+.picture-view img { position: absolute; top: 50%; left: 50%; max-width: none; background: #fff; cursor: zoom-in; }
+.picture-zoomed img { cursor: grab; }
+.picture-zoomed img:active { cursor: grabbing; }
+.picture-bar { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; display: flex; translate: -50% 0; border-radius: var(--r-full); background: #1e1e1ee6; }
+.picture-bar button { display: grid; place-items: center; width: 46px; height: 44px; padding: 0; border: 0; border-radius: var(--r-full); background: none; color: inherit; font-size: 19px; line-height: 1; cursor: pointer; }
+.picture-bar button:disabled { opacity: 0.4; cursor: default; }
+.picture-bar button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.picture-note { position: absolute; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); left: 50%; width: max-content; max-width: 90%; margin: 0; padding: 8px 18px; translate: -50% 0; border-radius: var(--r-full); background: #1e1e1ee6; pointer-events: none; }
+.picture-note:empty { display: none; }
+@media (hover: hover) { .picture-bar button:hover:not(:disabled) { background: #ffffff26; } }
+[data-eink] .picture-view { background: #fff; }
+[data-eink] :is(.picture-bar, .picture-note) { border: 2px solid #000; background: #fff; color: #000; }
+[data-eink] .picture-bar button:focus-visible { outline-color: #000; }

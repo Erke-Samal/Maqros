@@ -187,8 +187,7 @@ impl Library {
         })?;
         let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();
         if let Some(book) = self.find_book(&id)? {
-            let folder_is_away = book.file.is_some() && self.check_folder().is_err();
-            if folder_is_away || self.book_path(&book).is_file() {
+            if self.is_here(&book) {
                 return Err(Error::new(409, "this book is already in your library"));
             }
             // its file was lost, after a backup without books for example
@@ -226,6 +225,11 @@ impl Library {
     pub(crate) fn find_book(&self, id: &str) -> Result<Option<Book>> {
         let mut book = self.db.prepare_cached(&format!("{SELECT_BOOK} AND b.id = ?1"))?;
         Ok(book.query_row([id], to_book).optional()?)
+    }
+
+    /// Is its file in its place? A folder that is away, on another disk for example, is not a loss.
+    pub(crate) fn is_here(&self, book: &Book) -> bool {
+        (book.file.is_some() && self.check_folder().is_err()) || self.book_path(book).is_file()
     }
 
     pub(crate) fn book_of(&self, sha256: &[u8]) -> Result<Option<Book>> {

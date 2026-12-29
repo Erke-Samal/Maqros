@@ -20,6 +20,7 @@ import CutLayer from '../reader/CutLayer.jsx';
 import Footnote from '../reader/Footnote.jsx';
 import Lookup from '../reader/Lookup.jsx';
 import PenLayer from '../reader/PenLayer.jsx';
+import PictureView from '../reader/PictureView.jsx';
 import TranslationPane from '../reader/TranslationPane.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderMore from '../reader/ReaderMore.jsx';
@@ -143,6 +144,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const [exporting, setExporting] = useState(false);
   const [lookup, setLookup] = useState(null); // selected text that is being translated
   const [footnote, setFootnote] = useState(null); // { mark, text, href, x, y, below }
+  const [picture, setPicture] = useState(null); // a picture of the book on the whole window: its element on the page
   const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = the text is a question, picture = { jpeg, url } instead of the quote
   const [cutting, setCutting] = useState(false); // the reader draws a rectangle on the page
   const [drawing, setDrawing] = useState(false); // the pen is in the hand
@@ -201,7 +203,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, onTurned: turned, onActive: () => onActive(side) });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onPicture: setPicture, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, onTurned: turned, onActive: () => onActive(side) });
   const { place, selection } = book;
   const recognizer = useRecognizer({
     book, ebookId, isCopy, page: place?.page ?? place?.section.current,
@@ -343,7 +345,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => () => pictureShown && URL.revokeObjectURL(pictureShown), [pictureShown]);
 
   // it waits while something is open over the page
-  const waits = Boolean(selection || lookup || footnote || comment || cutting || drawing || small || (tab && (two || window.innerWidth < 800)));
+  const waits = Boolean(selection || lookup || footnote || picture || comment || cutting || drawing || small || (tab && (two || window.innerWidth < 800)));
   useAutoRead({ view: book.view, on: auto && !waits && book.status === 'ready', seconds: habits.pace, jumps: eink, place: place?.cfi, onEnd: () => setAuto(false) });
   const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
   useEffect(() => setIsKazakh(/^kk\b/i.test(book.lang ?? '')), [book.lang]);
@@ -765,6 +767,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       {lookup && <Lookup key={`${lookup.quote} ${lookup.x} ${lookup.y}`} what={lookup} ebookId={ebookId} onClose={() => setLookup(null)} />}
 
       {footnote && <Footnote note={footnote} onClose={() => setFootnote(null)} onGo={() => { setFootnote(null); goTo(footnote.href); }} />}
+
+      {picture && <PictureView element={picture} name={book.ebook?.title ?? 'Maqros'} toast={toast} onClose={() => setPicture(null)} />}
 
       {choosing && <BesideDialog onPick={(id) => { setChoosing(false); onBeside(id); }} onClose={() => setChoosing(false)} />}
 

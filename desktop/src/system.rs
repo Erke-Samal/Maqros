@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // what only Android can do. the other half is SystemPlugin.kt in gen/android
+use crate::opened::Opened;
 use maqros_core::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -87,6 +88,26 @@ impl System {
         Ok((path, name))
     }
 
+    /// Copies the books that other programs gave: they may be read only while this program is open.
+    /// One that can't be read does not stop the others.
+    pub fn take_opened(&self, app: &AppHandle, opened: &Opened) -> Result<()> {
+        let folder = cache_folder(app, "opened")?;
+        let mut failed = None;
+        for book in self.ask::<PickedBooks>("openedBooks", ())?.books {
+            fs::create_dir_all(&folder)?;
+            let added = opened.add(|number| {
+                let to = folder.join(number.to_string());
+                self.ask::<serde_json::Value>("copyBook", Copy { uri: &book.uri, to: &to })?;
+                Ok((book.name.clone(), to))
+            });
+            failed = failed.or(added.err());
+        }
+        match failed {
+            Some(error) if !opened.is_waiting() => Err(error),
+            _ => Ok(()),
+        }
+    }
+
     pub fn paint_bars(&self, color: &str, dark: bool) -> Result<()> {
         self.ask::<serde_json::Value>("paintBars", Bars { color, dark }).map(drop)
     }
@@ -110,8 +131,19 @@ impl System {
     }
 }
 
+fn cache_folder(app: &AppHandle, name: &str) -> Result<PathBuf> {
+    Ok(app.path().app_cache_dir().map_err(|error| Error::new(500, error.to_string()))?.join(name))
+}
+
 fn picked_folder(app: &AppHandle) -> Result<PathBuf> {
-    Ok(app.path().app_cache_dir().map_err(|error| Error::new(500, error.to_string()))?.join("picked"))
+    cache_folder(app, "picked")
+}
+
+/// The book is in the library now, its copy in the cache is not needed.
+pub fn forget_opened(app: &AppHandle, number: usize) {
+    if let Ok(folder) = cache_folder(app, "opened") {
+        drop(fs::remove_file(folder.join(number.to_string())));
+    }
 }
 
 /// The copies in the cache are not needed after the book is added.
@@ -125,7 +157,9 @@ pub fn init() -> TauriPlugin<Wry> {
         .setup(|app, api| {
             let android = api.register_android_plugin("app.maqros.reader", "SystemPlugin")?;
             app.manage(System { android, books: Mutex::default() });
-            drop(forget_books(app)); // the program was closed while it added a book
+            // the program was closed while it added a book
+            drop(forget_books(app));
+            drop(cache_folder(app, "opened").map(fs::remove_dir_all));
             Ok(())
         })
         .build()

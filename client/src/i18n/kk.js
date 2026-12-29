@@ -887,4 +887,9 @@ export default {
   'Round buttons': 'Дөңгелек түймелер',
   Desk: 'Жұмыс үстелі',
   Progress: 'Оқылғаны',
+  Smaller: 'Кішірек',
+  Bigger: 'Үлкенірек',
+  'The picture is saved': 'Сурет сақталды',
+  'This picture could not be opened': 'Бұл суретті ашу мүмкін болмады',
+  'Adding “{name}”…': '«{name}» қосылуда…',
 };

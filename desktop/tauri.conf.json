@@ -43,6 +43,22 @@
     "shortDescription": "Book reader",
     "longDescription": "Reads EPUB, PDF, DjVu, FB2, MOBI, DOCX and comics. Notes go to Obsidian, cards to Anki.",
     "licenseFile": "../LICENSE",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png"]
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png"],
+    "fileAssociations": [
+      { "name": "EPUB book", "description": "EPUB book", "ext": ["epub"], "mimeType": "application/epub+zip", "role": "Viewer" },
+      { "name": "PDF book", "description": "PDF book", "ext": ["pdf"], "mimeType": "application/pdf", "role": "Viewer" },
+      { "name": "DjVu book", "description": "DjVu book", "ext": ["djvu", "djv"], "mimeType": "image/vnd.djvu", "role": "Viewer" },
+      { "name": "FB2 book", "description": "FB2 book", "ext": ["fb2"], "mimeType": "application/x-fictionbook+xml", "role": "Viewer" },
+      { "name": "Zipped FB2 book", "description": "Zipped FB2 book", "ext": ["fbz"], "mimeType": "application/x-zip-compressed-fb2", "role": "Viewer" },
+      { "name": "MOBI book", "description": "MOBI book", "ext": ["mobi"], "mimeType": "application/x-mobipocket-ebook", "role": "Viewer" },
+      { "name": "AZW3 book", "description": "AZW3 book", "ext": ["azw3"], "mimeType": "application/vnd.amazon.mobi8-ebook", "role": "Viewer" },
+      { "name": "AZW book", "description": "AZW book", "ext": ["azw"], "mimeType": "application/vnd.amazon.ebook", "role": "Viewer" },
+      { "name": "CBZ book", "description": "CBZ book", "ext": ["cbz"], "mimeType": "application/vnd.comicbook+zip", "role": "Viewer" },
+      { "name": "CBR book", "description": "CBR book", "ext": ["cbr"], "mimeType": "application/vnd.comicbook-rar", "role": "Viewer" },
+      { "name": "CB7 book", "description": "CB7 book", "ext": ["cb7"], "mimeType": "application/x-cb7", "role": "Viewer" },
+      { "name": "CBT book", "description": "CBT book", "ext": ["cbt"], "mimeType": "application/x-cbt", "role": "Viewer" },
+      { "name": "CHM book", "description": "CHM book", "ext": ["chm"], "mimeType": "application/vnd.ms-htmlhelp", "role": "Viewer" },
+      { "name": "PDB book", "description": "PDB book", "ext": ["pdb"], "mimeType": "application/x-aportisdoc", "role": "Viewer" }
+    ]
   }
 }

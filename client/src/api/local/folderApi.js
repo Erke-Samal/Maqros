@@ -31,6 +31,17 @@ export const readFound = ({ number, name, size }) =>
   openFile(name.split('/').at(-1), size, (from, to) => ask('read_found', { number, from, to }));
 export const addFound = (number, { title, author }) => ask('add_found', { number, title, author });
 
+// books from other programs: "Open with", "Share". every book comes here once
+export function onOpenedBooks(open, fail) {
+  const take = () => ask('opened_books').then((books) => books.length && open(books), fail);
+  window.addEventListener('maqros-file', take);
+  take(); // the program was started by a book
+  return () => window.removeEventListener('maqros-file', take);
+}
+export const openedCopy = (number) => ask('opened_copy', { number }); // the id of the same book in the library, or null
+export const readOpened = ({ number, name, size }) => openFile(name.split('/').at(-1), size, (from, to) => ask('read_opened', { number, from, to }));
+export const addOpened = (number, { title, author }) => ask('add_opened', { number, title, author });
+
 export const getNewFiles = () => ask('new_files'); // [{ name, size }], not in the library yet
 export const isNewFile = (name) => ask('is_new_file', { name }); // false = a book that was renamed or copied
 export const readNewFile = ({ name, size }) =>

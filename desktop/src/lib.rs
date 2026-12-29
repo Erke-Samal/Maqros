@@ -4,6 +4,7 @@ mod commands;
 mod finder;
 mod languages;
 mod loads;
+mod opened;
 #[cfg(mobile)]
 mod system;
 mod translator;
@@ -18,6 +19,7 @@ use commands::{Calibre, Found, Index, OpenedLink, Parcels, Shelf, Words};
 use finder::Finder;
 use languages::Languages;
 use maqros_core::{Dictionaries, Library, Search};
+use opened::Opened;
 use std::path::PathBuf;
 #[cfg(desktop)]
 use std::sync::Arc;
@@ -59,6 +61,28 @@ fn show(app: &AppHandle) {
     }
 }
 
+/// Started again with books: "Open with" in a file manager.
+#[cfg(desktop)]
+fn open_files(app: &AppHandle, args: Vec<String>, folder: &str) {
+    let files = opened::files_in(args, folder.as_ref());
+    if files.is_empty() {
+        return; // only a link, or nothing
+    }
+    app.state::<Opened>().add(files);
+    if let Some(window) = app.get_webview_window("main") {
+        drop(window.eval("window.dispatchEvent(new Event('maqros-file'))"));
+    }
+}
+
+/// The books of the first start.
+#[cfg(desktop)]
+fn first_files() -> Opened {
+    let opened = Opened::default();
+    let args = std::env::args_os().map(|arg| arg.into_string().unwrap_or_default());
+    opened.add(opened::files_in(args, &std::env::current_dir().unwrap_or_default()));
+    opened
+}
+
 /// The books folder is compared with the library twice a minute, and at once when the reader
 /// comes to the window or leaves it: a phone may stop the app soon after that.
 struct Look(Mutex<Sender<()>>);
@@ -97,9 +121,14 @@ fn listen_to_links(app: &AppHandle) -> Result<(), tauri_plugin_deep_link::Error>
     });
     // an installed program is known to the system already, an AppImage has to tell where it is
     #[cfg(target_os = "linux")]
-    if std::env::var_os("APPIMAGE").is_some() {
+    if let Some(image) = std::env::var_os("APPIMAGE") {
         let handle = app.clone();
-        std::thread::spawn(move || drop(handle.deep_link().register_all()));
+        std::thread::spawn(move || {
+            drop(handle.deep_link().register_all());
+            if let (Some(image), Ok(data)) = (image.to_str(), handle.path().data_dir()) {
+                drop(opened::tell_system(image, &data.join("applications")));
+            }
+        });
     }
     Ok(())
 }
@@ -114,9 +143,17 @@ pub fn run() {
         context.config_mut().app.security.csp = None;
     }
     let builder = tauri::Builder::default();
+    // before everything else: a second start can bring a book while this one is still at its beginning
+    #[cfg(desktop)]
+    let builder = builder.manage(first_files());
+    #[cfg(mobile)]
+    let builder = builder.manage(Opened::default());
     // the first plugin, so a second start ends before it opens anything
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)));
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, folder| {
+        open_files(app, args, &folder);
+        show(app);
+    }));
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::key()).build());
     #[cfg(mobile)]
