@@ -2,6 +2,7 @@
 //! The library of one reader: books, notes, words. It knows nothing about the window.
 
 mod anki;
+mod backup;
 mod books;
 mod calibre;
 mod db;
@@ -25,6 +26,7 @@ mod translations;
 mod trash;
 mod words;
 
+pub use backup::{Backup, OwnCopy, Restored};
 pub use books::{Book, NewBook};
 pub use calibre::{CalibreBook, FromCalibre, calibre_books};
 pub use db::Library;

@@ -110,3 +110,11 @@ export function readFont(buffer) {
     throw new Error('this is not a TTF or OTF font');
   }
 }
+
+export const FONT_BOX = 'maqros-fonts'; // the reader's own fonts, see store.js: { key, family, weight, italic, data }
+
+// a file that is not a font is an error
+export function fontRecord(data) {
+  const font = readFont(data);
+  return { ...font, data, key: `${font.family}/${font.weight}/${font.italic}` };
+}

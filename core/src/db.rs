@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+use crate::backup::finish_restore;
 use crate::folder::{NewFile, SETTING};
 use crate::sync::SYNC_DIR;
 use crate::{Error, Result};
@@ -45,6 +46,7 @@ pub struct Library {
 
 impl Library {
     pub fn open(dir: &Path) -> Result<Library> {
+        finish_restore(dir)?;
         for folder in ["books", "covers", "pictures"] {
             fs::create_dir_all(dir.join(folder))?;
         }
@@ -80,6 +82,14 @@ impl Library {
                 }
             }
         }
+        // the reader may have closed the program in the middle of a backup
+        for folder in [self.dir.clone(), self.dir.join("backups")] {
+            for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+                if entry.file_name().to_str().is_some_and(|name| name.starts_with(PART) && name.ends_with(".part")) {
+                    fs::remove_file(entry.path())?;
+                }
+            }
+        }
         // in the folder of the reader only our own ones, and it can be on a disk that is not here now
         let ours = self.folder.iter().flat_map(|folder| {
             let sync = folder.join(SYNC_DIR);
@@ -101,7 +111,7 @@ impl Library {
     }
 }
 
-fn migrate(db: &mut Connection) -> Result<()> {
+pub(crate) fn migrate(db: &mut Connection) -> Result<()> {
     let version: usize = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if version > MIGRATIONS.len() {
         return Err(Error::new(500, "this library was opened in a newer Maqros, update the program"));

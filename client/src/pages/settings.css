@@ -22,6 +22,10 @@
 .downloads ul { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .download-name { display: block; flex: 1 1 220px; }
 .downloads progress { width: 120px; accent-color: var(--accent); }
+.own-copies { width: 100%; margin: 0; padding: 0; list-style: none; }
+.own-copies li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
+.backups [role='status'] p { margin: 0 0 8px; }
+.backups [role='status']:empty { display: none; }
 .news { display: grid; justify-items: start; gap: 12px; width: 100%; padding: 16px 18px; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--line); }
 .news :is(h3, ul) { margin: 0; }
 .news h3 { font-size: var(--fs-m); }

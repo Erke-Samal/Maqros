@@ -186,8 +186,16 @@ impl Library {
             )
         })?;
         let id = Uuid::new_v5(&BOOK_IDS, sha256).to_string();
-        if self.find_book(&id)?.is_some() {
-            return Err(Error::new(409, "this book is already in your library"));
+        if let Some(book) = self.find_book(&id)? {
+            let folder_is_away = book.file.is_some() && self.check_folder().is_err();
+            if folder_is_away || self.book_path(&book).is_file() {
+                return Err(Error::new(409, "this book is already in your library"));
+            }
+            // its file was lost, after a backup without books for example
+            let (path, file) = self.new_place(&id, &book.format, &book.title, book.author.as_deref())?;
+            put(&path)?;
+            self.db.execute("UPDATE books SET file = ?2 WHERE id = ?1", params![id, file])?;
+            return self.book(&id);
         }
         if self.is_trashed(&id)? {
             match self.restore_book(&id) {
@@ -215,7 +223,7 @@ impl Library {
         self.find_book(id)?.ok_or_else(|| Error::new(404, "book not found"))
     }
 
-    fn find_book(&self, id: &str) -> Result<Option<Book>> {
+    pub(crate) fn find_book(&self, id: &str) -> Result<Option<Book>> {
         let mut book = self.db.prepare_cached(&format!("{SELECT_BOOK} AND b.id = ?1"))?;
         Ok(book.query_row([id], to_book).optional()?)
     }

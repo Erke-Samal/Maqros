@@ -22,9 +22,9 @@ use uuid::Uuid;
 pub(crate) const SYNC_DIR: &str = "maqros-sync";
 pub(crate) const SETTING: &str = "local.sync";
 /// Which files are read already, so that a start does not read all of them again.
-const SEEN: &str = "local.sync-seen";
+pub(crate) const SEEN: &str = "local.sync-seen";
 /// The keys of the password. A copy of the library has them too, and it has the notes as well.
-const KEYS: &str = "local.sync-key";
+pub(crate) const KEYS: &str = "local.sync-key";
 /// Every new salt costs time, and a stranger could fill the folder with them.
 const MAX_SALTS: usize = 16;
 /// The first line of every file. A program that writes something else gets the next number.
@@ -247,7 +247,7 @@ fn parse_name(name: &str) -> Option<(&str, &'static Table)> {
 }
 
 /// A path from another device must stay inside the folder and be a book.
-fn is_safe(file: &str) -> bool {
+pub(crate) fn is_safe(file: &str) -> bool {
     let inside = Path::new(file).components().all(|part| matches!(part, Component::Normal(_)));
     let hidden = file.split('/').any(|part| part.starts_with('.') || part.is_empty());
     inside && !hidden && !file.contains(['\\', ':']) && is_book(file)

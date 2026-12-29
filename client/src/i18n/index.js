@@ -12,6 +12,8 @@ const TEXTS = {
     '{count} words': { one: '{count} word', other: '{count} words' },
     '{count} days left': { one: 'the last day', other: '{count} days left' },
     '{count} books go to the trash with their bookmarks, comments and thoughts. You can return them within 30 days.': { one: 'One book goes to the trash with its bookmarks, comments and thoughts. You can return it within 30 days.', other: '{count} books go to the trash with their bookmarks, comments and thoughts. You can return them within 30 days.' },
+    'The backup is saved, but {count} books had no file.': { one: 'The backup is saved, but one book had no file.', other: 'The backup is saved, but {count} books had no file.' },
+    '{count} books have no file here. Add the same file again, and the book opens with all its notes.': { one: 'One book has no file here. Add the same file again, and the book opens with all its notes.', other: '{count} books have no file here. Add the same file again, and the book opens with all its notes.' },
   },
 };
 const FILES = { kk: () => import('./kk.js'), ru: () => import('./ru.js') };

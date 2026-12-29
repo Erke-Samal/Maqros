@@ -216,7 +216,7 @@ export function applyLook(look) {
 const PICTURE = 'maqros-picture';
 const BIGGEST = 2560; // a photo of a phone would only take memory
 
-const loadPicture = async () => (await withStore(PICTURE, 'readonly', (store) => finished(store.get('back'))))?.file;
+export const loadPicture = async () => (await withStore(PICTURE, 'readonly', (store) => finished(store.get('back'))))?.file;
 
 export async function savePicture(file) {
   const bitmap = await createImageBitmap(file).catch(() => {

@@ -2,10 +2,12 @@
 // everything that can be changed, in one place. all of it is only for this device
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { hasBackups } from '#api/backupApi.js';
 import { hasDictionaries } from '#api/dictionaryApi.js';
 import { isApp } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import About from '../components/About.jsx';
+import Backups from '../components/Backups.jsx';
 import Updates from '../components/Updates.jsx';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import OwnVoices from '../components/OwnVoices.jsx';
@@ -220,19 +222,22 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
         )}
 
         {tab === 'books' && (
-          <section>
-            {isApp && (
-              <div className="settings-row">
-                <Link to="/library" state={{ folder: true }} className="btn btn-small">{t('Books folder, sync, calibre')}</Link>
-                {hasDictionaries && <button type="button" className="btn btn-small" onClick={() => setChoosing(true)}>{t('Dictionaries')}</button>}
-                <Link to="/catalogs" className="btn btn-small">{t('Catalogs')}</Link>
-              </div>
-            )}
-            <label className="field">
-              {t('Obsidian vault')}
-              <input value={vault} placeholder={t('Name of the vault, empty = the last one')} onChange={(e) => { setVaultName(e.target.value); setVault(e.target.value); }} />
-            </label>
-          </section>
+          <>
+            <section>
+              {isApp && (
+                <div className="settings-row">
+                  <Link to="/library" state={{ folder: true }} className="btn btn-small">{t('Books folder, sync, calibre')}</Link>
+                  {hasDictionaries && <button type="button" className="btn btn-small" onClick={() => setChoosing(true)}>{t('Dictionaries')}</button>}
+                  <Link to="/catalogs" className="btn btn-small">{t('Catalogs')}</Link>
+                </div>
+              )}
+              <label className="field">
+                {t('Obsidian vault')}
+                <input value={vault} placeholder={t('Name of the vault, empty = the last one')} onChange={(e) => { setVaultName(e.target.value); setVault(e.target.value); }} />
+              </label>
+            </section>
+            {hasBackups && <Backups />}
+          </>
         )}
 
         {tab === 'about' && (

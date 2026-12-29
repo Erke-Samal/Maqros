@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the reader's own fonts. they stay on this device, in the database of the browser
 import { useCallback, useEffect, useState } from 'react';
-import { missingLetters, readFont } from '../utils/fontFile.js';
+import { FONT_BOX, fontRecord, missingLetters } from '../utils/fontFile.js';
 import { finished, withStore } from '../utils/store.js';
 import { OWN_FONT } from './settings.js';
-
-const BOX = 'maqros-fonts'; // { key, family, weight, italic, data }
 
 // one family = its regular, bold and italic files. the css name is always mine, a name from a file never gets into the css
 function families(files) {
@@ -28,7 +26,7 @@ export function useFonts() {
   useEffect(() => {
     let closed = false;
     let urls = [];
-    withStore(BOX, 'readonly', (store) => finished(store.getAll())).then((files) => {
+    withStore(FONT_BOX, 'readonly', (store) => finished(store.getAll())).then((files) => {
       if (closed) return;
       const found = families(files);
       urls = found.urls;
@@ -42,18 +40,14 @@ export function useFonts() {
 
   // returns { family, missing }, missing = Kazakh letters that are not in the font. a file that is not a font stops everything before anything is saved
   const addFonts = useCallback(async (files) => {
-    const fresh = await Promise.all(files.map(async (file) => {
-      const data = await file.arrayBuffer();
-      const font = readFont(data);
-      return { ...font, data, key: `${font.family}/${font.weight}/${font.italic}` };
-    }));
-    await withStore(BOX, 'readwrite', (store) => Promise.all(fresh.map((font) => finished(store.put(font)))));
+    const fresh = await Promise.all(files.map(async (file) => fontRecord(await file.arrayBuffer())));
+    await withStore(FONT_BOX, 'readwrite', (store) => Promise.all(fresh.map((font) => finished(store.put(font)))));
     setVersion((n) => n + 1);
     return { family: fresh[0].family, missing: missingLetters(fresh[0].data) };
   }, []);
 
   const deleteFont = useCallback(async (family) => {
-    await withStore(BOX, 'readwrite', async (store) => {
+    await withStore(FONT_BOX, 'readwrite', async (store) => {
       const files = await finished(store.getAll());
       await Promise.all(files.filter((file) => file.family === family).map((file) => finished(store.delete(file.key))));
     });

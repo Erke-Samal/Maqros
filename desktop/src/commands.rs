@@ -13,14 +13,14 @@ use crate::voices::{VoiceInfo, Voices};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
-    FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, RecognizedPage, Result, ReviewCard,
-    Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, Word, books_in, calibre_books,
+    FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, OwnCopy, RecognizedPage, Restored,
+    Result, ReviewCard, Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, Word, books_in, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(desktop)]
 use std::sync::Arc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -824,6 +824,148 @@ fn save_file(app: AppHandle, parcels: State<Parcels>, request: Request) -> Resul
     save(&app, header(&request, "x-name")?, &bytes(&request, &parcels)?)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Backups {
+    own: Vec<OwnCopy>,
+    /// The week is over.
+    due: bool,
+    /// When the library before the last restore was put away.
+    before: Option<i64>,
+}
+
+#[command(async)]
+fn backups(shelf: State<Shelf>) -> Result<Backups> {
+    let shelf = shelf.lock();
+    Ok(Backups { own: shelf.own_copies()?, due: shelf.own_copy_is_due()?, before: shelf.before_restore() })
+}
+
+/// A file of this program for a moment: on a phone the chosen place is not a path.
+#[cfg(mobile)]
+struct Passing(PathBuf);
+
+#[cfg(mobile)]
+impl Passing {
+    fn new(app: &AppHandle) -> Result<Self> {
+        let dir = app.path().app_cache_dir().map_err(|error| Error::new(500, error.to_string()))?;
+        std::fs::create_dir_all(&dir)?;
+        Ok(Passing(dir.join("backup.zip")))
+    }
+}
+
+#[cfg(mobile)]
+impl Drop for Passing {
+    fn drop(&mut self) {
+        drop(std::fs::remove_file(&self.0));
+    }
+}
+
+/// The reader chooses the place. The body is what the page keeps by itself. Gives the number of books without a file,
+/// null = the reader changed their mind.
+#[command(async)]
+fn save_backup(
+    app: AppHandle,
+    shelf: State<Shelf>,
+    parcels: State<Parcels>,
+    request: Request,
+) -> Result<Option<usize>> {
+    let (name, with_books) = (header(&request, "x-name")?, header(&request, "x-books")? == "true");
+    let page = bytes(&request, &parcels)?;
+    #[cfg(desktop)]
+    {
+        // the window of the system can't be clicked from a test
+        let place = match std::env::var_os("MAQROS_SAVE_FILE") {
+            Some(place) => PathBuf::from(place),
+            None => match app.dialog().file().set_file_name(name).add_filter("ZIP", &["zip"]).blocking_save_file() {
+                Some(place) => place.into_path().map_err(|error| Error::new(400, error.to_string()))?,
+                None => return Ok(None),
+            },
+        };
+        let backup = shelf.lock().backup(with_books)?;
+        backup.write(&place, &page).map(Some)
+    }
+    #[cfg(mobile)]
+    {
+        use tauri_plugin_fs::{FsExt, OpenOptions};
+        let Some(place) = app.dialog().file().set_file_name(name).blocking_save_file() else { return Ok(None) };
+        let file = Passing::new(&app)?;
+        let backup = shelf.lock().backup(with_books)?;
+        let missing = backup.write(&file.0, &page)?;
+        let mut to = app.fs().open(place, OpenOptions::new().write(true).truncate(true).clone())?;
+        std::io::copy(&mut std::fs::File::open(&file.0)?, &mut to)?;
+        Ok(Some(missing))
+    }
+}
+
+/// Once a week the page sends its settings here and the program makes a copy by itself.
+#[command(async)]
+fn keep_own_copy(shelf: State<Shelf>, parcels: State<Parcels>, request: Request) -> Result<()> {
+    let page = bytes(&request, &parcels)?;
+    let (backup, place) = {
+        let shelf = shelf.lock();
+        if !shelf.own_copy_is_due()? {
+            return Ok(());
+        }
+        (shelf.backup(false)?, shelf.new_own_copy()?)
+    };
+    backup.write(&place, &page)?;
+    shelf.lock().forget_old_copies()
+}
+
+/// x-copy = the time of an own copy, empty = the reader chooses a file. null = the reader changed their mind.
+#[command(async)]
+fn restore_backup(
+    app: AppHandle,
+    shelf: State<Shelf>,
+    parcels: State<Parcels>,
+    request: Request,
+) -> Result<Option<Restored>> {
+    let copy = header(&request, "x-copy")?;
+    let page = bytes(&request, &parcels)?;
+    let restore = |from: &Path| shelf.lock().restore(from, &page).map(Some);
+    if !copy.is_empty() {
+        let time = copy.parse().map_err(|_| Error::new(400, "wrong x-copy"))?;
+        let from = shelf.lock().own_copy_path(time);
+        return restore(&from);
+    }
+    #[cfg(desktop)]
+    {
+        if let Some(from) = std::env::var_os("MAQROS_PICK_FILE") {
+            return restore(Path::new(&from));
+        }
+        let Some(from) = app.dialog().file().add_filter("ZIP", &["zip"]).blocking_pick_file() else { return Ok(None) };
+        restore(&from.into_path().map_err(|error| Error::new(400, error.to_string()))?)
+    }
+    #[cfg(mobile)]
+    {
+        use tauri_plugin_fs::{FsExt, OpenOptions};
+        let picked = app.dialog().file().add_filter("ZIP", &["application/zip"]).blocking_pick_file();
+        let Some(from) = picked else { return Ok(None) };
+        let file = Passing::new(&app)?;
+        let mut from = app.fs().open(from, OpenOptions::new().read(true).clone())?;
+        std::io::copy(&mut from, &mut std::fs::File::create(&file.0)?)?;
+        restore(&file.0)
+    }
+}
+
+#[command(async)]
+fn undo_restore(shelf: State<Shelf>, parcels: State<Parcels>, request: Request) -> Result<()> {
+    shelf.lock().undo_restore(&bytes(&request, &parcels)?)
+}
+
+/// The settings of the page out of a backup, a part at a time. Empty = there is nothing more.
+#[command(async)]
+fn restored_page(shelf: State<Shelf>, from: usize, to: usize) -> Result<Response> {
+    let page = shelf.lock().restored_page()?.unwrap_or_default();
+    let to = to.min(page.len());
+    Ok(Response::new(page.get(from..to).unwrap_or_default().to_vec()))
+}
+
+#[command(async)]
+fn forget_restored_page(shelf: State<Shelf>) -> Result<()> {
+    shelf.lock().forget_restored_page()
+}
+
 // a book can contain any link, also file:///home/..., and it must not start programs
 fn is_allowed(url: &str) -> bool {
     tauri::Url::parse(url).is_ok_and(|url| ["https", "http", "mailto", "obsidian"].contains(&url.scheme()))
@@ -1089,6 +1231,13 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         trash,
         restore_book,
         forget_book,
+        backups,
+        save_backup,
+        keep_own_copy,
+        restore_backup,
+        undo_restore,
+        restored_page,
+        forget_restored_page,
         books_to_index,
         index_book,
         find_in_books,

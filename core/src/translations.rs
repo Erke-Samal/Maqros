@@ -7,7 +7,7 @@ use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-const KEY: &str = "deepl-key";
+pub(crate) const KEY: &str = "deepl-key";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Translation {

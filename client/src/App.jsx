@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
+import { hasBackups } from '#api/backupApi.js';
 import { isApp, onLink, paintBars, quit, systemColors } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { getEbooks } from '#api/libraryApi.js';
@@ -24,6 +25,7 @@ import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import { keepCopyIfDue, takeRestoredPage } from './utils/backups.js';
 import { finishAllTrash } from './utils/noteTrash.js';
 import { shelvesOf } from './utils/shelves.js';
 import { actionOf } from './utils/keys.js';
@@ -45,6 +47,9 @@ const PAGES = {
   Reader: () => import('./pages/ReaderPage.jsx'),
 };
 const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.values(PAGES).map(lazy);
+
+const FIRST_COPY = 60 * 1000;
+const NEXT_COPIES = 6 * 60 * 60 * 1000;
 
 const paperOfBook = (id, look) => {
   const settings = loadSettings(id);
@@ -131,6 +136,20 @@ export default function App({ firstLanguage }) {
   useEffect(() => {
     const timer = setTimeout(() => Object.values(PAGES).forEach((load) => load().catch(() => {})), 1000);
     return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!hasBackups) return;
+    // the program was closed in the middle of a restore
+    takeRestoredPage().then((taken) => taken && window.location.reload()).catch(() => {});
+    // not at the start, there is enough to do. a copy that failed is tried again later, and the settings show the last good one
+    const keep = () => keepCopyIfDue().catch(() => {});
+    const first = setTimeout(keep, FIRST_COPY);
+    const next = setInterval(keep, NEXT_COPIES);
+    return () => {
+      clearTimeout(first);
+      clearInterval(next);
+    };
   }, []);
 
   useEffect(() => {

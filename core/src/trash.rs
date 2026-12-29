@@ -90,6 +90,22 @@ impl Library {
         Ok(book.optional()?)
     }
 
+    /// The id, the format and the file of every book that can come back.
+    pub(crate) fn trashed_files(&self) -> Result<Vec<(String, String, PathBuf)>> {
+        let mut ids =
+            self.db.prepare("SELECT id FROM books WHERE deleted_at IS NOT NULL AND trashed_at IS NOT NULL")?;
+        let ids = ids.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+        let mut files = Vec::new();
+        for id in ids {
+            if let Some(book) = self.trashed(&id)?
+                && let Some(path) = self.trashed_file(&id, &book)?
+            {
+                files.push((id, book.format, path));
+            }
+        }
+        Ok(files)
+    }
+
     pub(crate) fn is_trashed(&self, id: &str) -> Result<bool> {
         Ok(self.trashed(id)?.is_some())
     }
