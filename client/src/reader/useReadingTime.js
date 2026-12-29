@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useRef } from 'react';
 import { addReadingTime } from '#api/statsApi.js';
+import { onAction } from './actions.js';
 
 const IDLE = 2 * 60 * 1000; // nothing pressed for 2 minutes = the reader went away
 const SEND_EVERY = 30 * 1000;
-const ACTIONS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchmove'];
 
 // counts the seconds of real reading: the tab is visible and somebody is turning pages
 // onRead(seconds) is called every second of it
@@ -38,29 +38,18 @@ export function useReadingTime(ebookId, ready, onRead) {
       addReadingTime(ebookId, whole).catch(() => { seconds += whole; });
     }
 
-    // the book is inside iframes and their events don't come out, so I listen in every chapter too
-    // both events come from <foliate-view> and don't bubble, but window still sees them with capture
-    const onLoad = (e) => {
-      for (const name of ACTIONS) e.detail?.doc?.addEventListener(name, active, { passive: true });
-    };
     const onHide = () => document.hidden && send();
 
-    for (const name of ACTIONS) window.addEventListener(name, active, { passive: true });
-    window.addEventListener('relocate', active, true);
-    window.addEventListener('load', onLoad, true);
+    const stop = onAction(active);
     window.addEventListener('pagehide', send);
     document.addEventListener('visibilitychange', onHide);
-    // the first chapter was loaded before `ready`
-    for (const view of document.querySelectorAll('foliate-view')) for (const { doc } of view.renderer?.getContents() ?? []) onLoad({ detail: { doc } });
     const ticker = setInterval(tick, 1000);
     const sender = setInterval(send, SEND_EVERY);
 
     return () => {
       clearInterval(ticker);
       clearInterval(sender);
-      for (const name of ACTIONS) window.removeEventListener(name, active);
-      window.removeEventListener('relocate', active, true);
-      window.removeEventListener('load', onLoad, true);
+      stop();
       window.removeEventListener('pagehide', send);
       document.removeEventListener('visibilitychange', onHide);
       send();

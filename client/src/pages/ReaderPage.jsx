@@ -39,9 +39,11 @@ import { useInk } from '../reader/useInk.js';
 import { useIdle } from '../reader/useIdle.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
 import { useAutoPaper } from '../reader/useAutoPaper.js';
+import { useAwake } from '../reader/useAwake.js';
 import { useBreak } from '../reader/useBreak.js';
 import { useReadingTime } from '../reader/useReadingTime.js';
 import { useRecognizer } from '../reader/useRecognizer.js';
+import { useVolumeKeys } from '../reader/useVolumeKeys.js';
 import { finishAllTrash, onRestored, withoutTrash } from '../utils/noteTrash.js';
 import { savePlace } from '../utils/lastPlace.js';
 import { shiftPage } from '../utils/moves.js';
@@ -235,6 +237,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   }, [two]);
   const rest = useBreak(habits.break, hasRoom);
   useReadingTime(ebookId, active && book.status === 'ready', rest.count);
+  useAwake(habits.awake && active && book.status === 'ready');
 
   const loadNotes = useCallback(() => {
     getNotes(ebookId).then((all) => setNotes(withoutTrash(all))).catch((err) => toast(err.message));
@@ -350,6 +353,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
   useEffect(() => setIsKazakh(/^kk\b/i.test(book.lang ?? '')), [book.lang]);
   const aloud = useReadAloud({ view: book.view, waits: waits || book.status !== 'ready', rate: habits.voice, lang: book.lang, onError: (err) => toast(message(err.message)) });
+  // who listens needs the sound of these buttons
+  useVolumeKeys(habits.volume && active && book.status === 'ready' && !waits && !exporting && !choosing && !aloud.on, book.turnPage);
   const setVoice = (step) => changeHabits({ ...habits, voice: Math.min(VOICE.most, Math.max(VOICE.least, Math.round((habits.voice + step) * 10) / 10)) });
 
   function toggleAloud() {

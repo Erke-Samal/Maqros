@@ -121,6 +121,11 @@ export async function openApp({ dataDir, args = [], env = {} }) {
       }),
       goto: async (to) => ask('POST', `${session}/url`, { url: new URL(to, await ask('GET', `${session}/url`)).href }),
       screenshot: async (file) => fs.writeFileSync(file, Buffer.from(await ask('GET', `${session}/screenshot`), 'base64')),
+      // a real press of the mouse: some things the engine allows only after one
+      async press(selector) {
+        const element = Object.values(await ask('POST', `${session}/element`, { using: 'css selector', value: selector }))[0];
+        await ask('POST', `${session}/element/${element}/click`, {});
+      },
       resize: (width, height) => ask('POST', `${session}/window/rect`, { width, height }),
       async close() {
         await ask('DELETE', session).catch(() => {});

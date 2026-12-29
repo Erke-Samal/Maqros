@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { canKeepAwake, hasVolumeKeys } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.js';
 import { message, t } from '../i18n/index.js';
@@ -183,6 +184,18 @@ export function Rest({ settings, habits, onHabits }) {
         <input type="checkbox" checked={habits.shift} onChange={(e) => onHabits({ ...habits, shift: e.target.checked })} />
         {t('Pages move a little when they are turned')}
       </label>
+      {canKeepAwake && (
+        <label className="switch" title={t('After 10 minutes without a turned page it may go out again')}>
+          <input type="checkbox" checked={habits.awake} onChange={(e) => onHabits({ ...habits, awake: e.target.checked })} />
+          {t('The screen does not go out while I read')}
+        </label>
+      )}
+      {hasVolumeKeys && (
+        <label className="switch">
+          <input type="checkbox" checked={habits.volume} onChange={(e) => onHabits({ ...habits, volume: e.target.checked })} />
+          {t('The volume buttons turn pages. While a book is read aloud they change the sound')}
+        </label>
+      )}
       <Choice label="Remind me to rest" value={habits.break} onChange={(minutes) => onHabits({ ...habits, break: minutes })} options={[[0, 'Off'], [25, '25 min'], [45, '45 min']]} />
       {settings.paper === 'auto' && (
         <div className="hours">

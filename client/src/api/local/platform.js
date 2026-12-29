@@ -2,6 +2,7 @@
 import { onBackButtonPress } from '@tauri-apps/api/app';
 import { Channel } from '@tauri-apps/api/core';
 import { isAndroid } from '../../utils/device.js';
+import { createSwitch, keepPageLit } from '../../utils/switch.js';
 import { ask, sendBytes } from './client.js';
 
 export const isApp = true;
@@ -20,6 +21,25 @@ export const bookLink = (id, at) =>
   `maqros://read/${id}?at=${encodeURIComponent(at).replaceAll('(', '%28').replaceAll(')', '%29')}`;
 
 export const paintBars = (color, dark) => ask('paint_bars', { color, dark }).catch(() => {}); // only for beauty
+
+// the web view of Android has no way to keep the screen on, its window does it
+const keepWindowLit = createSwitch((on) => ask('keep_screen', { on }));
+export const canKeepAwake = isAndroid || Boolean(globalThis.navigator?.wakeLock);
+export const keepAwake = isAndroid ? keepWindowLit : keepPageLit;
+
+export const hasVolumeKeys = isAndroid; // a computer has them too, but there they belong to the system
+const takeVolume = createSwitch((on) => ask('take_volume_keys', { on }));
+
+// turn(1) = volume down, turn(-1) = up. until the returned function is called they don't change the sound
+export function onVolume(turn) {
+  const hear = (e) => turn(e.detail);
+  window.addEventListener('maqros-volume', hear);
+  takeVolume(true);
+  return () => {
+    window.removeEventListener('maqros-volume', hear);
+    takeVolume(false);
+  };
+}
 
 // { light, dark } from the wallpaper, null = the system has none
 export const systemColors = async () => (isAndroid ? ask('system_colors') : null);

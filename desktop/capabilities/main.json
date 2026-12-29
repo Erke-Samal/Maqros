@@ -114,6 +114,8 @@
     "allow-add-opened",
     "allow-opened-link",
     "allow-paint-bars",
+    "allow-keep-screen",
+    "allow-take-volume-keys",
     "allow-system-colors",
     "allow-say",
     "allow-hush",

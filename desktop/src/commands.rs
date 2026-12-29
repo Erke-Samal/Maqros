@@ -1072,6 +1072,24 @@ fn paint_bars(app: AppHandle, color: &str, dark: bool) -> Result<()> {
     Ok(())
 }
 
+/// The screen of a phone does not go out. On a computer the page asks for it itself.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn keep_screen(app: AppHandle, on: bool) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().keep_screen(on)?;
+    Ok(())
+}
+
+/// The volume buttons of a phone turn pages. On a computer they always belong to the system.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn take_volume_keys(app: AppHandle, on: bool) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().take_volume_keys(on)?;
+    Ok(())
+}
+
 /// The colors that Android makes from the wallpaper. A computer has none.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables, clippy::unnecessary_wraps))]
@@ -1390,6 +1408,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         add_opened,
         opened_link,
         paint_bars,
+        keep_screen,
+        take_volume_keys,
         system_colors,
         say,
         hush,

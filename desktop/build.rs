@@ -107,6 +107,8 @@ const COMMANDS: &[&str] = &[
     "add_opened",
     "opened_link",
     "paint_bars",
+    "keep_screen",
+    "take_volume_keys",
     "system_colors",
     "say",
     "hush",

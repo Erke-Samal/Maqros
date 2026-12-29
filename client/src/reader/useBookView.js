@@ -57,7 +57,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   const [canGoBack, setCanGoBack] = useState(false); // after a link or a search result
   const [loaded, setLoaded] = useState(0); // 0..1 while the file is coming
   const viewRef = useRef(null);
-  const turnRef = useRef(null); // for the buttons of the lower bar
+  const turnRef = useRef(null); // for the buttons of the lower bar and of a phone
   const pagesRef = useRef(new Map()); // pages on the screen now (only fixed): doc -> { index, marks }
   const queryRef = useRef('');
   const hitRef = useRef(null); // { index, places, words } while the found words are on the screen
@@ -288,7 +288,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         if (byMouse) return latest.current.onMiddle(true);
         if (!side) return latest.current.onMiddle();
         const direction = view.book.dir === 'rtl' ? -side : side;
-        if (!scrollPage(direction)) turn(direction);
+        turnPage(direction);
       }, byMouse && !picture ? 250 : 0); // two clicks choose a word
     }
 
@@ -325,7 +325,8 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
     // side: -1 = left, 1 = right
     const turnSide = (side) => turn(view.book.dir === 'rtl' ? -side : side, false, true);
-    turnRef.current = turnSide;
+    const turnPage = (direction) => scrollPage(direction) || turn(direction);
+    turnRef.current = { side: turnSide, page: turnPage };
 
     function handleKey(e) {
       if (!view?.renderer || e.defaultPrevented || e.target.closest?.('input, textarea, select, dialog')) return;
@@ -346,10 +347,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         view.renderer.scrollBy({ top: e.key === 'ArrowDown' ? 90 : -90 });
       } else if (e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !e.target.closest?.('button, a'))) {
         e.preventDefault();
-        if (!scrollPage(1)) turn(1);
+        turnPage(1);
       } else if (e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
         e.preventDefault();
-        if (!scrollPage(-1)) turn(-1);
+        turnPage(-1);
       }
     }
 
@@ -657,5 +658,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.(side) };
+  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
 }

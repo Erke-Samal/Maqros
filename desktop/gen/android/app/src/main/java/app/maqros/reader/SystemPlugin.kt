@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.view.WindowManager.LayoutParams
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.core.content.IntentCompat
@@ -38,6 +39,11 @@ import kotlin.concurrent.thread
 class Bars {
     lateinit var color: String
     var dark = false
+}
+
+@InvokeArg
+class Switch {
+    var on = false
 }
 
 @InvokeArg
@@ -80,6 +86,29 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
             }
             invoke.resolve()
         }
+    }
+
+    /** Only while the window is on the screen, so another program gets nothing of it. */
+    @Command
+    fun keepScreen(invoke: Invoke) {
+        val on = invoke.parseArgs(Switch::class.java).on
+        activity.runOnUiThread {
+            activity.window.run { if (on) addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON) else clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun takeVolumeKeys(invoke: Invoke) {
+        val on = invoke.parseArgs(Switch::class.java).on
+        activity.runOnUiThread {
+            (activity as MainActivity).onVolume = if (on) ::turnPage else null
+            invoke.resolve()
+        }
+    }
+
+    private fun turnPage(direction: Int) {
+        page?.evaluateJavascript("window.dispatchEvent(new CustomEvent('maqros-volume', { detail: $direction }))", null)
     }
 
     private fun color(id: Int) = String.format(Locale.ROOT, "#%06x", activity.getColor(id) and 0xffffff)

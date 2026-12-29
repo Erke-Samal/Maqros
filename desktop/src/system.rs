@@ -43,6 +43,11 @@ struct Bars<'a> {
     dark: bool,
 }
 
+#[derive(Serialize)]
+struct Switch {
+    on: bool,
+}
+
 #[derive(Deserialize)]
 struct Colors {
     colors: Option<serde_json::Value>,
@@ -110,6 +115,15 @@ impl System {
 
     pub fn paint_bars(&self, color: &str, dark: bool) -> Result<()> {
         self.ask::<serde_json::Value>("paintBars", Bars { color, dark }).map(drop)
+    }
+
+    pub fn keep_screen(&self, on: bool) -> Result<()> {
+        self.ask::<serde_json::Value>("keepScreen", Switch { on }).map(drop)
+    }
+
+    /// The page hears maqros-volume instead of a change of the sound.
+    pub fn take_volume_keys(&self, on: bool) -> Result<()> {
+        self.ask::<serde_json::Value>("takeVolumeKeys", Switch { on }).map(drop)
     }
 
     /// The colors of the wallpaper. None = this Android is older than 12.

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // what the browser and the app do differently
+import { keepPageLit } from '../../utils/switch.js';
+
 export const isApp = false;
 export const MAX_MB = 150; // the same limit as on the server
 
@@ -25,6 +27,12 @@ export const openInAnki = async () => {}; // the button is only in the app
 
 export const paintBars = () => {}; // a browser paints its own
 export const systemColors = async () => null;
+
+export const canKeepAwake = Boolean(globalThis.navigator?.wakeLock);
+export const keepAwake = keepPageLit;
+
+export const hasVolumeKeys = false; // a browser does not give them to a page
+export const onVolume = () => () => {};
 
 export const say = null; // a browser speaks by itself
 
