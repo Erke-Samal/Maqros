@@ -6,6 +6,7 @@ import { getRecognized } from '#api/recognizerApi.js';
 import { message } from '../i18n/index.js';
 import { ACTIONS, actionOf } from '../utils/keys.js';
 import { openUrl } from '#api/platform.js';
+import { isAndroid } from '../utils/device.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { isComic } from '../utils/bookFiles.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
@@ -197,7 +198,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       let finger = false;
       let settled;
       doc.addEventListener('pointerdown', (e) => {
-        finger = e.pointerType === 'touch';
+        finger = e.pointerType === 'touch' || (isAndroid && e.pointerType !== 'mouse'); // a pen makes a long press too
         latest.current.onActive();
         latest.current.onMove(e); // a finger does not move over the page before it touches it
         tapUsed = hasSelection(doc) || latest.current.onTap();

@@ -77,6 +77,20 @@ test('the library in a narrow window', { timeout: 90000 }, async (t) => {
   }
 });
 
+// one wide row makes the whole page wide, and then the tabs at the bottom are out of sight on a phone
+test('no page is wider than a phone', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.resize(...PHONE);
+  await app.run(`await until(() => Math.abs(innerWidth - arguments[0]) < 60)`, PHONE[0]);
+  for (const [address, part] of [['/library', '.welcome'], ['/notes', '.filters'], ['/words', 'h1'], ['/settings', '.settings']]) {
+    const [right, width] = await app.run(`history.pushState(null, '', arguments[0]); dispatchEvent(new PopStateEvent('popstate')); await until(() => $(arguments[1])); await sleep(300);
+      return [Math.max(document.documentElement.scrollWidth, ...$$('.filters > *, .welcome > :not(.welcome-look)').map((one) => one.getBoundingClientRect().right)), innerWidth];`, address, part);
+    assert.ok(right <= width, `${address}: ${right} of ${width}`);
+  }
+  await app.run(`history.pushState(null, '', '/library'); dispatchEvent(new PopStateEvent('popstate')); await until(() => $('.welcome'));`);
+  await shot(app, 'phone-welcome');
+});
+
 const shown = `Number(getComputedStyle($('header.reader-bar')).opacity)`;
 for (const [size, layouts] of [['wide', ['empty', 'floating', 'desk']], ['phone', ['floating', 'empty', 'desk']]]) {
   test(`an open book: ${size}`, { timeout: 90000 }, async (t) => {

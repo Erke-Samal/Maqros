@@ -175,7 +175,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
         </button>}
       </PageHeader>
       <div className="tabs" ref={tabs} role="group" aria-label={t('Settings')}>
-        {TABS.map(({ id, label }) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}{id === 'about' && news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}</button>)}
+        {TABS.map(({ id, label }) => <button key={id} type="button" className={id === 'keys' ? 'for-keys' : undefined} aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}{id === 'about' && news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}</button>)}
       </div>
       <div className="settings">
         {tab === 'look' && <Look look={look} onLook={onLook} />}
@@ -199,7 +199,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
               </label>
               <Rest settings={settings} habits={habits} onHabits={changeHabits} />
             </section>
-            <section>
+            <section className="for-keys">
               <h2>{t('Keys')}</h2>
               <Link to="/settings?tab=keys" className="btn btn-small">{t('See and change the keys')}</Link>
             </section>

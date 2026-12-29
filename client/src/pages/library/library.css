@@ -116,7 +116,7 @@
   .shelf-grid.without-names.covers-medium { --cover: 96px; }
   .showcase { gap: 26px; }
   .case-cards { gap: 14px; margin-inline: -16px; padding: 4px 16px 14px; scroll-padding-inline: 16px; }
-  .case-card { width: min(320px, 88vw); height: 220px; gap: 18px; padding: 18px; border-radius: 20px; }
+  .case-card { width: min(320px, 88vw); height: auto; min-height: 220px; gap: 18px; padding: 18px; border-radius: 20px; }
   .case-card .now-cover { width: 112px; }
   .case-card .now-title { font-size: var(--fs-l); }
   .case-card .now-info .btn { margin-top: 8px; }

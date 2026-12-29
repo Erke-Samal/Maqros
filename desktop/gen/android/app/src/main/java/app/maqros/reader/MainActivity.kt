@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.webkit.WebView
+import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -13,6 +15,54 @@ import androidx.core.view.WindowInsetsCompat.Type
 class MainActivity : TauriActivity() {
     /** 1 = volume down, -1 = up. null = the buttons change the sound as usual, see takeVolumeKeys in SystemPlugin.kt */
     var onVolume: ((Int) -> Unit)? = null
+
+    private var page: WebView? = null
+    private var inFront = false
+
+    /**
+     * A page that nobody sees falls asleep, and the player with it: no next chapter, no buttons of headphones.
+     * So while the player is on the page does not hear that the screen is dark.
+     */
+    private val frame by lazy {
+        object : FrameLayout(this) {
+            private var seen = View.VISIBLE
+
+            override fun dispatchWindowVisibilityChanged(visibility: Int) {
+                seen = visibility
+                refresh()
+            }
+
+            fun refresh() = super.dispatchWindowVisibilityChanged(if (PlayerService.isOn) View.VISIBLE else seen)
+        }
+    }
+
+    // the engine puts its page here
+    override fun setContentView(view: View?) {
+        if (view !is WebView) return super.setContentView(view)
+        page = view
+        frame.addView(view)
+        super.setContentView(frame)
+        PlayerService.changed = {
+            if (!PlayerService.isOn && !inFront) view.onPause()
+            frame.refresh()
+        }
+    }
+
+    override fun onResume() {
+        inFront = true
+        super.onResume()
+    }
+
+    override fun onPause() {
+        inFront = false
+        super.onPause()
+        if (PlayerService.isOn) page?.onResume()
+    }
+
+    override fun onDestroy() {
+        PlayerService.changed = {}
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

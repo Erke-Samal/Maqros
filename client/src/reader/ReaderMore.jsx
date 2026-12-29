@@ -48,7 +48,7 @@ export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNo
         <Row icon="beside" label={t('Another book beside')} className="wide-row" onClick={onBeside} />
         <Link to={`/book/${ebookId}`}><Icon name="info" /> <span>{t('About the book')}</span></Link>
       </div>
-      <details className="more">
+      <details className="more for-keys">
         <summary>{t('Keys in a book')}</summary>
         <KeyList onlyBook />
       </details>

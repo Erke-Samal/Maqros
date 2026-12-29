@@ -42,7 +42,15 @@ class PlayerService : Service() {
     companion object {
         /** Gets play, pause, next, previous or stop. */
         var tell: (String) -> Unit = {}
+        /** The player came or went. */
+        var changed: () -> Unit = {}
+        val isOn get() = now != null
         private var now: Playing? = null
+            set(value) {
+                val was = isOn
+                field = value
+                if (was != isOn) changed()
+            }
         private var running: PlayerService? = null
 
         fun show(context: Context, playing: Playing) {

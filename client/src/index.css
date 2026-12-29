@@ -598,7 +598,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .selection-menu button:hover, .selection-menu a:hover { background: #ffffff24; }
 
 /* ---------- small things ---------- */
-.empty { display: grid; justify-items: center; align-content: center; gap: 10px; padding: 70px 20px; text-align: center; }
+.empty { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 10px; padding: 70px 20px; text-align: center; }
 .empty > .icon { opacity: 0.35; }
 .empty p { color: var(--muted); }
 
@@ -940,6 +940,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .search { flex: 1 1 90px; width: auto; }
   .search input { text-overflow: ellipsis; }
   .filters { position: relative; }
+  .filters .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; } /* a page wider than the screen pushes the tabs out of sight */
+  .filters .segmented button { flex: none; }
   .popover-place { position: static; }
   .shelf-grid { gap: 24px 16px; }
   .covers-medium { --cover: 130px; }
@@ -993,7 +995,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 
 /* no mouse: the star is there only when it says something */
 @media (hover: none) {
-  .popover-menu kbd, .jump-foot, .side-jump .caps { display: none; }
+  .popover-menu kbd, .jump-foot, .side-jump .caps, .for-keys { display: none; }
   .fav-star:not(.on, .pick-mark) { display: none; }
 }
 

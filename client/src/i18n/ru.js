@@ -115,6 +115,7 @@ export default {
   'No notes yet': 'Заметок пока нет',
   'Write a thought above, or open a book and select some text.': 'Запишите мысль выше или откройте книгу и выделите текст.',
   'New thought': 'Новая мысль',
+  'What do you think?': 'О чём вы думаете?',
   'What do you think? (Ctrl+Enter to save)': 'О чём вы думаете? (Ctrl+Enter — сохранить)',
   'Save thought': 'Сохранить мысль',
   'Note text': 'Текст заметки',

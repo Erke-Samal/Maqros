@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { createNote } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
+import { isComputer } from '../utils/device.js';
 
 // free text. ebookId = a thought about this book, without it just a thought
 export default function ThoughtForm({ ebookId, onSaved }) {
@@ -34,7 +35,7 @@ export default function ThoughtForm({ ebookId, onSaved }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && save(e)}
-        placeholder={t('What do you think? (Ctrl+Enter to save)')}
+        placeholder={isComputer ? t('What do you think? (Ctrl+Enter to save)') : t('What do you think?')}
         aria-label={t('New thought')}
       />
       {(open || text) && <button type="submit" className="btn btn-primary btn-small" disabled={!text.trim() || sending}>{t('Save thought')}</button>}

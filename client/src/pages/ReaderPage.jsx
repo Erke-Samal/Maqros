@@ -71,10 +71,16 @@ function PageBox({ page, pages, onGo }) {
   );
 }
 
+const SYSTEM_MENU = 64; // the menu of the phone and the space around it
+
 // over the text. after a long press this place belongs to the menu of the system, then under the text and its two handles
-function menuTop({ y, below, finger }) {
+function menuTop({ y, below, finger }, height) {
   if (!finger) return Math.max(y - 52, 60);
-  return below + 90 < window.innerHeight ? below + 34 : Math.max(y - 112, 60);
+  // over the first lines there is no room for the menu of the system, it goes under the text too
+  const under = below + 34 + (y < SYSTEM_MENU ? SYSTEM_MENU : 0);
+  if (under + height + 8 < window.innerHeight) return under;
+  const over = y - SYSTEM_MENU - height;
+  return over > 8 ? over : window.innerHeight - height - 70; // almost the whole page is selected
 }
 
 const NOWHERE = new URLSearchParams();
@@ -751,9 +757,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       {selection && (
         <div
           className="selection-menu"
-          style={{ top: menuTop(selection) }}
           ref={(menu) => {
             if (!menu) return;
+            menu.style.top = `${menuTop(selection, menu.offsetHeight)}px`;
             const half = menu.offsetWidth / 2 + 8; // the whole menu stays on the screen
             menu.style.left = `${Math.max(Math.min(selection.x, window.innerWidth - half), half)}px`;
           }}

@@ -115,6 +115,7 @@ export default {
   'No notes yet': 'Әзірге жазба жоқ',
   'Write a thought above, or open a book and select some text.': 'Жоғарыға ойыңызды жазыңыз немесе кітапты ашып, мәтін белгілеңіз.',
   'New thought': 'Жаңа ой',
+  'What do you think?': 'Не ойлайсыз?',
   'What do you think? (Ctrl+Enter to save)': 'Не ойлайсыз? (Ctrl+Enter — сақтау)',
   'Save thought': 'Ойды сақтау',
   'Note text': 'Жазба мәтіні',
