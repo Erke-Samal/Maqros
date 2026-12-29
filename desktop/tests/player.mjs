@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// node --test desktop/tests/player.mjs, reading aloud as a player: the sleep timer and the buttons of the system.
+// busctl stands for headphones and for the panel of the desktop
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { open, samples, tempDir } from './page.mjs';
+
+const TOOLS = `
+  const key = (code) => document.dispatchEvent(new KeyboardEvent('keydown', { key: code.at(-1).toLowerCase(), code, bubbles: true, cancelable: true }));
+  const bar = () => $('.auto-bar');
+  const button = (label) => bar()?.querySelector('[aria-label="' + label + '"]');
+  const timer = () => bar().querySelector('select');
+  const set = (value) => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(timer(), value); timer().dispatchEvent(new Event('change', { bubbles: true })); };
+`;
+
+async function start(t) {
+  const dir = tempDir(t);
+  const programs = path.join(dir, 'programs');
+  const heard = path.join(dir, 'heard');
+  fs.mkdirSync(programs);
+  fs.writeFileSync(heard, '');
+  fs.writeFileSync(path.join(programs, 'spd-say'), `#!/bin/sh
+[ "$1" = --cancel ] || { printf '%s\\n' "$7" >> '${heard}'; exec sleep 0.3; }
+`, { mode: 0o755 });
+  const app = await open(dir, { env: { PATH: `${programs}:${process.env.PATH}` } });
+  await app.add(path.join(samples, 'alice-in-wonderland.epub'));
+  const [title] = await app.run('return titles()');
+  await app.read(title);
+  const bus = (...args) => execFileSync('busctl', [`--address=${app.bus}`, '--json=short', ...args], { encoding: 'utf8', timeout: 5000 });
+  const at = ['org.mpris.MediaPlayer2.maqros', '/org/mpris/MediaPlayer2'];
+  return {
+    app, title,
+    run: (js) => app.run(TOOLS + js),
+    lines: () => fs.readFileSync(heard, 'utf8').split('\n').filter(Boolean),
+    players: () => JSON.parse(bus('list')).filter(({ name }) => name === at[0]).length,
+    press: (what) => bus('call', ...at, 'org.mpris.MediaPlayer2.Player', what),
+    get: (name, part = '.Player') => JSON.parse(bus('get-property', ...at, `org.mpris.MediaPlayer2${part}`, name)).data,
+  };
+}
+
+const order = (lines) => [...new Set(lines)]; // as in the book: the first time all are read one after another
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(check, what) {
+  for (const end = Date.now() + 10000; Date.now() < end; await wait(50)) if (await check()) return;
+  throw new Error(`waited too long: ${what}`);
+}
+
+test('the buttons of the system', { timeout: 100000 }, async (t) => {
+  const it = await start(t);
+  assert.equal(it.players(), 0);
+  await it.run(`await view().goTo(4); await sleep(300); key('KeyS'); await until(bar);`);
+  await until(() => it.players() === 1, 'the player');
+  assert.equal(it.get('Identity', ''), 'Maqros');
+  await until(() => it.get('PlaybackStatus') === 'Playing', 'it plays');
+  const about = it.get('Metadata');
+  assert.equal(about['xesam:title'].data, it.title);
+  assert.match(about['xesam:artist'].data[0], /Carroll/);
+  assert.ok(fs.statSync(new URL(about['mpris:artUrl'].data)).size > 0);
+
+  await until(() => it.lines().length > 4, 'five sentences');
+  it.press('PlayPause');
+  await it.run(`await until(() => button('Go on'))`);
+  await until(() => it.get('PlaybackStatus') === 'Paused', 'the pause');
+  const before = it.lines();
+  await wait(700);
+  assert.equal(it.lines().length, before.length);
+  it.press('Pause'); // a second pause does not start it
+  await wait(300);
+  assert.equal(it.get('PlaybackStatus'), 'Paused');
+
+  // a step begins to speak
+  it.press('Previous');
+  await until(() => it.lines().length > before.length, 'the sentence before');
+  assert.equal(it.lines()[before.length], before.at(-2));
+  it.press('Pause');
+  await until(() => it.get('PlaybackStatus') === 'Paused', 'the pause');
+  const known = it.lines();
+  it.press('Next');
+  await until(() => it.lines().length > known.length, 'the next sentence');
+  assert.equal(it.lines()[known.length], order(it.lines())[order(known).indexOf(known.at(-1)) + 1]);
+
+  // three quick presses are three steps
+  it.press('Pause');
+  await until(() => it.get('PlaybackStatus') === 'Paused', 'the pause');
+  const last = it.lines();
+  await it.run(`for (let i = 0; i < 3; i++) button('The sentence before').click();`);
+  const third = order(last)[order(last).indexOf(last.at(-1)) - 3];
+  await until(() => it.lines().slice(last.length).includes(third), 'three steps'); // the first press can be heard for a moment
+
+  await it.app.resize(360, 720);
+  const [left, right, width] = await it.run(`set('chapter'); await sleep(1000); const place = bar().getBoundingClientRect(); return [place.left, place.right, innerWidth];`);
+  if (process.env.SHOTS) await it.app.screenshot(path.join(process.env.SHOTS, 'narrow.png'));
+  assert.ok(left >= 0 && right <= width, `the bar is on the screen: ${left} ${right} of ${width}`);
+  await it.app.resize(1280, 800);
+
+  it.press('Stop');
+  await it.run(`await until(() => !bar())`);
+  await until(() => it.players() === 0, 'the end of the player');
+  await it.run(`key('KeyS'); await until(bar)`); // and once more
+  await until(() => it.players() === 1, 'the player again');
+  await it.app.toShelf();
+  await until(() => it.players() === 0, 'the book is closed');
+});
+
+test('the sleep timer counts only the time of the voice', { timeout: 100000 }, async (t) => {
+  const it = await start(t);
+  // the clock of the page is 300 times faster: 15 minutes are 3 seconds
+  await it.run(`const now = Date.now; const begin = now(); Date.now = () => begin + (now() - begin) * 300;
+    await view().goTo(4); await sleep(300); key('KeyS'); await until(bar); set('15'); await until(() => timer().value === '15');
+    await sleep(1000); button('Pause').click(); await until(() => button('Go on')); await sleep(200);
+    const left = Number(timer().value); if (!(left > 5 && left < 14)) throw new Error('left ' + left);
+    await sleep(3000); if (Number(timer().value) !== left) throw new Error('it went on in the pause');
+    button('Go on').click(); await until(() => button('Pause')); await until(() => button('Go on'), 6000);
+    if (timer().value !== '0') throw new Error('the timer stayed');`);
+  if (process.env.SHOTS) await it.app.screenshot(path.join(process.env.SHOTS, 'player.png'));
+  await until(() => it.get('PlaybackStatus') === 'Paused', 'it sleeps'); // headphones can wake it
+  const count = it.lines().length;
+  it.press('Play');
+  await until(() => it.lines().length > count + 1, 'the voice again');
+});
+
+test('the end of the chapter, with a window that nobody sees', { timeout: 100000 }, async (t) => {
+  const it = await start(t);
+  await it.run(`await view().goTo(4); await sleep(300); await view().renderer.nextSection(); await sleep(300); await view().renderer.prevSection(); await sleep(500);
+    window.chapter = view().lastLocation.tocItem?.label; key('KeyS'); await until(bar); set('chapter'); await until(() => timer().value === 'chapter');`);
+  await it.app.minimize();
+  assert.equal(await it.run(`await sleep(300); return document.hidden`), true);
+  const result = await it.run(`await until(() => button('Go on'), 60000); await sleep(500);
+    return { before: window.chapter, now: view().lastLocation.tocItem?.label, timer: timer().value };`);
+  assert.notEqual(result.now, result.before);
+  assert.equal(result.timer, '0');
+  const lines = it.lines();
+  assert.ok(lines.length > 2);
+  it.press('Play'); // the next chapter begins, nothing of it was read before
+  await until(() => it.lines().length > lines.length, 'the next chapter');
+  assert.ok(!lines.includes(it.lines()[lines.length]));
+});

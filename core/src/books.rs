@@ -395,6 +395,11 @@ impl Library {
         }
     }
 
+    /// For a program of the system that opens the picture itself. None = the book has no cover.
+    pub fn cover_file(&self, id: &str) -> Result<Option<PathBuf>> {
+        Ok(self.book(id)?.has_cover.then(|| self.cover_path(id)))
+    }
+
     pub(crate) fn cover_path(&self, id: &str) -> PathBuf {
         self.dir.join("covers").join(format!("{id}.jpg"))
     }

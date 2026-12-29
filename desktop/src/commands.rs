@@ -1090,6 +1090,31 @@ fn take_volume_keys(app: AppHandle, on: bool) -> Result<()> {
     Ok(())
 }
 
+/// Reading aloud in the player of the system. Windows has none yet.
+#[command(async)]
+#[cfg_attr(not(any(target_os = "linux", mobile)), allow(unused_variables))]
+fn show_player(app: AppHandle, id: &str, title: String, author: String, playing: bool) -> Result<()> {
+    #[cfg(any(target_os = "linux", mobile))]
+    {
+        let cover = app.state::<Shelf>().lock().cover_file(id)?;
+        #[cfg(target_os = "linux")]
+        app.state::<crate::player::Player>().show(&app, crate::player::Playing { title, author, cover, playing })?;
+        #[cfg(mobile)]
+        app.state::<crate::system::System>().show_player(&title, &author, cover.as_deref(), playing)?;
+    }
+    Ok(())
+}
+
+#[command(async)]
+#[cfg_attr(not(any(target_os = "linux", mobile)), allow(unused_variables))]
+fn hide_player(app: AppHandle) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    app.state::<crate::player::Player>().hide();
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().hide_player()?;
+    Ok(())
+}
+
 /// The colors that Android makes from the wallpaper. A computer has none.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables, clippy::unnecessary_wraps))]
@@ -1410,6 +1435,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         paint_bars,
         keep_screen,
         take_volume_keys,
+        show_player,
+        hide_player,
         system_colors,
         say,
         hush,

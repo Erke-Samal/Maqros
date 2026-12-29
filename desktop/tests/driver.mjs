@@ -106,6 +106,7 @@ export async function openApp({ dataDir, args = [], env = {} }) {
     const session = `/session/${sessionId}`;
     await ask('POST', `${session}/timeouts`, { script: 60000 });
     return {
+      bus: appEnv.DBUS_SESSION_BUS_ADDRESS,
       // js is the body of an async function, args are its arguments
       async run(js, ...args) {
         const script = `const done = arguments[arguments.length - 1];
@@ -127,6 +128,7 @@ export async function openApp({ dataDir, args = [], env = {} }) {
         await ask('POST', `${session}/element/${element}/click`, {});
       },
       resize: (width, height) => ask('POST', `${session}/window/rect`, { width, height }),
+      minimize: () => ask('POST', `${session}/window/minimize`, {}),
       async close() {
         await ask('DELETE', session).catch(() => {});
         kill();

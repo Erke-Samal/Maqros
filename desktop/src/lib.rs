@@ -5,6 +5,8 @@ mod finder;
 mod languages;
 mod loads;
 mod opened;
+#[cfg(target_os = "linux")]
+mod player;
 #[cfg(mobile)]
 mod system;
 mod translator;
@@ -41,6 +43,8 @@ fn close(window: WebviewWindow) {
     {
         window.state::<voice::Voice>().hush();
         window.state::<Arc<voices::Voices>>().hush();
+        #[cfg(target_os = "linux")]
+        window.state::<player::Player>().hide();
     }
     if window.eval("window.dispatchEvent(new Event('maqros-close'))").is_err() {
         drop(window.destroy());
@@ -178,6 +182,8 @@ pub fn run() {
                 app.manage(voice::Voice::default());
                 app.manage(Arc::new(voices::Voices::new(dir.join("voices"))));
             }
+            #[cfg(target_os = "linux")]
+            app.manage(player::Player::default());
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Finder::new());
             app.manage(Translator::new());

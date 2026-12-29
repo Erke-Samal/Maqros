@@ -116,6 +116,8 @@
     "allow-paint-bars",
     "allow-keep-screen",
     "allow-take-volume-keys",
+    "allow-show-player",
+    "allow-hide-player",
     "allow-system-colors",
     "allow-say",
     "allow-hush",

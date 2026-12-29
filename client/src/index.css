@@ -437,6 +437,10 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 [data-eink] .ruler::before { border-block: 2px solid #000; }
 .auto-bar { position: absolute; right: 16px; bottom: 12px; z-index: 6; display: flex; align-items: center; border-radius: var(--r-full); background: var(--pill); color: #fff; font-size: var(--fs-s); }
 .auto-bar button { display: flex; padding: 9px 13px; border: 0; background: none; color: inherit; font-weight: 600; cursor: pointer; }
+.sleep-timer { position: relative; display: flex; align-items: center; gap: 5px; padding: 9px 13px; font-weight: 600; }
+.sleep-timer select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.sleep-timer:has(:focus-visible) { outline: 2px solid; outline-offset: -4px; border-radius: var(--r-full); }
+.sleep-timer option { background: var(--card); color: var(--text); }
 .auto-bar output { min-width: 38px; text-align: center; }
 .reader-idle .auto-bar { opacity: 0; }
 .pen-layer { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; user-select: none; }
@@ -943,7 +947,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .settings > section > .theme-cards, .welcome-look .theme-cards { display: flex; margin-inline: -16px; padding: 5px 16px; width: calc(100% + 32px); max-width: none; overflow-x: auto; }
   .theme-card { flex: 0 0 80px; }
   .vault { margin-left: 0; }
-  .only-wide, .on-wide-bar { display: none; }
+  .only-wide, .on-wide-bar, .auto-bar .only-wide { display: none; }
+  .auto-bar button, .sleep-timer { padding-inline: 10px; }
   .popover-menu .phone-rows { display: grid; }
   .popover-menu .book-menu.phone-rows + .book-menu { padding-top: 8px; border-top: 1px solid var(--line); }
   .reader:only-child .wide-row { display: none; }

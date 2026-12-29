@@ -34,6 +34,11 @@ export const keepAwake = keepPageLit;
 export const hasVolumeKeys = false; // a browser does not give them to a page
 export const onVolume = () => () => {};
 
+// a browser gives its player only to its own sound, not to a voice
+export const showPlayer = () => {};
+export const hidePlayer = () => {};
+export const onPlayer = () => () => {};
+
 export const say = null; // a browser speaks by itself
 
 export const hush = null;

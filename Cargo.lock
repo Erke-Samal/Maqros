@@ -2464,6 +2464,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "ureq 3.6.1",
+ "zbus",
 ]
 
 [[package]]

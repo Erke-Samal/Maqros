@@ -59,6 +59,14 @@ class Speech {
     var rate = 1f
 }
 
+@InvokeArg
+class Player {
+    lateinit var title: String
+    lateinit var author: String
+    var cover: String? = null
+    var playing = false
+}
+
 /**
  * What Maqros needs from Android itself, see system.rs.
  *
@@ -292,6 +300,30 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
     fun hush(invoke: Invoke) {
         activity.runOnUiThread {
             voice?.stop()
+            invoke.resolve()
+        }
+    }
+
+    @Command
+    fun showPlayer(invoke: Invoke) {
+        val player = invoke.parseArgs(Player::class.java)
+        activity.runOnUiThread {
+            PlayerService.tell = { what ->
+                page?.post { page?.evaluateJavascript("window.dispatchEvent(new CustomEvent('maqros-player', { detail: '$what' }))", null) }
+            }
+            try {
+                PlayerService.show(activity, Playing(player.title, player.author, player.cover, player.playing))
+                invoke.resolve()
+            } catch (error: IllegalStateException) { // Android lets nobody begin in the background
+                invoke.reject(error.message ?: "the player can not be shown")
+            }
+        }
+    }
+
+    @Command
+    fun hidePlayer(invoke: Invoke) {
+        activity.runOnUiThread {
+            PlayerService.hide()
             invoke.resolve()
         }
     }

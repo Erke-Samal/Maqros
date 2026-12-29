@@ -33,7 +33,7 @@ has to be hosted.
 | --- | --- |
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB (Palm), TXT, Markdown, HTML, comics in CBZ, CBR, CB7 and CBT, up to 150 MB per book on the site |
 | Quiet reading | press `F` and only the page is left |
-| Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day, a reading ruler (`R`), a book that moves by itself (`A`), reading aloud with the sentence marked (`S`) |
+| Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day, a reading ruler (`R`), a book that moves by itself (`A`), reading aloud with the sentence marked (`S`), a sleep timer and the media keys of the system |
 | Two books | side by side in one window, also the same book twice, to look at the notes at its end without losing the place. More (the three dots), “Another book beside” |
 | Electronic ink | black on white, bigger buttons, nothing moves, one switch in the settings |
 | Page | eight papers from white to black, or your own two colors. Five text styles, five fonts that also have the Kazakh letters, your own TTF and OTF fonts. Own settings for a book, text size, line spacing, one or two pages, zoom for scans |

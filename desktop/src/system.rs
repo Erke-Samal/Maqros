@@ -60,6 +60,14 @@ struct Speech<'a> {
     rate: f64,
 }
 
+#[derive(Serialize)]
+struct Playing<'a> {
+    title: &'a str,
+    author: &'a str,
+    cover: Option<&'a Path>,
+    playing: bool,
+}
+
 #[derive(Deserialize)]
 struct Spoken {
     ended: bool,
@@ -138,6 +146,15 @@ impl System {
 
     pub fn hush(&self) -> Result<()> {
         self.ask::<serde_json::Value>("hush", ()).map(drop)
+    }
+
+    /// On the lock screen, see PlayerService.kt. The page hears maqros-player.
+    pub fn show_player(&self, title: &str, author: &str, cover: Option<&Path>, playing: bool) -> Result<()> {
+        self.ask::<serde_json::Value>("showPlayer", Playing { title, author, cover, playing }).map(drop)
+    }
+
+    pub fn hide_player(&self) -> Result<()> {
+        self.ask::<serde_json::Value>("hidePlayer", ()).map(drop)
     }
 
     fn ask<T: serde::de::DeserializeOwned>(&self, command: &str, args: impl Serialize) -> Result<T> {

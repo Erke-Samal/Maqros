@@ -39,8 +39,10 @@ import { useInk } from '../reader/useInk.js';
 import { useIdle } from '../reader/useIdle.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
 import { useAutoPaper } from '../reader/useAutoPaper.js';
+import SleepTimer from '../reader/SleepTimer.jsx';
 import { useAwake } from '../reader/useAwake.js';
 import { useBreak } from '../reader/useBreak.js';
+import { usePlayer } from '../reader/usePlayer.js';
 import { useReadingTime } from '../reader/useReadingTime.js';
 import { useRecognizer } from '../reader/useRecognizer.js';
 import { useVolumeKeys } from '../reader/useVolumeKeys.js';
@@ -237,7 +239,6 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   }, [two]);
   const rest = useBreak(habits.break, hasRoom);
   useReadingTime(ebookId, active && book.status === 'ready', rest.count);
-  useAwake(habits.awake && active && book.status === 'ready');
 
   const loadNotes = useCallback(() => {
     getNotes(ebookId).then((all) => setNotes(withoutTrash(all))).catch((err) => toast(err.message));
@@ -353,6 +354,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
   useEffect(() => setIsKazakh(/^kk\b/i.test(book.lang ?? '')), [book.lang]);
   const aloud = useReadAloud({ view: book.view, waits: waits || book.status !== 'ready', rate: habits.voice, lang: book.lang, onError: (err) => toast(message(err.message)) });
+  usePlayer({ on: aloud.on, playing: aloud.speaks, book: book.ebook, act: aloud.act });
+  // who falls asleep with the voice does not need the light
+  useAwake(habits.awake && active && book.status === 'ready' && !aloud.sleep && !aloud.asleep);
   // who listens needs the sound of these buttons
   useVolumeKeys(habits.volume && active && book.status === 'ready' && !waits && !exporting && !choosing && !aloud.on, book.turnPage);
   const setVoice = (step) => changeHabits({ ...habits, voice: Math.min(VOICE.most, Math.max(VOICE.least, Math.round((habits.voice + step) * 10) / 10)) });
@@ -681,10 +685,13 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           )}
           {aloud.on && (
             <div className="auto-bar" role="group" aria-label={t('Reading aloud')}>
+              <button type="button" className="only-wide" aria-label={t('The sentence before')} title={t('The sentence before')} onClick={() => aloud.move(-1)}><Icon name="back" size={16} /></button>
               <button type="button" aria-label={aloud.paused ? t('Go on') : t('Pause')} title={aloud.paused ? t('Go on') : t('Pause')} onClick={aloud.pause}><Icon name={aloud.paused ? 'play' : 'pause'} size={16} /></button>
+              <button type="button" className="only-wide" aria-label={t('The next sentence')} title={t('The next sentence')} onClick={() => aloud.move(1)}><Icon name="next" size={16} /></button>
               <button type="button" aria-label={t('Slower')} title={t('Slower')} onClick={() => setVoice(-VOICE.step)}>−</button>
               <output title={t('Speed')}>{habits.voice}×</output>
               <button type="button" aria-label={t('Faster')} title={t('Faster')} onClick={() => setVoice(VOICE.step)}>+</button>
+              <SleepTimer value={aloud.sleep} chapters={book.toc.length > 0} onChange={aloud.sleepAfter} />
               <button type="button" aria-label={t('Stop')} title={withKey(t('Stop'), 'aloud')} onClick={aloud.stop}><Icon name="close" size={16} /></button>
             </div>
           )}

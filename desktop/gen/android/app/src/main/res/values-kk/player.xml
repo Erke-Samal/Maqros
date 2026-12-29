@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player">Дауыстап оқу</string>
+    <string name="player_previous">Алдыңғы сөйлем</string>
+    <string name="player_play">Жалғастыру</string>
+    <string name="player_pause">Кідірту</string>
+    <string name="player_next">Келесі сөйлем</string>
+</resources>

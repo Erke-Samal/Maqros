@@ -39,3 +39,6 @@ sherpa-onnx = "2.0.4"
 tar = "0.4"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5.19" # the player of the desktop

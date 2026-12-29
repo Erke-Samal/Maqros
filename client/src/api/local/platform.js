@@ -41,6 +41,18 @@ export function onVolume(turn) {
   };
 }
 
+// the player of the system. one order must not overtake another. it is only an addition, so without it the voice goes on
+let player = Promise.resolve();
+const inOrder = (work) => { player = player.then(work).catch(() => {}); };
+export const showPlayer = ({ id, title, author, playing }) => inOrder(() => ask('show_player', { id, title, author, playing }));
+export const hidePlayer = () => inOrder(() => ask('hide_player'));
+
+export function onPlayer(act) {
+  const hear = (e) => act(e.detail);
+  window.addEventListener('maqros-player', hear);
+  return () => window.removeEventListener('maqros-player', hear);
+}
+
 // { light, dark } from the wallpaper, null = the system has none
 export const systemColors = async () => (isAndroid ? ask('system_colors') : null);
 

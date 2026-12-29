@@ -109,6 +109,8 @@ const COMMANDS: &[&str] = &[
     "paint_bars",
     "keep_screen",
     "take_volume_keys",
+    "show_player",
+    "hide_player",
     "system_colors",
     "say",
     "hush",
