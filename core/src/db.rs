@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use crate::backup::finish_restore;
+use crate::backup::{self, finish_restore};
 use crate::folder::{NewFile, SETTING};
 use crate::sync::SYNC_DIR;
 use crate::{Error, Result};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::types::Value;
+use rusqlite::{Connection, ErrorCode, OptionalExtension};
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
@@ -50,8 +51,15 @@ impl Library {
         for folder in ["books", "covers", "pictures"] {
             fs::create_dir_all(dir.join(folder))?;
         }
-        let mut db = Connection::open(dir.join("maqros.db"))?;
-        migrate(&mut db)?;
+        put_damaged_away(dir)?;
+        let mut db = Connection::open(dir.join(DB))?;
+        let copy = backup::copy_before_update(&db, dir);
+        migrate(&mut db).inspect_err(|_| {
+            // every start would leave one more
+            if let Some(copy) = &copy {
+                drop(remove_file(copy));
+            }
+        })?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "NORMAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
@@ -111,8 +119,75 @@ impl Library {
     }
 }
 
+pub(crate) const DB: &str = "maqros.db";
+/// What could not be read goes here and stays: somebody may still get something out of it.
+const DAMAGED: &str = "damaged";
+/// In DAMAGED: the reader has not decided yet what to do.
+const ASK: &str = "ask";
+
+/// `sql` gives one text or number. false = this is not a database any more. A full disk or a locked file is an error.
+pub(crate) fn is_sound(path: &Path, sql: &str) -> Result<bool> {
+    let answer = Connection::open(path).and_then(|db| db.query_row(sql, [], |row| row.get::<_, Value>(0)));
+    match answer {
+        Ok(Value::Text(answer)) => Ok(answer == "ok"),
+        Ok(_) => Ok(true),
+        Err(error)
+            if matches!(error.sqlite_error_code(), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)) =>
+        {
+            Ok(false)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// `<dir>/damaged/<time>-maqros.db`, with its -wal and -shm.
+pub(crate) fn put_away(dir: &Path, name: &str) -> Result<()> {
+    let (to, time) = (dir.join(DAMAGED), now());
+    fs::create_dir_all(&to)?;
+    // the database is the last one: until it is gone the next start does this again
+    for end in ["-shm", "-wal", ""] {
+        match fs::rename(dir.join(format!("{name}{end}")), to.join(format!("{time}-{name}{end}"))) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// A program that does not start can't help, so it starts with an empty library and offers the last copy.
+fn put_damaged_away(dir: &Path) -> Result<()> {
+    let path = dir.join(DB);
+    // a file that lost everything looks like a new one
+    let is_empty = fs::metadata(&path).is_ok_and(|file| file.len() == 0) && !backup::own_copies(dir)?.is_empty();
+    if path.exists() && (is_empty || !is_sound(&path, "PRAGMA quick_check(1)")?) {
+        fs::create_dir_all(dir.join(DAMAGED))?;
+        write_file(&dir.join(DAMAGED).join(ASK), b"")?;
+        put_away(dir, DB)?;
+    }
+    Ok(())
+}
+
+impl Library {
+    /// The database could not be read at a start, and the reader has not answered yet.
+    pub fn was_damaged(&self) -> bool {
+        self.dir.join(DAMAGED).join(ASK).exists()
+    }
+
+    pub fn forget_damage(&self) -> Result<()> {
+        remove_file(&self.dir.join(DAMAGED).join(ASK))
+    }
+}
+
+pub(crate) fn version(db: &Connection) -> rusqlite::Result<usize> {
+    db.pragma_query_value(None, "user_version", |row| row.get(0))
+}
+
+pub(crate) fn is_old(db: &Connection) -> rusqlite::Result<bool> {
+    Ok((1..MIGRATIONS.len()).contains(&version(db)?))
+}
+
 pub(crate) fn migrate(db: &mut Connection) -> Result<()> {
-    let version: usize = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let version = version(db)?;
     if version > MIGRATIONS.len() {
         return Err(Error::new(500, "this library was opened in a newer Maqros, update the program"));
     }

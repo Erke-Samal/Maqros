@@ -30,6 +30,7 @@
     "allow-restore-book",
     "allow-forget-book",
     "allow-backups",
+    "allow-forget-damage",
     "allow-save-backup",
     "allow-keep-own-copy",
     "allow-restore-backup",

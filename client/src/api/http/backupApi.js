@@ -2,6 +2,7 @@
 // the library of the site is on the server, its owner makes the copies there
 export const hasBackups = false;
 export const getBackups = async () => null;
+export const forgetDamage = async () => {};
 export const saveBackup = async () => null;
 export const keepOwnCopy = async () => {};
 export const restoreBackup = async () => null;

@@ -115,6 +115,10 @@ A book is somebody else's file. It is shown in an iframe without scripts, and th
 its own page. Before that `client/public/safe-page.js` takes everything out of the page that could run, so one mistake in
 one of the two walls is not enough. `desktop/tests/security.mjs` tries to break both, together and one without the other.
 
+The database is checked at every start. A damaged one is never deleted: it goes to the folder `damaged`, an empty library
+opens, and the page offers the newest of the program's own copies. Before a new version changes the tables, the library is
+copied to `backups` first.
+
 ## Stack
 
 | Part | Technology | Why |

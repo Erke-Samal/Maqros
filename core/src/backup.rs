@@ -3,7 +3,7 @@
 //! `maqros.db`, `covers/`, `pictures/`, `page-settings.json` and, when the reader wants, `books/`. Passwords and keys
 //! are never in it. After a restore the library that was here waits in `before-restore` for 30 days.
 use crate::books::FORMATS;
-use crate::db::{Library, PART, migrate, now, remove_file, write_file};
+use crate::db::{DB, Library, PART, is_old, migrate, now, remove_file, write_file};
 use crate::folder::{self, copy};
 use crate::{Error, Result, sync, translations};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -21,7 +21,6 @@ const KEEP_DAYS: i64 = 30;
 
 const MANIFEST: &str = "maqros-backup.json";
 const VERSION: u32 = 1;
-const DB: &str = "maqros.db";
 /// What the page keeps by itself: the look, the keys, own fonts. The core does not look inside.
 const PAGE: &str = "page-settings.json";
 const MAX_PAGE: u64 = 200 * 1024 * 1024;
@@ -246,28 +245,81 @@ fn before_restore(dir: &Path) -> Option<i64> {
     before.join(DB).is_file().then_some(since)
 }
 
+fn without_books(db: &Connection, dir: &Path) -> Result<Backup> {
+    let snapshot = dir.join(format!("{PART}{}.part", Uuid::new_v4()));
+    let mut backup = Backup { snapshot: snapshot.clone(), files: Vec::new(), with_books: false, missing: 0 };
+    let place = snapshot.to_str().ok_or_else(|| Error::new(500, "the name of the folder is not unicode"))?;
+    db.execute("VACUUM INTO ?1", [place])?;
+    let copy = Connection::open(&snapshot)?;
+    copy.pragma_update(None, "journal_mode", "DELETE")?;
+    copy.pragma_update(None, "secure_delete", true)?;
+    // an old library may not have these tables yet
+    let has = |table: &str| copy.table_exists(None, table);
+    if has("settings")? {
+        copy.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", [translations::KEY, sync::KEYS, sync::SEEN])?;
+    }
+    if has("catalogs")? {
+        copy.execute("UPDATE catalogs SET password = NULL", [])?;
+    }
+    copy.close().map_err(|(_, error)| error)?;
+
+    for folder in ["covers", "pictures"] {
+        for entry in fs::read_dir(dir.join(folder))? {
+            let entry = entry?;
+            if let Some(name) = entry.file_name().to_str().filter(|name| name.ends_with(".jpg")) {
+                backup.files.push((format!("{folder}/{name}"), entry.path()));
+            }
+        }
+    }
+    Ok(backup)
+}
+
+/// A new version of the program changes the tables, so the library goes into a copy before that. Every change happens
+/// completely or not at all, so a copy that did not work (a full disk) does not stop the start.
+pub(crate) fn copy_before_update(db: &Connection, dir: &Path) -> Option<PathBuf> {
+    let copy = || {
+        if !is_old(db)? {
+            return Ok(None);
+        }
+        let path = new_own_copy(dir)?;
+        without_books(db, dir)?.write(&path, b"")?;
+        Ok::<_, Error>(Some(path))
+    };
+    copy().ok().flatten()
+}
+
+/// Newest first.
+pub(crate) fn own_copies(dir: &Path) -> Result<Vec<OwnCopy>> {
+    let folder = match fs::read_dir(dir.join(COPIES)) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        folder => folder?,
+    };
+    let mut copies: Vec<OwnCopy> = folder
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let created_at: i64 = name.strip_prefix("maqros-")?.strip_suffix(".zip")?.parse().ok()?;
+            Some(OwnCopy { created_at, size_bytes: entry.metadata().ok()?.len() })
+        })
+        .collect();
+    copies.sort_by_key(|copy| -copy.created_at);
+    Ok(copies)
+}
+
+fn own_copy_path(dir: &Path, created_at: i64) -> PathBuf {
+    dir.join(COPIES).join(format!("maqros-{created_at}.zip"))
+}
+
+fn new_own_copy(dir: &Path) -> Result<PathBuf> {
+    fs::create_dir_all(dir.join(COPIES))?;
+    Ok(own_copy_path(dir, now()))
+}
+
 impl Library {
     /// Takes a moment, the long part is `Backup::write`.
     pub fn backup(&self, with_books: bool) -> Result<Backup> {
-        let snapshot = self.dir.join(format!("{PART}{}.part", Uuid::new_v4()));
-        let mut backup = Backup { snapshot: snapshot.clone(), files: Vec::new(), with_books, missing: 0 };
-        let place = snapshot.to_str().ok_or_else(|| Error::new(500, "the name of the folder is not unicode"))?;
-        self.db.execute("VACUUM INTO ?1", [place])?;
-        let copy = Connection::open(&snapshot)?;
-        copy.pragma_update(None, "journal_mode", "DELETE")?;
-        copy.pragma_update(None, "secure_delete", true)?;
-        copy.execute("DELETE FROM settings WHERE key IN (?1, ?2, ?3)", [translations::KEY, sync::KEYS, sync::SEEN])?;
-        copy.execute("UPDATE catalogs SET password = NULL", [])?;
-        copy.close().map_err(|(_, error)| error)?;
-
-        for folder in ["covers", "pictures"] {
-            for entry in fs::read_dir(self.dir.join(folder))? {
-                let entry = entry?;
-                if let Some(name) = entry.file_name().to_str().filter(|name| name.ends_with(".jpg")) {
-                    backup.files.push((format!("{folder}/{name}"), entry.path()));
-                }
-            }
-        }
+        let mut backup = without_books(&self.db, &self.dir)?;
+        backup.with_books = with_books;
         if with_books {
             for book in self.books()? {
                 let own = self.own_path(&book.id, &book.format);
@@ -291,6 +343,7 @@ impl Library {
         write_file(&self.dir.join(PAGE), page)?;
         write_file(&stage.join(READY), b"")?;
         self.open_again()?;
+        self.forget_damage()?;
         Ok(restored)
     }
 
@@ -454,24 +507,11 @@ impl Library {
 
     /// Newest first.
     pub fn own_copies(&self) -> Result<Vec<OwnCopy>> {
-        let folder = match fs::read_dir(self.dir.join(COPIES)) {
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-            folder => folder?,
-        };
-        let mut copies: Vec<OwnCopy> = folder
-            .flatten()
-            .filter_map(|entry| {
-                let name = entry.file_name().into_string().ok()?;
-                let created_at: i64 = name.strip_prefix("maqros-")?.strip_suffix(".zip")?.parse().ok()?;
-                Some(OwnCopy { created_at, size_bytes: entry.metadata().ok()?.len() })
-            })
-            .collect();
-        copies.sort_by_key(|copy| -copy.created_at);
-        Ok(copies)
+        own_copies(&self.dir)
     }
 
     pub fn own_copy_path(&self, created_at: i64) -> PathBuf {
-        self.dir.join(COPIES).join(format!("maqros-{created_at}.zip"))
+        own_copy_path(&self.dir, created_at)
     }
 
     /// Once a week, without the books. An empty library must not push out the copies of a full one.
@@ -479,13 +519,12 @@ impl Library {
         let newest = self.own_copies()?.first().map(|copy| copy.created_at);
         // a clock that was wrong once must not stop the copies
         let is_fresh = newest.is_some_and(|time| (now() - time).abs() < EVERY_DAYS * DAY);
-        Ok(!is_fresh && !self.books()?.is_empty())
+        Ok(!is_fresh && !self.was_damaged() && !self.books()?.is_empty())
     }
 
     /// Where the next one goes.
     pub fn new_own_copy(&self) -> Result<PathBuf> {
-        fs::create_dir_all(self.dir.join(COPIES))?;
-        Ok(self.own_copy_path(now()))
+        new_own_copy(&self.dir)
     }
 
     pub fn forget_old_copies(&self) -> Result<()> {

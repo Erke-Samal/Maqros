@@ -97,7 +97,8 @@ test('the program replaces itself only with a signed file', async (t) => {
   assert.ok(fs.readFileSync(old).equals(NEW));
   assert.ok(fs.statSync(old).mode & 0o100);
 
-  await app.run(`byText('.news button', 'Restart').click()`);
+  // a moment later, or the program is gone before it answers the test
+  await app.run(`setTimeout(() => byText('.news button', 'Restart').click(), 200)`);
   const closed = async () => app.run('return 1').then(() => false, () => true);
   for (let i = 0; i < 50 && !(await closed()); i++) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.ok(await closed(), 'the old window is gone');

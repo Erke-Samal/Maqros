@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the look, the keys, own fonts and the picture live in this page, so they go into a backup from here
 import { forgetRestoredPage, getBackups, getRestoredPage, keepOwnCopy } from '#api/backupApi.js';
+import { locale } from '../i18n/index.js';
 import { deletePicture, loadPicture, savePicture } from '../theme.js';
 import { FONT_BOX, fontRecord } from './fontFile.js';
 import { finished, withStore } from './store.js';
@@ -51,6 +52,17 @@ export async function takeRestoredPage() {
   await forgetRestoredPage();
   return true;
 }
+
+export const DONE = 'restored'; // the page starts again after a restore, and the settings tell then how it went
+export async function startAgain(result, address) {
+  sessionStorage.setItem(DONE, JSON.stringify(result));
+  await takeRestoredPage();
+  // only now: a page that opens before the start would take the message
+  if (address) window.history.replaceState(null, '', address);
+  window.location.reload();
+}
+
+export const day = (time) => new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
 export async function keepCopyIfDue() {
   if ((await getBackups())?.due) await keepOwnCopy(await packPage());

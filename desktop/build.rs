@@ -23,6 +23,7 @@ const COMMANDS: &[&str] = &[
     "restore_book",
     "forget_book",
     "backups",
+    "forget_damage",
     "save_backup",
     "keep_own_copy",
     "restore_backup",

@@ -298,3 +298,97 @@ fn own_copies_once_a_week() {
     library.restore(&library.own_copy_path(newest - week), b"").unwrap();
     assert_eq!(titles(&library), ["One"]);
 }
+
+/// A library with one book, a copy of it, and a word that came after the copy.
+fn with_own_copy() -> TempDir {
+    let (dir, mut library) = empty();
+    book(&mut library, "One");
+    let path = library.new_own_copy().unwrap();
+    library.backup(false).unwrap().write(&path, b"{\"look\":1}").unwrap();
+    library.add_word(word("later", "en")).unwrap();
+    dir
+}
+
+#[test]
+fn a_damaged_database_is_noticed_and_the_copy_helps() {
+    let break_it: [fn(&Path); 4] = [
+        |path| fs::write(path, "this is not a database at all, but it is long enough").unwrap(),
+        |path| fs::write(path, "").unwrap(),
+        // a hole in the middle: the header is still good
+        |path| {
+            let mut data = fs::read(path).unwrap();
+            data[8192..].fill(0xab);
+            fs::write(path, data).unwrap();
+        },
+        // the disk was full or the file was cut
+        |path| {
+            let data = fs::read(path).unwrap();
+            fs::write(path, &data[..data.len() / 2]).unwrap();
+        },
+    ];
+    for (number, break_it) in break_it.into_iter().enumerate() {
+        let dir = with_own_copy();
+        break_it(&dir.path().join("maqros.db"));
+        let broken = fs::read(dir.path().join("maqros.db")).unwrap();
+        let mut library = Library::open(dir.path()).unwrap();
+        assert!(library.was_damaged(), "{number}");
+        assert!(library.books().unwrap().is_empty());
+        assert!(!library.own_copy_is_due().unwrap());
+        let kept = fs::read_dir(dir.path().join("damaged")).unwrap().flatten();
+        assert!(kept.into_iter().any(|entry| fs::read(entry.path()).unwrap() == broken), "it is not thrown away");
+        drop(library);
+        library = Library::open(dir.path()).unwrap();
+        assert!(library.was_damaged(), "it asks until there is an answer");
+
+        let copy = library.own_copies().unwrap()[0].created_at;
+        assert_eq!(library.restore(&library.own_copy_path(copy), b"").unwrap(), NOTHING_LOST);
+        assert_eq!(titles(&library), ["One"]);
+        assert!(!library.was_damaged());
+    }
+}
+
+#[test]
+fn a_sound_or_a_new_library_is_not_damaged() {
+    let dir = with_own_copy();
+    assert!(!Library::open(dir.path()).unwrap().was_damaged());
+    assert!(!dir.path().join("damaged").exists());
+
+    // an empty file and no copies = the program was closed in its first moment
+    let new = tempfile::tempdir().unwrap();
+    fs::write(new.path().join("maqros.db"), "").unwrap();
+    assert!(!Library::open(new.path()).unwrap().was_damaged());
+
+    let other = with_own_copy();
+    fs::write(other.path().join("maqros.db"), "nothing").unwrap();
+    let library = Library::open(other.path()).unwrap();
+    library.forget_damage().unwrap();
+    drop(library);
+    assert!(!Library::open(other.path()).unwrap().was_damaged());
+}
+
+#[test]
+fn a_copy_is_made_before_the_tables_change() {
+    let (dir, mut library) = empty();
+    book(&mut library, "One");
+    drop(library);
+    assert!(Library::open(dir.path()).unwrap().own_copies().unwrap().is_empty(), "nothing changes now");
+    // as it was before the trash and the passwords of catalogs came
+    let old = tempfile::tempdir().unwrap();
+    let db = rusqlite::Connection::open(old.path().join("maqros.db")).unwrap();
+    db.execute_batch(include_str!("../migrations/001_start.sql")).unwrap();
+    db.execute_batch(
+        "INSERT INTO books (id, sha256, file_name, title, format, size_bytes, created_at, updated_at)
+           VALUES ('0b9f7a52-6f0e-4b77-9d0c-3c8f4f1f2a11', 'hash', 'a.pdf', 'Old', 'pdf', 3, 1, 2);
+         PRAGMA user_version = 1;",
+    )
+    .unwrap();
+    drop(db);
+    let mut library = Library::open(old.path()).unwrap();
+    let copies = library.own_copies().unwrap();
+    assert_eq!(copies.len(), 1);
+    book(&mut library, "New");
+    library.restore(&library.own_copy_path(copies[0].created_at), b"").unwrap();
+    assert_eq!(titles(&library), ["Old"]);
+    drop(library);
+    assert_eq!(Library::open(old.path()).unwrap().own_copies().unwrap().len(), 1);
+}

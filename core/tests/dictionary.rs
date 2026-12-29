@@ -155,3 +155,11 @@ fn a_broken_dictionary_changes_nothing() {
     dictionaries.delete(list[0].id).unwrap();
     assert!(dictionaries.list().unwrap().is_empty() && texts(&dictionaries, "one", "en").is_empty());
 }
+
+#[test]
+fn a_damaged_file_does_not_stop_the_program() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("dictionaries.db"), "this is not a database at all, but it is long enough").unwrap();
+    assert!(maqros_core::Dictionaries::open(dir.path()).unwrap().list().unwrap().is_empty());
+    assert_eq!(std::fs::read_dir(dir.path().join("damaged")).unwrap().count(), 1);
+}

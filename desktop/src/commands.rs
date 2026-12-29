@@ -832,12 +832,24 @@ struct Backups {
     due: bool,
     /// When the library before the last restore was put away.
     before: Option<i64>,
+    /// The library could not be read, so an empty one was opened.
+    damaged: bool,
 }
 
 #[command(async)]
 fn backups(shelf: State<Shelf>) -> Result<Backups> {
     let shelf = shelf.lock();
-    Ok(Backups { own: shelf.own_copies()?, due: shelf.own_copy_is_due()?, before: shelf.before_restore() })
+    Ok(Backups {
+        own: shelf.own_copies()?,
+        due: shelf.own_copy_is_due()?,
+        before: shelf.before_restore(),
+        damaged: shelf.was_damaged(),
+    })
+}
+
+#[command]
+fn forget_damage(shelf: State<Shelf>) -> Result<()> {
+    shelf.lock().forget_damage()
 }
 
 /// A file of this program for a moment: on a phone the chosen place is not a path.
@@ -1232,6 +1244,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         restore_book,
         forget_book,
         backups,
+        forget_damage,
         save_backup,
         keep_own_copy,
         restore_backup,

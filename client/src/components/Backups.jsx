@@ -3,15 +3,13 @@
 import { useEffect, useState } from 'react';
 import { getBackups, restoreBackup, saveBackup, undoRestore } from '#api/backupApi.js';
 import { useApp } from '../context/AppContext.js';
-import { locale, message, t } from '../i18n/index.js';
-import { packPage, takeRestoredPage } from '../utils/backups.js';
+import { message, t } from '../i18n/index.js';
+import { day, DONE, packPage, startAgain } from '../utils/backups.js';
 import { formatSize } from '../utils/bookFiles.js';
 import { finishAllTrash } from '../utils/noteTrash.js';
 
-const DONE = 'restored'; // the page starts again after a restore and tells then how it went
 const KEEP_DAYS = 30; // the same as in core/src/backup.rs
 
-const day = (time) => new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const today = () => new Date().toLocaleDateString('sv'); // 2026-12-29
 
 export default function Backups() {
@@ -43,12 +41,6 @@ export default function Backups() {
   }
 
   const save = () => run('save', async () => setSaved(await saveBackup(`maqros-${today()}.zip`, withBooks, await packPage())));
-
-  async function startAgain(result) {
-    sessionStorage.setItem(DONE, JSON.stringify(result));
-    await takeRestoredPage();
-    window.location.reload();
-  }
 
   const restore = (copy) => confirm({
     title: t('Restore the library?'),

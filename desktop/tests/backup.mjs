@@ -98,3 +98,26 @@ test('own copies, and a file that is not a backup', { timeout: 90000 }, async (t
   await app.read((await app.run('return titles()'))[0]);
   await app.close();
 });
+
+test('a damaged library is noticed at the start, and its last copy comes back', { timeout: 120000 }, async (t) => {
+  const dir = tempDir(t);
+  let app = await open(dir);
+  await app.add(book(0));
+  await app.run(`await core('add_note', { note: { kind: 'thought', text: 'mine' } }); localStorage.setItem('mark', 'one');
+    await core('keep_own_copy', new TextEncoder().encode('{"settings":{"mark":"one"},"fonts":[],"picture":null}'));`);
+  await app.close();
+  const database = path.join(dir, 'maqros.db');
+  for (const end of ['-wal', '-shm']) fs.rmSync(database + end, { force: true });
+  fs.writeFileSync(database, 'not a database');
+
+  app = await open(dir);
+  const text = await app.run(`return (await until(() => $('dialog'))).textContent;`);
+  assert.match(text, /could not be read.*last copy/);
+  await shot(app, 'damaged');
+  assert.equal(await app.run(`return document.activeElement.className`), 'btn btn-primary');
+  await app.run(`window.old = true; $('dialog .btn-primary').click();`);
+  assert.equal(await restored(app), 'The library is restored.');
+  assert.equal(await app.run(`return !!$('dialog') || (await core('notes')).length + (await core('books')).length`), 2);
+  await app.run(`await click('a.logo'); await until(() => titles().length === 1);`);
+  await app.read((await app.run('return titles()'))[0]);
+});

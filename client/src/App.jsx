@@ -25,6 +25,7 @@ import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import Rescue from './components/Rescue.jsx';
 import { keepCopyIfDue, takeRestoredPage } from './utils/backups.js';
 import { finishAllTrash } from './utils/noteTrash.js';
 import { shelvesOf } from './utils/shelves.js';
@@ -353,6 +354,7 @@ export default function App({ firstLanguage }) {
             </div>
           </Dialog>
         )}
+        {hasBackups && <Rescue />}
         {question && (
           <Dialog title={question.title} onClose={() => answer(false)}>
             <p>{question.text}</p>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Dictionaries that work without internet: StarDict and dictd. A dictionary is read once and kept in its own file,
 //! `dictionaries.db`. The articles become plain text, so nothing from a dictionary can run in the page.
+use crate::db::{is_sound, put_away};
 use crate::stems::{drops_endings, tokens};
 use crate::{Error, Result};
 use flate2::read::MultiGzDecoder;
@@ -63,7 +64,12 @@ struct Content {
 
 impl Dictionaries {
     pub fn open(dir: &Path) -> Result<Dictionaries> {
-        let mut db = Connection::open(dir.join("dictionaries.db"))?;
+        // it can be big, so only its beginning is checked. the dictionaries can be added again
+        let path = dir.join("dictionaries.db");
+        if !is_sound(&path, "SELECT COUNT(*) FROM sqlite_master")? {
+            put_away(dir, "dictionaries.db")?;
+        }
+        let mut db = Connection::open(path)?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "NORMAL")?;
         let version: u32 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
