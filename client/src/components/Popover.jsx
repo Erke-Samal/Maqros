@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // a button and a small window under it. quiet = only the icon, its name is in the tooltip. mark = something is chosen inside.
-// a press outside or Esc closes it
+// a press outside or Esc closes it. children can be a function, it gets the one that closes
 import { useEffect, useId, useRef, useState } from 'react';
 import useBack from '../utils/useBack.js';
 import Icon from './Icon.jsx';
@@ -35,7 +35,7 @@ export default function Popover({ icon, label, quiet, mark, className = quiet ? 
       <button type="button" className={`${className}${mark ? ' marked' : ''}`} ref={button} aria-label={quiet ? label : undefined} title={quiet ? label : undefined} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <Icon name={icon} size={quiet ? 18 : 16} /> {!quiet && label}
       </button>
-      <div id={id} className="popover popover-under" role="group" aria-label={label} hidden={!open}>{children}</div>
+      <div id={id} className="popover popover-under" role="group" aria-label={label} hidden={!open}>{typeof children === 'function' ? children(() => setOpen(false)) : children}</div>
     </div>
   );
 }

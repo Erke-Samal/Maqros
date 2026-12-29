@@ -13,9 +13,10 @@ export default function PageHeader({ title, count, children }) {
   );
 }
 
-export function SearchField({ value, onChange, placeholder }) {
+// small = only the icon until it is pressed or something is written
+export function SearchField({ value, onChange, placeholder, small }) {
   return (
-    <label className="search">
+    <label className={`search${small ? ' search-small' : ''}`} title={small ? placeholder : undefined}>
       <Icon name="search" size={16} />
       <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
     </label>

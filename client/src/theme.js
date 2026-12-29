@@ -14,7 +14,18 @@ export const VEILS = { faint: 94, normal: 88, clear: 80 }; // how much of the pi
 
 // theme = the usual one, night = the one for the dark mode of the system when auto is on. own = themes made by the reader
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
-export const LOOK = { theme: 'paper', night: 'night', auto: false, own: [], motion: true, back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
+// shelfLook, pageLook = how the library and an open book are laid out, hide = what the reader does not want to see
+export const LOOK = { theme: 'paper', night: 'night', auto: false, own: [], motion: true, back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'] };
+
+// the first is for a computer, the second for a phone, while the reader has not chosen
+const SHELF_LOOKS = ['calm', 'showcase', 'catalog'];
+const PAGE_LOOKS = ['empty', 'floating', 'desk'];
+export const HIDABLE = ['side', 'now', 'names', 'read', 'info'];
+const lookOf = (choices, chosen, phone) => (chosen === 'auto' ? choices[phone ? 1 : 0] : chosen);
+export const shelfLookOf = (look, phone) => lookOf(SHELF_LOOKS, look.shelfLook, phone);
+export const pageLookOf = (look, phone) => lookOf(PAGE_LOOKS, look.pageLook, phone);
+export const isHidden = (look, name) => look.hide.includes(name);
+export const withHidden = (look, name, hidden) => ({ ...look, hide: HIDABLE.filter((one) => (one === name ? hidden : isHidden(look, one))) });
 
 // the look of the system the program runs on
 const SYSTEM = [...(isAndroid ? ['material'] : []), ...(isComputer ? ['fluent'] : [])];
@@ -31,6 +42,9 @@ const known = {
   font: (value) => value === 'system' || Object.hasOwn(FONTS, value),
   size: (value) => SIZES.includes(value),
   eink: yesOrNo,
+  shelfLook: (value) => value === 'auto' || SHELF_LOOKS.includes(value),
+  pageLook: (value) => value === 'auto' || PAGE_LOOKS.includes(value),
+  hide: (value) => Array.isArray(value) && value.every((one) => HIDABLE.includes(one)),
 };
 
 // anything unknown goes back to the usual value. oldMode = from the versions before the settings page

@@ -263,18 +263,20 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
     // only a finger: with a mouse people click in the text for nothing
     function handleTap(e) {
-      if (e.pointerType !== 'touch' || e.target.closest?.('a')) return;
+      const byMouse = e.pointerType !== 'touch';
+      if (e.target.closest?.('a') || (byMouse && (e.button || e.detail > 1))) return;
       // a tap on a link or on a highlight has its own work, it is known only after all listeners
       setTimeout(() => {
         const used = tapUsed;
         tapUsed = false;
         if (used || e.defaultPrevented || !view?.renderer || (e.view?.document && hasSelection(e.view.document))) return;
+        if (byMouse) return latest.current.onMiddle(true); // a mouse turns pages with the wheel, a click is always "the middle"
         const scrolled = view.renderer.isStrip || (!view.isFixedLayout && latest.current.settings.flow === 'scrolled');
         const side = scrolled ? 0 : sideOf(e, host);
         if (!side) return latest.current.onMiddle();
         const direction = view.book.dir === 'rtl' ? -side : side;
         if (!scrollPage(direction)) turn(direction);
-      });
+      }, byMouse ? 250 : 0); // two clicks choose a word
     }
 
     const touch = createTouch({

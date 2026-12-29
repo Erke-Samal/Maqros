@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // everything that can be changed, in one place. all of it is only for this device
+import { PageLook, ShelfLook } from '../components/LookChoices.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { hasBackups } from '#api/backupApi.js';
@@ -75,6 +76,8 @@ function Look({ look, onLook }) {
     <section>
       <ThemeChoice look={look} onLook={onLook} />
       <ThemeEditor look={look} onLook={onLook} />
+      <ShelfLook look={look} onLook={onLook} />
+      <PageLook look={look} onLook={onLook} />
       <label className="switch">
         <input type="checkbox" checked={look.motion} onChange={(e) => set('motion')(e.target.checked)} />
         {t('Animations')}

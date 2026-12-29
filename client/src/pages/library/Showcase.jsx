@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// the first page of the showcase: big cards of the books that are being read, under them rows of covers
+import { Link } from 'react-router-dom';
+import { CoverTint, EbookCover } from '../../components/BookCover.jsx';
+import Icon from '../../components/Icon.jsx';
+import { t } from '../../i18n/index.js';
+import { placeOf } from '../../utils/lastPlace.js';
+import { nextInSeries, seriesLabel } from '../../utils/shelves.js';
+import { Bar, isReading, placeText } from './parts.jsx';
+
+const MOST_CARDS = 8;
+const MOST_IN_ROW = 14;
+
+function Row({ title, books, more }) {
+  if (!books.length) return null;
+  return (
+    <section className="case-row">
+      <h2>{title}</h2>
+      <ul>
+        {books.slice(0, MOST_IN_ROW).map((book) => (
+          <li key={book.id}>
+            <Link to={`/read/${book.id}`} className="book-link" aria-label={t('Read “{title}”', book)} title={book.title}>
+              <span className="cover-place"><EbookCover book={book} /></span>
+            </Link>
+            {more?.(book) && <span className="muted">{more(book)}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default function Showcase({ books, onOpen }) {
+  const now = books.filter(isReading).slice(0, MOST_CARDS);
+  const added = books.filter((book) => !book.position).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return (
+    <div className="showcase">
+      {now.length > 0 && (
+        <div className="case-cards" role="group" aria-label={t('Reading now')}>
+          {now.map((book) => {
+            const about = `/book/${book.id}`;
+            const { chapter } = placeOf(book.id);
+            return (
+              <article key={book.id} className="now-book case-card">
+                <CoverTint book={book} />
+                <Link to={`/read/${book.id}`} className="now-cover" tabIndex={-1} aria-hidden="true"><EbookCover book={book} /></Link>
+                <div className="now-info">
+                  <Link to={about} className="now-title" onClick={(e) => onOpen(e, about)}>{book.title}</Link>
+                  <span className="case-author">{book.author}</span>
+                  {chapter && <span className="now-chapter">{chapter}</span>}
+                  <span className="case-place">{placeText(book)}</span>
+                  <Bar book={book} />
+                  <Link to={`/read/${book.id}`} className="btn case-read">{t('Read on')}</Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <Row title={t('Next in the series')} books={nextInSeries(books)} more={seriesLabel} />
+      <Row title={t('Newest here')} books={added} />
+      <Row title={t('Favorites')} books={books.filter((book) => book.favorite)} />
+      <Link to="/library/all" className="btn case-all">{t('All books')} <span className="muted">{books.length}</span> <Icon name="next" size={16} /></Link>
+    </div>
+  );
+}

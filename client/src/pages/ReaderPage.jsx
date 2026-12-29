@@ -14,7 +14,7 @@ import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import { message, t } from '../i18n/index.js';
-import { loadLook } from '../theme.js';
+import { loadLook, pageLookOf } from '../theme.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import CutLayer from '../reader/CutLayer.jsx';
 import Footnote from '../reader/Footnote.jsx';
@@ -45,6 +45,8 @@ import { finishAllTrash, onRestored, withoutTrash } from '../utils/noteTrash.js'
 import { savePlace } from '../utils/lastPlace.js';
 import { shiftPage } from '../utils/moves.js';
 import useBack from '../utils/useBack.js';
+import { usePhone } from '../utils/useWide.js';
+import './reader.css';
 
 // "12 / 1312", type a number and press Enter to go there
 function PageBox({ page, pages, onGo }) {
@@ -71,6 +73,8 @@ function menuTop({ y, below, finger }) {
 }
 
 const NOWHERE = new URLSearchParams();
+const EDGE = 56; // the mouse is so near to the upper or lower edge: the bars come
+const MOST_TICKS = 120; // more chapters would make one gray line
 
 // one book, or two of them side by side. only one is active: it takes the keys and the reading time
 export default function ReaderPage() {
@@ -112,7 +116,13 @@ export default function ReaderPage() {
 
 // isCopy = the same book is open on the other side, and the place of that one is remembered
 function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, onBeside, onClose, news, onNews, focus, setFocus, habits, setHabits }) {
-  const { toast, theme } = useApp();
+  const { toast, theme, look: appLook } = useApp();
+  const phone = usePhone();
+  // two books have little room, there the bars simply stand
+  const layout = two ? 'plain' : pageLookOf(appLook, phone);
+  const isDesk = layout === 'desk' && !phone;
+  const stands = layout === 'plain' || layout === 'desk'; // the bars are always there
+  const [bars, setBars] = useState(true); // 'edge' = the mouse called them, they go away with it
   const readerRef = useRef(null);
   const [choosing, setChoosing] = useState(false); // the book for the other side
   const hostRef = useRef(null);
@@ -128,7 +138,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
   const look = useMemo(() => ({ ...settings, paper: paperName, theme: paperName === 'theme' ? theme : undefined, fontCss }), [settings, paperName, theme, fontCss]); // "auto" is already a real paper here
   const [small, setSmall] = useState(null); // the open window of the bar: 'look' or 'more'
-  const [tab, setTab] = useState(null); // null = the panel is closed
+  const [tab, setTab] = useState(isDesk ? 'contents' : null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [lookup, setLookup] = useState(null); // selected text that is being translated
@@ -138,6 +148,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const [drawing, setDrawing] = useState(false); // the pen is in the hand
   const [translating, setTranslating] = useState(false); // the translation of the chapter is beside it
   const [auto, setAuto] = useState(false); // the book moves by itself
+  const barsShown = stands || Boolean(bars || small);
+  const quiet = focus || !barsShown || layout === 'floating'; // nothing under the text
   const rulerRef = useRef(null);
 
   const highlights = useMemo(() => notes.filter((n) => n.kind === 'highlight' && !n.hasPicture), [notes]);
@@ -157,6 +169,23 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   function onMove(e) {
     onIdleMove(e);
     moveRuler(e);
+    callBars(e);
+  }
+
+  function callBars(e) {
+    if (stands || focus || e.pointerType !== 'mouse' || e.buttons) return;
+    const box = readerRef.current.getBoundingClientRect();
+    const frame = e.view?.frameElement;
+    const inside = frame?.getBoundingClientRect();
+    const y = (inside ? inside.top + (e.clientY * inside.height) / frame.offsetHeight : e.clientY) - box.top;
+    const far = Math.min(y, box.height - y);
+    if (far < EDGE && !bars) setBars('edge');
+    else if (far > EDGE * 2 && bars === 'edge') setBars(false);
+  }
+
+  function pressMiddle(byMouse) {
+    if (!stands && !focus) setBars(!bars);
+    else if (!byMouse) toggleFocus();
   }
 
   function turned(forward, rtl) {
@@ -172,7 +201,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: toggleFocus, onPinch: pinch, onMove, onTurned: turned, onActive: () => onActive(side) });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, onTurned: turned, onActive: () => onActive(side) });
   const { place, selection } = book;
   const recognizer = useRecognizer({
     book, ebookId, isCopy, page: place?.page ?? place?.section.current,
@@ -188,7 +217,20 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setFootnote(null);
   }, [place?.cfi]);
   // in focus mode only a page with an empty lower edge has a place for the words
-  const hasRoom = !focus || (!book.fixed && settings.flow === 'paginated');
+  const hasRoom = !quiet || (!book.fixed && settings.flow === 'paginated');
+  // the next page is only the page. the line and the arrows of the lower bar turn it too, then the bar stays
+  const byBar = useRef(0);
+  const lastPlace = useRef();
+  useEffect(() => {
+    if (lastPlace.current && place?.cfi !== lastPlace.current && Date.now() - byBar.current > 1500) setBars(false);
+    lastPlace.current = place?.cfi;
+  }, [place?.cfi]);
+  useEffect(() => {
+    if (tab || drawing || cutting || translating) setBars(false);
+  }, [tab, drawing, cutting, translating]);
+  useEffect(() => {
+    if (two) setTab(null); // it would cover the first book
+  }, [two]);
   const rest = useBreak(habits.break, hasRoom);
   useReadingTime(ebookId, active && book.status === 'ready', rest.count);
 
@@ -384,13 +426,14 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         return true;
       }
       if (focus) leaveFocus();
+      else if (!tab && !small) setBars(!bars);
       setTab(null);
       setSmall(null);
     } else return false;
     return true;
   }
 
-  useBack(Boolean(cutting || drawing || lookup || footnote || tab || small), () => {
+  useBack(Boolean(cutting || drawing || lookup || footnote || (tab && !isDesk) || small), () => {
     if (cutting) return setCutting(false);
     if (drawing) return setDrawing(false);
     if (footnote) return setFootnote(null);
@@ -486,8 +529,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     const bar = getComputedStyle(readerRef.current).getPropertyValue('--sidebar');
     const gray = fixed && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !isComic(book.ebook?.format)); // the same as .reader-stage in the css
     const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
-    paintBars(focus ? page : bar, paper.kind === 'dark');
-  }, [active, focus, paper, paperName, fixed, book.ebook]);
+    paintBars(quiet ? page : bar, paper.kind === 'dark');
+  }, [active, quiet, paper, paperName, fixed, book.ebook]);
 
   // the small windows of this book close when I go to the other one
   const leave = useRef();
@@ -503,9 +546,65 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const drawnPages = useMemo(() => [...new Set(ink.strokes.map((stroke) => stroke.page))].sort((a, b) => a - b), [ink.strokes]);
   const minutes = Math.round(place?.time?.section ?? 0);
   const percent = Math.round((place?.fraction ?? 0) * 100);
+  const ticks = useMemo(() => {
+    if (layout !== 'desk' || book.status !== 'ready' || fixed) return [];
+    const all = book.view.current?.getSectionFractions?.() ?? [];
+    return all.length > MOST_TICKS ? [] : all.filter((part) => part > 0 && part < 1);
+  }, [layout, book.status, book.view, fixed]);
+  const held = () => { byBar.current = Date.now(); };
+
+  const isFloating = layout === 'floating';
+  // the place in the book: the lower bar, or a row of the menu
+  const line = (
+    <>
+      <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(-1)} aria-label={book.rtl ? t('Next page') : t('Previous page')}><Icon name="back" /></button>
+      <div className="place-line" dir={book.rtl ? 'rtl' : undefined}>
+        <input
+          type="range"
+          dir={book.rtl ? 'rtl' : undefined}
+          min="0"
+          max="1"
+          step="any"
+          value={place?.fraction ?? 0}
+          disabled={!place}
+          onChange={(e) => { held(); book.view.current?.goToFraction(Number(e.target.value)); }}
+          aria-label={t('Place in the book')}
+          aria-valuetext={paged ? t('Page {page}', { page }) : `${percent}%`}
+        />
+        {ticks.map((part) => <span key={part} aria-hidden="true" style={{ insetInlineStart: `${part * 100}%` }} />)}
+      </div>
+      {paged ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
+      <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(1)} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>
+    </>
+  );
+  const more = small === 'more' && (
+    <ReaderMore
+      ebookId={ebookId}
+      onReturn={book.canGoBack ? () => { setSmall(null); goBack(); } : undefined}
+      onFind={isFloating ? undefined : () => showTab('search')}
+      onContents={() => showTab('contents')}
+      onNotes={isFloating ? () => showTab('notes') : undefined}
+      place={isFloating ? <div className="menu-place">{line}</div> : undefined}
+      read={isFloating && !paged ? `${percent}%` : undefined}
+      onAloud={canSpeak && book.status === 'ready' ? toggleAloud : undefined}
+      aloud={aloud.on}
+      onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setSmall(null); } : undefined}
+      translating={translating}
+      onAuto={toggleAuto}
+      auto={auto}
+      onRuler={() => { changeHabits({ ...habits, ruler: !habits.ruler }); setSmall(null); }}
+      ruler={habits.ruler}
+      onDraw={mayDraw ? toggleDrawing : undefined}
+      drawing={drawing}
+      onCut={hasCards && place ? toggleCutting : undefined}
+      cutting={cutting}
+      onBeside={() => { setChoosing(true); setSmall(null); }}
+      onFocus={toggleFocus}
+    />
+  );
 
   return (
-    <div ref={readerRef} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(theme, paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
+    <div ref={readerRef} onPointerMove={callBars} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''} reader-${layout}${barsShown ? '' : ' bars-off'}${quiet ? ' reader-quiet' : ''}${isDesk && !fixed && settings.flow === 'paginated' && settings.columns !== 1 ? ' reader-fold' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(theme, paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {t('Show the menu (Esc)')}</span>
@@ -542,35 +641,16 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
           Aa
         </button>
-        <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
-          <Icon name="list" />
-        </button>
-        <button type="button" className={`btn btn-flat btn-icon${cutting || drawing ? ' on' : ''}`} aria-expanded={small === 'more'} aria-label={t('More')} title={t('More')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
-          <Icon name="more" />
-        </button>
+        {!isFloating && <>
+          <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
+            <Icon name="list" />
+          </button>
+          <button type="button" className={`btn btn-flat btn-icon${cutting || drawing ? ' on' : ''}`} aria-expanded={small === 'more'} aria-label={t('More')} title={t('More')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
+            <Icon name="more" />
+          </button>
+        </>}
         {small === 'look' && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} onZoom={zoom} fixed={fixed} comic={book.comic} onComic={book.changeComic} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
-        {small === 'more' && (
-          <ReaderMore
-            ebookId={ebookId}
-            onReturn={book.canGoBack ? () => { setSmall(null); goBack(); } : undefined}
-            onFind={() => showTab('search')}
-            onContents={() => showTab('contents')}
-            onAloud={canSpeak && book.status === 'ready' ? toggleAloud : undefined}
-            aloud={aloud.on}
-            onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setSmall(null); } : undefined}
-            translating={translating}
-            onAuto={toggleAuto}
-            auto={auto}
-            onRuler={() => { changeHabits({ ...habits, ruler: !habits.ruler }); setSmall(null); }}
-            ruler={habits.ruler}
-            onDraw={mayDraw ? toggleDrawing : undefined}
-            drawing={drawing}
-            onCut={hasCards && place ? toggleCutting : undefined}
-            cutting={cutting}
-            onBeside={() => { setChoosing(true); setSmall(null); }}
-            onFocus={toggleFocus}
-          />
-        )}
+        {!isFloating && more}
       </header>
 
       <div className="reader-body">
@@ -629,23 +709,16 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         )}
       </div>
 
-      <footer className="reader-bar">
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(-1)} aria-label={book.rtl ? t('Next page') : t('Previous page')}><Icon name="back" /></button>
-        <input
-          type="range"
-          dir={book.rtl ? 'rtl' : undefined}
-          min="0"
-          max="1"
-          step="any"
-          value={place?.fraction ?? 0}
-          disabled={!place}
-          onChange={(e) => book.view.current?.goToFraction(Number(e.target.value))}
-          aria-label={t('Place in the book')}
-          aria-valuetext={paged ? t('Page {page}', { page }) : `${percent}%`}
-        />
-        {paged ? <PageBox page={page} pages={book.pages} onGo={goTo} /> : <output>{percent}%{minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>}
-        <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(1)} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>
-      </footer>
+      {isFloating ? (
+        <>
+          <button type="button" className="float-menu" aria-expanded={small === 'more'} aria-label={t('Menu')} title={t('Menu')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
+            <Icon name={small === 'more' ? 'close' : 'list'} />
+          </button>
+          {more}
+        </>
+      ) : <footer className="reader-bar" onPointerDownCapture={held} onKeyDownCapture={held}>{line}</footer>}
+
+      {!stands && !barsShown && !focus && !fixed && settings.flow === 'paginated' && place && <div className="page-foot" aria-hidden="true">{paged ? page : `${percent}%`}</div>}
 
       {further && (
         <div className="further" role="status">

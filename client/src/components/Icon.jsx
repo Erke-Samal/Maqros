@@ -40,6 +40,8 @@ const PATHS = {
   chart: 'M5 20v-6M12 20V4M19 20v-10',
   aloud: 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11',
   translate: 'M4 6h9M8.5 4v2M11 6c-1 4-3.5 6.5-7 8M6 9c1 2.5 3.5 4.500 6 5M12 20l4-10 4 10M13.5 17h5',
+  side: 'M4 5h16v14H4zM9 5v14',
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   beside: 'M4 5h7v14H4zM13 5h7v14h-7z',
   pen: 'M4 20c3-1 4-4 7-4 3 0 3 4 6 4M12 12l6-8 2 1.5-6 8z',
   scroll: 'M12 4v14M7 13l5 5 5-5M6 21h12',

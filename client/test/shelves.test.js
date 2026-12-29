@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bySeries, isInGroup, seriesFromFile, seriesLabel, seriesOf, shelvesOf } from '../src/utils/shelves.js';
+import { bySeries, isInGroup, nextInSeries, seriesFromFile, seriesLabel, seriesOf, shelvesOf } from '../src/utils/shelves.js';
 
 const books = [
   { title: 'Мессия Дюны', series: 'Дюна', seriesNumber: 2, shelves: ['Фантастика', 'Қазақша'] },
@@ -27,4 +27,10 @@ test('the series that a file names', () => {
   assert.deepEqual(read({ name: 'Dune', position: Number.NaN }), { series: 'Dune', number: null });
   for (const nothing of [null, undefined, [], { name: undefined }, { name: ' ' }]) assert.equal(read(nothing), null);
   assert.equal(seriesFromFile(undefined), null);
+});
+
+test('the next book of a series is offered when the one before it is read to the end', () => {
+  const book = (title, series, seriesNumber, progress) => ({ title, series, seriesNumber, progress, position: progress ? 'here' : null });
+  const books = [book('A2', 'A', 2, 0), book('A1', 'A', 1, 1), book('B1', 'B', 1, 0.5), book('B2', 'B', 2, 0), book('C1', 'C', 1, 1), book('D', null, null, 1)];
+  assert.deepEqual(nextInSeries(books).map(({ title }) => title), ['A2']);
 });

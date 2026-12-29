@@ -10,7 +10,7 @@ import { hasCatalogs } from '#api/catalogApi.js';
 import { getEbooks } from '#api/libraryApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, setTexts, t } from './i18n/index.js';
-import { allThemes, applyLook, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shownId, themeOf, withTheme } from './theme.js';
+import { allThemes, applyLook, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withHidden, withTheme } from './theme.js';
 import { isDarkTheme } from './themes.js';
 import { loadHabits, paperNow } from './reader/habits.js';
 import { loadSettings, paperOf } from './reader/settings.js';
@@ -18,6 +18,8 @@ import GlassLens from './components/GlassLens.jsx';
 import LivingSky from './components/LivingSky.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Tabs from './components/Tabs.jsx';
+import TopBar from './components/TopBar.jsx';
+import Icon from './components/Icon.jsx';
 import Dialog from './components/Dialog.jsx';
 import KeyList from './components/KeyList.jsx';
 import QuickJump from './components/QuickJump.jsx';
@@ -34,6 +36,7 @@ import { isPlainClick, melt, watchMarks } from './utils/moves.js';
 import { closeBook, openBook } from './utils/openBook.js';
 import { watchUpdates } from './utils/updates.js';
 import useBack from './utils/useBack.js';
+import { usePhone } from './utils/useWide.js';
 
 // the library is here at once, the other pages come right after it, so the first screen does not wait for them
 const PAGES = {
@@ -76,6 +79,9 @@ export default function App({ firstLanguage }) {
   const [jumping, setJumping] = useState(false); // Ctrl K
   const [keysOpen, setKeysOpen] = useState(false); // the list of the keys
   useBack(menuOpen, () => setMenuOpen(false));
+  const phone = usePhone();
+  const showcase = shelfLookOf(look, phone) === 'showcase';
+  const sideHidden = !phone && (showcase || isHidden(look, 'side')); // then it comes over the page, like the sheet of a phone
   const menuButton = useRef(null);
   const toastTimer = useRef();
   const toastEnd = useRef();
@@ -102,13 +108,13 @@ export default function App({ firstLanguage }) {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [hideToast]);
 
-  // the menu of a phone: the keyboard goes into it and comes back to its button
+  // the menu of a phone, or the hidden side panel: the keyboard goes into it and comes back to its button
   useEffect(() => {
     if (!menuOpen) return;
     const button = menuButton.current;
     const close = () => setMenuOpen(false);
     const onKey = (e) => e.key === 'Escape' && close();
-    const wide = window.matchMedia('(min-width: 801px)');
+    const wide = window.matchMedia('(max-width: 800px)');
     [...document.querySelectorAll('.sidebar button, .sidebar a')].find((one) => one.offsetParent)?.focus(); // what the tabs show is hidden there
     window.addEventListener('keydown', onKey);
     wide.addEventListener('change', close);
@@ -200,10 +206,18 @@ export default function App({ firstLanguage }) {
     Promise.all([getReview(), getNoteReview()]).then(([words, notes]) => setDue(words.length + notes.length), () => {});
   }, [loggedIn, reading, location.pathname]);
 
+  // the showcase never has the panel beside it, there the button only opens it
+  function changeSide() {
+    if (phone || showcase) return setMenuOpen(!menuOpen);
+    setMenuOpen(false);
+    changeLook(withHidden(look, 'side', !sideHidden));
+  }
+
   const actions = {
     palette: () => setJumping(true),
     help: () => setKeysOpen(true),
     settings: () => navigate('/settings'),
+    side: () => !reading && changeSide(),
     library: () => navigate('/library'),
     theme: () => {
       const next = nextTheme(look);
@@ -262,6 +276,7 @@ export default function App({ firstLanguage }) {
     { id: 'next-theme', icon: 'next', title: t('Next theme'), key: 'theme', run: actions.theme },
     { id: 'own-theme', icon: 'edit', title: t('Make my own theme from this one'), run: () => { changeLook(ownFrom(look, t('My theme'))); navigate('/settings'); } },
     { id: 'motion', icon: 'play', title: look.motion ? t('Switch the animations off') : t('Switch the animations on'), run: () => changeLook({ ...look, motion: !look.motion }) },
+    ...(phone || showcase || reading ? [] : [{ id: 'side', icon: 'side', title: sideHidden ? t('Show the side panel') : t('Hide the side panel'), key: 'side', run: changeSide }]),
     { id: 'help', icon: 'info', title: t('All the keys'), key: 'help', run: actions.help },
     { id: 'change-keys', icon: 'gear', title: t('Change the keys'), run: () => navigate('/settings?tab=keys') },
   ];
@@ -272,7 +287,7 @@ export default function App({ firstLanguage }) {
     if (!link || !isPlainClick(e) || link.closest('[role="checkbox"]')) return;
     const id = link.pathname.match(/^\/read\/([^/]+)$/)?.[1];
     if (id && !reading) {
-      const cover = link.querySelector('.cover') ?? link.closest('.book, .continue, .book-top')?.querySelector('.cover');
+      const cover = link.querySelector('.cover') ?? link.closest('.book, .now-book, .book-top')?.querySelector('.cover');
       e.preventDefault();
       PAGES.Reader(); // its code is loaded while the cover moves
       openBook(cover, paperOfBook(id, look), () => navigate(link.pathname + link.search + link.hash));
@@ -314,12 +329,18 @@ export default function App({ firstLanguage }) {
     <AppContext.Provider value={shared}>
       {theme.glass > 0 && !look.eink && <GlassLens />}
       {theme.live && !reading && !look.eink && look.back !== 'picture' && <LivingSky onSky={() => applyLook(look)} />}
-      <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : ''}`}>
+      <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : sideHidden ? ' app-free' : ''}${!plain && sideHidden && !showcase ? ' app-with-menu' : ''}`}>
         {!plain && (
           <>
-            <Sidebar user={user} shelves={shelves} due={due} onJump={() => { setMenuOpen(false); setJumping(true); }} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar user={user} shelves={shelves} due={due} showcase={showcase} hidden={sideHidden} onSide={phone || showcase ? null : changeSide} onJump={() => { setMenuOpen(false); setJumping(true); }} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
             <div className="backdrop" onClick={() => setMenuOpen(false)} />
-            <Tabs open={menuOpen} moreRef={menuButton} onMore={() => setMenuOpen(true)} />
+            <Tabs open={menuOpen} moreRef={phone ? menuButton : undefined} onMore={() => setMenuOpen(true)} />
+            {sideHidden && !showcase && (
+              <button type="button" className="btn btn-flat btn-icon side-open" ref={menuButton} inert={menuOpen} aria-label={t('Menu')} title={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+                <Icon name="menu" size={18} />
+              </button>
+            )}
+            {!phone && showcase && <TopBar open={menuOpen} menuRef={menuButton} onMenu={() => setMenuOpen(true)} onJump={() => setJumping(true)} />}
           </>
         )}
 

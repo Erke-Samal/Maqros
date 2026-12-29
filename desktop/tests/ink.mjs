@@ -70,7 +70,10 @@ for (const [number, name] of [[3, 'pdf'], [4, 'djvu'], [5, 'cbz']]) {
     if (process.env.SHOTS && name === 'pdf') await app.run('await sleep(300)').then(() => app.screenshot(path.join(process.env.SHOTS, 'ink-list.png')));
     // the list of drawn pages leads back to the page
     await app.run(`${PEN} await view().goTo(8); await until(() => frame() && !lines().length); await sleep(300);
-      $('.drawn-pages button').click(); await until(() => lines().length === 1);`);
+      $('.drawn-pages button').click(); await until(() => lines().length === 1);
+      // the page is still zoomed, and it must not lie outside of the window
+      const stage = $('.reader-stage').getBoundingClientRect(); const box = frame().getBoundingClientRect();
+      if (Math.min(box.right, stage.right) - Math.max(box.left, stage.left) < stage.width / 4) throw new Error('the page is out of sight');`);
   });
 }
 

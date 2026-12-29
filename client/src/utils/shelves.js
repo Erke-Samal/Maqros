@@ -47,6 +47,15 @@ export function groupBooks(books, nameOf) {
 // a book without a number stands at the end
 export const bySeries = (a, b) => (a.seriesNumber ?? Infinity) - (b.seriesNumber ?? Infinity) || compareTitles(a.title, b.title);
 
+// the book to take after the last one that was read, of every series that is started
+export function nextInSeries(books) {
+  return seriesOf(books).flatMap((name) => {
+    const all = books.filter((book) => book.series === name).sort(bySeries);
+    const last = all.findLastIndex((book) => book.position);
+    return last >= 0 && all[last].progress >= 0.99 && all[last + 1] ? [all[last + 1]] : [];
+  });
+}
+
 export const seriesLabel = ({ series, seriesNumber }) => (seriesNumber == null ? series : `${series} · ${seriesNumber}`);
 
 // { name, position } or a list of them, as foliate-js gives it. null = the file says nothing about a series

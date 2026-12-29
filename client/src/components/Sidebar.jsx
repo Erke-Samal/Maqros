@@ -36,22 +36,31 @@ function LibraryItem({ to = '/library', icon, label, inTabs }) {
 const shelfPath = (name) => `/library?${new URLSearchParams({ shelf: name })}`; // the same letters as setSearchParams writes
 
 // shelves = own shelves of the reader, due = cards that wait for the review
-export default function Sidebar({ user, shelves, due, onJump, onLogout, onNavigate }) {
+// showcase = the library has a first page of its own. onSide = hides the panel or, when it is over the page (hidden), keeps it open
+export default function Sidebar({ user, shelves, due, showcase, hidden, onSide, onJump, onLogout, onNavigate }) {
   const keys = useKeys();
   const { news } = useUpdates();
   return (
     // on a phone it is the sheet of "More", any click on a link closes it
     <aside className="sidebar" onClick={(e) => e.target.closest('a') && onNavigate()}>
-      <Link to="/library" className="logo">
-        <img src="/book.svg" alt="" width="28" height="28" />
-        Maqros
-      </Link>
+      <div className="side-top">
+        <Link to="/library" className="logo">
+          <img src="/book.svg" alt="" width="28" height="28" />
+          Maqros
+        </Link>
+        {onSide && (
+          <button type="button" className="btn btn-flat btn-icon side-hide" aria-label={hidden ? t('Keep the side panel open') : t('Hide the side panel')} title={hidden ? t('Keep the side panel open') : t('Hide the side panel')} onClick={onSide}>
+            <Icon name="side" size={18} />
+          </button>
+        )}
+      </div>
 
       <button type="button" className="side-jump" onClick={onJump}><Icon name="search" size={16} /> <span>{t('Quick jump')}</span> {combosOf('palette', keys)[0] && <Caps combo={combosOf('palette', keys)[0]} />}</button>
 
       <nav aria-label={t('Main')}>
         <h2>{t('Library')}</h2>
-        <LibraryItem icon="books" label={t('All books')} inTabs />
+        {showcase && <LibraryItem icon="home" label={t('Home')} inTabs />}
+        {showcase ? <Item to="/library/all" icon="books" label={t('All books')} /> : <LibraryItem icon="books" label={t('All books')} inTabs />}
         <Item to="/library/reading" icon="library" label={t('Reading now')} />
         <Item to="/library/favorites" icon="star" label={t('Favorites')} />
         <Item to="/library/finished" icon="check" label={t('Finished')} />

@@ -121,6 +121,7 @@ export async function openApp({ dataDir, args = [], env = {} }) {
       }),
       goto: async (to) => ask('POST', `${session}/url`, { url: new URL(to, await ask('GET', `${session}/url`)).href }),
       screenshot: async (file) => fs.writeFileSync(file, Buffer.from(await ask('GET', `${session}/screenshot`), 'base64')),
+      resize: (width, height) => ask('POST', `${session}/window/rect`, { width, height }),
       async close() {
         await ask('DELETE', session).catch(() => {});
         kill();

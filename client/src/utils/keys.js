@@ -6,6 +6,7 @@ export const ACTIONS = {
   settings: { label: 'Settings', usual: ['Ctrl+Comma'] },
   library: { label: 'All books', usual: ['Alt+KeyL'] },
   theme: { label: 'Next theme', usual: ['Alt+KeyT'] },
+  side: { label: 'Side panel', usual: ['Alt+KeyS'] },
   next: { label: 'page to the right', book: true, usual: ['ArrowRight'] },
   prev: { label: 'page to the left', book: true, usual: ['ArrowLeft'] },
   find: { label: 'find in the book', book: true, usual: ['Ctrl+KeyF'] },

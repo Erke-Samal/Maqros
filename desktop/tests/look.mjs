@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// node --test desktop/tests/look.mjs, after `npm run build:app` and `cargo build -p maqros --features tauri/custom-protocol`
+// the layouts of the library and of an open book, on a computer and in a narrow window
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { BOOKS, open, samples, tempDir } from './page.mjs';
+
+const PHONE = [400, 860];
+const shot = (app, name) => process.env.SHOTS && app.run('await sleep(500)').then(() => app.screenshot(path.join(process.env.SHOTS, `${name}.png`)));
+
+// some books are open, one is read to the end and the next one of its series is waiting
+async function library(t) {
+  const app = await open(tempDir(t));
+  await app.add(...BOOKS.map((name) => path.join(samples, name)));
+  await app.run(`const books = await core('books'); const id = (part) => books.find((book) => book.title.includes(part)).id;
+    for (const [part, progress] of [['Calculus', 0.2], ['Machine', 0.6], ['Adventures of Sherlock', 0.35]]) await core('save_progress', { id: id(part), position: 'here', progress });`);
+  return app;
+}
+const covered = `await sleep(300); return $$('.shelf-body .book .cover').every((one) => one.offsetWidth > 20)`; // WebKit can lose them when the layout of the page changes
+const look = (app, change) => app.run(`window.old = true; localStorage.setItem('look', JSON.stringify({ ...JSON.parse(localStorage.getItem('look')), ...arguments[0] })); history.replaceState(null, '', '/library'); setTimeout(() => location.reload(), 50);`, change)
+  .then(() => sleep(400)).then(() => app.run(`await until(() => !window.old && $('.library') && $('.book-link, .book-row'));`));
+
+test('the library: calm, showcase, catalog', { timeout: 90000 }, async (t) => {
+  const app = await library(t);
+  await look(app, {});
+  assert.equal(await app.run(`return $$('.now-book').length`), 3);
+  await shot(app, 'calm');
+  await app.run(`type($('input[type=search]'), 'time mach'); await until(() => titles().length === 1 && !$('.now')); type($('input[type=search]'), ''); await until(() => $('.now'));`);
+
+  // the side panel is hidden and called over the page
+  await app.run(`await click('.side-hide'); await until(() => $('.app-free') && getComputedStyle($('.sidebar')).visibility === 'hidden');`);
+  assert.ok(await app.run(covered), 'the covers are lost without the panel');
+  await shot(app, 'calm-no-panel');
+  await app.run(`await click('.side-open'); await until(() => getComputedStyle($('.sidebar')).visibility === 'visible');`);
+  await shot(app, 'calm-panel-over');
+  await app.run(`await click('.side-hide'); await until(() => !$('.app-free'));`);
+
+  await look(app, { hide: ['names', 'now', 'side'] });
+  assert.equal(await app.run(`return $$('.now-book').length`), 0);
+  await shot(app, 'calm-only-books');
+
+  await look(app, { shelfLook: 'showcase', hide: ['names'] });
+  assert.equal(await app.run(`return $$('.case-card').length`), 3);
+  await shot(app, 'showcase');
+  await app.run(`await click('.case-all'); await until(() => titles().length === 6);`);
+  await shot(app, 'showcase-all');
+
+  await look(app, { shelfLook: 'catalog' });
+  await app.run(`$$('.book-row').find((row) => row.textContent.includes('Machine')).click(); await until(() => $('.book-panel h2').textContent.includes('Machine'));`);
+  await shot(app, 'catalog');
+  await app.run(`await click('.table-head .col-title'); await until(() => $('.table-head [aria-pressed=true]')); const all = titles(); if (all[0] > all.at(-1)) throw new Error(all.join());`);
+  await app.run(`await click('.page-icons [aria-label="More"]'); await click('[aria-label="Select"]'); await until(() => $('.picked-bar') && !$('.book-panel')); await click('.book-row'); await until(() => $('.table-mark.on'));`);
+  await shot(app, 'catalog-select');
+  for (const [name, change] of [['eink', { eink: true }], ['glass', { theme: 'glass' }], ['night', { theme: 'night' }]]) {
+    for (const shelfLook of ['calm', 'showcase', 'catalog']) if (process.env.SHOTS) {
+      await look(app, { eink: false, theme: 'paper', ...change, shelfLook });
+      await shot(app, `${name}-${shelfLook}`);
+    }
+  }
+});
+
+test('the library in a narrow window', { timeout: 90000 }, async (t) => {
+  const app = await library(t);
+  await look(app, { shelfLook: 'calm' });
+  for (const size of [PHONE, [1280, 860], PHONE]) {
+    await app.resize(...size);
+    await app.run(`await until(() => Math.abs(innerWidth - arguments[0]) < 60)`, size[0]);
+    assert.ok(await app.run(covered), `the covers are lost at ${size[0]}`);
+  }
+  for (const shelfLook of ['auto', 'calm', 'catalog']) {
+    await look(app, { shelfLook });
+    assert.equal(await app.run(`return Boolean($('.showcase'))`), shelfLook === 'auto');
+    assert.ok(await app.run(`return document.documentElement.scrollWidth <= innerWidth`), shelfLook);
+    await shot(app, `phone-${shelfLook}`);
+  }
+});
+
+const shown = `Number(getComputedStyle($('header.reader-bar')).opacity)`;
+for (const [size, layouts] of [['wide', ['empty', 'floating', 'desk']], ['phone', ['floating', 'empty', 'desk']]]) {
+  test(`an open book: ${size}`, { timeout: 90000 }, async (t) => {
+    const app = await library(t);
+    if (size === 'phone') await app.resize(...PHONE);
+    for (const pageLook of layouts) {
+      await look(app, { pageLook: pageLook === layouts[0] ? 'auto' : pageLook });
+      await app.run(`const { id } = (await core('books')).find((book) => book.title.includes('Alice') && !book.title.includes('llustr'));
+        history.pushState(null, '', '/read/' + id); dispatchEvent(new PopStateEvent('popstate')); await until(() => view()?.lastLocation && $('[aria-label="Bookmark this page"]:not(:disabled)'), 20000);`);
+      assert.ok(await app.run(`return Boolean($('.reader-${pageLook}'))`), pageLook);
+      await app.run(`view().goToFraction(0.3); await sleep(700);`);
+      const range = `view().lastLocation.range.toString()`;
+      if (pageLook !== 'desk') {
+        await app.run(`await until(() => ${shown} === 0)`);
+        await shot(app, `${size}-${pageLook}-page`);
+        // a click on the page calls the bars, and the text stays where it is
+        const before = await app.run(`return ${range}`);
+        await app.run(`const { doc } = view().renderer.getContents()[0]; const p = doc.querySelector('p');
+          p.dispatchEvent(new PointerEvent('click', { bubbles: true, detail: 1, pointerType: 'mouse', view: doc.defaultView })); await until(() => ${shown} === 1);`);
+        assert.equal(await app.run(`return ${range}`), before);
+        await shot(app, `${size}-${pageLook}-bars`);
+        if (pageLook === 'floating') {
+          await app.run(`await click('.float-menu'); await until(() => $('.popover-menu input[type=range]'));`);
+          await shot(app, `${size}-floating-menu`);
+          await app.run(`await click('.float-menu'); await until(() => !$('.popover-menu'));`);
+        }
+        await app.run(`await view().next(); await until(() => ${shown} === 0);`);
+        await app.run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await until(() => ${shown} === 1);`);
+        await app.run(`await click('[aria-label="Text and page settings"]'); await until(() => $('.popover'));`);
+        await shot(app, `${size}-${pageLook}-aa`);
+      } else {
+        assert.equal(await app.run(`return ${shown}`), 1);
+        assert.equal(await app.run(`return Boolean($('.reader-panel'))`), size === 'wide');
+        await shot(app, `${size}-desk`);
+      }
+    }
+  });
+}

@@ -204,6 +204,16 @@ export class FixedLayout extends HTMLElement {
             transform(left)
             transform(right)
         }
+        // Maqros: nobody wants to look at the empty place beside the first page
+        if (this.#left?.blank || this.#right?.blank) this.#seek(side)
+    }
+    // Maqros: a zoomed spread is wider than the window, and the asked page can lie outside of it
+    #seek(side) {
+        const page = { left: this.#left, right: this.#right }[side]?.element.getBoundingClientRect()
+        if (!page?.width) return
+        const box = this.getBoundingClientRect()
+        const seen = Math.min(page.right, box.right) - Math.max(page.left, box.left)
+        if (seen < Math.min(page.width, box.width) / 4) this.scrollLeft += page.left - box.left
     }
     async #showSpread({ left, right, center, side }) {
         // an iframe that is taken away never loads, so nobody may wait for it
@@ -315,6 +325,7 @@ export class FixedLayout extends HTMLElement {
         if (index < 0 || index > this.#spreads.length - 1) return
         if (index === this.#index) {
             this.#render(side)
+            this.#seek(side)
             return
         }
         this.#index = index
@@ -342,6 +353,7 @@ export class FixedLayout extends HTMLElement {
             const left = { index: indexL, src: srcL }
             const right = { index: indexR, src: srcR }
             if (turn !== this.#turn || !await this.#showSpread({ left, right, side })) return
+            this.#seek(side)
         }
         this.#reportLocation(reason)
     }

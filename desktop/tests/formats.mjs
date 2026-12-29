@@ -92,7 +92,7 @@ test('a kazakh book gets a font with its letters', { timeout: 60000 }, async (t)
   await app.add(file('kazakh.txt'));
   await app.read('kazakh');
   await app.run(`const face = () => view().renderer.getContents()[0]?.doc;
-    await until(() => face()?.defaultView.getComputedStyle(face().querySelector('p')).fontFamily.startsWith('MaqrosOwn'));
+    await until(() => face()?.querySelector('p') && face().defaultView.getComputedStyle(face().querySelector('p')).fontFamily.startsWith('MaqrosOwn'));
     await until(() => [...face().fonts].some((font) => font.status === 'loaded'));`);
   await shot(app, 'kazakh');
 });

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hasStyle, PAPERS, STYLES, DEFAULTS, bookCss } from '../src/reader/settings.js';
-import { cleanLook, LOOK, ownFrom, themeOf } from '../src/theme.js';
+import { cleanLook, isHidden, LOOK, ownFrom, pageLookOf, shelfLookOf, themeOf, withHidden } from '../src/theme.js';
 import { cleanOwn, derive, paperOfTheme, PLAIN_STYLE, readerTheme, styleOf, STYLES_OF, THEMES } from '../src/themes.js';
 import { contrast, hsl, mix, worst } from '../src/utils/colors.js';
 import { FONTS, renamed } from '../src/utils/fonts.js';
@@ -142,4 +142,17 @@ test('letters over the soft colors of a cover are readable, a white cover or a b
       }
     }
   }
+});
+
+test('the layout: a phone and a computer have their own, a chosen one is for both', () => {
+  assert.deepEqual([false, true].map((phone) => shelfLookOf(LOOK, phone)), ['calm', 'showcase']);
+  assert.deepEqual([false, true].map((phone) => pageLookOf(LOOK, phone)), ['empty', 'floating']);
+  const mine = { ...LOOK, shelfLook: 'catalog', pageLook: 'desk' };
+  assert.deepEqual([shelfLookOf(mine, true), pageLookOf(mine, true)], ['catalog', 'desk']);
+});
+
+test('things of the library are hidden and shown again', () => {
+  const hidden = withHidden(LOOK, 'side', true);
+  assert.ok(isHidden(hidden, 'side') && !isHidden(LOOK, 'side'));
+  assert.deepEqual(withHidden(hidden, 'side', false).hide, LOOK.hide);
 });

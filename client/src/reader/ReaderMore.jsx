@@ -9,17 +9,17 @@ import { keyOf } from '../utils/keys.js';
 import useLeave from '../utils/useLeave.js';
 
 // on = it works now. without onClick the book cannot do it, and the row is not there
-function Row({ icon, label, hint, on, className = '', onClick }) {
+function Row({ icon, label, hint, value, on, className = '', onClick }) {
   if (!onClick) return null;
   return (
     <button type="button" className={className} aria-pressed={on} onClick={onClick}>
       <Icon name={icon} /> <span>{label}</span>
-      {on ? <Icon name="check" size={16} /> : hint && <kbd>{hint}</kbd>}
+      {value ? <output>{value}</output> : on ? <Icon name="check" size={16} /> : hint && <kbd>{hint}</kbd>}
     </button>
   );
 }
 
-export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onAloud, aloud, onTranslate, translating, onAuto, auto, onRuler, ruler, onDraw, drawing, onCut, cutting, onBeside, onFocus }) {
+export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNotes, place, read, onAloud, aloud, onTranslate, translating, onAuto, auto, onRuler, ruler, onDraw, drawing, onCut, cutting, onBeside, onFocus }) {
   const box = useRef(null);
   useLeave(box);
   const keys = useKeys();
@@ -29,7 +29,9 @@ export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onAl
       <div className="book-menu phone-rows">
         <Row icon="undo" label={t('Return')} onClick={onReturn} />
         <Row icon="search" label={t('Find in the book')} onClick={onFind} />
-        <Row icon="list" label={t('Contents and notes')} onClick={onContents} />
+        <Row icon="list" label={onNotes ? t('Contents') : t('Contents and notes')} value={read} onClick={onContents} />
+        <Row icon="note" label={t('Notes and highlights')} onClick={onNotes} />
+        {place}
       </div>
       <div className="book-menu">
         <Row icon="aloud" label={t('Read aloud')} hint={keyOf('aloud', keys)} on={aloud} onClick={onAloud} />
