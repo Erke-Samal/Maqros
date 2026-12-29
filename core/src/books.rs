@@ -189,6 +189,12 @@ impl Library {
         if self.find_book(&id)?.is_some() {
             return Err(Error::new(409, "this book is already in your library"));
         }
+        if self.is_trashed(&id)? {
+            match self.restore_book(&id) {
+                Err(error) if error.status == 410 => {} // its file is gone, here is a new one
+                result => return result,
+            }
+        }
 
         let (title, author) = (clean(&new.title), new.author.as_deref().and_then(clean));
         let title = title.as_deref().unwrap_or("Untitled");
@@ -298,7 +304,7 @@ impl Library {
         Ok(())
     }
 
-    /// The notes go with the book, the words and the reading time stay.
+    /// Into the trash, see trash.rs. The notes go with the book, the words and the reading time stay.
     pub fn delete_book(&mut self, id: &str) -> Result<()> {
         let book = self.book(id)?;
         // first the file: if it stayed in the folder, it would become a new book again
@@ -306,33 +312,38 @@ impl Library {
             (Some(_), Some(file)) => self.put_away(file)?,
             _ => None,
         };
-        if let Err(error) = self.delete_rows(id) {
-            if let Some((from, to)) = away {
+        let file = away.as_ref().and_then(|(_, to)| to.to_str());
+        self.delete_rows(id, file).inspect_err(|_| {
+            if let Some((from, to)) = &away {
                 drop(fs::rename(to, from)); // the first error is the important one
             }
-            return Err(error);
-        }
-        self.remove_files(id, &book.format)
+        })
     }
 
-    fn delete_rows(&mut self, id: &str) -> Result<()> {
-        let time = now();
+    fn delete_rows(&mut self, id: &str, trash_file: Option<&str>) -> Result<()> {
+        let now = now();
         let change = self.db.transaction()?;
+        // later than everything that was deleted before the book: only what goes with it comes back with it
+        let time: i64 = change.query_row(
+            "SELECT MAX(?2, COALESCE(MAX(deleted_at) + 1, 0)) FROM
+               (SELECT deleted_at FROM notes WHERE book_id = ?1 UNION ALL SELECT deleted_at FROM ink WHERE book_id = ?1)",
+            params![id, now],
+            |row| row.get(0),
+        )?;
         change.execute(
-            "UPDATE books SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
-            params![id, time],
+            "UPDATE books SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1), trashed_at = ?3, trash_file = ?4
+             WHERE id = ?1",
+            params![id, time, now, trash_file],
         )?;
         change.execute(
             "UPDATE notes SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE book_id = ?1 AND deleted_at IS NULL",
             params![id, time],
         )?;
         change.execute(
-            "UPDATE ink SET points = '', deleted_at = ?2, updated_at = MAX(?2, updated_at + 1)
+            "UPDATE ink SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1)
              WHERE book_id = ?1 AND deleted_at IS NULL",
             params![id, time],
         )?;
-        change.execute("DELETE FROM reading_state WHERE book_id = ?1", [id])?;
-        change.execute("DELETE FROM recognized WHERE book_id = ?1", [id])?;
         Ok(change.commit()?)
     }
 
@@ -372,7 +383,7 @@ impl Library {
         }
     }
 
-    fn cover_path(&self, id: &str) -> PathBuf {
+    pub(crate) fn cover_path(&self, id: &str) -> PathBuf {
         self.dir.join("covers").join(format!("{id}.jpg"))
     }
 

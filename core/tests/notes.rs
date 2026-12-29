@@ -146,6 +146,7 @@ fn a_note_can_be_a_picture() {
     // with its book too, at the latest when the program starts again
     library.add_picture(new(), jpeg).unwrap();
     library.delete_book(&book.id).unwrap();
+    library.forget_book(&book.id).unwrap();
     drop(library);
     maqros_core::Library::open(dir.path()).unwrap();
     assert_eq!(pictures(), 0);

@@ -18,6 +18,7 @@ fn words_of_a_scan_live_as_long_as_the_book() {
     assert!(library.recognized(&other.id).unwrap().is_empty());
 
     library.delete_book(&one.id).unwrap();
+    library.forget_book(&one.id).unwrap();
     let left: u32 = sql(&dir).query_row("SELECT count(*) FROM recognized", [], |row| row.get(0)).unwrap();
     assert_eq!(left, 0);
     assert_eq!(status(library.keep_recognized(&one.id, &page(1, "late"))), 404);

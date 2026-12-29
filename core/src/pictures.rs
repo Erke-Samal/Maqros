@@ -53,16 +53,19 @@ impl Library {
         self.picture_path(id).map_or(Ok(()), |path| remove_file(&path))
     }
 
-    /// Notes with a picture and whether they are deleted.
-    fn picture_notes(&self) -> Result<Vec<(String, bool)>> {
-        let mut notes = self.db.prepare_cached("SELECT id, deleted_at IS NOT NULL FROM notes WHERE has_picture = 1")?;
-        let notes = notes.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    /// Notes with a picture, whether they are deleted, and whether they wait in the trash with their book.
+    fn picture_notes(&self) -> Result<Vec<(String, bool, bool)>> {
+        let mut notes = self.db.prepare_cached(
+            "SELECT n.id, n.deleted_at IS NOT NULL, COALESCE(b.trashed_at IS NOT NULL AND n.deleted_at >= b.deleted_at, 0)
+             FROM notes n LEFT JOIN books b ON b.id = n.book_id WHERE n.has_picture = 1",
+        )?;
+        let notes = notes.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
         Ok(notes.collect::<rusqlite::Result<_>>()?)
     }
 
     pub(crate) fn clean_pictures(&self) -> Result<()> {
-        for (id, deleted) in self.picture_notes()? {
-            if deleted {
+        for (id, deleted, trashed) in self.picture_notes()? {
+            if deleted && !trashed {
                 self.remove_picture(&id)?;
             }
         }
@@ -74,12 +77,14 @@ impl Library {
         let there: HashSet<String> =
             fs::read_dir(dir)?.flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect();
         let mut changed = false;
-        for (id, deleted) in self.picture_notes()? {
+        for (id, deleted, trashed) in self.picture_notes()? {
             let Ok(name) = file_name(&id) else { continue };
             let kind = format!("pictures/{id}");
             let (here, shared, is_there) = (self.picture_path(&id)?, dir.join(&name), there.contains(&name));
             if deleted {
-                remove_file(&here)?;
+                if !trashed {
+                    remove_file(&here)?;
+                }
                 if is_there {
                     remove_file(&shared)?;
                 }

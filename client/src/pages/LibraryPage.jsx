@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { canFind } from '#api/finderApi.js';
-import { arrangeBook, deleteEbook, getEbooks, hasShelves, pickBooks, readPicked, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
+import { arrangeBook, deleteEbook, getEbooks, getTrash, hasShelves, hasTrash, pickBooks, readPicked, restoreEbook, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import AddToShelfDialog from '../components/AddToShelfDialog.jsx';
 import ArrangeManyDialog from '../components/ArrangeManyDialog.jsx';
 import { CoverTint, EbookCover } from '../components/BookCover.jsx';
@@ -14,12 +14,13 @@ import FindManyDialog from '../components/FindManyDialog.jsx';
 import FolderDialog from '../components/FolderDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
+import TrashDialog from '../components/TrashDialog.jsx';
 import TextResults from '../components/TextResults.jsx';
 import Popover from '../components/Popover.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import SaveSearchDialog from '../components/SaveSearchDialog.jsx';
 import Welcome from '../components/Welcome.jsx';
-import { locale, t } from '../i18n/index.js';
+import { locale, message, t } from '../i18n/index.js';
 import { Choice } from '../reader/ReaderSettings.jsx';
 import { inspectBook, shrinkCover } from '../reader/engine.js';
 import { indexBooks } from '../reader/indexer.js';
@@ -112,11 +113,15 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const [waiting, setWaiting] = useState(0); // books without an index for the search
   const [inText, setInText] = useState(false); // the search found something inside the books
   const [choosing, setChoosing] = useState(canChooseFolder && Boolean(useLocation().state?.folder)); // the dialog about the folder, the settings can open it
+  const [trashed, setTrashed] = useState([]); // deleted books that can come back
+  const [inTrash, setInTrash] = useState(false); // the dialog with them
   const inputRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
-      setEbooks(await getEbooks());
+      const [books, trash] = await Promise.all([getEbooks(), getTrash()]);
+      setEbooks(books);
+      setTrashed(trash);
       setStatus('ready');
     } catch (err) {
       setError(err.message);
@@ -246,11 +251,31 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   async function remove(ebook) {
     try {
       await deleteEbook(ebook.id);
-      setEbooks((prev) => prev.filter((b) => b.id !== ebook.id));
-      toast(t('Book deleted'));
+      await load();
+      toast(t('Book deleted'), undoOf([ebook.id]));
     } catch (err) {
       toast(err.message);
     }
+  }
+
+  // the button in the message about deleted books
+  const undoOf = (ids) => (hasTrash && ids.length ? { label: t('Undo'), onClick: () => putBack(ids) } : undefined);
+  async function putBack(ids) {
+    try {
+      for (const id of ids) await restoreEbook(id);
+    } catch (err) {
+      toast(message(err.message));
+    }
+    await load();
+  }
+
+  async function removePicked() {
+    const ids = [];
+    await forPicked(async (book) => {
+      await deleteEbook(book.id);
+      ids.push(book.id);
+    });
+    if (ids.length) toast(t('Books deleted: {number}', { number: ids.length }), undoOf(ids));
   }
 
   async function toggleFavorite(book) {
@@ -264,7 +289,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
 
   const askToDelete = (book) => confirm({
     title: t('Delete this book?'),
-    text: `${t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book)}${folder ? ` ${t('The file moves to “.deleted” in your books folder.')}` : ''}`,
+    text: `${hasTrash ? t('“{title}” goes to the trash with its bookmarks, comments and thoughts. You can return it within 30 days.', book) : t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book)}${folder ? ` ${t('The file moves to “.deleted” in your books folder.')}` : ''}`,
     action: t('Delete'),
     onYes: () => remove(book),
   });
@@ -414,6 +439,11 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
               <Icon name="folder" size={18} />
             </button>
           )}
+          {trashed.length > 0 && (
+            <button type="button" className="btn btn-flat btn-icon" aria-label={t('Trash')} title={t('Trash')} onClick={() => setInTrash(true)}>
+              <Icon name="trash" size={18} />
+            </button>
+          )}
         </div>
         <button type="button" className="btn btn-primary" disabled={Boolean(uploading)} onClick={choose}>
           <Icon name="upload" size={16} /> {uploading ? t('Uploading…') : t('Add books')}
@@ -537,9 +567,9 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
           <button type="button" className="btn btn-flat" disabled={!picked.size}
             onClick={() => confirm({
               title: t('Delete the selected books?'),
-              text: `${t('{count} books with all their bookmarks, comments and thoughts will be deleted.', { count: picked.size })}${folder ? ` ${t('Their files move to “.deleted” in your books folder.')}` : ''}`,
+              text: `${hasTrash ? t('{count} books go to the trash with their bookmarks, comments and thoughts. You can return them within 30 days.', { count: picked.size }) : t('{count} books with all their bookmarks, comments and thoughts will be deleted.', { count: picked.size })}${folder ? ` ${t('Their files move to “.deleted” in your books folder.')}` : ''}`,
               action: t('Delete'),
-              onYes: async () => toast(t('Books deleted: {number}', { number: await forPicked((book) => deleteEbook(book.id)) })),
+              onYes: removePicked,
             })}
           ><Icon name="trash" size={16} /> {t('Delete')}</button>
           <button type="button" className="btn" onClick={() => setPicked(null)}>{t('Done')}</button>
@@ -554,6 +584,8 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
           onCalibre={importCalibre}
         />
       )}
+
+      {inTrash && <TrashDialog books={trashed} onChanged={load} onClose={() => setInTrash(false)} />}
 
       {finding && <FindManyDialog books={finding} onDone={load} onClose={() => setFinding(null)} />}
 

@@ -236,6 +236,7 @@ fn shelves_and_series() {
 
     library.arrange_book(&id, Some("Дюна"), None, &names).unwrap();
     library.delete_book(&id).unwrap();
+    library.forget_book(&id).unwrap();
     let book = add(&mut library, "a.pdf", "Again", b"%PDF-1").unwrap();
     assert_eq!((book.series, book.shelves), (None, vec![]));
 }
@@ -330,6 +331,7 @@ fn delete_and_add_again() {
     library.delete_book(&id).unwrap();
     assert!(library.books().unwrap().is_empty());
     assert_eq!(status(library.book(&id)), 404);
+    library.forget_book(&id).unwrap();
     assert!(files(&dir, "books").is_empty() && files(&dir, "covers").is_empty());
     let count = |sql: &str| -> i64 { db.query_row(sql, [], |row| row.get(0)).unwrap() };
     assert_eq!(count("SELECT count(*) FROM notes WHERE deleted_at IS NULL"), 0);
@@ -382,6 +384,7 @@ fn the_next_start_cleans_up() {
     add(&mut library, "b.pdf", "T", b"%PDF-2").unwrap();
     let file = dir.path().join(format!("books/{gone}.pdf"));
     library.delete_book(&gone).unwrap();
+    library.forget_book(&gone).unwrap();
     drop(library);
     fs::write(&file, "the program was closed before it removed me").unwrap();
     fs::write(dir.path().join("books/half.part"), "%PDF-").unwrap();
@@ -437,6 +440,7 @@ fn details_from_the_file_and_from_the_reader() {
     assert_eq!((book.publisher.as_deref(), library.about_book(&id).unwrap()), (Some("Атамұра"), None));
 
     library.delete_book(&id).unwrap();
+    library.forget_book(&id).unwrap();
     let book = add(&mut library, "a.pdf", "Again", b"%PDF-1").unwrap();
     assert_eq!((book.language, library.books_to_ask().unwrap().len()), (None, 1));
 }

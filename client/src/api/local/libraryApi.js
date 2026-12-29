@@ -21,6 +21,11 @@ export const suggestDetails = (id, details) => ask('suggest_details', { id, deta
 export const booksToAsk = () => ask('books_to_ask'); // ids of books whose files were not asked yet
 export const getAbout = (id) => ask('about_book', { id }); // the description or null
 export const deleteEbook = (id) => ask('delete_book', { id });
+// a deleted book waits in the trash for 30 days
+export const hasTrash = true;
+export const getTrash = () => ask('trash'); // [{ id, title, author, format, sizeBytes, daysLeft }]
+export const restoreEbook = (id) => ask('restore_book', { id });
+export const forgetEbook = (id) => ask('forget_book', { id });
 // a new cover needs a new address, otherwise the old picture stays on the screen
 const fresh = new Map();
 export const coverUrl = (id) => `${convertFileSrc(id, 'cover')}${fresh.has(id) ? `?${fresh.get(id)}` : ''}`;

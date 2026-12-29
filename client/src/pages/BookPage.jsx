@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { onSync } from '#api/folderApi.js';
-import { deleteEbook, getAbout, getEbooks, getNotes, updateEbook } from '#api/libraryApi.js';
+import { deleteEbook, getAbout, getEbooks, getNotes, hasTrash, restoreEbook, updateEbook } from '#api/libraryApi.js';
 import { getStats } from '#api/statsApi.js';
 import { CoverTint, EbookCover } from '../components/BookCover.jsx';
 import EditBookDialog from '../components/EditBookDialog.jsx';
@@ -12,7 +12,7 @@ import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
 import { useApp } from '../context/AppContext.js';
-import { locale, t } from '../i18n/index.js';
+import { locale, message, t } from '../i18n/index.js';
 import { FORMATS, formatSize } from '../utils/bookFiles.js';
 import { CATEGORIES, categoriesOf, languageCode, languageName } from '../utils/categories.js';
 import { formatDate, formatTime } from '../utils/format.js';
@@ -100,12 +100,16 @@ export default function BookPage() {
 
   const askToDelete = () => confirm({
     title: t('Delete this book?'),
-    text: t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book),
+    text: hasTrash
+      ? t('“{title}” goes to the trash with its bookmarks, comments and thoughts. You can return it within 30 days.', book)
+      : t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book),
     action: t('Delete'),
     onYes: async () => {
       try {
         await deleteEbook(book.id);
-        toast(t('Book deleted'));
+        toast(t('Book deleted'), hasTrash
+          ? { label: t('Undo'), onClick: () => restoreEbook(book.id).then(() => navigate(`/book/${book.id}`), (err) => toast(message(err.message))) }
+          : undefined);
         navigate('/library');
       } catch (err) {
         toast(err.message);

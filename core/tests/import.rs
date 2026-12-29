@@ -115,6 +115,7 @@ fn everything_moves_and_only_once() {
     library.save_progress(&second.id, "further", 0.9).unwrap();
     library.delete_note(&notes[0].id).unwrap();
     library.delete_book(&first.id).unwrap();
+    library.forget_book(&first.id).unwrap();
     assert_eq!(library.import(old.path()).unwrap(), ImportReport::default());
     let books = library.books().unwrap();
     assert_eq!((books.len(), books[0].title.as_str(), books[0].progress), (1, "New title", 0.9));

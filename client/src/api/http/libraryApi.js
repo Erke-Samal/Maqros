@@ -23,6 +23,11 @@ export async function deleteEbook(id) {
   await request(`/api/ebooks/${id}`, { method: 'DELETE' });
   await forgetBook(id);
 }
+// the trash is only in the app
+export const hasTrash = false;
+export const getTrash = async () => [];
+export const restoreEbook = async () => null;
+export const forgetEbook = async () => null;
 export const coverUrl = (id) => apiUrl(`/api/ebooks/${id}/cover`);
 export const getCover = async (id) => (await fetch(coverUrl(id))).blob();
 

@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 12] = [
+const MIGRATIONS: [&str; 13] = [
     include_str!("../migrations/001_start.sql"),
     include_str!("../migrations/002_folder.sql"),
     include_str!("../migrations/003_reviews.sql"),
@@ -24,6 +24,7 @@ const MIGRATIONS: [&str; 12] = [
     include_str!("../migrations/010_ink.sql"),
     include_str!("../migrations/011_translations.sql"),
     include_str!("../migrations/012_recognized.sql"),
+    include_str!("../migrations/013_trash.sql"),
 ];
 
 /// A file that is not complete yet.
@@ -55,7 +56,7 @@ impl Library {
 
         let folder: Option<String> =
             db.query_row("SELECT value FROM settings WHERE key = ?1", [SETTING], |row| row.get(0)).optional()?;
-        let library = Library {
+        let mut library = Library {
             db,
             dir: dir.into(),
             device_id: device_id(dir)?,
@@ -65,6 +66,7 @@ impl Library {
             exported: None,
         };
         library.clean_up()?;
+        library.forget_old_books()?;
         Ok(library)
     }
 
@@ -88,7 +90,8 @@ impl Library {
                 fs::remove_file(entry.path())?;
             }
         }
-        let mut deleted = self.db.prepare("SELECT id, format FROM books WHERE deleted_at IS NOT NULL")?;
+        let mut deleted =
+            self.db.prepare("SELECT id, format FROM books WHERE deleted_at IS NOT NULL AND trashed_at IS NULL")?;
         let deleted = deleted.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
         for book in deleted {
             let (id, format): (String, String) = book?;

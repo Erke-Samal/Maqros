@@ -41,6 +41,36 @@ test('the library in the window', { timeout: 90000 }, async (t) => {
   assert.equal((await app.run(`await until(() => titles().length); return titles()`)).length, 5);
 });
 
+test('a deleted book comes back from the trash', { timeout: 90000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(...BOOKS.slice(0, 3).map((name) => path.join(samples, name)));
+  const all = await app.run(`await until(() => titles().length === 3); return titles()`);
+  const note = await app.run(`const [book] = await core('books'); window.first = book;
+    await core('save_progress', { id: book.id, position: 'here', progress: 0.4 }); return book.title;`);
+  assert.equal(await app.run(`return $('[aria-label="Trash"]')`), null); // nothing to show yet
+
+  const remove = `await inMenu(first.title, 'Delete'); (await until(() => byText('dialog button', 'Delete'))).click(); await until(() => titles().length === 2);`;
+  // the button in the message
+  await app.run(`${remove} (await until(() => byText('button', 'Undo'))).click(); await until(() => titles().length === 3);`);
+  assert.deepEqual((await app.run(`return titles()`)).sort(), all.sort());
+  assert.equal(await app.run(`return (await core('books')).find((book) => book.id === first.id).progress`), 0.4, note);
+
+  // the list
+  await app.run(`${remove} await click('[aria-label="Trash"]'); await until(() => $('.trash-books li')); await sleep(500);`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'trash.png'));
+  assert.match(await app.run(`return $('.trash-books li').textContent`), /30 days left/);
+  await app.run(`byText('.trash-books button', 'Return').click(); await until(() => titles().length === 3);
+    await until(() => !$('.trash-books')); byText('dialog button', 'Close').click(); await until(() => !$('dialog'));`);
+
+  // several at once, then forever
+  await app.run(`await click('[aria-label="Select"]'); byText('button', 'Select all').click(); await sleep(100); byText('.picked-bar button', 'Delete').click();
+    (await until(() => byText('dialog button', 'Delete'))).click(); await until(() => titles().length === 0);
+    await click('[aria-label="Trash"]'); await until(() => $$('.trash-books li').length === 3);
+    byText('dialog button', 'Empty the trash').click(); (await until(() => byText('dialog button', 'Delete all forever'))).click(); await until(() => !$('.trash-books'));`);
+  assert.deepEqual(await app.run(`return [await core('trash'), await core('books')]`), [[], []]);
+  await app.close();
+});
+
 test('own shelves, and a series that the file names', { timeout: 90000 }, async (t) => {
   const dir = tempDir(t);
   let app = await open(dir);

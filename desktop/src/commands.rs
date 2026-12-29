@@ -14,7 +14,7 @@ use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
     FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, RecognizedPage, Result, ReviewCard,
-    Search, Stats, Stroke, SyncInfo, Translation, Word, books_in, calibre_books,
+    Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, Word, books_in, calibre_books,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -301,6 +301,22 @@ fn save_progress(shelf: State<Shelf>, id: &str, position: &str, progress: f64) -
 fn delete_book(shelf: State<Shelf>, index: State<Index>, id: &str) -> Result<()> {
     shelf.lock().delete_book(id)?;
     index.lock().remove(id)
+}
+
+#[command(async)]
+fn trash(shelf: State<Shelf>) -> Result<Vec<TrashedBook>> {
+    shelf.lock().trash()
+}
+
+// the search reads the book again by itself, see books_to_index
+#[command(async)]
+fn restore_book(shelf: State<Shelf>, id: &str) -> Result<Book> {
+    shelf.lock().restore_book(id)
+}
+
+#[command(async)]
+fn forget_book(shelf: State<Shelf>, id: &str) -> Result<()> {
+    shelf.lock().forget_book(id)
 }
 
 #[command(async)]
@@ -1070,6 +1086,9 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         set_favorite,
         save_progress,
         delete_book,
+        trash,
+        restore_book,
+        forget_book,
         books_to_index,
         index_book,
         find_in_books,

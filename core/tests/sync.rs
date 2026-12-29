@@ -78,8 +78,15 @@ fn everything(device: &Device) -> Vec<String> {
     for table in ["books", "words", "notes", "reading_state", "reading_days", "reviews", "ink"] {
         let mut names = db.prepare(&format!("SELECT name FROM pragma_table_info('{table}')")).unwrap();
         let names: Vec<String> = names.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
-        let names: Vec<_> = names.into_iter().filter(|name| !["file", "size_bytes"].contains(&&**name)).collect();
-        let mut rows = db.prepare(&format!("SELECT json_array({}) FROM {table} ORDER BY 1", names.join(","))).unwrap();
+        let own = ["file", "size_bytes", "trashed_at", "trash_file"];
+        let names: Vec<_> = names.into_iter().filter(|name| !own.contains(&&**name)).collect();
+        // what waits in the trash is not sent
+        let only = match table {
+            "reading_state" => "WHERE book_id IN (SELECT id FROM books WHERE deleted_at IS NULL)",
+            _ => "",
+        };
+        let mut rows =
+            db.prepare(&format!("SELECT json_array({}) FROM {table} {only} ORDER BY 1", names.join(","))).unwrap();
         all.extend(
             rows.query_map([], |row| row.get::<_, String>(0)).unwrap().map(|row| format!("{table} {}", row.unwrap())),
         );
@@ -628,4 +635,64 @@ fn lines_of_a_pen_from_two_devices_come_together() {
     assert_eq!(ids(&a), [stroke(3).id, stroke(4).id]);
     assert_eq!(ids(&a), ids(&b));
     assert!(a.library.ink(&art.id).unwrap().is_empty());
+}
+
+#[test]
+fn a_book_comes_out_of_the_trash_everywhere() {
+    let (mut a, mut b) = (device(), device());
+    let abai = book(&mut a, "Abai");
+    let line = Stroke {
+        id: "00000000-0000-4000-8000-000000000001".into(),
+        page: 3,
+        color: "blue".into(),
+        width: 30,
+        points: "1 2 3 4".into(),
+    };
+    a.library.set_cover(&abai.id, b"\xff\xd8cover\xff\xd9").unwrap();
+    a.library.add_note(quote(&abai, "from a", None)).unwrap();
+    let old = a.library.add_note(quote(&abai, "deleted before", None)).unwrap();
+    a.library.delete_note(&old.id).unwrap();
+    a.library.add_stroke(&abai.id, &line).unwrap();
+    meet(&mut a, &mut b);
+    let formula = NewNote { quote: None, ..quote(&abai, "", None) };
+    b.library.add_picture(formula, b"\xff\xd8 formula \xff\xd9").unwrap();
+    b.library.save_progress(&abai.id, "place of b", 0.5).unwrap();
+    meet(&mut a, &mut b);
+
+    // deleted here, taken back there, and then the other way round
+    for turn in [true, false] {
+        let (one, two) = if turn { (&mut a, &mut b) } else { (&mut b, &mut a) };
+        one.library.delete_book(&abai.id).unwrap();
+        fs::remove_file(two.folder.path().join("Abai.pdf")).unwrap(); // the cloud moves it into .deleted there too
+        fs::create_dir_all(two.folder.path().join(".deleted")).unwrap();
+        fs::copy(one.folder.path().join(".deleted/Abai.pdf"), two.folder.path().join(".deleted/Abai.pdf")).unwrap();
+        meet(one, two);
+        assert!(one.library.books().unwrap().is_empty() && two.library.books().unwrap().is_empty());
+        assert_eq!(two.library.trash().unwrap().len(), 1);
+
+        two.library.restore_book(&abai.id).unwrap();
+        meet(one, two);
+        for device in [&*one, &*two] {
+            let book = &device.library.books().unwrap()[0];
+            assert_eq!((book.position.as_deref(), book.has_cover), (Some("place of b"), true));
+            assert_eq!(text(device, &abai.id), "%PDF-Abai");
+            assert_eq!(notes(device).len(), 2);
+            let picture = notes(device).into_iter().find(|note| note.has_picture).unwrap();
+            assert_eq!(device.library.picture(&picture.id).unwrap(), b"\xff\xd8 formula \xff\xd9");
+            assert_eq!(device.library.ink(&abai.id).unwrap(), std::slice::from_ref(&line));
+        }
+    }
+
+    // forever there, and then the same file again: a new book, also where the old one was still in the trash
+    a.library.delete_book(&abai.id).unwrap();
+    meet(&mut a, &mut b);
+    a.library.forget_book(&abai.id).unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    book(&mut a, "Abai");
+    meet(&mut a, &mut b);
+    for device in [&mut a, &mut b] {
+        let book = &device.library.books().unwrap()[0];
+        assert!(book.position.is_none() && notes(device).is_empty());
+        assert!(device.library.trash().unwrap().is_empty());
+    }
 }

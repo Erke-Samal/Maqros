@@ -10,6 +10,8 @@ const TEXTS = {
     '{count} books with all their bookmarks, comments and thoughts will be deleted.': { one: 'One book with all its bookmarks, comments and thoughts will be deleted.', other: '{count} books with all their bookmarks, comments and thoughts will be deleted.' },
     'Recognize the other {count} pages': { one: 'Recognize the last page', other: 'Recognize the other {count} pages' },
     '{count} words': { one: '{count} word', other: '{count} words' },
+    '{count} days left': { one: 'the last day', other: '{count} days left' },
+    '{count} books go to the trash with their bookmarks, comments and thoughts. You can return them within 30 days.': { one: 'One book goes to the trash with its bookmarks, comments and thoughts. You can return it within 30 days.', other: '{count} books go to the trash with their bookmarks, comments and thoughts. You can return them within 30 days.' },
   },
 };
 const FILES = { kk: () => import('./kk.js'), ru: () => import('./ru.js') };

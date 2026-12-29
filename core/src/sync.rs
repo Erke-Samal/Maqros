@@ -4,10 +4,11 @@
 //! same one. Reading a file twice or in another order changes nothing: of two versions of a row the newer one stays.
 //! The files can be under a password, see lock.rs. The books themselves are not.
 use crate::books::{BOOK_IDS, hex};
-use crate::db::{Library, remove_file, write_file};
+use crate::db::{Library, now, remove_file, write_file};
 use crate::folder::is_book;
 use crate::lock::{Key, Lock, Opened, SHORTEST, new_salt};
 use crate::pictures::is_whole;
+use crate::trash::forget_rows;
 use crate::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -131,7 +132,15 @@ impl Table {
 
     /// One row in one line.
     fn export(&self) -> String {
-        let row = self.all().map(|column| format!("'{column}', {column}")).collect::<Vec<_>>().join(", ");
+        let value = |column| match column {
+            "points" => "iif(deleted_at IS NULL, points, '')", // here they can still wait in the trash
+            _ => column,
+        };
+        let row = self.all().map(|column| format!("'{column}', {}", value(column))).collect::<Vec<_>>().join(", ");
+        let only = match self.name {
+            "reading_state" => "WHERE book_id NOT IN (SELECT id FROM books WHERE deleted_at IS NOT NULL) ",
+            _ => "",
+        };
         // the answers only grow, so a finished month never has to travel again
         // and a new line of a pen sends only the lines of its book
         let part = match self.name {
@@ -139,7 +148,7 @@ impl Table {
             "ink" => "book_id",
             _ => "''",
         };
-        format!("SELECT {part}, json_object({row}) FROM {} ORDER BY {}", self.name, self.key.join(", "))
+        format!("SELECT {part}, json_object({row}) FROM {} {only}ORDER BY {}", self.name, self.key.join(", "))
     }
 
     /// Takes one line, but only if it is newer than the row that is here.
@@ -164,6 +173,13 @@ impl Table {
                 format!(
                     "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN {name}.{column} ELSE excluded.{column} END"
                 )
+            }
+            // the book is in the trash, and its lines can still come back
+            "points" => {
+                "points = CASE WHEN excluded.points = '' AND EXISTS (SELECT 1 FROM books b WHERE b.id = ink.book_id
+                AND b.trashed_at IS NOT NULL AND b.deleted_at <= excluded.deleted_at)
+                THEN ink.points ELSE excluded.points END"
+                    .to_owned()
             }
             // empty only on a device that did not ask the file yet
             column if ASKED.contains(&column) => format!("{column} = COALESCE(excluded.{column}, books.{column})"),
@@ -310,13 +326,13 @@ struct News {
     strange: bool,
     /// Files without the password were left out.
     plain: bool,
-    gone: Vec<Gone>,
 }
 
-/// A deleted book, its files go after the change is saved.
-struct Gone {
-    id: String,
-    format: String,
+/// The row of a book before and after a line from another device.
+struct State {
+    deleted_at: Option<i64>,
+    created_at: i64,
+    file: Option<String>,
 }
 
 impl Library {
@@ -420,9 +436,6 @@ impl Library {
             }
         }
         let news = result?;
-        for book in &news.gone {
-            self.remove_files(&book.id, &book.format)?;
-        }
         // the others have a password, so nothing goes there as ordinary text
         let stranger = Err(Error::new(423, "the sync folder is under a password that this device does not know"));
         if news.strange && lock.0.is_empty() {
@@ -487,7 +500,7 @@ impl Library {
             let mut complete = true;
             for line in lines {
                 let taken = match file.table.name {
-                    "books" => self.take_book(&sql, line, &mut news.gone, away)?,
+                    "books" => self.take_book(&sql, line, away)?,
                     "words" => take_word(&change, &sql, line)?,
                     _ => take(&change, &sql, line)?,
                 };
@@ -499,7 +512,7 @@ impl Library {
             }
         }
         // a note that was written while the other device deleted the book. the same time on all devices
-        for (table, set) in [("notes", ""), ("ink", "points = '', ")] {
+        for (table, set) in [("notes", ""), ("ink", "points = iif(b.trashed_at IS NULL, '', points), ")] {
             change.execute(
                 &format!(
                     "UPDATE {table} SET {set}deleted_at = MAX({table}.updated_at + 1, b.deleted_at),
@@ -518,13 +531,7 @@ impl Library {
         Ok(news)
     }
 
-    fn take_book(
-        &self,
-        sql: &str,
-        line: &str,
-        gone: &mut Vec<Gone>,
-        away: &mut Vec<(PathBuf, PathBuf)>,
-    ) -> Result<Taken> {
+    fn take_book(&self, sql: &str, line: &str, away: &mut Vec<(PathBuf, PathBuf)>) -> Result<Taken> {
         let mut row: Value = serde_json::from_str(line).unwrap_or_default();
         let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
         let (id, file) = (text("id"), text("file"));
@@ -532,10 +539,11 @@ impl Library {
         if !is_book_id(&id, &text("sha256")) {
             return Ok(Taken::Yes);
         }
-        let state = "SELECT deleted_at IS NULL, format, file FROM books WHERE id = ?1";
-        let state = || -> Result<Option<(bool, String, Option<String>)>> {
-            let mut book = self.db.prepare_cached(state)?;
-            Ok(book.query_row([&id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?))).optional()?)
+        let state = || -> Result<Option<State>> {
+            let mut book = self.db.prepare_cached("SELECT deleted_at, created_at, file FROM books WHERE id = ?1")?;
+            let state =
+                |row: &rusqlite::Row| Ok(State { deleted_at: row.get(0)?, created_at: row.get(1)?, file: row.get(2)? });
+            Ok(book.query_row([&id], state).optional()?)
         };
         let before = state()?;
         let taken = "SELECT 1 FROM books WHERE file = ?1 AND id <> ?2 AND deleted_at IS NULL";
@@ -544,13 +552,37 @@ impl Library {
             row["file"] = Value::Null;
         }
         let result = take(&self.db, sql, &row.to_string())?;
-        if let (Some((true, format, file)), Some((false, ..))) = (before, state()?) {
-            // if the file stayed in the folder, it would become a new book again
-            if let Some(file) = file {
-                away.extend(self.put_away(&file)?);
+        let (Some(before), Some(after)) = (before, state()?) else { return Ok(result) };
+        match (before.deleted_at, after.deleted_at) {
+            (None, Some(_)) => {
+                // if the file stayed in the folder, it would become a new book again
+                let moved = before.file.map(|file| self.put_away(&file)).transpose()?.flatten();
+                let file = moved.as_ref().and_then(|(_, to)| to.to_str()).map(str::to_owned);
+                away.extend(moved);
+                self.db.execute(
+                    "UPDATE books SET trashed_at = ?2, trash_file = ?3 WHERE id = ?1",
+                    params![id, now(), file],
+                )?;
             }
-            self.db.execute("DELETE FROM reading_state WHERE book_id = ?1", [&id])?;
-            gone.push(Gone { id, format });
+            // taken out of the trash there, so what waits in the trash here comes back too
+            (Some(deleted_at), None) if before.created_at == after.created_at => {
+                for (table, only) in [("notes", ""), ("ink", " AND points <> ''")] {
+                    self.db.execute(
+                        &format!(
+                            "UPDATE {table} SET deleted_at = NULL, updated_at = updated_at + 1
+                             WHERE book_id = ?1 AND deleted_at >= ?2{only}"
+                        ),
+                        params![id, deleted_at],
+                    )?;
+                }
+                self.db.execute(
+                    "UPDATE books SET trashed_at = NULL, trash_file = NULL, has_cover = ?2 WHERE id = ?1",
+                    params![id, self.cover_path(&id).is_file()],
+                )?;
+            }
+            // deleted there forever and added again: a new book without the old notes
+            (Some(_), None) => forget_rows(&self.db, &id)?,
+            _ => {}
         }
         Ok(result)
     }

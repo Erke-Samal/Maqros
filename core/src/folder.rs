@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 pub(crate) const SETTING: &str = "local.books-folder";
 /// Deleted books wait here, a file of the reader is never destroyed.
-const DELETED: &str = ".deleted";
+pub(crate) const DELETED: &str = ".deleted";
 /// More is not a folder with books, it is a whole disk.
 const MAX_ENTRIES: usize = 50_000;
 /// A file that is still being copied changes all the time.
@@ -113,7 +113,7 @@ pub(crate) fn first_bytes(path: &Path) -> Result<Vec<u8>> {
 }
 
 /// "Author - Title", with nothing that Windows, Android or a cloud would not take.
-fn readable_name(title: &str, author: Option<&str>) -> String {
+pub(crate) fn readable_name(title: &str, author: Option<&str>) -> String {
     let full = match author {
         Some(author) => format!("{author} - {title}"),
         None => title.to_owned(),
@@ -133,14 +133,14 @@ fn readable_name(title: &str, author: Option<&str>) -> String {
 }
 
 /// "Title.epub", or "Title (2).epub" when there is such a file already.
-fn free_name(folder: &Path, name: &str, ending: &str) -> String {
+pub(crate) fn free_name(folder: &Path, name: &str, ending: &str) -> String {
     (1..)
         .map(|n| if n == 1 { format!("{name}.{ending}") } else { format!("{name} ({n}).{ending}") })
         .find(|file| fs::symlink_metadata(folder.join(file)).is_err())
         .expect("one of the numbers is free")
 }
 
-fn ending(format: &str) -> &str {
+pub(crate) fn ending(format: &str) -> &str {
     if format == "fbz" { "fb2.zip" } else { format }
 }
 
@@ -171,6 +171,10 @@ fn name_to_disk(path: &Path) -> Result<()> {
 /// A big file on the same disk moves at once, to another disk it must be copied.
 pub(crate) fn take(from: &Path, to: &Path) -> Result<()> {
     File::options().write(true).open(from)?.sync_all()?;
+    move_file(from, to)
+}
+
+pub(crate) fn move_file(from: &Path, to: &Path) -> Result<()> {
     match fs::rename(from, to) {
         Ok(()) => name_to_disk(to),
         Err(error) if error.kind() == ErrorKind::CrossesDevices => {
@@ -506,8 +510,11 @@ impl Library {
         if here == Some(true) {
             return Err(Error::new(409, "this book is already in your library"));
         }
+        if self.is_trashed(&id)? {
+            return self.restore_rows(&id, file, size);
+        }
         let time = now();
-        // the row of a deleted book comes back to life as a new book
+        // the row of a book that was deleted forever comes back to life as a new book
         self.db.execute(
             "INSERT INTO books (id, sha256, file_name, title, author, format, size_bytes, file, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)

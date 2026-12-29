@@ -22,6 +22,7 @@ mod stats;
 mod stems;
 mod sync;
 mod translations;
+mod trash;
 mod words;
 
 pub use books::{Book, NewBook};
@@ -41,4 +42,5 @@ pub use search::{FoundBook, Hit, Piece, Search};
 pub use stats::{BookTime, Day, Stats};
 pub use sync::SyncInfo;
 pub use translations::{Translation, translator_key};
+pub use trash::TrashedBook;
 pub use words::{NewWord, Word};
