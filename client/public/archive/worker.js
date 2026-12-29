@@ -2,7 +2,6 @@
 // takes pictures out of .cbr, .cb7 and .cbt away from the page, so the reader doesn't freeze
 import libarchive from './libarchive.js';
 
-const FILES = [0o100000, 0]; // 0 = the program that made the archive did not say what it is
 let core;
 let call;
 let size;
@@ -12,7 +11,7 @@ let next = 0; // the entry that is read next. an archive can only be read forwar
 
 function rewind() {
   if (archive) call.close(archive);
-  archive = call.open(start, size, null, 'en_US.UTF-8');
+  archive = call.open(start, size);
   next = 0;
 }
 
@@ -27,15 +26,15 @@ const jobs = {
     core = await libarchive({ print() {}, printErr() {}, ...(wasm && { wasmBinary: wasm }) });
     const number = 'number';
     call = {
-      open: core.cwrap('archive_open', number, [number, number, 'string', 'string']),
-      close: core.cwrap('archive_close', null, [number]),
-      next: core.cwrap('get_next_entry', number, [number]),
-      read: core.cwrap('get_filedata', number, [number, number]),
-      name: core.cwrap('archive_entry_pathname', 'string', [number]),
-      size: core.cwrap('archive_entry_size', number, [number]),
-      type: core.cwrap('archive_entry_filetype', number, [number]),
-      isLocked: core.cwrap('archive_entry_is_encrypted', number, [number]),
-      error: core.cwrap('archive_error_string', 'string', [number]),
+      open: core.cwrap('reader_open', number, [number, number]),
+      close: core.cwrap('reader_close', null, [number]),
+      next: core.cwrap('reader_next', number, [number]),
+      read: core.cwrap('reader_read', number, [number, number]),
+      name: core.cwrap('entry_name', 'string', [number]),
+      size: core.cwrap('entry_size', number, [number]),
+      isFile: core.cwrap('entry_is_file', number, [number]),
+      isLocked: core.cwrap('entry_is_locked', number, [number]),
+      error: core.cwrap('reader_error', 'string', [number]),
       malloc: core.cwrap('malloc', number, [number]),
       free: core.cwrap('free', null, [number]),
     };
@@ -47,7 +46,7 @@ const jobs = {
     const files = [];
     for (let entry = step(); entry; entry = step()) {
       if (call.isLocked(entry)) throw new Error('the archive has a password');
-      if (FILES.includes(call.type(entry))) files.push({ index: next - 1, name: call.name(entry) || `${next}`, size: call.size(entry) });
+      if (call.isFile(entry)) files.push({ index: next - 1, name: call.name(entry) || `${next}`, size: call.size(entry) });
     }
     if (!files.length) throw new Error(call.error(archive) || 'the archive is empty');
     return files;
@@ -60,7 +59,7 @@ const jobs = {
     if (!entry) throw new Error(call.error(archive) || 'the archive is damaged');
     const length = call.size(entry);
     const data = call.read(archive, length);
-    if (data <= 0) {
+    if (!data) {
       const message = call.error(archive) || 'the archive is damaged';
       rewind();
       throw new Error(message);

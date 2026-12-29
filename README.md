@@ -255,7 +255,7 @@ it must stay open under the same license.
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT,
 Tesseract with its language files is Apache 2.0,
-libarchive (with libarchive.js, MIT) and mammoth are BSD (folders `ocr`, `foliate-js`, `pdfium`, `djvu`, `marked`, `archive` and `mammoth` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
+libarchive (with zlib, bzip2 and liblzma, all of them free to use) and mammoth are BSD (folders `ocr`, `foliate-js`, `pdfium`, `djvu`, `marked`, `archive` and `mammoth` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
 the license is at the top of every file in `client/public/hyphen`. The fonts Literata, Lora, PT Serif, Inter and Golos Text are under the SIL
 Open Font License, the texts are in `client/public/fonts-license`. The table of Chinese signs `core/src/han.txt` is made from
 [OpenCC](https://github.com/BYVoid/OpenCC), Apache 2.0.

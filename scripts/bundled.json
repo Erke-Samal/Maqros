@@ -12,17 +12,33 @@
     },
     {
       "name": "libarchive",
-      "version": "3.7.2",
-      "commit": "6468cd1f5c9b76e2c3b10cdd6938faf6b82823b6",
+      "version": "3.8.12",
+      "commit": "68acf70c1fb6e490e45bbd0c29590945c29a069d",
       "release": "libarchive/libarchive",
-      "tag": "v3.7.2",
-      "npm": [
-        "libarchive.js@2.0.2"
-      ],
+      "tag": "v3.8.12",
       "files": {
-        "archive/libarchive.js": "bed41a1003bddc2a018def530c147661944f0889968adcb0d1435e4c88f60d95",
-        "archive/libarchive.wasm": "8a66066ed3ea1e6db0469ec752d8fca888a6bf737c6cff21fdbcb62241a72424"
+        "archive/libarchive.js": "556eb96f6c84c99c444064aa55ad01a6069656d669ac61401ac269fc586c68ea",
+        "archive/libarchive.wasm": "5a0de91a945a0f85ff6a173de5b84127066dd4cffb7a86cfd686bec22aacb155"
       }
+    },
+    {
+      "name": "zlib",
+      "version": "1.4",
+      "commit": "99623ef7097352da7993ba614161fd6a311e046e",
+      "release": "madler/zlib",
+      "tag": "v1.4"
+    },
+    {
+      "name": "bzip2",
+      "version": "1.0.8",
+      "commit": "6a8690fc8d26c815e798c588f796eabe9d684cf0"
+    },
+    {
+      "name": "XZ Utils",
+      "version": "5.8.5",
+      "commit": "4ff438ec456af147cd881dc2e168c7d555ef5b51",
+      "release": "tukaani-project/xz",
+      "tag": "v5.8.5"
     },
     {
       "name": "Tesseract",
@@ -129,16 +145,6 @@
         "CVE-2026-88054"
       ],
       "why": "Tesseract, all in the reading of its own model files. A book gives it only a picture, and the models are ours, their sums are in this list"
-    },
-    {
-      "ids": [
-        "CVE-2025-1632",
-        "CVE-2025-25724",
-        "CVE-2025-60753",
-        "CVE-2025-5917",
-        "CVE-2026-45110"
-      ],
-      "why": "libarchive, in the programs bsdtar and bsdunzip, in writing an archive and in choosing files by a pattern. We only read, through the library"
     },
     {
       "ids": [

@@ -10,7 +10,7 @@ async function carryDecoder() {
   ]);
   // an address of the app, the decoder makes the address of its wasm from it
   const here = JSON.stringify(new URL('/archive/libarchive.js', window.location.href).href);
-  return { url: scriptUrl(glue.replaceAll('import.meta.url', here).replace(/^export default .*$/m, '') + script.replace(/^import .*$/m, '')), wasm };
+  return { url: scriptUrl(glue.replaceAll('import.meta.url', here).replace('export default libarchive;', '') + script.replace(/^import .*$/m, '')), wasm };
 }
 
 export async function makeArchiveBook(file) {
