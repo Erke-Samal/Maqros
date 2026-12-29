@@ -1,0 +1,162 @@
+{
+  "libraries": [
+    {
+      "name": "PDFium",
+      "version": "162.0.8230",
+      "release": "bblanchon/pdfium-binaries",
+      "tag": "chromium/8230",
+      "files": {
+        "pdfium/pdfium.js": "726eed167c406c228ec8ec7f5892dfa0c87f802b165b0bcd8df06e9a054a0e9b",
+        "pdfium/pdfium.wasm": "0b09d2540ec690555cd83614f15423cb6a650a1377cc5e140d3db72ad320d2cb"
+      }
+    },
+    {
+      "name": "libarchive",
+      "version": "3.7.2",
+      "commit": "6468cd1f5c9b76e2c3b10cdd6938faf6b82823b6",
+      "release": "libarchive/libarchive",
+      "tag": "v3.7.2",
+      "npm": [
+        "libarchive.js@2.0.2"
+      ],
+      "files": {
+        "archive/libarchive.js": "bed41a1003bddc2a018def530c147661944f0889968adcb0d1435e4c88f60d95",
+        "archive/libarchive.wasm": "8a66066ed3ea1e6db0469ec752d8fca888a6bf737c6cff21fdbcb62241a72424"
+      }
+    },
+    {
+      "name": "Tesseract",
+      "version": "5.1.0",
+      "commit": "c2a3efe2824e1c8a0810e82a43406ba8e01527c4",
+      "release": "tesseract-ocr/tesseract",
+      "tag": "5.1.0",
+      "npm": [
+        "tesseract.js-core@7.0.0"
+      ],
+      "files": {
+        "ocr/tesseract.js": "e48e2f02ddae3716c8dd24bf41cd290d4efa96892d689cdc4013c2545d63f469",
+        "ocr/tesseract.wasm": "34e8d50cac216427d86bf397d610fdd9f49492539bbcdfbfccc4eda20c810bea",
+        "ocr/eng.traineddata.gz": "2a66ec904bc0e7657b27e200a874c01e1bc8a58b756cbbaa9afbae736fa50edc",
+        "ocr/kaz.traineddata.gz": "62af20c413314bd08348f8d399ceb293f3796f88f1e3c0a374e24d4954bb4887",
+        "ocr/rus.traineddata.gz": "96ee63cb5fdc4eec75314ef05f82c61b1f99f73136931977dc4c86b4f9189eae"
+      }
+    },
+    {
+      "name": "Bergamot",
+      "version": "0.6.0+eea6e5a8",
+      "look": "https://github.com/mozilla/translations",
+      "files": {
+        "bergamot/bergamot-translator.js": "faff1ef6285b0d26f01787776fd49299dfb756ecb9688aa990c250e66797b47d",
+        "bergamot/bergamot-translator.wasm": "a3a89d9ad0a4ed8f27bf3e403701b23f5709816f6376438503f2fa5b0182c2dc"
+      }
+    },
+    {
+      "name": "djvu-rs",
+      "version": "0.46.0",
+      "lock": "client/djvu-wasm/Cargo.lock",
+      "files": {
+        "djvu/maqros_djvu.js": "df5b4006bd0678dcdf7d16769ece7d4562e1702c4bca9189b2e48781fb8dd360",
+        "djvu/maqros_djvu_bg.wasm": "d579d4df8b4cf3fc9d49c07c790837089380dd82a030015ff82b52a09422ab93"
+      }
+    },
+    {
+      "name": "PDF.js",
+      "version": "6.5.438",
+      "npm": [
+        "pdfjs-dist@6.5.438"
+      ],
+      "files": {
+        "foliate-js/vendor/pdfjs/pdf.mjs": "2792b7c390ad6d5f4245d326b70deebbc990fa4bcac691412f6df886abb9e867",
+        "foliate-js/vendor/pdfjs/pdf.worker.mjs": "8336aabf764cb08c818555a2fd2545e4fed10837146de927564875c93b3c4f83",
+        "foliate-js/vendor/pdfjs/wasm/jbig2.wasm": "466f45c2a61a698152fb5400c27e56ff2ceb73dcb71fde3fc366a502308eaab0",
+        "foliate-js/vendor/pdfjs/wasm/jbig2_nowasm_fallback.js": "70150223396487e1ccfef7eac61fc780074ad7fcc9e843b702a8a3bc23107494",
+        "foliate-js/vendor/pdfjs/wasm/openjpeg.wasm": "7ea4b2b04613370ad4e9c1162da750cc88b4b176eac0d0c164b3caff23fc0a46",
+        "foliate-js/vendor/pdfjs/wasm/openjpeg_nowasm_fallback.js": "2855f1590e7fd7abbbf204cd13a5c09d30c92fe2c9313fb72b64aa763fe8b4f3",
+        "foliate-js/vendor/pdfjs/wasm/qcms_bg.wasm": "663d86126d5f5fcb1c61490f94353e2a8375660b8c5498ab3ebab5a34b08800e"
+      }
+    },
+    {
+      "name": "foliate-js",
+      "version": "78914aef",
+      "look": "https://github.com/johnfactotum/foliate-js",
+      "npm": [
+        "@zip.js/zip.js@2.8.22",
+        "fflate@0.8.2"
+      ],
+      "files": {
+        "foliate-js/vendor/zip.js": "2a0d43157e4a447c6e43351225758795b75a33e8dfec10c6767248df2182949a",
+        "foliate-js/vendor/fflate.js": "e63bcc21f83a43e5f71d5cbefd351ff4d4dbd57bef8b29ad65c8bd65752f6e6b"
+      }
+    },
+    {
+      "name": "mammoth",
+      "version": "1.13.1",
+      "npm": [
+        "mammoth@1.13.1",
+        "jszip@3.7.1",
+        "underscore@1.13.1"
+      ],
+      "files": {
+        "mammoth/mammoth.js": "766d130ab1feed41391ca340ac880f04452688d435d696859b9e2f5c8bbbc10e"
+      }
+    },
+    {
+      "name": "marked",
+      "version": "18.4.4",
+      "npm": [
+        "marked@18.4.4"
+      ],
+      "files": {
+        "marked/marked.js": "77f44c520f2afd5ba60978126c97f256a5449a79bac7fd14b5501f7bbc0830f7"
+      }
+    }
+  ],
+  "known": [
+    {
+      "ids": [
+        "CVE-2026-119339",
+        "CVE-2026-119340",
+        "CVE-2026-119341",
+        "CVE-2026-73066",
+        "CVE-2026-73067",
+        "CVE-2026-88047",
+        "CVE-2026-88048",
+        "CVE-2026-88049",
+        "CVE-2026-88050",
+        "CVE-2026-88051",
+        "CVE-2026-88052",
+        "CVE-2026-88053",
+        "CVE-2026-88054"
+      ],
+      "why": "Tesseract, all in the reading of its own model files. A book gives it only a picture, and the models are ours, their sums are in this list"
+    },
+    {
+      "ids": [
+        "CVE-2025-1632",
+        "CVE-2025-25724",
+        "CVE-2025-60753",
+        "CVE-2025-5917",
+        "CVE-2026-45110"
+      ],
+      "why": "libarchive, in the programs bsdtar and bsdunzip, in writing an archive and in choosing files by a pattern. We only read, through the library"
+    },
+    {
+      "ids": [
+        "GHSA-px8p-9vwx-vf98"
+      ],
+      "why": "fflate, in unzipSync. Our file has only unzlibSync"
+    },
+    {
+      "ids": [
+        "GHSA-36fh-84j7-cv5h"
+      ],
+      "why": "JSZip inside mammoth, names of files that lead out of the folder. Nothing is written to the disk"
+    },
+    {
+      "ids": [
+        "GHSA-qpx9-hpmf-5gmw"
+      ],
+      "why": "Underscore inside mammoth, a very deep list ends in an error. Such a document does not open, nothing more"
+    }
+  ]
+}

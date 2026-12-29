@@ -158,6 +158,7 @@ Demo login: `demo@maqros.app` / `maqros123`. The first start creates the databas
 format from [samples](samples).
 
 For development run `npm run dev:server` and `npm run dev:client` in two terminals and open http://localhost:5173.
+`npm run check` looks for known holes in the packages and in the bundled libraries, it needs `cargo install cargo-audit`.
 `npm test` runs the API tests on an empty database in memory. `npm run db:reset` returns the demo data, stop the
 server first.
 
