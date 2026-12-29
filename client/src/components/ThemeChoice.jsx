@@ -18,11 +18,10 @@ function Card({ theme, on, onPick }) {
     <button type="button" className="theme-card" aria-pressed={on} onClick={onPick}>
       <span className="theme-picture" aria-hidden="true" style={{ ...vars, background }}>
         <i className="theme-side"><s /><s /><s /></i>
-        <b>{t('Library')}</b>
         <i className="theme-books"><s /><s /><s /></i>
         <u />
       </span>
-      <span className="theme-name">{nameOf(theme)}{on && <Icon name="check" size={16} />}</span>
+      <span className="theme-name">{nameOf(theme)}</span>
     </button>
   );
 }

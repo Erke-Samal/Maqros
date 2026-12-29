@@ -8,7 +8,7 @@ import { open, samples, tempDir } from './page.mjs';
 const TOOLS = `
   const side = (n) => $$('.reader')[n];
   const place = (n) => side(n).querySelector('foliate-view')?.lastLocation?.fraction;
-  const key = (name) => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  const key = (name) => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, code: name, bubbles: true, cancelable: true }));
   const press = (n) => side(n).querySelector('.reader-title').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   const beside = async (name) => {
     press(0); await sleep(50);

@@ -21,6 +21,7 @@ const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
   menu: 'M4 7h16M4 12h16M4 17h16',
   more: 'M5.500 12h.01M12 12h.01M18.500 12h.01',
+  select: 'M11 4H4v16h16v-7M8.500 11.500l3.500 3.500 8.500-9',
   filter: 'M4 6h16M7 12h10M10 18h4',
   close: 'M6 6l12 12M18 6L6 18',
   bookmark: 'M7 4h10v16l-5-4-5 4z',

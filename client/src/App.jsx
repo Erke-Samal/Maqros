@@ -16,10 +16,10 @@ import { loadSettings, paperOf } from './reader/settings.js';
 import GlassLens from './components/GlassLens.jsx';
 import LivingSky from './components/LivingSky.jsx';
 import Sidebar from './components/Sidebar.jsx';
+import Tabs from './components/Tabs.jsx';
 import Dialog from './components/Dialog.jsx';
 import KeyList from './components/KeyList.jsx';
 import QuickJump from './components/QuickJump.jsx';
-import Icon from './components/Icon.jsx';
 import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -102,7 +102,7 @@ export default function App({ firstLanguage }) {
     const close = () => setMenuOpen(false);
     const onKey = (e) => e.key === 'Escape' && close();
     const wide = window.matchMedia('(min-width: 801px)');
-    document.querySelector('.sidebar a')?.focus();
+    [...document.querySelectorAll('.sidebar button, .sidebar a')].find((one) => one.offsetParent)?.focus(); // what the tabs show is hidden there
     window.addEventListener('keydown', onKey);
     wide.addEventListener('change', close);
     return () => {
@@ -149,7 +149,7 @@ export default function App({ firstLanguage }) {
   useEffect(() => {
     const show = () => {
       applyLook(look);
-      if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--sidebar'), isDarkTheme(themeOf(look)));
+      if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--window'), isDarkTheme(themeOf(look)));
     };
     show();
     return onSystemMode(() => {
@@ -288,12 +288,7 @@ export default function App({ firstLanguage }) {
           <>
             <Sidebar user={user} shelves={shelves} due={due} onJump={() => { setMenuOpen(false); setJumping(true); }} onLogout={handleLogout} onNavigate={() => setMenuOpen(false)} />
             <div className="backdrop" onClick={() => setMenuOpen(false)} />
-            <div className="topbar" inert={menuOpen}>
-              <button type="button" className="btn btn-flat btn-icon" ref={menuButton} aria-label={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-                <Icon name="menu" />
-              </button>
-              <strong>Maqros</strong>
-            </div>
+            <Tabs open={menuOpen} moreRef={menuButton} onMore={() => setMenuOpen(true)} />
           </>
         )}
 
@@ -312,7 +307,7 @@ export default function App({ firstLanguage }) {
               <Route path="/stats" element={priv(<StatsPage />)} />
               <Route path="/settings" element={priv(<SettingsPage {...forLook} />)} />
               <Route path="/login" element={isApp ? <Navigate to="/library" replace /> : <LoginPage onLoggedIn={setUser} />} />
-              <Route path="/about" element={<AboutPage />} />
+              <Route path="/about" element={user === null ? <AboutPage /> : priv(<Navigate to="/settings?tab=about" replace />)} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>

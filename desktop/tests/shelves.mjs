@@ -14,7 +14,7 @@ const shot = async (app, name) => {
 test('the empty library sets the language and the theme', { timeout: 60000 }, async (t) => {
   const app = await open(tempDir(t));
   await shot(app, 'welcome.png');
-  await app.run(`byText('.welcome button', 'Dark').click(); await until(() => document.documentElement.dataset.mode === 'dark');
+  await app.run(`byText('.welcome .theme-card', 'Night').click(); await until(() => document.documentElement.dataset.mode === 'dark');
     byText('.welcome button', 'Қазақша').click(); await until(() => document.documentElement.lang === 'kk');`);
   assert.notEqual(await app.run(`return $('.welcome h2').textContent`), 'Your library is empty');
   await shot(app, 'welcome-dark.png');
@@ -31,7 +31,7 @@ test('fields in the search, a saved search, and one change for several books', {
   await search('', 4);
 
   // the author, the numbers of a series and a genre for two books at once
-  await app.run(`byText('.filters button', 'Select').click(); await until(() => $('.picked-bar'));
+  await app.run(`await click('.page-icons [aria-label=Select]'); await until(() => $('.picked-bar'));
     $$('.book-link')[0].click(); $$('.book-link')[1].click(); await sleep(50); byText('.picked-bar button', 'Edit').click(); await until(() => $('.dialog [name=author]'));
     type($('.dialog [name=author]'), 'Somebody'); type($('.dialog [name=series]'), 'Classics'); type($('.dialog [name=genres]'), 'Fantasy, Old');
     (await until(() => $('.dialog .switch input'))).click(); await sleep(50);`);
@@ -43,8 +43,8 @@ test('fields in the search, a saved search, and one change for several books', {
   await search('genre:old author:somebody', 2);
   await shot(app, 'search-fields.png');
   await app.run(`byText('button', 'Save this search').click(); type(await until(() => $('[name=search-name]')), 'Old ones'); await sleep(50);
-    byText('.dialog button', 'Save').click(); await until(() => $('.filters select').value === 'search:Old ones');`);
+    byText('.dialog button', 'Save').click(); await until(() => $('.page-icons select').value === 'search:Old ones');`);
   assert.equal(await app.run(`return $('.search input').value + titles().length`), '2');
   await app.run(`$('[aria-label="Forget this search"]').click(); await until(() => titles().length === 4);`);
-  assert.equal(await app.run(`return $$('.filters optgroup').some((group) => group.label === 'Saved searches')`), false);
+  assert.equal(await app.run(`return $$('.page-icons optgroup').some((group) => group.label === 'Saved searches')`), false);
 });

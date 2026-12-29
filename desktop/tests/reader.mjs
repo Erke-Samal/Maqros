@@ -118,7 +118,7 @@ test('a card from the selection goes to Anki, Alt and the left arrow go back', {
   await app.run(`await click('[aria-label="Contents and notes"]'); const last = await until(() => $$('.toc button').at(-1)); await sleep(500);
     const range = $('.reader input[type=range]'); const from = Number(range.value);
     last.click(); await until(() => range.value - from > 0.5 && $('.reader-bar [title^="Back to the place"]'));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
     await until(() => Math.abs(range.value - from) < 0.001);`);
 });
 
@@ -544,7 +544,7 @@ test('an arabic book goes from right to left, a chinese one is found in both wri
   await app.add(file('arabic.txt', 'ذهبت إلى المكتبة لقراءة كتاب عن علم الفلك.'), file('chinese.txt', '我們明天去圖書館看天文學的書。'));
   await app.read('arabic');
   const PLACE = `const range = $('.reader input[type=range]'); const turned = async (action) => { const old = Number(range.value); action(); await until(() => Number(range.value) !== old); return Math.sign(range.value - old); };
-    const key = (name) => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));`;
+    const key = (name) => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, code: name, bubbles: true }));`;
   const book = await app.run(`${PLACE} const { doc } = view().renderer.getContents()[0];
     return { lang: doc.documentElement.lang, dir: doc.documentElement.dir, slider: getComputedStyle(range).direction,
       left: await turned(() => key('ArrowLeft')), right: await turned(() => key('ArrowRight')), next: await turned(() => $('[aria-label="Next page"]').click()), last: $('.reader > footer').lastElementChild.ariaLabel };`);

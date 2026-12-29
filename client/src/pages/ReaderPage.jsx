@@ -517,7 +517,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           <button type="button" className="btn btn-flat btn-icon" onClick={onClose} aria-label={t('Close this book')} title={t('Close this book')}><Icon name="close" /></button>
         ) : <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : '/library'} className="btn btn-flat btn-icon" aria-label={t('Back to my library')}><Icon name="back" /></Link>}
         {book.canGoBack && (
-          <button type="button" className="btn btn-flat btn-small" onClick={goBack} aria-label={t('Return')} title={withKey(t('Back to the place before the jump'), 'back')}>
+          <button type="button" className="btn btn-flat btn-small on-wide-bar" onClick={goBack} aria-label={t('Return')} title={withKey(t('Back to the place before the jump'), 'back')}>
             <Icon name="undo" size={16} /> <span className="only-wide">{t('Return')}</span>
           </button>
         )}
@@ -536,13 +536,13 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         >
           <Icon name="bookmark" filled={Boolean(bookmark)} />
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-label={t('Find in the book')} title={withKey(t('Find in the book'), 'find')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
+        <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-label={t('Find in the book')} title={withKey(t('Find in the book'), 'find')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
           <Icon name="search" />
         </button>
         <button type="button" className="btn btn-flat btn-icon" aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
           Aa
         </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
+        <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
           <Icon name="list" />
         </button>
         <button type="button" className={`btn btn-flat btn-icon${cutting || drawing ? ' on' : ''}`} aria-expanded={small === 'more'} aria-label={t('More')} title={t('More')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
@@ -552,6 +552,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         {small === 'more' && (
           <ReaderMore
             ebookId={ebookId}
+            onReturn={book.canGoBack ? () => { setSmall(null); goBack(); } : undefined}
+            onFind={() => showTab('search')}
+            onContents={() => showTab('contents')}
             onAloud={canSpeak && book.status === 'ready' ? toggleAloud : undefined}
             aloud={aloud.on}
             onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setSmall(null); } : undefined}

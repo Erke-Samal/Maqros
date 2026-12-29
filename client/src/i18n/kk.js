@@ -286,6 +286,7 @@ export default {
   'Two pages': 'Екі бет',
   'Only for this book': 'Тек осы кітап үшін',
   More: 'Тағы',
+  'More settings': 'Тағы баптаулар',
   'Remind me to rest': 'Демалысты еске салу',
   '25 min': '25 мин',
   '45 min': '45 мин',

@@ -28,7 +28,7 @@ const PEN = `const frame = () => {
   };
   const saved = async () => { const [book] = (await core('books')).filter((one) => location.href.includes(one.id)); return core('ink', { bookId: book.id }); };
   const count = (many) => until(async () => (await saved()).length === many && lines().length === many);
-  const press = (key, more) => document.dispatchEvent(new KeyboardEvent('keydown', { key, code: 'Key' + key.toUpperCase(), bubbles: true, ...more }));
+  const press = (key, more) => document.dispatchEvent(new KeyboardEvent('keydown', { key, code: key === '+' ? 'Equal' : 'Key' + key.toUpperCase(), bubbles: true, ...more }));
 `;
 const near = (found, wanted, what) => found.forEach((part, i) => assert.ok(Math.abs(part - wanted[i]) <= 0.03, `${what}: ${found} is not ${wanted}`));
 

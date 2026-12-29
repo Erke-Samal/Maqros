@@ -47,7 +47,7 @@ test('a found cover and description are saved only with the book', { timeout: 60
   const before = await books(app);
   assert.deepEqual(asked, []);
 
-  await app.run(`await click('[aria-label^="Edit"]');
+  await app.run(`await inMenu('', 'Edit');
     (await until(() => byText('.find-book button', 'Find the cover and the description'))).click();
     await until(() => $$('.found-books button').length === 2 && $('.found-books img')?.naturalWidth === 1);`);
   await shot(app, 'found.png');
@@ -71,7 +71,7 @@ test('many books: only the same book, and only empty places', { timeout: 60000 }
   await app.add(...BOOKS.slice(0, 2).map((name) => path.join(samples, name)));
   const names = async () => (await books(app)).map(({ title, author }) => `${title} ${author}`).sort();
   const before = await names();
-  await app.run(`byText('.filters button', 'Select').click(); await until(() => $('.picked-bar'));
+  await app.run(`await click('.page-icons [aria-label=Select]'); await until(() => $('.picked-bar'));
     byText('.picked-bar button', 'Select all').click(); await sleep(50);
     byText('.picked-bar button', 'Find covers').click(); await until(() => $('dialog'));`);
   await shot(app, 'find-many.png');
@@ -84,7 +84,7 @@ test('many books: only the same book, and only empty places', { timeout: 60000 }
 test('no connection is said in words', { timeout: 60000 }, async (t) => {
   const app = await open(tempDir(t), { env: { MAQROS_TEST_BOOKS: 'http://127.0.0.1:1' } });
   await app.add(path.join(samples, 'time-machine.fb2'));
-  const error = await app.run(`await click('[aria-label^="Edit"]');
+  const error = await app.run(`await inMenu('', 'Edit');
     (await until(() => byText('.find-book button', 'Find the cover and the description'))).click();
     return (await until(() => $('.find-book .error'))).textContent;`);
   assert.equal(error, 'no connection to the site');

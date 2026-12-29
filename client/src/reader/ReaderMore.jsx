@@ -19,12 +19,18 @@ function Row({ icon, label, hint, on, className = '', onClick }) {
   );
 }
 
-export default function ReaderMore({ ebookId, onAloud, aloud, onTranslate, translating, onAuto, auto, onRuler, ruler, onDraw, drawing, onCut, cutting, onBeside, onFocus }) {
+export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onAloud, aloud, onTranslate, translating, onAuto, auto, onRuler, ruler, onDraw, drawing, onCut, cutting, onBeside, onFocus }) {
   const box = useRef(null);
   useLeave(box);
   const keys = useKeys();
   return (
     <div ref={box} className="popover popover-menu" role="group" aria-label={t('More')}>
+      {/* on the bar of a phone there is no room for these three */}
+      <div className="book-menu phone-rows">
+        <Row icon="undo" label={t('Return')} onClick={onReturn} />
+        <Row icon="search" label={t('Find in the book')} onClick={onFind} />
+        <Row icon="list" label={t('Contents and notes')} onClick={onContents} />
+      </div>
       <div className="book-menu">
         <Row icon="aloud" label={t('Read aloud')} hint={keyOf('aloud', keys)} on={aloud} onClick={onAloud} />
         <Row icon="translate" label={t('Translation of the chapter')} on={translating} onClick={onTranslate} />

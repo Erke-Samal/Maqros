@@ -34,6 +34,10 @@ const HELPERS = `
   // a row of the list behind the three dots of the reader
   const more = async (text) => { if (!$('.popover-menu')) await click('.reader-bar [aria-label="More"]');
     (await until(() => $$('.popover-menu button').find((row) => row.querySelector('span').textContent === text))).click(); };
+  const inMenu = async (title, name) => { // the row of the menu of a book
+    await click('[aria-label^="Actions:"][aria-label*="' + title + '"]');
+    (await until(() => byText('dialog .book-menu :is(button, a)', name))).click(); await until(() => !$('dialog .book-menu'));
+  };
   const tab = async (text) => (await until(() => byText('.tabs button', text))).click(); // of the settings
   const type = (input, value) => { // React listens to the real setter
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);

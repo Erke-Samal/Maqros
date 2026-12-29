@@ -3,7 +3,7 @@ import { t } from '../i18n/index.js';
 import Dialog from './Dialog.jsx';
 import Icon from './Icon.jsx';
 
-// a finger has no hover: one button on the cover opens this list
+// one button under the cover opens this list
 export default function BookMenu({ book, onAbout, onFavorite, onEdit, onDelete, onClose }) {
   return (
     <Dialog title={book.title} onClose={onClose}>

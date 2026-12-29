@@ -286,6 +286,7 @@ export default {
   'Two pages': 'Две страницы',
   'Only for this book': 'Только для этой книги',
   More: 'Ещё',
+  'More settings': 'Ещё настройки',
   'Remind me to rest': 'Напоминать об отдыхе',
   '25 min': '25 мин',
   '45 min': '45 мин',

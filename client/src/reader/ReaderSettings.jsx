@@ -128,24 +128,31 @@ export function Papers({ settings, onChange }) {
 
 const BOOK_FONTS = [['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']];
 
+// own = my own fonts stand here too, where the list of them is not beside
+export function FontChoice({ settings, onChange, own = [] }) {
+  const names = [...BOOK_FONTS.map(([id, label]) => [id, t(label)]), ...Object.entries(FONTS).map(([id, font]) => [id, font.name]), ...own.map((family) => [`own:${family}`, family])];
+  return (
+    <fieldset className="shelf-names">
+      <legend>{t('Font')}</legend>
+      {names.map(([id, name]) => (
+        <button key={id} type="button" aria-pressed={settings.font === id} onClick={() => onChange({ ...settings, font: id })}>{name}</button>
+      ))}
+    </fieldset>
+  );
+}
+
 // how the text of a book looks. a pdf is a picture, it has nothing of this
 export function TextLook({ settings, onChange, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   return (
     <>
+      <OwnFonts value={settings.font} fonts={fonts} onChange={set('font')} onAdd={onAddFonts} onDelete={onDeleteFont} />
       <fieldset className="shelf-names">
         <legend>{t('Text style')}</legend>
         {Object.entries(STYLES).map(([id, { label, ...style }]) => (
           <button key={id} type="button" aria-pressed={hasStyle(settings, id)} onClick={() => onChange({ ...settings, ...style })}>{t(label)}</button>
         ))}
       </fieldset>
-      <fieldset className="shelf-names">
-        <legend>{t('Font')}</legend>
-        {[...BOOK_FONTS.map(([id, label]) => [id, t(label)]), ...Object.entries(FONTS).map(([id, font]) => [id, font.name])].map(([id, name]) => (
-          <button key={id} type="button" aria-pressed={settings.font === id} onClick={() => set('font')(id)}>{name}</button>
-        ))}
-      </fieldset>
-      <OwnFonts value={settings.font} fonts={fonts} onChange={set('font')} onAdd={onAddFonts} onDelete={onDeleteFont} />
       <label className="switch">
         <input type="checkbox" checked={settings.bolder} onChange={(e) => set('bolder')(e.target.checked)} />
         {t('Bolder letters')}
@@ -187,6 +194,8 @@ export function Rest({ settings, habits, onHabits }) {
   );
 }
 
+let wasOpen = false; // the rest of the settings stays open until the program is closed
+
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
 export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
@@ -195,7 +204,6 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPd
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
     <div className="popover" ref={box}>
-      <Papers settings={settings} onChange={onChange} />
       <div className="field">
         {fixed ? t('Zoom') : t('Text size')}
         <div className="stepper">
@@ -210,6 +218,8 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPd
           )}
         </div>
       </div>
+      <Papers settings={settings} onChange={onChange} />
+      {!fixed && <FontChoice settings={settings} onChange={onChange} own={fonts} />}
       {isPdf && (
         <label className="switch" title={noText ? t('This PDF is a scan: it has no text, only pictures of pages') : undefined}>
           <input type="checkbox" checked={settings.asText && !noText} disabled={noText} onChange={(e) => set('asText')(e.target.checked)} />
@@ -217,21 +227,24 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, isPd
         </label>
       )}
       {recognizer && <Recognizer {...recognizer} />}
-      {!fixed && <TextLook settings={settings} onChange={onChange} fonts={fonts} onAddFonts={onAddFonts} onDeleteFont={onDeleteFont} />}
       {fixed && (
         <label className="switch">
           <input type="checkbox" checked={settings.crop} onChange={(e) => set('crop')(e.target.checked)} />
           {t('Cut empty margins')}
         </label>
       )}
-      {(fixed || settings.flow === 'paginated') && (
-        <Choice label="On a wide screen" value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
-      )}
-      <label className="switch">
-        <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />
-        {t('Only for this book')}
-      </label>
-      <Link to="/settings?tab=reading" className="muted">{t('All settings of reading')}</Link>
+      <details className="more" open={wasOpen} onToggle={(e) => { wasOpen = e.currentTarget.open; }}>
+        <summary>{t('More settings')}</summary>
+        {!fixed && <TextLook settings={settings} onChange={onChange} fonts={fonts} onAddFonts={onAddFonts} onDeleteFont={onDeleteFont} />}
+        {(fixed || settings.flow === 'paginated') && (
+          <Choice label="On a wide screen" value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
+        )}
+        <label className="switch">
+          <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />
+          {t('Only for this book')}
+        </label>
+        <Link to="/settings?tab=reading" className="muted">{t('All settings of reading')}</Link>
+      </details>
     </div>
   );
 }

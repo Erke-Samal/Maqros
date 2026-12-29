@@ -8,9 +8,10 @@ import { combosOf } from '../utils/keys.js';
 import Icon from './Icon.jsx';
 import { Caps, useKeys } from './KeyList.jsx';
 
-function Item({ to, icon, label, count }) {
+// inTabs = a phone has it in the row at the bottom, see Tabs.jsx
+function Item({ to, icon, label, count, inTabs }) {
   return (
-    <NavLink to={to} end className="side-item">
+    <NavLink to={to} end className={({ isActive }) => `side-item${isActive ? ' active' : ''}${inTabs ? ' in-tabs' : ''}`}>
       <Icon name={icon} />
       <span>{label}</span>
       {count > 0 && <b className="side-count">{count}</b>}
@@ -19,11 +20,11 @@ function Item({ to, icon, label, count }) {
 }
 
 // a group of the library is in the address after "?", NavLink does not look there
-function LibraryItem({ to = '/library', icon, label }) {
+function LibraryItem({ to = '/library', icon, label, inTabs }) {
   const { pathname, search } = useLocation();
   const here = `${pathname}${search}` === to || (pathname === '/library' && to === '/library' && !new URLSearchParams(search).get('shelf'));
   return (
-    <Link to={to} className={`side-item${here ? ' active' : ''}`} aria-current={here ? 'page' : undefined}>
+    <Link to={to} className={`side-item${here ? ' active' : ''}${inTabs ? ' in-tabs' : ''}`} aria-current={here ? 'page' : undefined}>
       <Icon name={icon} />
       <span>{label}</span>
     </Link>
@@ -36,7 +37,7 @@ const shelfPath = (name) => `/library?${new URLSearchParams({ shelf: name })}`; 
 export default function Sidebar({ user, shelves, due, onJump, onLogout, onNavigate }) {
   const keys = useKeys();
   return (
-    // any click on a link closes the panel on a phone
+    // on a phone it is the sheet of "More", any click on a link closes it
     <aside className="sidebar" onClick={(e) => e.target.closest('a') && onNavigate()}>
       <Link to="/library" className="logo">
         <img src="/book.svg" alt="" width="28" height="28" />
@@ -47,7 +48,7 @@ export default function Sidebar({ user, shelves, due, onJump, onLogout, onNaviga
 
       <nav aria-label={t('Main')}>
         <h2>{t('Library')}</h2>
-        <LibraryItem icon="books" label={t('All books')} />
+        <LibraryItem icon="books" label={t('All books')} inTabs />
         <Item to="/library/reading" icon="library" label={t('Reading now')} />
         <Item to="/library/favorites" icon="star" label={t('Favorites')} />
         <Item to="/library/finished" icon="check" label={t('Finished')} />
@@ -57,8 +58,8 @@ export default function Sidebar({ user, shelves, due, onJump, onLogout, onNaviga
         {shelves.map((name) => <LibraryItem key={name} to={shelfPath(name)} icon="folder" label={name} />)}
 
         <h2>{t('Notes')}</h2>
-        <Item to="/notes" icon="note" label={t('Notes & thoughts')} />
-        <Item to="/words" icon="tag" label={t('Words')} />
+        <Item to="/notes" icon="note" label={t('Notes & thoughts')} inTabs />
+        <Item to="/words" icon="tag" label={t('Words')} inTabs />
         {hasReview && <Item to="/words/review" icon="review" label={t('Review')} count={due} />}
         <Item to="/stats" icon="chart" label={t('Reading time')} />
       </nav>
@@ -74,7 +75,6 @@ export default function Sidebar({ user, shelves, due, onJump, onLogout, onNaviga
           </div>
         )}
         <Item to="/settings" icon="gear" label={t('Settings')} />
-        <Item to="/about" icon="info" label={t('About')} />
       </div>
     </aside>
   );

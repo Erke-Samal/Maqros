@@ -21,13 +21,13 @@ test('the look of the program and of the books', { timeout: 100000 }, async (t) 
   const dir = tempDir(t);
   const shot = (name) => process.env.SHOTS && app.screenshot(path.join(process.env.SHOTS, name));
   const run = (js, ...args) => app.run(TOOLS + js, ...args);
-  const settings = () => run(`await click('a[href="/settings"]'); await until(() => $('.settings .look-colors'));`);
+  const settings = () => run(`await click('a[href="/settings"]'); await until(() => $('.settings .theme-card'));`);
 
   let app = await open(dir);
   await app.add(path.join(samples, 'alice-in-wonderland.epub'));
   await settings();
   await shot('settings.png');
-  await run(`pick('Theme', 'Dark'); await sleep(50); $('.look-colors [aria-label=Red]').click(); await sleep(50); pick('Size of the program', '115%'); await sleep(50);
+  await run(`byText('.theme-card', 'Night').click(); await until(() => look().mode === 'dark'); await sleep(50); pick('Size of the program', '115%'); await sleep(50);
     select('Font of the program', 'golos'); await until(() => [...document.fonts].some((font) => font.status === 'loaded' && font.family.includes('Maqros')));`);
   const bad = await run(`const list = new DataTransfer(); list.items.add(new File(['text'], 'a.png', { type: 'image/png' })); const input = $('.settings-row input'); input.files = list.files;
     input.dispatchEvent(new Event('change', { bubbles: true })); return (await until(() => $('.settings .error'))).textContent;`);
@@ -111,7 +111,7 @@ test('the ruler, the book that moves by itself and electronic ink', { timeout: 1
   await app.toShelf();
 
   // black on white everywhere, also when the theme is dark
-  await run(`await click('a[href="/settings"]'); await until(() => $('.settings .look-colors')); pick('Theme', 'Dark'); await sleep(50);
+  await run(`await click('a[href="/settings"]'); await until(() => $('.settings .theme-card')); byText('.theme-card', 'Night').click(); await until(() => look().mode === 'dark'); await sleep(50);
     byText('.settings label', 'Electronic ink: black and white, bigger buttons, nothing moves').click(); await until(() => document.documentElement.hasAttribute('data-eink')); await sleep(300);`);
   await shot('eink-settings.png');
   const ink = await run(`const style = getComputedStyle(document.body); return { mode: look().mode, color: style.color, small: $$('.settings .btn').filter((one) => one.offsetHeight < 44).length };`);

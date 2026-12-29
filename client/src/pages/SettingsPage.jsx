@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // everything that can be changed, in one place. all of it is only for this device
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { hasDictionaries } from '#api/dictionaryApi.js';
 import { isApp } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
+import About from '../components/About.jsx';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import OwnVoices from '../components/OwnVoices.jsx';
 import Translators from '../components/Translators.jsx';
@@ -14,7 +15,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, message, t } from '../i18n/index.js';
 import { loadHabits, paperNow, saveHabits } from '../reader/habits.js';
-import { Choice, Papers, Rest, TextLook } from '../reader/ReaderSettings.jsx';
+import { Choice, FontChoice, Papers, Rest, TextLook } from '../reader/ReaderSettings.jsx';
 import { DEFAULTS, familyOf, LINES, loadSettings, OWN_FONT, paperOf, PARAGRAPHS, saveSettings } from '../reader/settings.js';
 import { getTarget, languageOptions, saveTarget } from '../reader/translator.js';
 import { useFonts } from '../reader/useFonts.js';
@@ -68,7 +69,6 @@ function Look({ look, onLook }) {
 
   return (
     <section>
-      <h2>{t('Look')}</h2>
       <ThemeChoice look={look} onLook={onLook} />
       <ThemeEditor look={look} onLook={onLook} />
       <label className="switch">
@@ -104,6 +104,7 @@ const TABS = [
   { id: 'keys', label: 'Keys' },
   { id: 'languages', label: 'Languages and voices' },
   { id: 'books', label: 'Books and notes' },
+  { id: 'about', label: 'About' },
 ];
 
 // a piece of a book with the settings of now
@@ -134,6 +135,10 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
   const [params, setParams] = useSearchParams();
   const tab = TABS.some(({ id }) => id === params.get('tab')) ? params.get('tab') : 'look';
   const { fonts, addFonts, deleteFont } = useFonts();
+  const tabs = useRef(null);
+  useEffect(() => { // on a phone the row is longer than the screen
+    tabs.current.querySelector('[aria-pressed="true"]').scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+  }, [tab]);
 
   const change = (next) => setSettings(saveSettings(next));
   const changeHabits = (next) => {
@@ -144,7 +149,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
   return (
     <section>
       <PageHeader title={t('Settings')}>
-        <button
+        {(tab === 'look' || tab === 'reading') && <button
           type="button"
           className="btn btn-flat"
           onClick={() => confirm({
@@ -159,9 +164,9 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
           })}
         >
           {t('Reset the look')}
-        </button>
+        </button>}
       </PageHeader>
-      <div className="tabs" role="group" aria-label={t('Settings')}>
+      <div className="tabs" ref={tabs} role="group" aria-label={t('Settings')}>
         {TABS.map(({ id, label }) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}</button>)}
       </div>
       <div className="settings">
@@ -170,7 +175,6 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
         {tab === 'reading' && (
           <>
             <section>
-              <h2>{t('Reading')}</h2>
               <p className="muted">{t('For all books. A book can also have its own settings: open it and choose “Only for this book”.')}</p>
               <Sample settings={settings} habits={habits} fonts={fonts} eink={look.eink} />
               <Papers settings={settings} onChange={change} />
@@ -178,6 +182,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
                 <span>{t('Text size')} <output className="muted">{settings.size}%</output></span>
                 <input type="range" min="70" max="200" step="10" value={settings.size} onChange={(e) => change({ ...settings, size: Number(e.target.value) })} />
               </label>
+              <FontChoice settings={settings} onChange={change} />
               <TextLook settings={settings} onChange={change} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} />
               <Choice label="On a wide screen" value={settings.columns} onChange={(columns) => change({ ...settings, columns })} options={[[1, 'One page'], [2, 'Two pages']]} />
               <label className="switch">
@@ -195,7 +200,6 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
 
         {tab === 'keys' && (
           <section>
-            <h2>{t('Keys')}</h2>
             <KeyEditor />
           </section>
         )}
@@ -214,7 +218,6 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
 
         {tab === 'books' && (
           <section>
-            <h2>{t('Books and notes')}</h2>
             {isApp && (
               <div className="settings-row">
                 <Link to="/library" state={{ folder: true }} className="btn btn-small">{t('Books folder, sync, calibre')}</Link>
@@ -226,6 +229,13 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
               {t('Obsidian vault')}
               <input value={vault} placeholder={t('Name of the vault, empty = the last one')} onChange={(e) => { setVaultName(e.target.value); setVault(e.target.value); }} />
             </label>
+          </section>
+        )}
+
+        {tab === 'about' && (
+          <section>
+            <h2>Maqros</h2>
+            <About />
           </section>
         )}
       </div>

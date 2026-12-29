@@ -26,9 +26,9 @@ test('the library in the window', { timeout: 90000 }, async (t) => {
   assert.match(found[0], /Time Machine/);
 
   await app.run(`await click('[aria-label^="Favorite: The Time Machine"]'); await until(() => $('.fav-star.on'));`);
-  await app.run(`await click('[aria-label^="Edit The Time Machine"]'); await until(() => $('dialog input'));
+  await app.run(`await inMenu('The Time Machine', 'Edit'); await until(() => $('dialog input'));
     type($('dialog input'), 'Уақыт машинасы'); await click('dialog [type=submit]'); await until(() => titles().includes('Уақыт машинасы'));`);
-  await app.run(`await click('[aria-label^="Delete"][aria-label*="Calculus"]'); (await until(() => byText('dialog button', 'Delete'))).click();
+  await app.run(`await inMenu('Calculus', 'Delete'); (await until(() => byText('dialog button', 'Delete'))).click();
     await until(() => titles().length === 5);`);
 
   // the genres, the year and the language are read a little later
@@ -51,7 +51,7 @@ test('own shelves, and a series that the file names', { timeout: 90000 }, async 
   await app.add(book, path.join(samples, BOOKS[1]));
   await app.run(`await until(() => $$('.book-author').some((el) => el.textContent === 'Дюна · 2'), 20000)`);
 
-  const edit = (name, code) => app.run(`await click('[aria-label^="Edit"][aria-label*="' + arguments[0] + '"]'); await until(() => $('.shelf-names')); ${code}
+  const edit = (name, code) => app.run(`await inMenu(arguments[0], 'Edit'); await until(() => $('.shelf-names')); ${code}
     $('dialog [type=submit]').click(); await until(() => !$('dialog'));`, name);
   // a name without Enter is saved too
   await edit('Дюны', `type($('[name=shelf]'), 'Fantasy');`);
@@ -63,7 +63,7 @@ test('own shelves, and a series that the file names', { timeout: 90000 }, async 
   if (process.env.SHOTS) {
     await show('shelf:Fantasy');
     await app.screenshot(path.join(process.env.SHOTS, 'shelves.png'));
-    await app.run(`await click('[aria-label^="Edit"][aria-label*="Machine"]'); await until(() => $('.shelf-names'));`);
+    await app.run(`await inMenu('Machine', 'Edit'); await until(() => $('.shelf-names'));`);
     await app.screenshot(path.join(process.env.SHOTS, 'edit-book.png'));
     await app.run(`byText('dialog button', 'Cancel').click()`);
     await show('series:Дюна');
@@ -141,7 +141,7 @@ test('a whole folder, categories and many books at once', { timeout: 100000 }, a
   assert.deepEqual([solaris.language, solaris.year, solaris.publisher, solaris.genres], ['ru', 1977, 'Наука', ['sf_space']]);
   assert.equal(books.find((book) => book.title === 'The Hound').language, 'en', 'the language of a silent file is guessed');
 
-  const pick = (label, value) => app.run(`const select = $('[aria-label="' + arguments[0] + '"]') ?? $$('.filters .field').find((one) => one.firstChild.data === arguments[0]).querySelector('select');
+  const pick = (label, value) => app.run(`const select = $('[aria-label="' + arguments[0] + '"]') ?? $$('.page-icons .field').find((one) => one.firstChild.data === arguments[0]).querySelector('select');
     await until(() => [...select.options].some((option) => option.value === arguments[1]), 10000);
     select.value = arguments[1]; select.dispatchEvent(new Event('change', { bubbles: true })); await sleep(150); return titles();`, label, value);
   assert.deepEqual(await pick('Shelf or category', 'category:sf'), ['Солярис']);
@@ -158,7 +158,7 @@ test('a whole folder, categories and many books at once', { timeout: 100000 }, a
   assert.equal((await app.run(`return core('books')`)).length, 3);
 
   // what the reader writes is kept
-  await app.run(`await click('[aria-label^="Edit Солярис"]'); await until(() => $('.book-details')); $('.book-details').open = true;
+  await app.run(`await inMenu('Солярис', 'Edit'); await until(() => $('.book-details')); $('.book-details').open = true;
     await until(() => !$('[name=about]').disabled && $('[name=about]').value.includes('About'));`);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'details.png'));
   await app.run(`type($('[name=genres]'), 'Philosophy, Space'); type($('[name=year]'), '1961'); $('dialog [type=submit]').click(); await until(() => !$('dialog'));`);
@@ -166,7 +166,7 @@ test('a whole folder, categories and many books at once', { timeout: 100000 }, a
   assert.deepEqual([edited.year, edited.genres, edited.publisher], [1961, ['Philosophy', 'Space'], 'Наука']);
 
   // several books: two of them go to a shelf
-  await app.run(`byText('.filters button', 'Select').click(); await until(() => $('.picked-bar'));
+  await app.run(`await click('.page-icons [aria-label=Select]'); await until(() => $('.picked-bar'));
     for (const book of $$('.book').filter((el) => /hound/i.test(el.textContent))) book.querySelector('.book-link').click();
     await until(() => $('.picked-bar strong').innerText === '2 selected');`);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'picked.png'));
@@ -211,7 +211,7 @@ test('books as files in a folder',{ timeout: 90000 }, async (t) => {
   const names = fs.readdirSync(folder);
   assert.ok(names.some((name) => /Sherlock Holmes.*\.mobi$/.test(name)), names.join());
 
-  await app.run(`await click('[aria-label^="Delete"][aria-label*="Sherlock"]'); await until(() => /\\.deleted/.test($('dialog').innerText));
+  await app.run(`await inMenu('Sherlock', 'Delete'); await until(() => /\\.deleted/.test($('dialog').innerText));
     byText('dialog button', 'Delete').click(); await until(() => titles().length === 3);`);
   assert.equal(fs.readdirSync(path.join(folder, '.deleted')).length, 1);
   await app.run(`await click('[aria-label="Books folder"]'); await until(() => $('.folder-path')); byText('dialog button', 'Keep inside Maqros').click();
@@ -358,7 +358,7 @@ test('search in the text of all books', { timeout: 120000 }, async (t) => {
   await app.toShelf();
 
   // a deleted book is not found
-  await app.run(`type($('input[type=search]'), ''); await click('[aria-label^="Delete"][aria-label*="Alice’s"], [aria-label^="Delete"][aria-label*="Alice\\'s"]');
+  await app.run(`type($('input[type=search]'), ''); await inMenu('Alice', 'Delete');
     (await until(() => byText('dialog button', 'Delete'))).click(); await until(() => titles().length === 5);`);
   assert.deepEqual((await app.run(`return core('find_in_books', { text: 'dormouse', bookId: null, limit: 3 })`)), []);
 });

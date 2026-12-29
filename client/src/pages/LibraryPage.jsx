@@ -365,11 +365,56 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
     >
       <PageHeader title={t(shelf.title)} count={status === 'ready' ? shown.length : undefined}>
         <SearchField value={search} onChange={setSearch} placeholder={t('Search my books')} />
-        {canChooseFolder && (
-          <button type="button" className="btn btn-flat btn-icon" aria-label={t('Books folder')} title={t('Books folder')} onClick={() => setChoosing(true)}>
-            <Icon name="folder" size={18} />
-          </button>
-        )}
+        <div className="page-icons">
+          {(onShelf.length > 1 || inGroup) && <>
+            <Popover quiet mark={filtersOn > 0} icon="filter" label={filtersOn ? `${t('Filter')} · ${filtersOn}` : t('Filter')}>
+              <div className="field">
+                {t('Format')}
+                <div className="segmented" role="group" aria-label={t('Format')}>
+                  {['all', ...formats].map((name) => (
+                    <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? t('All') : name}</button>
+                  ))}
+                </div>
+              </div>
+              {(shelves.length + series.length + categories.length + doubles.size + searches.length > 0 || languages.length > 1 || inGroup) && (
+                <select value={chosen ? chosen.join(':') : ''} onChange={(e) => chooseGroup(e.target.value)} aria-label={t('Shelf or category')}>
+                  <option value="">{t('All shelves')}</option>
+                  {shelves.length > 0 && <optgroup label={t('Shelves')}>{shelves.map((name) => <option key={name} value={`shelf:${name}`}>{name}</option>)}</optgroup>}
+                  {series.length > 0 && <optgroup label={t('Series')}>{series.map((name) => <option key={name} value={`series:${name}`}>{name}</option>)}</optgroup>}
+                  {categories.length > 0 && <optgroup label={t('Categories')}>{categories.map((key) => <option key={key} value={`category:${key}`}>{t(CATEGORIES[key])}</option>)}</optgroup>}
+                  {languages.length > 1 && <optgroup label={t('Languages')}>{languages.map((code) => <option key={code} value={`language:${code}`}>{nameOfLanguage(code)}</option>)}</optgroup>}
+                  {searches.length > 0 && <optgroup label={t('Saved searches')}>{searches.map(({ name }) => <option key={name} value={`search:${name}`}>{name}</option>)}</optgroup>}
+                  {(doubles.size > 0 || group.doubles) && <option value="doubles:1">{t('The same book twice')}</option>}
+                </select>
+              )}
+              {filtersOn > 0 && <button type="button" className="btn btn-small" onClick={() => { setFormat('all'); chooseGroup(''); }}>{t('Show all books')}</button>}
+            </Popover>
+            <Popover quiet icon="grid" label={t('View')}>
+              {!group.series && <label className="field">
+                {t('Sort')}
+                <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                  {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{t(label)}</option>)}
+                </select>
+              </label>}
+              {!group.series && <label className="field">
+                {t('Groups')}
+                <select value={grouping} onChange={(e) => setGrouping(e.target.value)}>
+                  {Object.entries(GROUPS).filter(([, { onlyApp }]) => hasShelves || !onlyApp).map(([key, { label }]) => <option key={key} value={key}>{t(label)}</option>)}
+                </select>
+              </label>}
+              <Choice label="Books as" value={view} onChange={setView} options={[['covers', 'Covers'], ['list', 'List']]} />
+              {view === 'covers' && <Choice label="Size of covers" value={covers} onChange={setCovers} options={[['small', 'Small ones'], ['medium', 'Medium'], ['large', 'Large']]} />}
+            </Popover>
+            <button type="button" className={`btn btn-flat btn-icon${picked ? ' on' : ''}`} aria-pressed={Boolean(picked)} aria-label={t('Select')} title={t('Select')} onClick={() => setPicked(picked ? null : new Set())}>
+              <Icon name="select" size={18} />
+            </button>
+          </>}
+          {canChooseFolder && (
+            <button type="button" className="btn btn-flat btn-icon" aria-label={t('Books folder')} title={t('Books folder')} onClick={() => setChoosing(true)}>
+              <Icon name="folder" size={18} />
+            </button>
+          )}
+        </div>
         <button type="button" className="btn btn-primary" disabled={Boolean(uploading)} onClick={choose}>
           <Icon name="upload" size={16} /> {uploading ? t('Uploading…') : t('Add books')}
         </button>
@@ -432,49 +477,10 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
         </p>
       )}
 
-      {(onShelf.length > 1 || inGroup) && (
+      {inGroup && (
         <div className="filters">
-          <Popover icon="filter" label={filtersOn ? `${t('Filter')} · ${filtersOn}` : t('Filter')}>
-            <div className="field">
-              {t('Format')}
-              <div className="segmented" role="group" aria-label={t('Format')}>
-                {['all', ...formats].map((name) => (
-                  <button key={name} type="button" aria-pressed={format === name} onClick={() => setFormat(name)}>{name === 'all' ? t('All') : name}</button>
-                ))}
-              </div>
-            </div>
-            {(shelves.length + series.length + categories.length + doubles.size + searches.length > 0 || languages.length > 1 || inGroup) && (
-              <select value={chosen ? chosen.join(':') : ''} onChange={(e) => chooseGroup(e.target.value)} aria-label={t('Shelf or category')}>
-                <option value="">{t('All shelves')}</option>
-                {shelves.length > 0 && <optgroup label={t('Shelves')}>{shelves.map((name) => <option key={name} value={`shelf:${name}`}>{name}</option>)}</optgroup>}
-                {series.length > 0 && <optgroup label={t('Series')}>{series.map((name) => <option key={name} value={`series:${name}`}>{name}</option>)}</optgroup>}
-                {categories.length > 0 && <optgroup label={t('Categories')}>{categories.map((key) => <option key={key} value={`category:${key}`}>{t(CATEGORIES[key])}</option>)}</optgroup>}
-                {languages.length > 1 && <optgroup label={t('Languages')}>{languages.map((code) => <option key={code} value={`language:${code}`}>{nameOfLanguage(code)}</option>)}</optgroup>}
-                {searches.length > 0 && <optgroup label={t('Saved searches')}>{searches.map(({ name }) => <option key={name} value={`search:${name}`}>{name}</option>)}</optgroup>}
-                {(doubles.size > 0 || group.doubles) && <option value="doubles:1">{t('The same book twice')}</option>}
-              </select>
-            )}
-            {filtersOn > 0 && <button type="button" className="btn btn-small" onClick={() => { setFormat('all'); chooseGroup(''); }}>{t('Show all books')}</button>}
-          </Popover>
-          <Popover icon="grid" label={t('View')}>
-            {!group.series && <label className="field">
-              {t('Sort')}
-              <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{t(label)}</option>)}
-              </select>
-            </label>}
-            {!group.series && <label className="field">
-              {t('Groups')}
-              <select value={grouping} onChange={(e) => setGrouping(e.target.value)}>
-                {Object.entries(GROUPS).filter(([, { onlyApp }]) => hasShelves || !onlyApp).map(([key, { label }]) => <option key={key} value={key}>{t(label)}</option>)}
-              </select>
-            </label>}
-            <Choice label="Books as" value={view} onChange={setView} options={[['covers', 'Covers'], ['list', 'List']]} />
-            {view === 'covers' && <Choice label="Size of covers" value={covers} onChange={setCovers} options={[['small', 'Small ones'], ['medium', 'Medium'], ['large', 'Large']]} />}
-          </Popover>
-          {inGroup && <button type="button" className="chip" aria-label={t('Remove the filter: {name}', { name: groupName })} onClick={() => chooseGroup('')}>{groupName} <Icon name="close" size={14} /></button>}
-            {saved && <button type="button" className="btn btn-flat btn-icon" aria-label={t('Forget this search')} title={t('Forget this search')} onClick={() => { setSearches(forgetSearch(saved.name)); chooseGroup(''); }}><Icon name="trash" size={16} /></button>}
-          <button type="button" className="btn btn-flat filters-end" aria-pressed={Boolean(picked)} onClick={() => setPicked(picked ? null : new Set())}>{t('Select')}</button>
+          <button type="button" className="chip" aria-label={t('Remove the filter: {name}', { name: groupName })} onClick={() => chooseGroup('')}>{groupName} <Icon name="close" size={14} /></button>
+          {saved && <button type="button" className="btn btn-flat btn-icon" aria-label={t('Forget this search')} title={t('Forget this search')} onClick={() => { setSearches(forgetSearch(saved.name)); chooseGroup(''); }}><Icon name="trash" size={16} /></button>}
         </div>
       )}
       {ebooks.length > 0 && shown.length === 0 && !(text && inText) && (
@@ -490,13 +496,20 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
               <span className="cover-place"><EbookCover book={book} /></span>
             </Link>
             {/* the cover opens the book, the title tells about it */}
-            <Link to={`/book/${book.id}`} className="book-info" tabIndex={picked ? -1 : undefined} {...pressing(book, `/book/${book.id}`)}>
-              <span className="book-title">{book.title}</span>
-              <span className="book-author">{book.author}</span>
-              {book.series && <span className="book-author">{seriesLabel(book)}</span>}
-              {book.progress >= 0.99 ? <span className="book-done"><Icon name="check" size={14} /> {t('Read to the end')}</span>
-                : book.position && <span className="book-progress"><span className="progress"><span style={{ width: percent(book) }} /></span>{percent(book)}</span>}
-            </Link>
+            <div className="book-under">
+              <Link to={`/book/${book.id}`} className="book-info" tabIndex={picked ? -1 : undefined} {...pressing(book, `/book/${book.id}`)}>
+                <span className="book-title">{book.title}</span>
+                <span className="book-author">{book.author}</span>
+                {book.series && <span className="book-author">{seriesLabel(book)}</span>}
+                {book.progress >= 0.99 ? <span className="book-done"><Icon name="check" size={14} /> {t('Read to the end')}</span>
+                  : book.position && <span className="book-progress"><span className="progress"><span style={{ width: percent(book) }} /></span>{percent(book)}</span>}
+              </Link>
+              {!picked && (
+                <button type="button" className="book-more" aria-haspopup="dialog" aria-label={t('Actions: {title}', book)} title={t('More')} onClick={() => setMenuOf(book)}>
+                  <Icon name="more" size={20} />
+                </button>
+              )}
+            </div>
             {!picked && <button
               type="button"
               className={`fav fav-star${book.favorite ? ' on' : ''}`}
@@ -508,25 +521,6 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
               <Icon name="star" size={16} filled={book.favorite} />
             </button>}
             {picked && <span className={`fav fav-star pick-mark${picked.has(book.id) ? ' on' : ''}`} aria-hidden="true">{picked.has(book.id) && <Icon name="check" size={18} />}</span>}
-            {!picked && <div className="book-tools">
-              <button type="button" className="fav" aria-label={t('Edit {title}', book)} title={t('Edit title')} onClick={() => setEditing(book)}>
-                <Icon name="edit" size={16} />
-              </button>
-              <button
-                type="button"
-                className="fav"
-                aria-label={t('Delete {title}', book)}
-                title={t('Delete')}
-                onClick={() => askToDelete(book)}
-              >
-                <Icon name="trash" size={16} />
-              </button>
-            </div>}
-            {!picked && (
-              <button type="button" className="fav book-more" aria-haspopup="dialog" aria-label={t('Actions: {title}', book)} onClick={() => setMenuOf(book)}>
-                <Icon name="more" size={20} />
-              </button>
-            )}
           </li>
         ))}
       </ul>
