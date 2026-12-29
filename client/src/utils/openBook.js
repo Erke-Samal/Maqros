@@ -80,7 +80,8 @@ export function openBook(cover, paper, go) {
   copy.animate(swing(time), { duration: time, fill: 'both' });
   const grown = page.animate([{ transform: small }, { transform: 'none' }], { delay: 100, duration: time - 100, easing: EASE, fill: 'both' }).finished.catch(() => {});
   now.show = () => {
-    if (now?.layer !== layer) return;
+    // before the page is changed this is the news of the book that was closed a moment ago, it must not stop the timer with go
+    if (now?.layer !== layer || now.waits) return;
     clearTimeout(now.timer);
     now.show = undefined;
     grown.then(() => fade(layer, 1, 0, 150).finished).catch(() => {}).finally(() => now?.layer === layer && clear());
