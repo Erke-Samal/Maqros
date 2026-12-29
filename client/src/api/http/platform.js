@@ -36,3 +36,12 @@ export const copyText = (text) => navigator.clipboard.writeText(text);
 export const onBack = () => () => {}; // a browser goes to the last page by itself
 
 export const onLink = () => () => {}; // a link to the site is opened by the browser
+
+// the site is always the newest one
+export const getVersion = null;
+
+export const lookForUpdate = null;
+
+export const installUpdate = null;
+
+export const restart = null;

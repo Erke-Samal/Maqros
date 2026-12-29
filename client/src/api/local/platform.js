@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { onBackButtonPress } from '@tauri-apps/api/app';
+import { Channel } from '@tauri-apps/api/core';
 import { isAndroid } from '../../utils/device.js';
 import { ask, sendBytes } from './client.js';
 
@@ -65,3 +66,17 @@ export function onLink(open) {
   take(); // the program was started by a link
   return () => window.removeEventListener('maqros-link', take);
 }
+
+// the number of this version, and whether this build knows where to ask about a new one: { version, asks }
+export const getVersion = () => ask('updates');
+
+// null = this one is the newest
+export const lookForUpdate = () => ask('look_for_update');
+
+export function installUpdate(onProgress) {
+  const progress = new Channel();
+  progress.onmessage = onProgress;
+  return ask('install_update', { progress });
+}
+
+export const restart = () => ask('restart');

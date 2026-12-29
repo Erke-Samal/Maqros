@@ -6,6 +6,9 @@ use crate::finder::{self, Finder};
 use crate::languages::{LanguageInfo, Languages};
 use crate::translator::{Translator, Usage};
 #[cfg(desktop)]
+use crate::updates;
+use crate::updates::{News, Updates};
+#[cfg(desktop)]
 use crate::voices::{VoiceInfo, Voices};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
@@ -21,6 +24,8 @@ use std::path::PathBuf;
 #[cfg(desktop)]
 use std::sync::Arc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+#[cfg(desktop)]
+use tauri::ipc::Channel;
 use tauri::ipc::{Invoke, InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow, command};
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -988,6 +993,45 @@ fn set_sync_password(shelf: State<Shelf>, password: Option<String>) -> Result<Sy
     library.sync_now()
 }
 
+#[derive(Serialize)]
+struct Version {
+    version: &'static str,
+    /// This build knows where to ask about a new one.
+    asks: bool,
+}
+
+#[command]
+fn updates(updates: State<Updates>) -> Version {
+    Version { version: env!("CARGO_PKG_VERSION"), asks: updates.address().is_some() }
+}
+
+#[command]
+async fn look_for_update(app: AppHandle) -> Result<Option<News>> {
+    slowly(app, |app| app.state::<Updates>().look()).await
+}
+
+#[cfg(desktop)]
+#[command]
+async fn install_update(app: AppHandle, progress: Channel<u8>) -> Result<()> {
+    let address = app.state::<Updates>().address().cloned();
+    let address = address.ok_or_else(|| Error::new(404, "this build does not look for new versions"))?;
+    updates::install(&app, address, |percent| drop(progress.send(percent))).await
+}
+
+/// The system of a phone installs a package itself.
+#[cfg(mobile)]
+#[command]
+fn install_update() -> Result<()> {
+    Err(Error::new(400, "the new version could not be written in the place of this one"))
+}
+
+/// The new version is in its place already, the page saved everything.
+#[command(async)]
+fn restart(app: AppHandle, shelf: State<Shelf>) {
+    drop(shelf.lock().sync());
+    app.request_restart();
+}
+
 /// The page saved everything, see `close` in lib.rs.
 #[command(async)]
 fn goodbye(window: WebviewWindow, shelf: State<Shelf>) -> Result<()> {
@@ -1100,6 +1144,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         delete_language,
         read_language,
         close_window,
+        updates,
+        look_for_update,
+        install_update,
+        restart,
         goodbye
     ]
 }

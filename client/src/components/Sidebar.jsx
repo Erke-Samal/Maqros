@@ -5,16 +5,18 @@ import { hasReview } from '#api/reviewApi.js';
 import { isApp } from '#api/platform.js';
 import { t } from '../i18n/index.js';
 import { combosOf } from '../utils/keys.js';
+import { useUpdates } from '../utils/updates.js';
 import Icon from './Icon.jsx';
 import { Caps, useKeys } from './KeyList.jsx';
 
 // inTabs = a phone has it in the row at the bottom, see Tabs.jsx
-function Item({ to, icon, label, count, inTabs }) {
+function Item({ to, icon, label, count, inTabs, children }) {
   return (
     <NavLink to={to} end className={({ isActive }) => `side-item${isActive ? ' active' : ''}${inTabs ? ' in-tabs' : ''}`}>
       <Icon name={icon} />
       <span>{label}</span>
       {count > 0 && <b className="side-count">{count}</b>}
+      {children}
     </NavLink>
   );
 }
@@ -36,6 +38,7 @@ const shelfPath = (name) => `/library?${new URLSearchParams({ shelf: name })}`; 
 // shelves = own shelves of the reader, due = cards that wait for the review
 export default function Sidebar({ user, shelves, due, onJump, onLogout, onNavigate }) {
   const keys = useKeys();
+  const { news } = useUpdates();
   return (
     // on a phone it is the sheet of "More", any click on a link closes it
     <aside className="sidebar" onClick={(e) => e.target.closest('a') && onNavigate()}>
@@ -74,7 +77,9 @@ export default function Sidebar({ user, shelves, due, onJump, onLogout, onNaviga
             </button>
           </div>
         )}
-        <Item to="/settings" icon="gear" label={t('Settings')} />
+        <Item to={news ? '/settings?tab=about' : '/settings'} icon="gear" label={t('Settings')}>
+          {news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}
+        </Item>
       </div>
     </aside>
   );

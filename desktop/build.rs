@@ -102,6 +102,10 @@ const COMMANDS: &[&str] = &[
     "cancel_language",
     "delete_language",
     "read_language",
+    "updates",
+    "look_for_update",
+    "install_update",
+    "restart",
     "close_window",
     "goodbye",
 ];

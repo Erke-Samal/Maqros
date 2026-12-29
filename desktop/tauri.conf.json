@@ -35,7 +35,7 @@
       "capabilities": ["main"]
     }
   },
-  "plugins": { "deep-link": { "desktop": { "schemes": ["maqros"] }, "mobile": [{ "scheme": ["maqros"], "appLink": false }] } },
+  "plugins": { "updater": { "pubkey": "", "requireSignedVersion": true, "windows": { "installMode": "passive" } }, "deep-link": { "desktop": { "schemes": ["maqros"] }, "mobile": [{ "scheme": ["maqros"], "appLink": false }] } },
   "bundle": {
     "active": true,
     "targets": ["deb", "appimage"],

@@ -7,6 +7,7 @@ mod loads;
 #[cfg(mobile)]
 mod system;
 mod translator;
+mod updates;
 #[cfg(desktop)]
 mod voice;
 #[cfg(desktop)]
@@ -26,6 +27,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent, http};
 use tauri_plugin_deep_link::DeepLinkExt;
 use translator::Translator;
+use updates::Updates;
 
 const SYNC_EVERY: Duration = Duration::from_secs(30);
 const PAGE_SAVES: Duration = Duration::from_millis(500);
@@ -108,6 +110,8 @@ pub fn run() {
     // the first plugin, so a second start ends before it opens anything
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)));
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::key()).build());
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_fs::init()).plugin(system::init());
     builder
@@ -133,6 +137,7 @@ pub fn run() {
             app.manage(Catalogs::new(app.path().app_cache_dir()?.join("downloads")));
             app.manage(Finder::new());
             app.manage(Translator::new());
+            app.manage(Updates::new());
             app.manage(Languages::new(dir.join("languages")));
             app.manage(Index::new(Search::open(&dir)?));
             app.manage(Words::new(Dictionaries::open(&dir)?));

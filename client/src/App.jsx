@@ -29,6 +29,7 @@ import { shelvesOf } from './utils/shelves.js';
 import { actionOf } from './utils/keys.js';
 import { isPlainClick, melt, watchMarks } from './utils/moves.js';
 import { closeBook, openBook } from './utils/openBook.js';
+import { watchUpdates } from './utils/updates.js';
 import useBack from './utils/useBack.js';
 
 // the library is here at once, the other pages come right after it, so the first screen does not wait for them
@@ -200,6 +201,7 @@ export default function App({ firstLanguage }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [loggedIn]);
   useEffect(watchMarks, []);
+  useEffect(watchUpdates, []);
 
   setTexts(language); // before the pages are drawn
   useEffect(() => {

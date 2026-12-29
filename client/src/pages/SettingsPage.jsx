@@ -6,6 +6,7 @@ import { hasDictionaries } from '#api/dictionaryApi.js';
 import { isApp } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import About from '../components/About.jsx';
+import Updates from '../components/Updates.jsx';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import OwnVoices from '../components/OwnVoices.jsx';
 import Translators from '../components/Translators.jsx';
@@ -22,6 +23,7 @@ import { useFonts } from '../reader/useFonts.js';
 import { deletePicture, hasPicture, LOOK, savePicture, SIZES } from '../theme.js';
 import { FONTS, useFontCss } from '../utils/fonts.js';
 import { getVault, setVault } from '../utils/obsidian.js';
+import { useUpdates } from '../utils/updates.js';
 import './settings.css';
 
 function Select({ label, value, options, onChange }) {
@@ -127,6 +129,7 @@ function Sample({ settings, habits, fonts, eink }) {
 
 export default function SettingsPage({ look, onLook, language, onLanguage }) {
   const { confirm } = useApp();
+  const { news } = useUpdates();
   const [settings, setSettings] = useState(() => loadSettings());
   const [habits, setHabits] = useState(loadHabits);
   const [target, setTarget] = useState(getTarget);
@@ -167,7 +170,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
         </button>}
       </PageHeader>
       <div className="tabs" ref={tabs} role="group" aria-label={t('Settings')}>
-        {TABS.map(({ id, label }) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}</button>)}
+        {TABS.map(({ id, label }) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}{id === 'about' && news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}</button>)}
       </div>
       <div className="settings">
         {tab === 'look' && <Look look={look} onLook={onLook} />}
@@ -235,6 +238,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
         {tab === 'about' && (
           <section>
             <h2>Maqros</h2>
+            <Updates />
             <About />
           </section>
         )}

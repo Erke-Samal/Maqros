@@ -109,6 +109,10 @@
     "allow-cancel-language",
     "allow-delete-language",
     "allow-read-language",
+    "allow-updates",
+    "allow-look-for-update",
+    "allow-install-update",
+    "allow-restart",
     "allow-close-window",
     "allow-goodbye"
   ]

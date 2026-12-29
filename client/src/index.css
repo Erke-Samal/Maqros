@@ -611,6 +611,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .side-jump .caps kbd { min-width: 18px; height: 18px; padding: 0 4px; }
 .side-jump kbd { color: var(--muted); }
 .side-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a new version is out */
+.news-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-text); }
+.tabs .news-dot { display: inline-block; margin-inline-start: 6px; vertical-align: middle; }
 .side-count { padding: 1px 8px; border-radius: var(--r-full); background: var(--pressed); font-size: var(--fs-xs); }
 .dialog.jump { width: min(580px, calc(100vw - 32px)); margin-top: 12vh; overflow: hidden; }
 .jump .jump-field { display: flex; align-items: center; gap: 12px; padding: 6px 18px; border-bottom: 1px solid var(--line); color: var(--muted); }
@@ -871,6 +874,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 [data-eink] :is(.popover, .dialog, .picked-bar) { border: 1px solid #000; }
 [data-eink] .segmented button[aria-pressed='true']::before { display: none; }
 [data-eink] .btn.on { outline: 2px solid #000; }
+[data-eink] :is(.papers button, .news) { outline: 1px solid #000; }
+[data-eink] .papers button[aria-pressed='true'] { outline: 3px solid #000; }
 [data-eink] .focus-exit { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -883,6 +888,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .app:not(.app-plain) { --tabs: 58px; padding-bottom: var(--tabs); }
   .bottom-tabs { position: fixed; inset: auto 0 0; z-index: 15; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: var(--tabs); border-top: 1px solid var(--line); background: var(--window); }
   .bottom-tab { display: grid; place-content: center; justify-items: center; gap: 3px; min-width: 0; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-decoration: none; cursor: pointer; }
+  .bottom-tab { position: relative; }
+  .bottom-tab .news-dot { position: absolute; top: 8px; left: calc(50% + 11px); }
   .bottom-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bottom-tab:is([aria-current], .active) { color: var(--accent-text); }
   .bottom-tab:focus-visible { outline-offset: -3px; }
