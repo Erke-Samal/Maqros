@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // how the program looks on this device. the themes themselves are in themes.js
+import { fluentTheme } from './fluent.js';
 import { cleanColors, materialTheme } from './material.js';
 import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, likeOf, MOST_OWN, THEMES, TITLE_FONT } from './themes.js';
 import { auroraPicture } from './utils/aurora.js';
-import { isAndroid } from './utils/device.js';
+import { isAndroid, isComputer } from './utils/device.js';
 import { fontCss, FONTS } from './utils/fonts.js';
 import { SKIES, skyNow } from './utils/sky.js';
 import { finished, withStore } from './utils/store.js';
@@ -15,7 +16,9 @@ export const VEILS = { faint: 94, normal: 88, clear: 80 }; // how much of the pi
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 export const LOOK = { theme: 'paper', night: 'night', auto: false, own: [], motion: true, back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false };
 
-const isTheme = (value, { own }) => typeof value === 'string' && (Object.hasOwn(THEMES, value) || (isAndroid && value === 'material') || own.some(({ id }) => id === value));
+// the look of the system the program runs on
+const SYSTEM = [...(isAndroid ? ['material'] : []), ...(isComputer ? ['fluent'] : [])];
+const isTheme = (value, { own }) => typeof value === 'string' && (Object.hasOwn(THEMES, value) || SYSTEM.includes(value) || own.some(({ id }) => id === value));
 const yesOrNo = (value) => typeof value === 'boolean';
 const known = {
   theme: isTheme,
@@ -74,12 +77,12 @@ export function setSystemColors(colors) {
   return true;
 }
 
-// the theme of the phone is light and dark in one
+// the theme of the system is light and dark in one
 export function themeById(look, id, dark = isDark()) {
-  if (id === 'material' && isAndroid) return materialTheme(systemColors, dark);
+  if (SYSTEM.includes(id)) return id === 'material' ? materialTheme(systemColors, dark) : fluentTheme(dark);
   return (Object.hasOwn(THEMES, id) ? { id, ...THEMES[id] } : look.own.find((one) => one.id === id)) ?? { id: 'paper', ...THEMES.paper };
 }
-export const allThemes = (look) => [...(isAndroid ? ['material'] : []), ...Object.keys(THEMES), ...look.own.map(({ id }) => id)].map((id) => themeById(look, id));
+export const allThemes = (look) => [...SYSTEM, ...Object.keys(THEMES), ...look.own.map(({ id }) => id)].map((id) => themeById(look, id));
 export const shownId = (look, dark = isDark()) => (look.auto && dark ? look.night : look.theme);
 // the theme that is on now
 export const themeOf = (look, dark) => themeById(look, shownId(look, dark), dark);
@@ -194,6 +197,7 @@ export function applyLook(look) {
   root.toggleAttribute('data-eink', look.eink);
   root.toggleAttribute('data-glass', theme.glass > 0 && !look.eink);
   root.toggleAttribute('data-material', theme.id === 'material' && !look.eink);
+  root.toggleAttribute('data-fluent', theme.id === 'fluent' && !look.eink);
   root.toggleAttribute('data-still', !look.motion);
   // not in the style of the element: electronic ink has its own colors in index.css
   addStyle('theme', look.eink ? '' : `html:root { ${Object.entries(vars).map(([key, value]) => `${key}: ${value};`).join(' ')} }`);

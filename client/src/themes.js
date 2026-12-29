@@ -27,6 +27,7 @@ export const STYLES_OF = {
   sunset: { title: 'lora', time: 300, ease: [0.2, 0.7, 0.2, 1], lift: 4, covers: { from: 330, span: 65, s: 52, top: 38, bottom: 22 } },
   aurora: { title: 'literata', time: 420, ease: [0.2, 0.7, 0.2, 1], lift: 5, covers: { from: 150, span: 150, s: 46, top: 32, bottom: 18 } },
   material: { title: 'literata', time: 250, ease: [0.2, 0, 0, 1], lift: 2, covers: { from: 0, span: 360, s: 30, top: 36, bottom: 22 } }, // only on Android, see material.js
+  fluent: { title: 'inter', time: 167, ease: [0, 0, 0, 1], lift: 2, covers: { from: 190, span: 80, s: 32, top: 38, bottom: 24 } }, // only on a computer, see fluent.js
 };
 // own themes from the time before the styles do not change by themselves
 export const PLAIN_STYLE = { title: 'literata', time: 200, ease: [0.2, 0.8, 0.2, 1], lift: 4, covers: { from: 0, span: 360, s: 42, top: 38, bottom: 22 } };

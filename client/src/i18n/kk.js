@@ -762,6 +762,7 @@ export default {
   Sunset: 'Күн батуы',
   Aurora: 'Шұғыла',
   'Like Android': 'Android-тағыдай',
+  'Like Windows': 'Windows-тағыдай',
   'For the day': 'Күндізге',
   'For the night': 'Түнге',
   'Go to': 'Өту',

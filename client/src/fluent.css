@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* the shapes of Windows 11 for the theme "Like Windows", its colors are in fluent.js. only the look, as in material.css */
+:root[data-fluent] {
+  --sans: var(--ui-font, 'Segoe UI Variable Text'), 'Segoe UI', 'Adwaita Sans', Inter, system-ui, sans-serif;
+  --title-font: var(--sans);
+  --title-weight: 600;
+  --edge-line: color-mix(in srgb, var(--text) 9%, transparent);
+  --edge-low: color-mix(in srgb, var(--text) 20%, transparent); /* the lower edge of a button is darker */
+  --panel: #f0f0f0;
+}
+:root[data-fluent][data-mode='dark'] {
+  --panel: #1f1f1f;
+  --edge-low: var(--edge-line);
+}
+
+/* ---------- buttons ---------- */
+:where([data-fluent]) .btn { font-weight: 400; }
+:where([data-fluent]) .btn:not(.btn-flat, .btn-primary, .btn-danger) { background: var(--solid); box-shadow: inset 0 0 0 1px var(--edge-line), inset 0 -1px var(--edge-low); }
+:where([data-fluent]) :is(.btn-primary, .btn-danger) { box-shadow: inset 0 0 0 1px #ffffff14, inset 0 -1px #00000066; }
+:where([data-fluent]) .btn:not(:disabled):active { filter: none; opacity: 0.8; }
+:where([data-fluent]) .segmented { box-shadow: inset 0 0 0 1px var(--edge-line); }
+:where([data-fluent]) .segmented button[aria-pressed='true']::before { background: var(--solid); box-shadow: 0 0 0 1px var(--edge-line), 0 1px var(--edge-low); }
+:where([data-fluent]) .chip { border-radius: 4px; }
+
+/* ---------- switches and fields ---------- */
+:where([data-fluent]) .switch input[type='checkbox'] { width: 40px; height: 20px; border-width: 1px; border-radius: 10px; }
+:where([data-fluent]) .switch input[type='checkbox']::before { top: 3px; left: 3px; width: 12px; height: 12px; }
+:where([data-fluent]) .switch input[type='checkbox']:checked { border-color: var(--accent); background: var(--accent); }
+:where([data-fluent]) .switch input[type='checkbox']:checked::before { background: var(--on); transform: translateX(20px); }
+:where([data-fluent]) :is(textarea, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'])) { border-color: var(--edge-line); border-bottom-color: var(--muted); border-radius: 4px; background-color: var(--solid); }
+:where([data-fluent]) :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'])):focus { border-bottom-color: var(--accent-text); box-shadow: inset 0 -1px var(--accent-text); outline: none; }
+:where([data-fluent]) .jump .jump-field input:focus { box-shadow: none; }
+
+/* ---------- places ---------- */
+/* the short line at the chosen place */
+:where([data-fluent]) .side-item[aria-current]::after { content: ''; position: absolute; top: calc(50% - 8px); left: 0; width: 3px; height: 16px; border-radius: 2px; background: var(--accent-text); }
+:where([data-fluent]) .side-item[aria-current]::before { background: color-mix(in srgb, var(--text) 6%, transparent); }
+:where([data-fluent]) .side-item.active { font-weight: 400; }
+:where([data-fluent]) .tabs button { font-weight: 400; }
+:where([data-fluent]) .tabs button[aria-pressed='true'] { font-weight: 600; }
+:where([data-fluent]) .tabs button[aria-pressed='true']::before { right: 12px; left: 12px; height: 3px; }
+/* the page is a sheet that lies on the window */
+@media (min-width: 801px) {
+  [data-fluent]:not([data-back='picture']) .app:not(.app-plain) { background: var(--panel); }
+  [data-fluent]:not([data-back='picture']) .app:not(.app-plain) main { border-left: 1px solid var(--edge-line); border-top-left-radius: 8px; background: var(--window); }
+  [data-fluent]:not([data-back='picture']) .page-header { border-top-left-radius: 8px; }
+}
+/* in the dark the chosen one of a group is lighter than the rest */
+:where([data-fluent][data-mode='dark']) .segmented button[aria-pressed='true']::before { background: color-mix(in srgb, var(--text) 24%, var(--window)); }
