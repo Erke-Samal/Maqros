@@ -26,6 +26,8 @@ export const bookLink = (id, at) =>
 export const openInAnki = async () => {}; // the button is only in the app
 
 export const paintBars = () => {}; // a browser paints its own
+export const fullScreen = async (on) => (on ? document.documentElement.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen());
+export const translateInApp = async () => false;
 export const systemColors = async () => null;
 
 export const canKeepAwake = Boolean(globalThis.navigator?.wakeLock);

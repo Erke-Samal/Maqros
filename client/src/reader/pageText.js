@@ -2,9 +2,12 @@
 // marks in books made of pictures (pdf, djvu). foliate-js draws highlights only in epub-like books,
 // so here the text layer of a page is searched for the quote and painted with the CSS Highlight API
 import { t } from '../i18n/index.js';
-import { COLORS, SEARCH_COLOR } from './colors.js';
+import { COLORS, kindOf, SEARCH_COLOR } from './colors.js';
 
-const MARKS_CSS = `${Object.entries(COLORS).map(([name, color]) => `::highlight(note-${name}) { background: ${color}66; }`).join('\n')}
+// a comment has a line under it, a card a dashed one. the same signs as in public/foliate.js
+const LINES = { comment: 'solid', card: 'dashed' };
+const MARKS_CSS = `${Object.entries(COLORS).map(([name, color]) => `::highlight(note-${name}) { background: ${color}66; }
+${Object.entries(LINES).map(([kind, line]) => `::highlight(${kind}-${name}) { text-decoration: underline ${line} ${color} 2px; }`).join('\n')}`).join('\n')}
 ::highlight(search) { background: ${SEARCH_COLOR}80; }`;
 
 const noSpaces = (text) => text.toLowerCase().replace(/\s+/g, '');
@@ -71,8 +74,10 @@ export function paintPage(doc, notes, words) {
     return findRanges(doc, exact(), note.quote).slice(0, 1).map((range) => ({ note, range })); // a quote of only signs: "+"
   });
   for (const color of Object.keys(COLORS)) {
-    const ranges = marks.filter((mark) => mark.note.color === color).map((mark) => mark.range);
-    win.CSS.highlights.set(`note-${color}`, new win.Highlight(...ranges));
+    const mine = marks.filter((mark) => mark.note.color === color);
+    const put = (name, some) => win.CSS.highlights.set(`${name}-${color}`, new win.Highlight(...some.map((mark) => mark.range)));
+    put('note', mine);
+    for (const kind of Object.keys(LINES)) put(kind, mine.filter((mark) => kindOf(mark.note) === kind));
   }
   win.CSS.highlights.set('search', new win.Highlight(...words.flatMap((word) => findRanges(doc, exact(), word))));
   return marks;
@@ -80,7 +85,7 @@ export function paintPage(doc, notes, words) {
 
 export function hitMark(marks, x, y) {
   const inside = (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-  return marks.find(({ range }) => [...range.getClientRects()].some(inside))?.note;
+  return marks.find(({ range }) => [...range.getClientRects()].some(inside));
 }
 
 // search page by page. the result looks like the one from foliate-js: { pre, match, post }

@@ -44,6 +44,16 @@ struct Bars<'a> {
 }
 
 #[derive(Serialize)]
+struct Words<'a> {
+    text: &'a str,
+}
+
+#[derive(Deserialize)]
+struct Started {
+    opened: bool,
+}
+
+#[derive(Serialize)]
 struct Switch {
     on: bool,
 }
@@ -123,6 +133,15 @@ impl System {
 
     pub fn paint_bars(&self, color: &str, dark: bool) -> Result<()> {
         self.ask::<serde_json::Value>("paintBars", Bars { color, dark }).map(drop)
+    }
+
+    pub fn full_screen(&self, on: bool) -> Result<()> {
+        self.ask::<serde_json::Value>("fullScreen", Switch { on }).map(drop)
+    }
+
+    /// false = this phone has no Google Translate.
+    pub fn translate_text(&self, text: &str) -> Result<bool> {
+        self.ask::<Started>("translateText", Words { text }).map(|answer| answer.opened)
     }
 
     pub fn keep_screen(&self, on: bool) -> Result<()> {

@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext.js';
 import { message, t } from '../i18n/index.js';
 import { paperOfTheme } from '../themes.js';
 import { FONTS } from '../utils/fonts.js';
+import { isAndroid } from '../utils/device.js';
 import useLeave from '../utils/useLeave.js';
 import Recognizer from './Recognizer.jsx';
 import { hasStyle, PAPERS, STYLES } from './settings.js';
@@ -262,7 +263,10 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, comi
         <summary>{t('More settings')}</summary>
         {!fixed && <TextLook settings={settings} onChange={onChange} fonts={fonts} onAddFonts={onAddFonts} onDeleteFont={onDeleteFont} />}
         {(fixed ? !comic?.strip : settings.flow === 'paginated') && (
-          <Choice label="On a wide screen" value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
+          <>
+            <Choice label={isAndroid ? 'When the screen is on its side' : 'On a wide screen'} value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
+            {window.innerWidth < window.innerHeight && <p className="muted small-hint">{isAndroid ? t('Two pages need a wide screen: turn the phone') : t('Two pages need a wide window')}</p>}
+          </>
         )}
         <label className="switch">
           <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />

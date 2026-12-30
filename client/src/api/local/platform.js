@@ -22,6 +22,10 @@ export const bookLink = (id, at) =>
 
 export const paintBars = (color, dark) => ask('paint_bars', { color, dark }).catch(() => {}); // only for beauty
 
+export const fullScreen = (on) => (isAndroid ? ask('full_screen', { on }) : on ? document.documentElement.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen());
+// the small window of Google Translate over the page. false = only the link is left
+export const translateInApp = async (text) => isAndroid && ask('translate_text', { text });
+
 // the web view of Android has no way to keep the screen on, its window does it
 const keepWindowLit = createSwitch((on) => ask('keep_screen', { on }));
 export const canKeepAwake = isAndroid || Boolean(globalThis.navigator?.wakeLock);

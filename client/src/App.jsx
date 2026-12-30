@@ -17,6 +17,7 @@ import { loadHabits, paperNow } from './reader/habits.js';
 import { loadSettings, paperOf } from './reader/settings.js';
 import GlassLens from './components/GlassLens.jsx';
 import LivingSky from './components/LivingSky.jsx';
+import { hasBefore, rememberPage } from './utils/goBack.js';
 import Sidebar from './components/Sidebar.jsx';
 import Tabs from './components/Tabs.jsx';
 import TopBar from './components/TopBar.jsx';
@@ -129,6 +130,7 @@ export default function App({ firstLanguage }) {
 
   // a new page starts from its top. after Back the place is left to the browser
   const moved = useNavigationType();
+  useEffect(() => rememberPage(location), [location]);
   useEffect(() => {
     if (moved !== 'POP') window.scrollTo(0, 0);
   }, [location.pathname, moved]);
@@ -295,10 +297,14 @@ export default function App({ firstLanguage }) {
       e.preventDefault();
       PAGES.Reader(); // its code is loaded while the cover moves
       openBook(cover, paperOfBook(id, look), () => navigate(link.pathname + link.search + link.hash));
-    } else if (reading && /^\/library/.test(link.pathname) && link.closest('.reader-bar')) {
+    } else if (link.hasAttribute('data-back') && !reading) {
+      if (!hasBefore()) return;
+      e.preventDefault();
+      navigate(-1);
+    } else if (link.hasAttribute('data-back')) {
       const last = location.pathname.split('/')[2];
       e.preventDefault();
-      closeBook(() => [...document.querySelectorAll(`a[href="/read/${CSS.escape(last)}"] .cover`)].find((one) => one.getBoundingClientRect().width), paperOfBook(last, look), () => navigate(link.pathname + link.search + link.hash));
+      closeBook(() => [...document.querySelectorAll(`a[href="/read/${CSS.escape(last)}"] .cover`)].find((one) => one.getBoundingClientRect().width), paperOfBook(last, look), () => (hasBefore() ? navigate(-1) : navigate(link.pathname + link.search + link.hash)));
     }
   }
 

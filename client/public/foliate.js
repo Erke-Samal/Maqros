@@ -170,4 +170,26 @@ async function preparePages(book) {
   return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
 }
 
-window.foliate = { comicLook, preparePages, guessLanguage, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, addWords, isScan, startRecognizer, startTranslator, highlight: Overlayer.highlight };
+// a highlight. with a comment there is a line under it and a small bubble at its end, with a card a dashed line and a small card
+function drawMark(rects, { color, kind }) {
+  const colored = Overlayer.highlight(rects, { color });
+  if (!['comment', 'card'].includes(kind) || !rects.length) return colored;
+  const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  group.append(colored); // it is half clear, the sign on it is not
+  const add = (name, values) => {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [key, value] of Object.entries(values)) element.setAttribute(key, value);
+    group.append(element);
+  };
+  const vertical = rects[0].height > rects[0].width * 3;
+  for (const { left, right, top, bottom } of rects) {
+    const line = vertical ? { x1: right - 1, x2: right - 1, y1: top, y2: bottom } : { x1: left, x2: right, y1: bottom - 1, y2: bottom - 1 };
+    add('line', { ...line, stroke: color, 'stroke-width': 2, ...(kind === 'card' && { 'stroke-dasharray': '5 3' }) });
+  }
+  const { right: x, top: y } = rects[rects.length - 1];
+  if (kind === 'comment') add('path', { d: `M${x - 4} ${y - 6}h9a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-4l-3.5 3.5v-3.5h-1.5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z`, fill: color });
+  else add('path', { d: `M${x - 2} ${y - 7}h10v7h-10zM${x - 5} ${y - 4}h10v7h-10z`, fill: color, stroke: '#fff', 'stroke-width': 1, 'stroke-linejoin': 'round' });
+  return group;
+}
+
+window.foliate = { comicLook, preparePages, guessLanguage, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, addWords, isScan, startRecognizer, startTranslator, highlight: drawMark };

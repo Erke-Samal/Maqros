@@ -9,3 +9,6 @@ export const lastColor = () => (COLORS[localStorage.getItem('last-color')] ? loc
 export const rememberColor = (color) => localStorage.setItem('last-color', color);
 
 export const SEARCH_COLOR = '#ff7800'; // found words
+
+// what stands behind a colored place: a question for the review, my words, or only the color
+export const kindOf = (note) => (note.question ? 'card' : note.text ? 'comment' : 'plain');

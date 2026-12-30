@@ -10,10 +10,12 @@ import { isAndroid } from '../utils/device.js';
 import { isStill } from '../utils/moves.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { isComic } from '../utils/bookFiles.js';
-import { COLORS, SEARCH_COLOR } from './colors.js';
+import { COLORS, SEARCH_COLOR, kindOf } from './colors.js';
 import { comicLookOf, loadComicMode, saveComicMode } from './comicMode.js';
 import { cutElement, cutPage } from './cut.js';
 import { contextOf, withoutHyphens } from './context.js';
+import { createPageCount } from './pageCount.js';
+import { textOf, widerRange, wholeWords } from './select.js';
 import { loadEngine } from './engine.js';
 import { paintInk } from './ink.js';
 import { pictureAt } from './picture.js';
@@ -72,6 +74,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   const opened = useRef({});
   const goal = useRef(null); // the page of a pdf I asked for, it can begin in the middle of the screen
   const foundRef = useRef([]); // results of the search in a pdf as text
+  const count = useRef(null); // the pages of a text that flows
   const [attempt, setAttempt] = useState(0);
   const source = useRef(null); // the book as it is in the file, also when it is shown as flowing text
 
@@ -152,8 +155,16 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
           detail.cfi = pageCfi(goal.current);
         }
       }
+      if (count.current && !view.isFixedLayout && !book.placeOf && detail.inside) {
+        const { size, spacing, margins, font, flow, columns, bolder, paragraphs, align, hyphens } = latest.current.settings;
+        const look = [size, spacing, margins, font, flow, columns, bolder, paragraphs, align, hyphens, host.clientWidth, host.clientHeight].join();
+        detail = { ...detail, count: count.current.at(look, detail.section.current, detail.inside.part, detail.inside.size) };
+      }
       setPlace(detail);
-      setSelection(null);
+      // the text that moves under a finger stays selected
+      const chosen = isScrolled() && view.renderer.getContents().find(({ doc }) => doc && hasSelection(doc));
+      if (chosen) readSelection(chosen.doc, chosen.index, chosen.doc.byFinger);
+      else setSelection(null);
       lastCfi.current = detail.cfi;
       if (hitRef.current?.shown && !isHitHere(detail)) hideHit(); // the page was turned
       if (!Number.isFinite(detail.fraction)) return; // the page has no size yet
@@ -161,6 +172,8 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       clearTimeout(timer);
       timer = setTimeout(flush, 800); // not on every page when you flip quickly
     }
+
+    const isScrolled = () => !view.isFixedLayout && latest.current.settings.flow === 'scrolled';
 
     function isHitHere({ section, range }) {
       const { index, places } = hitRef.current;
@@ -207,6 +220,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       let settled;
       doc.addEventListener('pointerdown', (e) => {
         finger = isFinger(e);
+        doc.byFinger = finger;
         latest.current.onActive();
         latest.current.onMove(e); // a finger does not move over the page before it touches it
         tapUsed = hasSelection(doc) || latest.current.onTap();
@@ -227,10 +241,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       const page = { index, marks: [] };
       pagesRef.current.set(doc, page);
       doc.addEventListener('click', (e) => {
-        const note = hitMark(page.marks, e.clientX, e.clientY);
-        if (!note || hasSelection(doc)) return;
+        const mark = hitMark(page.marks, e.clientX, e.clientY);
+        if (!mark || hasSelection(doc)) return;
         tapUsed = true;
-        latest.current.onOpenNote(note);
+        latest.current.onOpenNote(mark.note, placeOnScreen(mark.range));
       });
       // pdf.js writes the text a bit later than the picture, and again after every zoom
       const layer = doc.querySelector('.textLayer');
@@ -251,9 +265,9 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
     function readSelection(doc, index, finger) {
       const selected = doc.getSelection();
-      const quote = withoutHyphens(selected?.toString() ?? '').trim();
-      if (!quote || !doc.defaultView) return;
-      const range = selected.getRangeAt(0);
+      if (!selected?.toString().trim() || !doc.defaultView) return;
+      const range = finger ? wholeWords(selected.getRangeAt(0)) : selected.getRangeAt(0);
+      const quote = withoutHyphens(textOf(range, selected)).trim();
       setSelection({
         quote: quote.slice(0, 5000),
         // a page of a pdf has no stable text positions, so the page is remembered
@@ -439,23 +453,25 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       });
       // a chapter appeared -> draw my highlights on it
       view.addEventListener('create-overlay', () => {
-        for (const note of latest.current.highlights) view.addAnnotation({ value: markOf(note), color: note.color });
+        for (const note of latest.current.highlights) view.addAnnotation({ value: markOf(note), color: note.color, kind: kindOf(note) });
         for (const value of [...(hitRef.current?.places ?? []), ...foundRef.current]) view.addAnnotation({ value, color: 'search' });
       });
-      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] ?? SEARCH_COLOR }));
+      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] ?? SEARCH_COLOR, kind: detail.annotation.kind }));
       view.addEventListener('show-annotation', ({ detail }) => {
         if (hasSelection(detail.range.startContainer.ownerDocument)) return;
         const note = latest.current.highlights.find((n) => markOf(n) === detail.value);
         if (!note) return;
         tapUsed = true;
-        latest.current.onOpenNote(note);
+        latest.current.onOpenNote(note, placeOnScreen(detail.range));
       });
       view.history.addEventListener('index-change', () => setCanGoBack(view.history.canGoBack));
 
       await view.open(book);
       if (cancelled) return close();
+      if (!view.isFixedLayout && !textBook) count.current = createPageCount(ebookId, book.sections.map(({ linear, size }) => (linear !== 'no' && size > 0 ? size : 0)));
       view.renderer.canMove = (byFinger) => !isStill() && (byFinger || latest.current.slides);
       applySettings(view, latest.current.settings);
+      applied.current = latest.current.settings;
       if (hit && !lastCfi.current) hitRef.current = await openHit(book, findMarks).catch(() => null); // the file could change
       if (cancelled) return;
       const found = hitRef.current && (hitRef.current.places[0] ?? view.getCFI(hitRef.current.index));
@@ -514,6 +530,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       hitRef.current = null;
       foundRef.current = [];
       goal.current = null;
+      count.current = null;
       drawn.current = new Map();
       pagesNow.clear();
       close();
@@ -525,21 +542,52 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     const again = (state.fixed && settings.columns !== opened.current.columns)
       || (state.ebook.format === 'pdf' && settings.asText !== opened.current.asText);
     if (again) setAttempt((n) => n + 1);
-    else applySettings(viewRef.current, settings);
+    else restyle();
   }, [settings, state.status, state.fixed, state.ebook]);
 
   useEffect(() => {
     for (const { doc } of viewRef.current?.renderer?.getContents() ?? []) if (doc) showCursor(doc, !hideCursor);
   }, [hideCursor]);
 
+  // new letters or margins: the engine puts the whole chapter together again and shows it half ready.
+  // so the text melts away, changes unseen and comes back
+  const applied = useRef(null);
+  const melting = useRef(null);
+  function restyle() {
+    const view = viewRef.current;
+    const host = hostRef.current;
+    if (applied.current === latest.current.settings || melting.current) return; // the running one takes the newest settings
+    const change = () => {
+      applied.current = latest.current.settings;
+      if (view === viewRef.current && view?.renderer) applySettings(view, applied.current);
+    };
+    if (state.fixed || isStill()) return change();
+    const frames = (n) => new Promise((resolve) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : resolve()); next(); });
+    melting.current = (async () => {
+      host.style.transition = 'opacity 0.09s ease-out';
+      host.style.opacity = 0;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      do {
+        change();
+        await frames(3);
+      } while (applied.current !== latest.current.settings && view === viewRef.current);
+      host.style.transition = 'opacity 0.2s ease-out';
+      host.style.opacity = '';
+      melting.current = null;
+    })();
+  }
+
   // a highlight was added, deleted or got another color -> redraw. `drawn` remembers what is on the page now
-  const drawn = useRef(new Map()); // place -> color
+  const drawn = useRef(new Map()); // place -> color and kind
   useEffect(() => {
     const view = viewRef.current;
     if (state.status !== 'ready') return;
     if (view.isFixedLayout) return repaint();
-    const now = new Map(highlights.map((note) => [markOf(note), note.color]));
-    for (const [value, color] of now) if (drawn.current.get(value) !== color) view.addAnnotation({ value, color });
+    const now = new Map(highlights.map((note) => [markOf(note), `${note.color} ${kindOf(note)}`]));
+    for (const [value, look] of now) {
+      const [color, kind] = look.split(' ');
+      if (drawn.current.get(value) !== look) view.addAnnotation({ value, color, kind });
+    }
     for (const value of drawn.current.keys()) if (!now.has(value)) view.deleteAnnotation({ value });
     drawn.current = now;
   }, [highlights, state.status]);
@@ -629,6 +677,24 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   const isMine = (position) => saved.current.has(position);
 
+  // one press takes the whole sentence, the next one the whole paragraph
+  function widen() {
+    for (const { doc } of viewRef.current?.renderer?.getContents() ?? []) {
+      const selected = doc?.getSelection();
+      if (!selected || selected.isCollapsed) continue;
+      const wide = widerRange(selected.getRangeAt(0), doc);
+      if (!wide) return;
+      selected.removeAllRanges();
+      selected.addRange(wide);
+    }
+  }
+
+  // the page with this number, see pageCount.js
+  function goToPage(number) {
+    const { index, part } = count.current.find(number);
+    if (index >= 0) viewRef.current?.goTo({ index, anchor: part });
+  }
+
   function clearSelection() {
     viewRef.current?.deselect();
     setSelection(null);
@@ -674,5 +740,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
+  return { ...state, place, selection, clearSelection, widen, goToPage, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
 }

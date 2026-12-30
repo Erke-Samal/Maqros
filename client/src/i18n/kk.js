@@ -906,4 +906,12 @@ export default {
   'The picture is saved': 'Сурет сақталды',
   'This picture could not be opened': 'Бұл суретті ашу мүмкін болмады',
   'Adding “{name}”…': '«{name}» қосылуда…',
+  'Press the middle of the page to return': 'Қайту үшін беттің ортасын басыңыз',
+  'Show the menu': 'Мәзірді көрсету',
+  'More text': 'Көбірек мәтін',
+  'Open in notes': 'Жазбаларда ашу',
+  'Two pages need a wide screen: turn the phone': 'Екі бет кең экранда көрінеді: телефонды бұрыңыз',
+  'Two pages need a wide window': 'Екі бет кең терезеде көрінеді',
+  'When the screen is on its side': 'Экран бұрылғанда',
+  'Move the ruler': 'Сызғышты жылжыту',
 };

@@ -4,6 +4,7 @@ package app.maqros.reader
 import android.Manifest
 import android.R
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -19,6 +20,8 @@ import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat.Type
+import androidx.core.view.WindowInsetsControllerCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -44,6 +47,11 @@ class Bars {
 @InvokeArg
 class Switch {
     var on = false
+}
+
+@InvokeArg
+class Words {
+    lateinit var text: String
 }
 
 @InvokeArg
@@ -94,6 +102,37 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
             }
             invoke.resolve()
         }
+    }
+
+    /** Nothing but the page: no clock, no buttons. A slide from the edge shows them for a moment. */
+    @Command
+    fun fullScreen(invoke: Invoke) {
+        val on = invoke.parseArgs(Switch::class.java).on
+        activity.runOnUiThread {
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (on) hide(Type.systemBars()) else show(Type.systemBars())
+            }
+            (activity as MainActivity).onlyPage = on
+            invoke.resolve()
+        }
+    }
+
+    /** The small window of Google Translate over the page. opened = false: this phone does not have it. */
+    @Command
+    fun translateText(invoke: Invoke) {
+        val words = invoke.parseArgs(Words::class.java).text
+        val ask = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+            .setPackage("com.google.android.apps.translate")
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, words)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        val opened = try {
+            activity.startActivity(ask)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+        invoke.resolve(JSObject().put("opened", opened))
     }
 
     /** Only while the window is on the screen, so another program gets nothing of it. */

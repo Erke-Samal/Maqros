@@ -2,6 +2,7 @@
 // one book: what it is about, how much is read and what I wrote in it
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { lastLibrary } from '../utils/goBack.js';
 import { onSync } from '#api/folderApi.js';
 import { deleteEbook, getAbout, getEbooks, getNotes, hasTrash, restoreEbook, updateEbook } from '#api/libraryApi.js';
 import { getStats } from '#api/statsApi.js';
@@ -110,7 +111,7 @@ export default function BookPage() {
         toast(t('Book deleted'), hasTrash
           ? { label: t('Undo'), onClick: () => restoreEbook(book.id).then(() => navigate(`/book/${book.id}`), (err) => toast(message(err.message))) }
           : undefined);
-        navigate('/library');
+        navigate(lastLibrary());
       } catch (err) {
         toast(err.message);
       }
@@ -119,7 +120,7 @@ export default function BookPage() {
 
   return (
     <section className="book-page">
-      <Link to="/library" className="btn btn-flat btn-small book-back"><Icon name="back" size={16} /> {t('Library')}</Link>
+      <Link to={lastLibrary()} data-back className="btn btn-flat btn-small book-back"><Icon name="back" size={16} /> {t('Back')}</Link>
       <div className="book-top">
         <CoverTint book={book} />
         <Link to={`/read/${book.id}`} className="book-cover" tabIndex={-1} aria-hidden="true"><EbookCover book={book} /></Link>

@@ -335,7 +335,7 @@ export class View extends HTMLElement {
         const cfi = part > 0.001
             ? CFI.joinIndir(this.getCFI(index), `epubcfi(/4/2@0:${Math.round(part * 1000) / 10})`)
             : this.getCFI(index, range)
-        this.lastLocation = { ...progress, tocItem, pageItem, cfi, range }
+        this.lastLocation = { ...progress, tocItem, pageItem, cfi, range, inside: { part: fraction, size } } // Maqros: inside
         if (reason === 'snap' || reason === 'page' || reason === 'scroll')
             this.history.replaceState(cfi)
         this.#emit('relocate', this.lastLocation)

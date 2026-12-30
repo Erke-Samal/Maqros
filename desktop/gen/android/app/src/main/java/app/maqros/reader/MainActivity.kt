@@ -16,6 +16,13 @@ class MainActivity : TauriActivity() {
     /** 1 = volume down, -1 = up. null = the buttons change the sound as usual, see takeVolumeKeys in SystemPlugin.kt */
     var onVolume: ((Int) -> Unit)? = null
 
+    /** The bars of the system are hidden, their place belongs to the page. */
+    var onlyPage = false
+        set(on) {
+            field = on
+            ViewCompat.requestApplyInsets(findViewById(android.R.id.content))
+        }
+
     private var page: WebView? = null
     private var inFront = false
 
@@ -71,7 +78,9 @@ class MainActivity : TauriActivity() {
         super.onCreate(savedInstanceState)
         // the page never goes under the clock, the camera or the keyboard
         ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(android.R.id.content)) { view, insets ->
-            val taken = Type.systemBars() or Type.displayCutout() or Type.ime()
+            // an old Android still counts the hidden bars
+            val bars = if (onlyPage) 0 else Type.systemBars()
+            val taken = bars or Type.displayCutout() or Type.ime()
             insets.getInsets(taken).run { view.setPadding(left, top, right, bottom) }
             WindowInsetsCompat.CONSUMED
         }

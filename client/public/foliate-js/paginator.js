@@ -511,6 +511,7 @@ export class Paginator extends HTMLElement {
     #goal = -1 // the chapter that is asked for now
     #turn = 0 // number of the last jump, older ones that still load are dropped
     #waiting // timer
+    #growing // the chapter that is being added to the long page
     #layout
     #slide // the running move of the page
     #turning // the running turn of the page
@@ -519,7 +520,12 @@ export class Paginator extends HTMLElement {
     #mediaQueryListener
     #scrollBounds
     #movedAt // Maqros
+    #scrolledAt = 0 // by the reader
+    #putAt = 0 // where the program itself has scrolled to
+    #top0 = 0 // where the open chapter starts in the long page of the "scrolled" flow
+    #edge = 0 // the finger went down at the end (1) or at the start (-1) of all that can be scrolled
     #touchState
+    #from // where the finger went down
     #touchScrolled
     #lastVisibleRange
     constructor() {
@@ -590,6 +596,12 @@ export class Paginator extends HTMLElement {
             grid-column: 1 / -1;
             grid-row: 1 / -1;
             overflow: auto;
+            overflow-anchor: none; /* Maqros: #keepPlace does it, also where the browser can't */
+        }
+        /* Maqros: the chapters lie one under another, a frame can't be moved in the page without loading it again */
+        :host([flow="scrolled"][dir="ltr"]) #container {
+            display: flex;
+            flex-direction: column;
         }
         #header {
             grid-column: 3 / 4;
@@ -634,7 +646,17 @@ export class Paginator extends HTMLElement {
         this.#footer = this.#root.getElementById('footer')
 
         this.#observer.observe(this.#container)
-        this.#container.addEventListener('scroll', () => this.dispatchEvent(new Event('scroll')))
+        let told = 0
+        this.#container.addEventListener('scroll', () => {
+            this.#follow() // Maqros
+            this.dispatchEvent(new Event('scroll'))
+            // Maqros: a long scroll never rests, the place in the book must be known on the way too
+            const now = performance.now()
+            if (this.scrolled && !this.#justAnchored && this.#view && now - this.#scrolledAt < 100 && now - told > 500) {
+                told = now
+                this.#afterScroll('scroll')
+            }
+        })
         this.#container.addEventListener('scroll', debounce(() => {
             if (this.scrolled) {
                 if (this.#justAnchored) this.#justAnchored = false
@@ -753,6 +775,8 @@ export class Paginator extends HTMLElement {
             onExpand: () => {
                 this.#placeChapters()
                 if (view !== this.#view) return
+                // the reader scrolls now: the place is where the finger is, not where the last stop was
+                if (this.#joined && performance.now() - this.#scrolledAt < 400) return
                 // a page that is being turned must not jump back
                 if (this.#slide) this.#slide.done.then(() => view === this.#view && this.#scrollToAnchor(this.#anchor))
                 else this.#scrollToAnchor(this.#anchor)
@@ -815,6 +839,7 @@ export class Paginator extends HTMLElement {
     // puts the loaded chapters over the empty pages at the edges of the open one
     #placeChapters() {
         if (!this.#view) return
+        if (this.#joined) return this.#pileChapters()
         const { size, pages } = this
         const side = this.#vertical ? 'top' : this.#rtl ? 'right' : 'left'
         for (const chapter of this.#chapters.values()) {
@@ -827,6 +852,91 @@ export class Paginator extends HTMLElement {
             view.element.style[side] = seen ? `${(dir > 0 ? pages - 2 : -view.pages) * size}px` : '0'
         }
     }
+    // one under another, so the text goes on without a stop
+    get #joined() {
+        return this.scrolled && !this.#vertical
+    }
+    // the chapters that touch the open one, in their order
+    #pile() {
+        const pile = [this.#chapters.get(this.#index)]
+        for (const dir of [-1, 1]) {
+            for (let index = this.#adjacentIndex(dir); index != null; index = this.#adjacentIndex(dir, index)) {
+                const chapter = this.#chapters.get(index)
+                if (!chapter?.ready || !this.#fits(chapter)) break
+                pile[dir > 0 ? 'push' : 'unshift'](chapter)
+            }
+        }
+        return pile
+    }
+    #pileChapters() {
+        const pile = this.#pile()
+        for (const chapter of this.#chapters.values()) {
+            const seen = pile.includes(chapter)
+            Object.assign(chapter.view.element.style, seen
+                ? { position: 'relative', visibility: 'visible', pointerEvents: '', top: '', left: '', right: '', order: chapter.index }
+                : { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', top: '0', left: '0', right: '' })
+        }
+        this.#keepPlace()
+    }
+    // what is over the open chapter has got another height: the lines on the screen stay where they are
+    #keepPlace() {
+        const top = this.#view.element.offsetTop
+        const moved = top - this.#top0
+        this.#top0 = top
+        if (!moved) return
+        const rests = Math.abs(this.#container.scrollTop - this.#putAt) <= 1
+        this.#container.scrollTop += moved
+        if (rests) this.#putAt = this.#container.scrollTop
+    }
+    // the reader has scrolled into another chapter: it is the open one now
+    #follow() {
+        if (!this.#view || !this.#joined) return
+        if (Math.abs(this.#container.scrollTop - this.#putAt) > 1) this.#scrolledAt = performance.now()
+        const line = this.#container.scrollTop + this.size / 3
+        const under = this.#pile().find(({ view: { element } }) =>
+            line >= element.offsetTop && line < element.offsetTop + element.offsetHeight)
+        if (under && under.view !== this.#view && !this.#locked) {
+            this.#view = under.view
+            if (this.#goal === this.#index) this.#goal = under.index
+            this.#index = under.index
+            this.#anchor = 0
+            this.#justAnchored = false
+            this.#top0 = under.view.element.offsetTop
+            this.#background.style.background = getBackground(under.view.document)
+        }
+        this.#grow()
+    }
+    // loads what will be seen soon, and lets go what is far away
+    #grow() {
+        if (!this.#view || !this.#joined || this.#growing) return
+        const { size } = this
+        const { scrollTop, scrollHeight } = this.#container
+        const pile = this.#pile()
+        const below = scrollHeight - scrollTop - size
+        for (const [dir, room, last] of [[1, below, pile.at(-1)], [-1, scrollTop, pile[0]]]) {
+            const index = this.#adjacentIndex(dir, last.index)
+            if (room > size * 2 || index == null || this.#chapters.get(index)?.ready) continue
+            this.#growing = this.#openChapter(index).loaded.then(done => {
+                this.#growing = null
+                if (!done || !this.#view || !this.#joined) return
+                this.#placeChapters()
+                this.#grow()
+            })
+            return
+        }
+        // never the open one and never more than one at a time
+        const far = pile.find(({ view }) => view !== this.#view && (
+            view.element.offsetTop > scrollTop + size * 6 || view.element.offsetTop + view.element.offsetHeight < scrollTop - size * 5))
+        if (far && (far === pile[0] || far === pile.at(-1))) {
+            const { start } = this
+            const rests = Math.abs(scrollTop - this.#putAt) <= 1
+            this.#closeChapter(far)
+            // the page is shorter now and the browser may have moved it already: the place is put, not shifted
+            this.#top0 = this.#view.element.offsetTop
+            this.#container.scrollTop = this.#top0 + start
+            if (rests) this.#putAt = this.#container.scrollTop
+        }
+    }
     // the chapter takes the place of the open one, in one frame
     #show(chapter) {
         const { view, index, vertical, rtl } = chapter
@@ -837,14 +947,16 @@ export class Paginator extends HTMLElement {
         this.#view = view
         this.#index = index
         this.#anchor = 0
-        if (old) Object.assign(old.element.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none' })
+        if (old && !this.#joined) Object.assign(old.element.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none' })
         Object.assign(view.element.style, {
             position: 'relative', visibility: '', pointerEvents: '', top: '', left: '', right: '' })
         this.#dropFar()
+        this.#top0 = view.element.offsetTop
         this.#placeChapters()
     }
     #dropFar() {
         const near = [this.#index, this.#goal]
+        if (this.#joined) near.push(...this.#pile().map(chapter => chapter.index))
         if (!this.scrolled) near.push(this.#adjacentIndex(-1), this.#adjacentIndex(1))
         for (const chapter of [...this.#chapters.values()])
             if (!near.includes(chapter.index)) this.#closeChapter(chapter)
@@ -852,6 +964,7 @@ export class Paginator extends HTMLElement {
     // the reader rests on a page and an edge of the chapter is near: load what is behind it
     #prepare() {
         clearTimeout(this.#waiting)
+        if (this.#joined) return this.#grow()
         if (this.scrolled) return
         this.#waiting = setTimeout(() => {
             if (!this.#view || this.scrolled) return
@@ -915,7 +1028,7 @@ export class Paginator extends HTMLElement {
             this.#header.replaceChildren()
             this.#footer.replaceChildren()
 
-            return this.#layout = { flow, margin, gap, columnWidth }
+            return this.#layout = { flow, width, height, margin, gap, columnWidth }
         }
 
         const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
@@ -954,8 +1067,9 @@ export class Paginator extends HTMLElement {
             vertical: this.#vertical,
             rtl: this.#rtl,
         }))
+        // Maqros: from pages to the long page or back: the chapters beside have to lie in the new way first
+        this.#placeChapters()
         this.#scrollToAnchor(this.#anchor)
-        // Maqros
         this.#dropFar()
         for (const chapter of this.#chapters.values())
             if (chapter.view !== this.#view && chapter.ready && this.#fits(chapter)) chapter.view.render(this.#layout)
@@ -982,7 +1096,16 @@ export class Paginator extends HTMLElement {
         return this.#view.element.getBoundingClientRect()[this.sideProp]
     }
     get start() {
-        return Math.abs(this.#container[this.scrollProp])
+        return Math.abs(this.#container[this.scrollProp]) - this.#above // Maqros
+    }
+    // Maqros: the height of the chapters over the open one
+    get #above() {
+        return this.#view && this.#joined ? this.#view.element.offsetTop : 0
+    }
+    // Maqros: what can still be scrolled down
+    get #below() {
+        return this.#joined ? this.#container.scrollHeight - this.#container.scrollTop - this.size
+            : this.viewSize - this.end
     }
     get end() {
         return this.start + this.size
@@ -1006,7 +1129,7 @@ export class Paginator extends HTMLElement {
     }
     // Maqros: the text moves by itself in the "scrolled" flow. false = the end of the chapter is on the screen
     scrollOn(distance) {
-        if (!this.#view || this.viewSize - this.end <= 2) return false
+        if (!this.#view || this.#below <= 2) return false
         this.#container[this.scrollProp] += this.#vertical && this.#rtl ? -distance : distance
         // the place is reported when the scrolling stops, and here it may not stop for a long time
         if (!(performance.now() - this.#movedAt < 2000)) {
@@ -1040,6 +1163,8 @@ export class Paginator extends HTMLElement {
     #onTouchStart(e) {
         this.#slide?.stop()
         const touch = e.changedTouches[0]
+        this.#edge = !this.scrolled || !this.#view ? 0 : this.#below <= 2 ? 1 : this.start + this.#above <= 2 ? -1 : 0
+        this.#from = { x: touch?.screenX, y: touch?.screenY }
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
             t: e.timeStamp,
@@ -1068,9 +1193,16 @@ export class Paginator extends HTMLElement {
         this.#touchScrolled = true
         this.scrollBy(dx, dy)
     }
-    #onTouchEnd() {
+    #onTouchEnd(e) {
         this.#touchScrolled = false
-        if (this.scrolled) return
+        if (this.scrolled) {
+            // Maqros: a chapter that is not joined to its neighbour: a pull over its edge opens the next one
+            const touch = e.changedTouches[0]
+            if (!this.#edge || !touch || globalThis.visualViewport.scale > 1) return
+            const way = this.#vertical ? touch.screenX - this.#from.x : this.#from.y - touch.screenY
+            if (way * this.#edge > 60) this.#edge > 0 ? this.next() : this.prev()
+            return
+        }
 
         // XXX: Firefox seems to report scale as 1... sometimes...?
         // at this point I'm basically throwing `requestAnimationFrame` at
@@ -1110,6 +1242,7 @@ export class Paginator extends HTMLElement {
         this.#slide?.stop()
         const element = this.#container
         const { scrollProp, size } = this
+        offset += this.#above
         if (element[scrollProp] === offset) {
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             this.#afterScroll(reason)
@@ -1132,6 +1265,7 @@ export class Paginator extends HTMLElement {
         }
         else {
             element[scrollProp] = offset
+            this.#putAt = element[scrollProp]
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             this.#afterScroll(reason)
         }
@@ -1158,7 +1292,7 @@ export class Paginator extends HTMLElement {
         }
         // if anchor is a fraction
         if (this.scrolled) {
-            await this.#scrollTo(anchor * this.viewSize, reason)
+            await this.#scrollTo(anchor === 1 ? Math.max(0, this.viewSize - this.size) : anchor * this.viewSize, reason)
             return
         }
         const { pages } = this
@@ -1189,7 +1323,10 @@ export class Paginator extends HTMLElement {
 
         const index = this.#index
         const detail = { reason, range, index }
-        if (this.scrolled) detail.fraction = this.start / this.viewSize
+        if (this.scrolled) {
+            detail.fraction = Math.max(0, Math.min(1, this.start / this.viewSize))
+            detail.size = Math.min(1, this.size / this.viewSize) // Maqros
+        }
         else if (pages > 0) {
             const textPages = pages - 2 // 0 = no text, or it is not laid out yet
             this.#header.style.visibility = page > 1 ? 'visible' : 'hidden'
@@ -1229,11 +1366,15 @@ export class Paginator extends HTMLElement {
         const resolved = await target
         if (this.#canGoToIndex(resolved.index)) return this.#goTo(resolved)
     }
+    // Maqros: one press goes a little less than the screen, the last line is seen again
+    get #screen() {
+        return this.size - this.#margin * 2
+    }
     #scrollPrev(distance) {
         if (!this.#view) return true
         if (this.scrolled) {
-            if (this.start > 0) return this.#scrollTo(
-                Math.max(0, this.start - (distance ?? this.size)), null, true)
+            if (this.start + this.#above > 0) return this.#scrollTo(
+                Math.max(-this.#above, this.start - (distance ?? this.#screen)), null, true)
             return true
         }
         if (this.atStart) return
@@ -1243,8 +1384,8 @@ export class Paginator extends HTMLElement {
     #scrollNext(distance) {
         if (!this.#view) return true
         if (this.scrolled) {
-            if (this.viewSize - this.end > 2) return this.#scrollTo(
-                Math.min(this.viewSize, distance ? this.start + distance : this.end), null, true)
+            if (this.#below > 2) return this.#scrollTo(
+                this.start + (distance ?? this.#screen), null, true)
             return true
         }
         if (this.atEnd) return
@@ -1258,8 +1399,8 @@ export class Paginator extends HTMLElement {
     get atEnd() {
         return this.#adjacentIndex(1) == null && this.page >= this.pages - 2
     }
-    #adjacentIndex(dir) {
-        for (let index = this.#index + dir; this.#canGoToIndex(index); index += dir)
+    #adjacentIndex(dir, from = this.#index) {
+        for (let index = from + dir; this.#canGoToIndex(index); index += dir)
             if (this.sections[index]?.linear !== 'no') return index
     }
     // Maqros: the next key ends the move of the last one, so no key is lost

@@ -45,7 +45,8 @@ const PATHS = {
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   beside: 'M4 5h7v14H4zM13 5h7v14h-7z',
   pen: 'M4 20c3-1 4-4 7-4 3 0 3 4 6 4M12 12l6-8 2 1.5-6 8z',
-  scroll: 'M12 4v14M7 13l5 5 5-5M6 21h12',
+  scroll: 'M5 3h14v7M5 3v18h6M8 7h8M8 11h4M14 13l3 3 3-3M14 18l3 3 3-3', // a page that goes down by itself
+  widen: 'M4 5v14M20 5v14M8 12h8M10.500 9l-3 3 3 3M13.500 9l3 3-3 3',
   ruler: 'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v2',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',

@@ -906,4 +906,12 @@ export default {
   'The picture is saved': 'Картинка сохранена',
   'This picture could not be opened': 'Не получилось открыть эту картинку',
   'Adding “{name}”…': 'Добавляю «{name}»…',
+  'Press the middle of the page to return': 'Чтобы вернуться, нажмите на середину страницы',
+  'Show the menu': 'Показать меню',
+  'More text': 'Больше текста',
+  'Open in notes': 'Открыть в заметках',
+  'Two pages need a wide screen: turn the phone': 'Две страницы видны на широком экране: поверните телефон',
+  'Two pages need a wide window': 'Две страницы видны в широком окне',
+  'When the screen is on its side': 'Когда экран повёрнут',
+  'Move the ruler': 'Передвинуть линейку',
 };

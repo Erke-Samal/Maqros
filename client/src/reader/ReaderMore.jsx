@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
 import KeyList, { useKeys } from '../components/KeyList.jsx';
+import { isAndroid } from '../utils/device.js';
 import { keyOf } from '../utils/keys.js';
 import useLeave from '../utils/useLeave.js';
 
@@ -48,10 +49,12 @@ export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNo
         <Row icon="beside" label={t('Another book beside')} className="wide-row" onClick={onBeside} />
         <Link to={`/book/${ebookId}`}><Icon name="info" /> <span>{t('About the book')}</span></Link>
       </div>
-      <details className="more for-keys">
-        <summary>{t('Keys in a book')}</summary>
-        <KeyList onlyBook />
-      </details>
+      {!isAndroid && (
+        <details className="more for-keys">
+          <summary>{t('Keys in a book')}</summary>
+          <KeyList onlyBook />
+        </details>
+      )}
     </div>
   );
 }

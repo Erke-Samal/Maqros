@@ -1072,6 +1072,25 @@ fn paint_bars(app: AppHandle, color: &str, dark: bool) -> Result<()> {
     Ok(())
 }
 
+/// The page takes the whole screen of a phone. On a computer the page asks for it itself.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn full_screen(app: AppHandle, on: bool) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().full_screen(on)?;
+    Ok(())
+}
+
+/// The words go to Google Translate on the phone, the reader has pressed its button. false = it is not there.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn translate_text(app: AppHandle, text: &str) -> Result<bool> {
+    #[cfg(mobile)]
+    return app.state::<crate::system::System>().translate_text(text);
+    #[cfg(desktop)]
+    Ok(false)
+}
+
 /// The screen of a phone does not go out. On a computer the page asks for it itself.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables))]
@@ -1436,6 +1455,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         add_opened,
         opened_link,
         paint_bars,
+        full_screen,
+        translate_text,
         keep_screen,
         take_volume_keys,
         show_player,

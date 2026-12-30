@@ -114,6 +114,8 @@
     "allow-add-opened",
     "allow-opened-link",
     "allow-paint-bars",
+    "allow-full-screen",
+    "allow-translate-text",
     "allow-keep-screen",
     "allow-take-volume-keys",
     "allow-show-player",
