@@ -42,13 +42,6 @@ export function melt(change) {
   document.startViewTransition(change);
 }
 
-// a page of a book moves a little to the side when it is turned. forward = to the next one
-export function shiftPage(element, forward, rtl) {
-  if (!element?.animate || isStill()) return;
-  const from = (forward ? 1 : -1) * (rtl ? -1 : 1) * 22;
-  element.animate([{ transform: `translateX(${from}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], pace(1));
-}
-
 // a window that React has just removed fades away: a copy of it stays for a moment
 export function fadeOut(element) {
   if (!element?.isConnected || isStill()) return;

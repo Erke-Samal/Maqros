@@ -91,6 +91,25 @@ test('no page is wider than a phone', { timeout: 60000 }, async (t) => {
   await shot(app, 'phone-welcome');
 });
 
+// Russian and Kazakh words are longer, and the lists have long titles
+test('no page is wider than a phone in any language', { timeout: 90000 }, async (t) => {
+  const app = await library(t);
+  await app.resize(...PHONE);
+  await app.run(`await until(() => Math.abs(innerWidth - arguments[0]) < 60);
+    const { id } = (await core('books')).find((book) => book.title.includes('Calculus')); await core('add_time', { bookId: id, seconds: 100, day: new Date().toLocaleDateString('sv') });`, PHONE[0]);
+  for (const language of ['en', 'ru', 'kk']) {
+    await app.run(`window.old = true; localStorage.setItem('language', arguments[0]); setTimeout(() => location.reload(), 50);`, language);
+    await sleep(400);
+    await app.run(`await until(() => !window.old && $('main h1'));`);
+    for (const [address, part] of [['/stats', '.stats'], ['/settings?tab=look', '.settings'], ['/settings?tab=reading', '.settings'], ['/settings?tab=languages', '.settings'], ['/settings?tab=books', '.settings'], ['/notes', '.filters'], ['/catalogs', 'h1']]) {
+      const wide = await app.run(`history.pushState(null, '', arguments[0]); dispatchEvent(new PopStateEvent('popstate')); await until(() => $(arguments[1])); await sleep(300);
+        const scrolls = (one) => { for (let up = one.parentElement; up; up = up.parentElement) if (getComputedStyle(up).overflowX !== 'visible') return true; };
+        return $$('main *').filter((one) => one.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !scrolls(one)).map((one) => one.localName + '.' + one.className);`, address, part);
+      assert.deepEqual(wide, [], `${language} ${address}`);
+    }
+  }
+});
+
 const shown = `Number(getComputedStyle($('header.reader-bar')).opacity)`;
 for (const [size, layouts] of [['wide', ['empty', 'floating', 'desk']], ['phone', ['floating', 'empty', 'desk']]]) {
   test(`an open book: ${size}`, { timeout: 90000 }, async (t) => {
@@ -116,8 +135,11 @@ for (const [size, layouts] of [['wide', ['empty', 'floating', 'desk']], ['phone'
           await app.run(`await click('.float-menu'); await until(() => $('.popover-menu input[type=range]'));`);
           await shot(app, `${size}-floating-menu`);
           await app.run(`await click('.float-menu'); await until(() => !$('.popover-menu'));`);
+          // nobody touches anything: only the page stays, the menu too goes away
+          await app.run(`await until(() => ${shown} === 0 && getComputedStyle($('.float-menu')).opacity === '0' && getComputedStyle($('.float-menu')).pointerEvents === 'none', 7000);`);
+          await shot(app, `${size}-floating-rest`);
         }
-        await app.run(`await view().next(); await until(() => ${shown} === 0);`);
+        await app.run(`await view().next(); await sleep(100); await until(() => ${shown} === 0);`);
         await app.run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await until(() => ${shown} === 1);`);
         await app.run(`await click('[aria-label="Text and page settings"]'); await until(() => $('.popover'));`);
         await shot(app, `${size}-${pageLook}-aa`);

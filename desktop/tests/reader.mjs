@@ -537,6 +537,39 @@ test('own font and own colors stay after a restart', { timeout: 60000 }, async (
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'own-pdf.png'));
 });
 
+test('the next page is ready before it is turned, and the old one stays until then', { timeout: 90000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, 'alice-in-wonderland.epub'), path.join(samples, 'alice-illustrations.cbz'), path.join(samples, 'calculus-made-easy.pdf'));
+  // what is seen in every frame while something is done: pages with text or a picture in the window
+  const WATCH = `const docs = new Set(); view().addEventListener('load', ({ detail }) => docs.add(detail.doc));
+    const box = view().getBoundingClientRect();
+    const seen = () => [...new Set([...docs, ...view().renderer.getContents().map(({ doc }) => doc)])].filter((doc) => {
+      const frame = doc?.defaultView?.frameElement; const rect = frame?.getBoundingClientRect();
+      const full = doc?.querySelector('#canvas') ? doc.querySelector('canvas') : doc?.body?.innerText?.trim() || doc?.querySelector('img, svg');
+      return frame && full && rect.width && getComputedStyle(frame).visibility === 'visible' && rect.right > box.left + 2 && rect.left < box.right - 2;
+    }).length;
+    const watch = async (act) => { const all = []; let on = true; const step = () => { all.push(seen()); if (on) requestAnimationFrame(step); }; requestAnimationFrame(step); await act(); await sleep(100); on = false; return [Math.min(...all), Math.max(...all)]; };`;
+  for (const word of ['Adventures in', 'llustrations', 'Calculus']) {
+    await app.run(`const link = await until(() => bookLink((title) => title.includes(arguments[0]))); link.click(); await until(() => $('.reader input[type=range]:not(:disabled)'), 20000);`, word);
+    const result = await app.run(`${WATCH}
+      if (view().isFixedLayout) await view().goTo(3); else await view().goToFraction(view().getSectionFractions()[4] - 0.0002);
+      await sleep(1500);
+      const { renderer } = view(); const place = () => view().lastLocation.cfi; const old = place();
+      const index = () => view().lastLocation.section.current; const from = index();
+      const ahead = docs.size;
+      const turn = await watch(() => view().next()); const to = place(); await sleep(700);
+      // two keys at once, the second does not wait for the first
+      const quick = await watch(() => Promise.all([view().prev(), sleep(40).then(() => view().prev())]));
+      const drag = renderer.drag && await (async () => { await sleep(1000); await renderer.drag(-200); const both = seen(); await renderer.drag(0, true); await sleep(50); return [both, seen()]; })();
+      return { ahead, turn, quick, moved: to !== old, sections: [from, index()], drag };`);
+    t.diagnostic(`${word}: ${JSON.stringify(result)}`);
+    assert.ok(result.ahead > 1 && result.moved, word);
+    assert.ok(result.turn[0] > 0 && result.quick[0] > 0, `${word}: never an empty window`);
+    if (result.drag) assert.ok(result.drag[0] > result.drag[1], `${word}: the next page comes with the finger`);
+    await app.toShelf();
+  }
+});
+
 test('an arabic book goes from right to left, a chinese one is found in both writings', { timeout: 60000 }, async (t) => {
   const dir = tempDir(t);
   const app = await open(dir);

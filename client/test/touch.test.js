@@ -6,7 +6,7 @@ import { createTouch, sideOf } from '../src/reader/touch.js';
 globalThis.window = { screenX: 0, screenY: 0 };
 
 function reader({ fixed = true, scrollLeft = 0, scrollWidth = 400 } = {}) {
-  const box = { style: {}, scrollLeft, scrollWidth, clientWidth: 400, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const box = { style: {}, x: 0, drag: async (x) => { box.x = x; }, scrollLeft, scrollWidth, clientWidth: 400, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
   const calls = [];
   const on = {};
   createTouch({
@@ -41,7 +41,7 @@ test('a swipe can be faster than the first move event', async () => {
 test('a short move and a move down turn nothing', async () => {
   const { box, go } = reader();
   assert.deepEqual(await go([[300, 500]], [[285, 500]], [[270, 500]]), []);
-  assert.equal(box.style.transform, '');
+  assert.equal(box.x, 0);
   assert.deepEqual(await reader().go([[300, 500]], [[295, 400]], [[100, 300]]), []);
 });
 

@@ -48,7 +48,6 @@ import { useRecognizer } from '../reader/useRecognizer.js';
 import { useVolumeKeys } from '../reader/useVolumeKeys.js';
 import { finishAllTrash, onRestored, withoutTrash } from '../utils/noteTrash.js';
 import { savePlace } from '../utils/lastPlace.js';
-import { shiftPage } from '../utils/moves.js';
 import useBack from '../utils/useBack.js';
 import { usePhone } from '../utils/useWide.js';
 import './reader.css';
@@ -84,6 +83,7 @@ function menuTop({ y, below, finger }, height) {
 }
 
 const NOWHERE = new URLSearchParams();
+const REST = 4000; // ms without a touch, then the buttons go away
 const EDGE = 56; // the mouse is so near to the upper or lower edge: the bars come
 const MOST_TICKS = 120; // more chapters would make one gray line
 
@@ -200,10 +200,6 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     else if (!byMouse) toggleFocus();
   }
 
-  function turned(forward, rtl) {
-    if (habits.shift && (book.fixed || settings.flow === 'paginated')) shiftPage(hostRef.current, forward, rtl);
-  }
-
   const ink = useInk(ebookId, { onError: (err) => toast(message(err.message)), onSaved: () => tell() });
 
   // click on a colored place in the book -> show its comment
@@ -213,7 +209,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setFocusedId(note.id);
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onPicture: setPicture, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, onTurned: turned, onActive: () => onActive(side) });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onPicture: setPicture, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, slides: habits.shift, onActive: () => onActive(side) });
   const { place, selection } = book;
   const recognizer = useRecognizer({
     book, ebookId, isCopy, page: place?.page ?? place?.section.current,
@@ -233,10 +229,35 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   // the next page is only the page. the line and the arrows of the lower bar turn it too, then the bar stays
   const byBar = useRef(0);
   const lastPlace = useRef();
+  const [moves, setMoves] = useState(false); // the voice or the time turns the pages, not the reader
   useEffect(() => {
-    if (lastPlace.current && place?.cfi !== lastPlace.current && Date.now() - byBar.current > 1500) setBars(false);
+    if (!moves && lastPlace.current && place?.cfi !== lastPlace.current && Date.now() - byBar.current > 1500) setBars(false);
     lastPlace.current = place?.cfi;
-  }, [place?.cfi]);
+  }, [place?.cfi, moves]);
+  useEffect(() => { // the first place comes in some steps, they are not turned pages
+    if (book.status === 'ready') byBar.current = Date.now();
+  }, [book.status]);
+  // who only reads sees only the page. a press in the middle calls the buttons back
+  useEffect(() => {
+    if (stands || bars !== true || small || book.status !== 'ready') return;
+    const box = readerRef.current;
+    let timer;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // a finger leaves its hover on the last button, a mouse really stands there
+        if (window.matchMedia('(hover: hover)').matches && box.querySelector(':is(.reader-bar > *, .float-menu, .auto-bar):hover')) wait();
+        else setBars(false);
+      }, REST);
+    };
+    const events = ['pointerdown', 'pointermove', 'keydown', 'input'];
+    events.forEach((name) => box.addEventListener(name, wait, true));
+    wait();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => box.removeEventListener(name, wait, true));
+    };
+  }, [stands, bars, small, book.status]);
   useEffect(() => {
     if (tab || drawing || cutting || translating) setBars(false);
   }, [tab, drawing, cutting, translating]);
@@ -360,6 +381,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const setPace = (step) => changeHabits({ ...habits, pace: Math.min(PACE.most, Math.max(PACE.least, habits.pace + step)) });
   useEffect(() => setIsKazakh(/^kk\b/i.test(book.lang ?? '')), [book.lang]);
   const aloud = useReadAloud({ view: book.view, waits: waits || book.status !== 'ready', rate: habits.voice, lang: book.lang, onError: (err) => toast(message(err.message)) });
+  useEffect(() => {
+    setMoves(auto || aloud.on);
+    if (auto || aloud.on) setBars(true); // its buttons are seen for a moment
+  }, [auto, aloud.on]);
   usePlayer({ on: aloud.on, playing: aloud.speaks, book: book.ebook, act: aloud.act });
   // who falls asleep with the voice does not need the light
   useAwake(habits.awake && active && book.status === 'ready' && !aloud.sleep && !aloud.asleep);

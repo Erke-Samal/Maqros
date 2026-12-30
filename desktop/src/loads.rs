@@ -112,6 +112,7 @@ impl Loads {
         lock(&self.state).now = None;
     }
 
+    #[cfg(desktop)] // only the downloaded voices ask
     pub fn is_busy(&self) -> bool {
         lock(&self.state).now.is_some()
     }

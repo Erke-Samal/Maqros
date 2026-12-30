@@ -15,25 +15,32 @@ const debounce = (f, wait, immediate) => {
 
 const lerp = (min, max, x) => x * (max - min) + min
 const easeOutQuad = x => 1 - (1 - x) * (1 - x)
-const animate = (a, b, duration, ease, render) => new Promise(resolve => {
-    let start
-    const step = now => {
-        if (document.hidden) {
-            render(lerp(a, b, 1))
-            return resolve()
+// Maqros: `stop` ends the move at once at its last place, a finger or the next key does not wait for it
+const animate = (a, b, duration, ease, render) => {
+    let stop
+    const done = new Promise(resolve => {
+        let start, over
+        // no frames are drawn for a hidden window
+        const late = setTimeout(() => stop(), duration + 150)
+        stop = () => {
+            if (over) return
+            over = true
+            clearTimeout(late)
+            render(b)
+            resolve()
         }
-        start ??= now
-        const fraction = Math.min(1, (now - start) / duration)
-        render(lerp(a, b, ease(fraction)))
-        if (fraction < 1) requestAnimationFrame(step)
-        else resolve()
-    }
-    if (document.hidden) {
-        render(lerp(a, b, 1))
-        return resolve()
-    }
-    requestAnimationFrame(step)
-})
+        const step = now => {
+            if (over) return
+            start ??= now
+            const fraction = Math.min(1, (now - start) / duration)
+            if (fraction === 1 || document.hidden) return stop()
+            render(lerp(a, b, ease(fraction)))
+            requestAnimationFrame(step)
+        }
+        requestAnimationFrame(step)
+    })
+    return { done, stop }
+}
 
 // collapsed range doesn't return client rects sometimes (or always?)
 // try make get a non-collapsed range or element
@@ -230,7 +237,7 @@ class View {
     #rtl = false
     #column = true
     #size
-    #layout = {}
+    #layout = null // Maqros: no size yet
     constructor({ container, onExpand }) {
         this.container = container
         this.onExpand = onExpand
@@ -377,6 +384,8 @@ class View {
         }
     }
     expand() {
+        // Maqros: a chapter that waits for its turn, or is already gone
+        if (!this.#layout || !this.document) return
         const { documentElement } = this.document
         if (this.#column) {
             const side = this.#vertical ? 'height' : 'width'
@@ -390,6 +399,7 @@ class View {
             const contentSize = contentStart + contentRect[side]
             const pageCount = Math.ceil(contentSize / this.#size)
             const expandedSize = pageCount * this.#size
+            this.pages = pageCount // Maqros
             this.#element.style.padding = '0'
             this.#iframe.style[side] = `${expandedSize}px`
             this.#element.style[side] = `${expandedSize + this.#size * 2}px`
@@ -460,6 +470,16 @@ export class Paginator extends HTMLElement {
     #locked = false // while true, prevent any further navigation
     #styles
     #styleMap = new WeakMap()
+    // Maqros: the open chapter and the ones beside it, index -> chapter. they are loaded before they are needed:
+    // then their first page is seen while the finger moves, and nothing blinks between two chapters
+    #chapters = new Map()
+    #goal = -1 // the chapter that is asked for now
+    #turn = 0 // number of the last jump, older ones that still load are dropped
+    #waiting // timer
+    #layout
+    #slide // the running move of the page
+    #turning // the running turn of the page
+    canMove // (byFinger) => may the page move by itself
     #mediaQuery = matchMedia('(prefers-color-scheme: dark)')
     #mediaQueryListener
     #scrollBounds
@@ -503,6 +523,10 @@ export class Paginator extends HTMLElement {
                 minmax(var(--_margin), 1fr)
                 minmax(0, var(--_max-height))
                 minmax(var(--_margin), 1fr);
+            /* Maqros: a phone has no place to give away */
+            @media (max-width: 600px) {
+                & { --_margin: 28px; }
+            }
             &.vertical {
                 --_max-column-count-spread: var(--_max-column-count-portrait);
                 --_max-width: var(--_max-block-size);
@@ -524,6 +548,7 @@ export class Paginator extends HTMLElement {
         #container {
             grid-column: 2 / 5;
             grid-row: 2;
+            position: relative;
             overflow: hidden;
         }
         :host([flow="scrolled"]) #container {
@@ -681,17 +706,129 @@ export class Paginator extends HTMLElement {
                     `break-${x}: ${y ?? ''}column`))
         })
     }
-    #createView() {
-        if (this.#view) {
-            this.#view.destroy()
-            this.#container.removeChild(this.#view.element)
-        }
-        this.#view = new View({
+    // Maqros: gives the chapter `index`, loads it when it is not there. it stays hidden until #show
+    #openChapter(index) {
+        const known = this.#chapters.get(index)
+        if (known) return known
+        const chapter = { index, ready: false }
+        this.#chapters.set(index, chapter)
+        const dropped = new Promise(resolve => chapter.drop = () => resolve(false))
+        const view = chapter.view = new View({
             container: this,
-            onExpand: () => this.#scrollToAnchor(this.#anchor),
+            onExpand: () => {
+                this.#placeChapters()
+                if (view !== this.#view) return
+                // a page that is being turned must not jump back
+                if (this.#slide) this.#slide.done.then(() => view === this.#view && this.#scrollToAnchor(this.#anchor))
+                else this.#scrollToAnchor(this.#anchor)
+            },
         })
-        this.#container.append(this.#view.element)
-        return this.#view
+        Object.assign(view.element.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none' })
+        const load = async () => {
+            chapter.src = Promise.resolve(this.sections[index].load())
+            const src = await chapter.src
+            if (this.#chapters.get(index) !== chapter) return false
+            this.#container.append(view.element)
+            const afterLoad = doc => {
+                if (doc.head) {
+                    const $styleBefore = doc.createElement('style')
+                    doc.head.prepend($styleBefore)
+                    const $style = doc.createElement('style')
+                    doc.head.append($style)
+                    this.#styleMap.set(doc, [$styleBefore, $style])
+                }
+                this.#fillStyles(doc)
+                this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
+            }
+            await view.load(src, afterLoad, ({ vertical, rtl }) => {
+                Object.assign(chapter, { vertical, rtl })
+                // written in another direction: its size is known only when it is open
+                return this.#fits(chapter) ? this.#layout : null
+            })
+            chapter.ready = true
+            this.dispatchEvent(new CustomEvent('create-overlayer', {
+                detail: {
+                    doc: view.document, index,
+                    attach: overlayer => view.overlayer = overlayer,
+                },
+            }))
+            return true
+        }
+        chapter.loaded = Promise.race([dropped, load().catch(e => {
+            console.warn(e)
+            console.warn(new Error(`Failed to load section ${index}`))
+            this.#closeChapter(chapter)
+            return false
+        })])
+        return chapter
+    }
+    #closeChapter(chapter) {
+        if (this.#chapters.get(chapter.index) !== chapter) return
+        this.#chapters.delete(chapter.index)
+        chapter.drop()
+        chapter.view.destroy()
+        chapter.view.element.remove()
+        chapter.src?.then(() => {
+            // it can be open again already
+            if (!this.#chapters.has(chapter.index)) this.sections[chapter.index].unload?.()
+        }, () => {})
+    }
+    // it has the same directions as the open one, so its pages can lie beside
+    #fits({ vertical, rtl }) {
+        return this.#view && vertical === this.#vertical && rtl === this.#rtl
+    }
+    // puts the loaded chapters over the empty pages at the edges of the open one
+    #placeChapters() {
+        if (!this.#view) return
+        const { size, pages } = this
+        const side = this.#vertical ? 'top' : this.#rtl ? 'right' : 'left'
+        for (const chapter of this.#chapters.values()) {
+            const { view, index, ready } = chapter
+            if (view === this.#view) continue
+            const dir = index === this.#adjacentIndex(1) ? 1 : index === this.#adjacentIndex(-1) ? -1 : 0
+            const seen = ready && dir && view.pages > 0 && !this.scrolled && this.#fits(chapter)
+            Object.assign(view.element.style, { top: '', left: '', right: '' })
+            view.element.style.visibility = seen ? 'visible' : 'hidden'
+            view.element.style[side] = seen ? `${(dir > 0 ? pages - 2 : -view.pages) * size}px` : '0'
+        }
+    }
+    // the chapter takes the place of the open one, in one frame
+    #show(chapter) {
+        const { view, index, vertical, rtl } = chapter
+        const old = this.#view
+        const background = getBackground(view.document)
+        if (this.#fits(chapter)) this.#background.style.background = background
+        else view.render(this.#beforeRender({ vertical, rtl, background }))
+        this.#view = view
+        this.#index = index
+        this.#anchor = 0
+        if (old) Object.assign(old.element.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none' })
+        Object.assign(view.element.style, {
+            position: 'relative', visibility: '', pointerEvents: '', top: '', left: '', right: '' })
+        this.#dropFar()
+        this.#placeChapters()
+    }
+    #dropFar() {
+        const near = [this.#index, this.#goal]
+        if (!this.scrolled) near.push(this.#adjacentIndex(-1), this.#adjacentIndex(1))
+        for (const chapter of [...this.#chapters.values()])
+            if (!near.includes(chapter.index)) this.#closeChapter(chapter)
+    }
+    // the reader rests on a page and an edge of the chapter is near: load what is behind it
+    #prepare() {
+        clearTimeout(this.#waiting)
+        if (this.scrolled) return
+        this.#waiting = setTimeout(() => {
+            if (!this.#view || this.scrolled) return
+            if (this.#touchScrolled || this.#slide || this.#turning) return this.#prepare()
+            const { page, pages } = this
+            for (const [dir, rest] of [[1, pages - 2 - page], [-1, page - 1]]) {
+                const index = this.#adjacentIndex(dir)
+                if (rest > 2 || index == null || this.#chapters.has(index)) continue
+                this.#openChapter(index).loaded.then(() => this.#prepare())
+                return // one after another
+            }
+        }, 300)
     }
     #beforeRender({ vertical, rtl, background }) {
         this.#vertical = vertical
@@ -743,7 +880,7 @@ export class Paginator extends HTMLElement {
             this.#header.replaceChildren()
             this.#footer.replaceChildren()
 
-            return { flow, margin, gap, columnWidth }
+            return this.#layout = { flow, margin, gap, columnWidth }
         }
 
         const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
@@ -767,15 +904,28 @@ export class Paginator extends HTMLElement {
         this.#header.replaceChildren(...heads)
         this.#footer.replaceChildren(...feet)
 
-        return { height, width, margin, gap, columnWidth }
+        return this.#layout = { height, width, margin, gap, columnWidth }
     }
     render() {
         if (!this.#view) return
+        // Maqros: first the page that is being turned, its place is kept
+        if (this.#slide) {
+            const { stop, done } = this.#slide
+            stop()
+            done.then(() => this.render())
+            return
+        }
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,
         }))
         this.#scrollToAnchor(this.#anchor)
+        // Maqros
+        this.#dropFar()
+        for (const chapter of this.#chapters.values())
+            if (chapter.view !== this.#view && chapter.ready && this.#fits(chapter)) chapter.view.render(this.#layout)
+        this.#placeChapters()
+        this.#prepare()
     }
     get scrolled() {
         return this.getAttribute('flow') === 'scrolled'
@@ -841,15 +991,19 @@ export class Paginator extends HTMLElement {
             Math.max(min, Math.min(max, (start + end) / 2
                 + (isNaN(d) ? 0 : d))) / size)
 
-        this.#scrollToPage(page, 'snap').then(() => {
+        // Maqros: a key that is pressed meanwhile waits for the new chapter
+        const turning = this.#turning = this.#scrollToPage(page, 'snap').then(() => {
             const dir = page <= 0 ? -1 : page >= pages - 1 ? 1 : null
             if (dir) return this.#goTo({
                 index: this.#adjacentIndex(dir),
                 anchor: dir < 0 ? () => 1 : () => 0,
             })
+        }).finally(() => {
+            if (this.#turning === turning) this.#turning = null
         })
     }
     #onTouchStart(e) {
+        this.#slide?.stop()
         const touch = e.changedTouches[0]
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
@@ -918,6 +1072,7 @@ export class Paginator extends HTMLElement {
         return this.#scrollToPage(Math.floor(offset / this.size) + (this.#rtl ? -1 : 1), reason)
     }
     async #scrollTo(offset, reason, smooth) {
+        this.#slide?.stop()
         const element = this.#container
         const { scrollProp, size } = this
         if (element[scrollProp] === offset) {
@@ -927,13 +1082,19 @@ export class Paginator extends HTMLElement {
         }
         // FIXME: vertical-rl only, not -lr
         if (this.scrolled && this.#vertical) offset = -offset
-        if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) return animate(
-            element[scrollProp], offset, 300, easeOutQuad,
-            x => element[scrollProp] = x,
-        ).then(() => {
-            this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-            this.#afterScroll(reason)
-        })
+        // Maqros: a short way takes less time, and the page starts as fast as the finger has left it
+        const byFinger = reason === 'snap'
+        if ((byFinger || smooth && !this.scrolled) && this.canMove?.(byFinger)) {
+            const from = element[scrollProp]
+            const way = Math.min(1, Math.abs(offset - from) / size)
+            const slide = this.#slide = animate(from, offset, 110 + 150 * way, easeOutQuad,
+                x => element[scrollProp] = x)
+            return slide.done.then(() => {
+                if (this.#slide === slide) this.#slide = null
+                this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
+                this.#afterScroll(reason)
+            })
+        }
         else {
             element[scrollProp] = offset
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
@@ -956,7 +1117,7 @@ export class Paginator extends HTMLElement {
             // previous column, there is an extra zero width rect in that column
             const rect = Array.from(rects)
                 .find(r => r.width > 0 && r.height > 0) || rects[0]
-            if (!rect) return
+            if (!rect) return false // Maqros: the place is not on any page
             await this.#scrollToRect(rect, reason)
             return
         }
@@ -1001,57 +1162,32 @@ export class Paginator extends HTMLElement {
             detail.size = textPages > 0 ? 1 / textPages : 0
         }
         this.dispatchEvent(new CustomEvent('relocate', { detail }))
-    }
-    async #display(promise) {
-        const { index, src, anchor, onLoad, select } = await promise
-        this.#index = index
-        const hasFocus = this.#view?.document?.hasFocus()
-        if (src) {
-            const view = this.#createView()
-            const afterLoad = doc => {
-                if (doc.head) {
-                    const $styleBefore = doc.createElement('style')
-                    doc.head.prepend($styleBefore)
-                    const $style = doc.createElement('style')
-                    doc.head.append($style)
-                    this.#styleMap.set(doc, [$styleBefore, $style])
-                }
-                onLoad?.({ doc, index })
-            }
-            const beforeRender = this.#beforeRender.bind(this)
-            await view.load(src, afterLoad, beforeRender)
-            this.dispatchEvent(new CustomEvent('create-overlayer', {
-                detail: {
-                    doc: view.document, index,
-                    attach: overlayer => view.overlayer = overlayer,
-                },
-            }))
-            this.#view = view
-        }
-        await this.scrollToAnchor((typeof anchor === 'function'
-            ? anchor(this.#view.document) : anchor) ?? 0, select)
-        if (hasFocus) this.focusView()
+        this.#prepare() // Maqros
     }
     #canGoToIndex(index) {
         return index >= 0 && index <= this.sections.length - 1
     }
-    async #goTo({ index, anchor, select}) {
-        if (index === this.#index) await this.#display({ index, anchor, select })
-        else {
-            const oldIndex = this.#index
-            const onLoad = detail => {
-                this.sections[oldIndex]?.unload?.()
-                this.setStyles(this.#styles)
-                this.dispatchEvent(new CustomEvent('load', { detail }))
+    // Maqros: the old chapter stays on the screen until the new one is ready
+    async #goTo({ index, anchor, select }) {
+        const turn = ++this.#turn
+        this.#goal = index
+        const isNew = index !== this.#index
+        let hasFocus = false
+        if (isNew) {
+            const loaded = await this.#openChapter(index).loaded
+            if (turn !== this.#turn) return
+            if (!loaded) { // back from the empty edge
+                this.#goal = this.#index
+                if (this.#view) await this.#scrollToAnchor(this.#anchor)
+                return
             }
-            await this.#display(Promise.resolve(this.sections[index].load())
-                .then(src => ({ index, src, anchor, onLoad, select }))
-                .catch(e => {
-                    console.warn(e)
-                    console.warn(new Error(`Failed to load section ${index}`))
-                    return {}
-                }))
+            hasFocus = this.#view?.document?.hasFocus()
+            this.#show(this.#chapters.get(index))
         }
+        const found = await this.scrollToAnchor((typeof anchor === 'function'
+            ? anchor(this.#view.document) : anchor) ?? 0, select)
+        if (found === false && isNew) await this.scrollToAnchor(0) // at least the chapter
+        if (hasFocus) this.focusView()
     }
     async goTo(target) {
         if (this.#locked) return
@@ -1091,8 +1227,21 @@ export class Paginator extends HTMLElement {
         for (let index = this.#index + dir; this.#canGoToIndex(index); index += dir)
             if (this.sections[index]?.linear !== 'no') return index
     }
+    // Maqros: the next key ends the move of the last one, so no key is lost
     async #turnPage(dir, distance) {
+        if (this.#turning) {
+            this.#slide?.stop()
+            await this.#turning
+        }
         if (this.#locked) return
+        const turning = this.#turning = this.#turnNow(dir, distance)
+        try {
+            return await turning
+        } finally {
+            if (this.#turning === turning) this.#turning = null
+        }
+    }
+    async #turnNow(dir, distance) {
         this.#locked = true
         try {
             const prev = dir === -1
@@ -1133,32 +1282,46 @@ export class Paginator extends HTMLElement {
         }]
         return []
     }
-    setStyles(styles) {
-        this.#styles = styles
-        const $$styles = this.#styleMap.get(this.#view?.document)
-        if (!$$styles) return
+    // Maqros: also the chapters that wait beside the open one
+    getLoaded() {
+        return [...this.#chapters.values()].filter(({ view }) => view.document)
+            .map(({ index, view }) => ({ index, overlayer: view.overlayer, doc: view.document }))
+    }
+    #fillStyles(doc) {
+        const styles = this.#styles
+        const $$styles = this.#styleMap.get(doc)
+        if (!$$styles || styles == null) return
         const [$beforeStyle, $style] = $$styles
         if (Array.isArray(styles)) {
             const [beforeStyle, style] = styles
             $beforeStyle.textContent = beforeStyle
             $style.textContent = style
         } else $style.textContent = styles
+    }
+    setStyles(styles) {
+        this.#styles = styles
+        for (const { doc } of this.getLoaded()) this.#fillStyles(doc)
+        if (!this.#view) return
 
         // NOTE: needs `requestAnimationFrame` in Chromium
-        requestAnimationFrame(() =>
-            this.#background.style.background = getBackground(this.#view.document))
+        requestAnimationFrame(() => {
+            if (this.#view) this.#background.style.background = getBackground(this.#view.document)
+        })
 
         // needed because the resize observer doesn't work in Firefox
-        this.#view?.document?.fonts?.ready?.then(() => this.#view.expand())
+        for (const { view } of this.#chapters.values())
+            view.document?.fonts?.ready?.then(() => view.expand())
     }
     focusView() {
         this.#view.document.defaultView.focus()
     }
     destroy() {
         this.#observer.unobserve(this)
-        this.#view.destroy()
+        clearTimeout(this.#waiting)
+        this.#turn++
+        this.#slide?.stop()
         this.#view = null
-        this.sections[this.#index]?.unload?.()
+        for (const chapter of [...this.#chapters.values()]) this.#closeChapter(chapter)
         this.#mediaQuery.removeEventListener('change', this.#mediaQueryListener)
     }
 }

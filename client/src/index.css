@@ -476,8 +476,9 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 /* screen: the white is turned to black, and black takes the color of the dark paper under it */
 .reader-print.paper-tint.paper-dark .reader-stage { background: none; }
 .reader-print.paper-tint.paper-dark foliate-view::part(filter) { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
-/* a page that is being turned is half transparent, and then it is mixed only with what is inside of the host. so the paper is there too */
-.reader-print.paper-sepia .reader-host, .reader-print.paper-tint.paper-dark .reader-host { background: var(--paper); }
+/* a page that moves is mixed only with what is inside of its own box. so the paper is there too, or it would turn white */
+:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark) .reader-host,
+:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark) foliate-view::part(page) { background: var(--paper); }
 .reader-panel { display: flex; flex-direction: column; width: 392px; background: var(--window); border-left: 1px solid var(--line); }
 .panel-top .segmented { min-width: 0; }
 .panel-top .segmented button { padding-inline: 9px; }
@@ -503,7 +504,7 @@ mark { padding: 0 1px; border-radius: var(--r-s); background: color-mix(in srgb,
 .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
 .papers button { background: none; color: inherit; }
 .papers .paper-auto { width: 20px; height: 20px; margin: 4px; border-radius: 50%; background: linear-gradient(110deg, #fff 35%, #e3cf9f 35% 65%, #222226 65%); box-shadow: 0 0 0 1px var(--line); }
-.papers button { display: grid; justify-items: center; padding: 8px; border: 0; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--line); font-size: var(--fs-xs); cursor: pointer; }
+.papers button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; overflow-wrap: anywhere; padding: 8px; border: 0; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--line); font-size: var(--fs-xs); cursor: pointer; }
 .papers button span { font: var(--fs-xl) var(--book-font); }
 .papers button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent-text); }
 .switch { display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); font-weight: 600; cursor: pointer; }
@@ -942,6 +943,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .filters { position: relative; }
   .filters .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; } /* a page wider than the screen pushes the tabs out of sight */
   .filters .segmented button { flex: none; }
+  .settings .segmented { flex-wrap: wrap; max-width: 100%; }
   .popover-place { position: static; }
   .shelf-grid { gap: 24px 16px; }
   .covers-medium { --cover: 130px; }
@@ -956,6 +958,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .reader:only-child .wide-row { display: none; }
   .reader-panel { position: absolute; inset: 0; z-index: 10; width: auto; }
   .reader-body { position: relative; }
+  .selection-menu .dots { flex-basis: 100%; justify-content: center; }
 }
 
 /* a phone: the settings are a sheet at the bottom, so the text changes before the eyes */

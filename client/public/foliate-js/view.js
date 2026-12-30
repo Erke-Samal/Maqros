@@ -259,7 +259,7 @@ export class View extends HTMLElement {
             await import('./paginator.js')
             this.renderer = document.createElement('foliate-paginator')
         }
-        this.renderer.setAttribute('exportparts', 'head,foot,filter')
+        this.renderer.setAttribute('exportparts', 'head,foot,filter,page')
         this.renderer.addEventListener('load', e => this.#onLoad(e.detail))
         this.renderer.addEventListener('relocate', e => this.#onRelocate(e.detail))
         this.renderer.addEventListener('create-overlayer', e =>
@@ -404,7 +404,7 @@ export class View extends HTMLElement {
         return this.addAnnotation(annotation, true)
     }
     #getOverlayer(index) {
-        return this.renderer.getContents()
+        return (this.renderer.getLoaded?.() ?? this.renderer.getContents()) // Maqros
             .find(x => x.index === index && x.overlayer)
     }
     #createOverlayer({ doc, index }) {

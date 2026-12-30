@@ -158,7 +158,8 @@ export function applySettings(view, settings) {
     return;
   }
   const { gap, width } = MARGINS[settings.margins];
-  set('gap', gap);
+  // a phone is narrow, there the sides are a little smaller
+  set('gap', settings.margins === 'normal' && window.innerWidth <= 600 ? '5%' : gap);
   set('max-column-count', settings.columns);
   set('max-inline-size', width);
   set('flow', settings.flow);

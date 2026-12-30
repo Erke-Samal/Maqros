@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-.stats { display: grid; gap: 16px; max-width: 860px; margin-top: 20px; }
-.stat-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 860px; margin-top: 20px; }
+.stat-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .stat-cards > div, .stat-box { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--card); }
 .stat-cards dt { color: var(--muted); font-size: var(--fs-s); }
 .stat-cards dd { margin-top: 2px; font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; }
-.stat-box h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.stat-box h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
 .stat-box h2 .muted { font-weight: 400; }
 
 /* the biggest day takes the whole height, the others are percents of it */

@@ -3,7 +3,6 @@
 // pages of a file (pdf, djvu, comics) also follow the finger, normal text does it in the engine itself
 const SIDE = 0.28; // part of the screen
 const SWIPE = 45; // px, a shorter move is not a swipe
-const OUT = 110; // ms, the page leaves the screen
 
 const middle = ([a, b]) => ({ x: (a.screenX + b.screenX) / 2, y: (a.screenY + b.screenY) / 2 });
 const distance = ([a, b]) => Math.hypot(a.screenX - b.screenX, a.screenY - b.screenY);
@@ -22,23 +21,19 @@ export function sideOf(e, host) {
   return part > 1 - SIDE ? 1 : 0;
 }
 
-// getBox gives the element with the pages. onSwipe(side) returns a promise, onPinch(ratio, point) is called once at the end
+// getBox gives the element with the pages, its drag(x, smooth) moves them to the side. onSwipe(side) returns a promise, onPinch(ratio, point) is called once at the end
 export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwipe, onPinch }) {
   let start = null;
   let leaving = 0; // pages that are on their way out
   let last = Promise.resolve();
 
-  const move = (box, transform, ms = 0) => {
-    box.style.transition = ms ? `transform ${ms}ms ease-out` : 'none';
-    box.style.transform = transform;
-  };
-
   function begin(e) {
     const box = getBox();
     if (!box) return;
+    box.hurry?.();
     const [touch] = e.touches;
     if (e.touches.length === 2) {
-      if (start?.dx && !leaving) move(box, '');
+      if (start?.dx && !leaving) box.drag(0);
       start = { fingers: distance(e.touches), at: middle(e.touches), ratio: 1 };
     } else if (e.touches.length === 1) {
       const right = box.scrollWidth - box.clientWidth - box.scrollLeft;
@@ -57,7 +52,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
       const { left, top } = box.getBoundingClientRect();
       start.point ??= { x: start.at.x - window.screenX - left, y: start.at.y - window.screenY - top };
       box.style.transformOrigin = `${start.point.x}px ${start.point.y}px`;
-      move(box, `scale(${start.ratio})`);
+      box.style.transform = `scale(${start.ratio})`;
       return;
     }
     if (!canSwipe() || isBusy()) return;
@@ -74,7 +69,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
     }
     if (e.cancelable) e.preventDefault();
     start.dx = dx;
-    if (!leaving) move(box, `translateX(${dx}px)`); // a new swipe can start before the old page is away
+    if (!leaving) box.drag(dx); // a new swipe can start before the old page is away
   }
 
   async function end(e) {
@@ -85,7 +80,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
       if (e.touches.length) return; // the second finger is still there
       start = null;
       if (isFixed()) {
-        move(box, '');
+        box.style.transform = '';
         box.style.transformOrigin = '';
       }
       if (e.type !== 'touchcancel' && Math.abs(was.ratio - 1) > 0.04) onPinch(was.ratio, was.point);
@@ -96,7 +91,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
     if ((was.dx || leaving) && e.cancelable) e.preventDefault(); // the browser can take a very fast swipe for a tap
     if (!was.dx) return;
     if (e.type === 'touchcancel' || Math.abs(was.dx) < SWIPE) {
-      if (!leaving) move(box, '', OUT);
+      if (!leaving) box.drag(0, true);
       return;
     }
     leaving += 1;
@@ -105,15 +100,14 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
   }
 
   async function leave(box, side) {
-    move(box, `translateX(${side * box.clientWidth}px)`, OUT);
-    await new Promise((done) => setTimeout(done, OUT));
     try {
+      await box.drag(side * box.clientWidth, true);
       await onSwipe(-side);
     } catch (err) {
       console.error(err); // the next swipe must work anyway
     }
-    move(box, '');
     leaving -= 1;
+    if (!leaving) await box.drag(0, true); // a page that was not ready comes in now. at the end of the book the old one comes back
   }
 
   const events = { touchstart: begin, touchmove: follow, touchend: end, touchcancel: end };

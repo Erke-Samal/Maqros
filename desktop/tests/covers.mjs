@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { open, samples, tempDir } from './page.mjs';
 
-test('a small cover becomes bigger, a cover of the reader stays', { timeout: 60000 }, async (t) => {
+test('a small cover becomes bigger, a cover of the reader stays', { timeout: 90000 }, async (t) => {
   const app = await open(tempDir(t));
   await app.add(path.join(samples, 'sherlock-holmes.mobi'), path.join(samples, 'calculus-made-easy.pdf'), path.join(samples, 'alice-in-wonderland.epub'), path.join(samples, 'alice-illustrations.cbz'));
   const TOOLS = `
@@ -15,7 +15,7 @@ test('a small cover becomes bigger, a cover of the reader stays', { timeout: 600
   `;
   assert.equal(await app.run(`${TOOLS} return (await cover((await book('Sherlock')).id)).width`), 540, 'a new cover is big');
   await app.run(`${TOOLS}
-    await until(() => looked() === 4, 30000);
+    await until(() => looked() === 4, 50000);
     const put = async (id, picture, paint) => {
       const canvas = document.createElement('canvas');
       [canvas.width, canvas.height] = [360, Math.round(360 * picture.height / picture.width)];

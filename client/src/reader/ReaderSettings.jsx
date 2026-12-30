@@ -178,11 +178,11 @@ export function Rest({ settings, habits, onHabits }) {
     <>
       <label className="switch">
         <input type="checkbox" checked={habits.ruler} onChange={(e) => onHabits({ ...habits, ruler: e.target.checked })} />
-        {t('Reading ruler: only the lines under the pointer are bright')}
+        {t('Reading ruler: only a few lines are bright')}
       </label>
       <label className="switch">
         <input type="checkbox" checked={habits.shift} onChange={(e) => onHabits({ ...habits, shift: e.target.checked })} />
-        {t('Pages move a little when they are turned')}
+        {t('Pages slide when they are turned')}
       </label>
       {canKeepAwake && (
         <label className="switch" title={t('After 10 minutes without a turned page it may go out again')}>

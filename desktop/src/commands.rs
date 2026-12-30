@@ -1235,7 +1235,10 @@ async fn say(
             system.say(&text, &lang, rate)
         }
         #[cfg(mobile)]
-        return app.state::<crate::system::System>().say(&text, &lang, rate);
+        {
+            drop(voice); // a phone has only its own voices
+            app.state::<crate::system::System>().say(&text, &lang, rate)
+        }
     });
     spoken.await.map_err(|error| Error::new(500, error.to_string()))?
 }

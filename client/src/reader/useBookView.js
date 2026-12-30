@@ -7,6 +7,7 @@ import { message } from '../i18n/index.js';
 import { ACTIONS, actionOf } from '../utils/keys.js';
 import { openUrl } from '#api/platform.js';
 import { isAndroid } from '../utils/device.js';
+import { isStill } from '../utils/moves.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { isComic } from '../utils/bookFiles.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
@@ -44,6 +45,8 @@ function placeOnScreen(target) {
   return { x: frame.left + (box.left + box.width / 2) * scale, y: frame.top + box.top * scale, below: frame.top + box.bottom * scale };
 }
 
+// a pen on a phone makes a long press and turns pages too
+const isFinger = (e) => e.pointerType === 'touch' || (isAndroid && e.pointerType !== 'mouse');
 const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 
 // connects <foliate-view> (a web component, not React) with React state
@@ -51,7 +54,7 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, slides, onActive }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -74,7 +77,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, onTurned, onActive };
+  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, slides, onActive };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -91,8 +94,13 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     if (viewRef.current?.isFixedLayout) repaint();
   }
 
+  // the pages beside the open ones are loaded too
+  const loadedPages = () => [...pagesRef.current].filter(([doc]) => doc.defaultView).map(([doc, { index }]) => ({ doc, index }));
   // the pages of a fixed layout that are on the screen
-  const openPages = () => [...pagesRef.current].filter(([doc]) => doc.defaultView).map(([doc, { index }]) => ({ doc, index }));
+  const openPages = () => {
+    const seen = new Set(viewRef.current?.renderer?.getContents().map(({ doc }) => doc));
+    return loadedPages().filter(({ doc }) => seen.has(doc));
+  };
 
   function repaint() {
     for (const [doc, page] of pagesRef.current) {
@@ -198,7 +206,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       let finger = false;
       let settled;
       doc.addEventListener('pointerdown', (e) => {
-        finger = e.pointerType === 'touch' || (isAndroid && e.pointerType !== 'mouse'); // a pen makes a long press too
+        finger = isFinger(e);
         latest.current.onActive();
         latest.current.onMove(e); // a finger does not move over the page before it touches it
         tapUsed = hasSelection(doc) || latest.current.onTap();
@@ -275,7 +283,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
     // only a finger: with a mouse people click in the text for nothing
     function handleTap(e) {
-      const byMouse = e.pointerType !== 'touch';
+      const byMouse = !isFinger(e);
       if (e.target.closest?.('a') || (byMouse && (e.button || e.detail > 1))) return;
       const picture = view?.isFixedLayout ? null : pictureAt(e.target);
       // a tap on a link or on a highlight has its own work, it is known only after all listeners
@@ -298,7 +306,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       isFixed: () => view.isFixedLayout,
       canSwipe: () => view.isFixedLayout && !view.renderer.isStrip,
       isBusy: () => view.renderer.getContents().some(({ doc }) => doc && hasSelection(doc)),
-      onSwipe: (side) => turn(view.book.dir === 'rtl' ? -side : side, true),
+      onSwipe: (side) => turn(view.book.dir === 'rtl' ? -side : side),
       onPinch(ratio, point) {
         if (!view.isFixedLayout) return latest.current.onPinch(ratio);
         const box = view.renderer;
@@ -313,19 +321,17 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       },
     });
 
-    // withFinger: the page is already moving under it. keepScroll: the arrows leave a zoomed page where it is
-    async function turn(direction, withFinger, keepScroll) {
+    // keepScroll: the arrows leave a zoomed page where it is
+    async function turn(direction, keepScroll) {
       if (!view.lastLocation) return; // the first page is not there yet
-      const before = view.lastLocation.cfi;
       if (direction > 0) await view.next();
       else await view.prev();
       if (!view.renderer || view.renderer.isStrip) return; // it moved by itself
-      if (!withFinger && view.lastLocation?.cfi !== before) latest.current.onTurned(direction > 0, view.book.dir === 'rtl');
       if (view.isFixedLayout && !keepScroll) view.renderer.scrollTop = direction > 0 ? 0 : view.renderer.scrollHeight;
     }
 
     // side: -1 = left, 1 = right
-    const turnSide = (side) => turn(view.book.dir === 'rtl' ? -side : side, false, true);
+    const turnSide = (side) => turn(view.book.dir === 'rtl' ? -side : side, true);
     const turnPage = (direction) => scrollPage(direction) || turn(direction);
     turnRef.current = { side: turnSide, page: turnPage };
 
@@ -440,6 +446,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
       await view.open(book);
       if (cancelled) return close();
+      view.renderer.canMove = (byFinger) => !isStill() && (byFinger || latest.current.slides);
       applySettings(view, latest.current.settings);
       if (hit && !lastCfi.current) hitRef.current = await openHit(book, findMarks).catch(() => null); // the file could change
       if (cancelled) return;
@@ -531,7 +538,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   useEffect(() => {
     if (state.status !== 'ready' || !state.fixed) return;
-    for (const { doc, index } of openPages()) paintInk(doc, ink.filter((stroke) => stroke.page === index));
+    for (const { doc, index } of loadedPages()) paintInk(doc, ink.filter((stroke) => stroke.page === index));
   }, [ink, state.status, state.fixed]);
 
   // is a saved bookmark on the page that is open now?
@@ -599,7 +606,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // a page of a scan has got its words
   function showWords(index) {
-    for (const page of openPages()) if (page.index === index) source.current.drawWords(page.doc, index);
+    for (const page of loadedPages()) if (page.index === index) source.current.drawWords(page.doc, index);
     setState((now) => (now.lang ? now : { ...now, lang: source.current.wordsLang() }));
   }
 
