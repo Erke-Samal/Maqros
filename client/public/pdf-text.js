@@ -444,13 +444,12 @@ export async function makeTextBook(book, pdf, OPS) {
           const index = [...byPage.keys()].reduce((best, page) => (far.get(page) < far.get(best) ? page : best));
           const images = byPage.get(index);
           byPage.delete(index);
-          let picture;
           const width = widths[index];
           const scale = Math.min(1.6 * Math.max(1.5, doc.defaultView.devicePixelRatio), 3, 3000 / width);
-          for (const img of images) {
+          const picture = images.some((img) => !pictures.has(img.dataset.cut)) && await book.getPicture(index, width * scale);
+          await Promise.all(images.map(async (img) => { // all at once: the browser waits for a quiet moment before every toBlob
             const { cut } = img.dataset;
             if (!pictures.has(cut)) {
-              picture ??= await book.getPicture(index, width * scale);
               const [, x, y, w, h] = cut.split(' ').map((n) => n * scale);
               const canvas = document.createElement('canvas');
               canvas.width = Math.max(1, Math.round(w));
@@ -460,11 +459,12 @@ export async function makeTextBook(book, pdf, OPS) {
               context.fillRect(0, 0, canvas.width, canvas.height);
               context.drawImage(picture, x, y, w, h, 0, 0, canvas.width, canvas.height);
               const blob = await new Promise((resolve) => canvas.toBlob(resolve));
-              if (!blob) continue;
+              if (!blob) return;
               pictures.set(cut, toUrl(blob));
             }
             img.src = pictures.get(cut);
-          }
+          }));
+          if (picture) picture.width = 0; // gives the memory back at once
           drawn();
         }
       } finally {
