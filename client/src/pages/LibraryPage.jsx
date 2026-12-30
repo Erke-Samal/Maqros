@@ -101,6 +101,18 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const [error, setError] = useState('');
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? ''); // after a found place the search is here again
+  // the address keeps the words, so the way back from a book leads to the same list
+  const written = params.get('q') ?? '';
+  useEffect(() => {
+    if (written === search) return;
+    const timer = setTimeout(() => setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (search) next.set('q', search);
+      else next.delete('q');
+      return next;
+    }, { replace: true }), 150); // before the found places are there
+    return () => clearTimeout(timer);
+  }, [search, written, setParams]);
   const [sort, setSort] = useSaved('library-sort', SORTS);
   const [grouping, setGrouping] = useSaved('library-groups', GROUPS);
   const [view, setView] = useSaved('library-view', VIEWS);

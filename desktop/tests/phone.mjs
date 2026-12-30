@@ -44,6 +44,10 @@ test('from the notes to a book, to its settings and back', { timeout: 90000 }, a
   const app = await narrow(t);
   await app.add(path.join(samples, BOOKS[0]), path.join(samples, BOOKS[1]));
   const books = await app.run(`const books = await core('books'); return books.map(({ id, title }) => ({ id, title }))`);
+  // a search is there again after a book
+  await app.run(`go('/library/all'); type(await until(() => $('input[type=search]')), 'alice'); await until(() => titles().length === 1 && location.search.includes('q=alice'));
+    $('.book-info').click(); await until(() => $('.book-top')); $('a[data-back]').click(); await until(() => $('input[type=search]')?.value === 'alice' && titles().length === 1);
+    type($('input[type=search]'), ''); await until(() => titles().length === 2 && !location.search);`);
   await app.run(`for (const [i, { id }] of arguments[0].entries()) for (let n = 0; n < 60; n += 1) await core('add_note', { note: { ebookId: id, kind: 'highlight', quote: 'Quote ' + i + ' ' + n + ' word'.repeat(n === 59 ? 100 : 1), chapter: 'Chapter ' + (n % 3), position: 'epubcfi(/6/' + (8 + (n % 3) * 2) + '!/4/2)', color: n % 2 ? 'green' : 'yellow' } });`, books);
   await app.run(`go('/notes'); await until(() => $$('.note').length);`);
   const list = await app.run(`return { drawn: $$('.note').length, groups: $$('.note-group').length, cut: $$('.quote-cut').length }`);

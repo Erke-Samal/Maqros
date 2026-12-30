@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { onBackButtonPress } from '@tauri-apps/api/app';
-import { Channel } from '@tauri-apps/api/core';
+import { Channel, PluginListener } from '@tauri-apps/api/core';
 import { isAndroid } from '../../utils/device.js';
 import { createSwitch, keepPageLit } from '../../utils/switch.js';
 import { ask, sendBytes } from './client.js';
@@ -85,7 +85,16 @@ export const copyPicture = (canvas) => {
 
 // the Back button of the phone closes what was opened last. when nothing is open, the system does its own thing
 const opened = [];
-let button = Promise.resolve(null);
+const LISTENER = 'back-listener';
+let button = forgetOldListener();
+
+// the page can be loaded again while a window is open (a restored backup). then Android would go on asking the old page
+async function forgetOldListener() {
+  const channelId = isAndroid && sessionStorage.getItem(LISTENER);
+  if (channelId) await new PluginListener('app', 'back-button', Number(channelId)).unregister().catch(() => {});
+  sessionStorage.removeItem(LISTENER);
+  return null;
+}
 
 export function onBack(close) {
   if (!isAndroid) return () => {};
@@ -99,9 +108,14 @@ export function onBack(close) {
 
 function listenToButton() {
   button = button.then(async (listener) => {
-    if (opened.length && !listener) return onBackButtonPress(() => opened.at(-1)?.());
+    if (opened.length && !listener) {
+      const added = await onBackButtonPress(() => opened.at(-1)?.());
+      sessionStorage.setItem(LISTENER, added.channelId);
+      return added;
+    }
     if (opened.length || !listener) return listener;
     await listener.unregister();
+    sessionStorage.removeItem(LISTENER);
     return null;
   }).catch(() => null);
 }
