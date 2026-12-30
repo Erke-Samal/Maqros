@@ -25,6 +25,7 @@ import Icon from './components/Icon.jsx';
 import Dialog from './components/Dialog.jsx';
 import KeyList from './components/KeyList.jsx';
 import QuickJump from './components/QuickJump.jsx';
+import PageGuard from './components/PageGuard.jsx';
 import FetchState from './components/FetchState.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -355,6 +356,7 @@ export default function App({ firstLanguage }) {
         )}
 
         <main inert={menuOpen} onClickCapture={onLinkClick}>
+          <PageGuard place={location.pathname}>
           <Suspense fallback={<FetchState status="loading" what="the page" />}>
             <Routes>
               <Route path="/" element={<Navigate to="/library" replace />} />
@@ -373,6 +375,7 @@ export default function App({ firstLanguage }) {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
+          </PageGuard>
         </main>
 
         {jumping && loggedIn && <QuickJump commands={commands} onClose={() => setJumping(false)} />}

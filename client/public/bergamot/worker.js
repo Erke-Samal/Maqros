@@ -33,6 +33,7 @@ const jobs = {
     }).then((ready) => ready.engine);
     const letters = new engine.AlignedMemoryList();
     letters.push_back(toMemory(files.letters, 64));
+    if (files.letters2) letters.push_back(toMemory(files.letters2, 64)); // Chinese, Japanese and Korean have their own
     model = new engine.TranslationModel(from, to, config, toMemory(files.model, 256), toMemory(files.words, 64), letters, null);
     service = new engine.BlockingService({ cacheSize: 0 });
   },

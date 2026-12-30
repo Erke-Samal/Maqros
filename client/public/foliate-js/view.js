@@ -3,6 +3,7 @@ import * as CFI from './epubcfi.js'
 import { TOCProgress, SectionProgress } from './progress.js'
 import { Overlayer } from './overlayer.js'
 import { textWalker } from './text-walker.js'
+import { cfiFilter, toOriginal } from '../translated.js' // Maqros
 
 const SEARCH_PREFIX = 'foliate-search:'
 
@@ -397,8 +398,15 @@ export class View extends HTMLElement {
                 this.#emit('draw-annotation', { draw, annotation, doc, range })
             }
         }
-        const label = this.#tocProgress.getProgress(index)?.label ?? ''
+        const label = this.#tocProgress?.getProgress(index)?.label ?? '' // Maqros: the book can be closed already
         return { index, label }
+    }
+    // Maqros: the text of the page was changed, its marks look for their words again
+    redrawAnnotations(doc) {
+        const found = (this.renderer.getLoaded?.() ?? []).find(x => x.doc === doc)
+        if (!found) return
+        for (const item of this.#searchResults.get(found.index) ?? []) this.addAnnotation(item)
+        this.#emit('create-overlay', { index: found.index })
     }
     deleteAnnotation(annotation) {
         return this.addAnnotation(annotation, true)
@@ -435,7 +443,9 @@ export class View extends HTMLElement {
     getCFI(index, range) {
         const baseCFI = this.book.sections[index].cfi ?? CFI.fake.fromIndex(index)
         if (!range) return baseCFI
-        return CFI.joinIndir(baseCFI, CFI.fromRange(range))
+        // Maqros: a translated page keeps the places of the book
+        const place = toOriginal(range)
+        return CFI.joinIndir(baseCFI, CFI.fromRange(place, cfiFilter(place.startContainer.ownerDocument)))
     }
     resolveCFI(cfi) {
         if (this.book.resolveCFI)
@@ -443,7 +453,7 @@ export class View extends HTMLElement {
         else {
             const parts = CFI.parse(cfi)
             const index = CFI.fake.toIndex((parts.parent ?? parts).shift())
-            const anchor = doc => CFI.toRange(doc, parts)
+            const anchor = doc => CFI.toRange(doc, parts, cfiFilter(doc))
             return { index, anchor }
         }
     }

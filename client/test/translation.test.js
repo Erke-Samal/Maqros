@@ -15,3 +15,8 @@ test('the paragraphs on the page and a little after it', () => {
   assert.deepEqual(wantedNow(paragraphs, [1, 1], 1).map((one) => one.text), ['bbb', 'ccc']);
   assert.deepEqual(wantedNow(paragraphs, [1, 1], 100).map((one) => one.text), ['bbb', 'ccc', 'ddd']);
 });
+
+test('a paragraph that is already translated is found by its translation', () => {
+  const shown = paragraphs.map((one, i) => ({ ...one, first: 99, last: 99, shown: { first: i, last: i, length: 3 } }));
+  assert.deepEqual(findSeen(shown, page(1, 2)), [1, 2]);
+});

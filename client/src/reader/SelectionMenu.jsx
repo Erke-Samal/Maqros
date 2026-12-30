@@ -32,7 +32,7 @@ export default function SelectionMenu({ selection, onColor, actions }) {
   }, [selection]);
   return (
     <div className="selection-menu" ref={box}>
-      <ColorDots label={t('Highlight')} last={lastColor()} onPick={onColor} />
+      {onColor && <ColorDots label={t('Highlight')} last={lastColor()} onPick={onColor} />}
       <div className="selection-actions">
         {actions.filter(Boolean).map(({ icon, label, onClick }) => (
           <button key={icon} type="button" onClick={onClick}><Icon name={icon} size={17} /><span>{label}</span></button>

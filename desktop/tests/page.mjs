@@ -58,6 +58,19 @@ const HELPERS = `
   const view = () => $('foliate-view');
 `;
 
+// the translation lies in the text of the book, the bar has only its buttons
+export const BAR = `
+  const bar = () => $('.translation-bar');
+  const openBar = async () => { await more('Translation of the chapter'); await until(bar); };
+  const language = async (code) => { const select = await until(() => $('.translation-bar select')); select.value = code; select.dispatchEvent(new Event('change', { bubbles: true })); };
+  const pageDoc = () => view().lastLocation.range.startContainer.ownerDocument;
+  const translated = () => [...pageDoc().querySelectorAll('[data-translation]')];
+  const shown = () => { // the translated paragraphs that begin on this page
+    const { range } = view().lastLocation;
+    return translated().filter((one) => range.intersectsNode(one)).map((one) => one.textContent);
+  };
+`;
+
 // the last argument can be { env }
 export async function open(dataDir, ...args) {
   const { env } = typeof args.at(-1) === 'object' ? args.pop() : {};

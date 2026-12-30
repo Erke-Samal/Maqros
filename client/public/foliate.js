@@ -9,6 +9,7 @@ import { bookLanguage, hyphenateDocument, isRtl, loadHyphenator } from './hyphen
 import { isNoteLink, readNote } from './footnote.js';
 import { addWords, isScan, startRecognizer } from './ocr.js';
 import { startTranslator } from './translator.js';
+import { dropTranslations, originalText, putTranslation, toShown } from './translated.js';
 import { pdfPages } from './pdf-pages.js';
 import { findQuote, letters } from './quote.js';
 import { openZip } from './unpack-limits.js';
@@ -192,4 +193,4 @@ function drawMark(rects, { color, kind }) {
   return group;
 }
 
-window.foliate = { comicLook, preparePages, guessLanguage, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, addWords, isScan, startRecognizer, startTranslator, highlight: drawMark };
+window.foliate = { comicLook, preparePages, guessLanguage, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, addWords, isScan, startRecognizer, startTranslator, putTranslation, dropTranslations, originalText, toShown, highlight: drawMark };

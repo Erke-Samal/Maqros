@@ -33,3 +33,6 @@
 .news h3 { font-size: var(--fs-m); }
 .news ul { padding-inline-start: 20px; }
 .news progress { width: 140px; accent-color: var(--accent); }
+.language-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; max-width: 460px; }
+.language-pair > :is(small, .missing-language) { grid-column: 1 / -1; }
+.missing-language { display: grid; justify-items: start; gap: 6px; }

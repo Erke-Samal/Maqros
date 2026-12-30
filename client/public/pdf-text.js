@@ -4,6 +4,7 @@ import * as CFI from './foliate-js/epubcfi.js';
 import { lineBox } from './ocr.js';
 import { bodySize, goesOn, joinRuns, pageBlocks } from './pdf-layout.js';
 import { findQuote, letters } from './quote.js';
+import { cfiFilter } from './translated.js';
 
 const PART = 12; // pages in one part. a new part begins on a new page of the screen, so better where a chapter begins
 
@@ -399,7 +400,7 @@ export async function makeTextBook(book, pdf, OPS) {
       if (place) return resolvePage(place);
       const parts = CFI.parse(cfi);
       const index = CFI.fake.toIndex((parts.parent ?? parts).shift());
-      return { index, anchor: (doc) => CFI.toRange(doc, parts) };
+      return { index, anchor: (doc) => CFI.toRange(doc, parts, cfiFilter(doc)) };
     },
     quoteHref: (cfi, quote) => `quote:${JSON.stringify({ ...readCfi(cfi), quote })}`,
 

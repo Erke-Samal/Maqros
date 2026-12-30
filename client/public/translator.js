@@ -8,7 +8,7 @@ async function workerUrl() {
   return scriptUrl(`${glue}\n${script.replace(/^importScripts.*$/m, '')}`);
 }
 
-// files = { model, words, letters } as ArrayBuffers, they are given away
+// files = { model, words, letters, maybe letters2 } as ArrayBuffers, they are given away
 export async function startTranslator({ from, to, files }) {
   const [url, wasm] = await Promise.all([workerUrl(), readFile('/bergamot/bergamot-translator.wasm', 'arrayBuffer')]);
   const worker = startWorker(url);

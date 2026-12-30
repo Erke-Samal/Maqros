@@ -1,4 +1,5 @@
 import { safePage } from '../safe-page.js' // Maqros
+import { isHidden, toShown } from '../translated.js' // Maqros
 const debounce = (f, wait, immediate) => {
     let timeout
     return (...args) => {
@@ -102,7 +103,7 @@ const getVisibleRange = (doc, start, end, mapRect) => {
     const acceptNode = node => {
         const name = node.localName?.toLowerCase()
         // ignore all scripts, styles, and their children
-        if (name === 'script' || name === 'style') return FILTER_REJECT
+        if (name === 'script' || name === 'style' || isHidden(node)) return FILTER_REJECT // Maqros: hidden
         if (node.nodeType === 1) {
             const { left, right } = mapRect(node.getBoundingClientRect())
             // no need to check child nodes if it's completely out of view
@@ -1274,12 +1275,20 @@ export class Paginator extends HTMLElement {
         const offset = this.size * (this.#rtl ? -page : page)
         return this.#scrollTo(offset, reason, smooth)
     }
+    // Maqros: the place where the reader has stopped. the first word of the page is not it after the text was laid out again
+    get kept() {
+        return this.#anchor?.startContainer ? this.#anchor : null
+    }
+    // Maqros: no page is moving
+    async settled() {
+        while (this.#turning || this.#slide) await (this.#turning ?? this.#slide.done)
+    }
     async scrollToAnchor(anchor, select) {
         return this.#scrollToAnchor(anchor, select ? 'selection' : 'navigation')
     }
     async #scrollToAnchor(anchor, reason = 'anchor') {
         this.#anchor = anchor
-        const rects = uncollapse(anchor)?.getClientRects?.()
+        const rects = uncollapse(toShown(anchor))?.getClientRects?.() // Maqros: shown
         // if anchor is an element or a range
         if (rects) {
             // when the start of the range is immediately after a hyphen in the

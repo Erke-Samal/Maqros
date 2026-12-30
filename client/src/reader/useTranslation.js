@@ -2,8 +2,8 @@
 // translates the chapter a little ahead of the reader: a page that nobody opens costs nothing
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasTranslator, translateMany } from '#api/translatorApi.js';
-import { languageFor, translateHere } from './ownTranslator.js';
-import { languageOf, readParagraphs } from './sentences.js';
+import { translateHere, wayFor } from './ownTranslator.js';
+import { languageOfText, readParagraphs } from './sentences.js';
 
 const AHEAD = 2500; // letters after the page that is open
 const PAUSE = 400; // pages that are only flipped through are not translated
@@ -17,8 +17,9 @@ export function findSeen(paragraphs, range) {
       return null; // the chapter has just been closed
     }
   };
-  const first = paragraphs.findIndex(({ last }) => compare(last, last.length) >= 0 && compare(last, last.length) !== null);
-  const end = paragraphs.findLastIndex(({ first: node }) => compare(node, 0) <= 0 && compare(node, 0) !== null);
+  const places = paragraphs.map((one) => one.shown ?? one); // the translation can already stand there
+  const first = places.findIndex(({ last }) => compare(last, last.length) >= 0 && compare(last, last.length) !== null);
+  const end = places.findLastIndex(({ first: node }) => compare(node, 0) <= 0 && compare(node, 0) !== null);
   return first < 0 || end < first ? null : [first, end];
 }
 
@@ -30,9 +31,9 @@ export function wantedNow(paragraphs, [first, end], ahead = AHEAD) {
 }
 
 // place = where the book is open, lang = what the book says about itself.
-// gives { status, error, paragraphs, seen, done: Map(text -> translation), again }
+// gives { status, error, doc, from, way: the models that are missing, paragraphs, seen, done: Map(text -> translation), again }
 export function useTranslation({ place, lang, to }) {
-  const [found, setFound] = useState(null); // who translates: { real, to, own: a downloaded language, hasKey }
+  const [found, setFound] = useState(null); // who translates: { real, to, own: the downloaded models, way: all models, hasKey }
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState({ to, done: new Map() });
@@ -42,21 +43,26 @@ export function useTranslation({ place, lang, to }) {
   const done = ready.to === to ? ready.done : null;
 
   const doc = place?.range?.startContainer.ownerDocument;
-  const paragraphs = useMemo(() => (doc ? readParagraphs(doc) : []), [doc]);
+  const read = useRef(new WeakMap()); // a page that was translated and is open again must not be read again
+  const paragraphs = useMemo(() => {
+    if (!doc) return [];
+    if (!read.current.has(doc)) read.current.set(doc, readParagraphs(doc));
+    return read.current.get(doc);
+  }, [doc]);
   const seen = useMemo(() => (paragraphs.length ? findSeen(paragraphs, place.range) : null), [paragraphs, place]);
   const [from, real] = useMemo(() => {
     const own = lang?.toLowerCase().split(/[-_]/)[0] ?? '';
-    const letters = languageOf(paragraphs.map((one) => one.text).join(' ').slice(0, 5000), own);
+    const letters = languageOfText(paragraphs.map((one) => one.text).join(' ').slice(0, 5000), own);
     return [letters === own ? own : '', letters]; // a book can be wrong about its language, then DeepL looks itself
   }, [paragraphs, lang]);
-  const same = from === to;
+  const same = real === to && paragraphs.length > 0;
 
   useEffect(() => {
     let old = false;
-    Promise.all([languageFor(real, to), hasTranslator()])
-      .then(([own, hasKey]) => !old && setFound({ real, to, own, hasKey }), (err) => !old && setError(err.message));
+    Promise.all([wayFor(real, to), hasTranslator()])
+      .then(([{ way, ready: isHere }, hasKey]) => !old && setFound({ real, to, own: isHere ? way : null, way, hasKey }), (err) => !old && setError(err.message));
     return () => { old = true; };
-  }, [real, to]);
+  }, [real, to, attempt]);
   const who = found?.real === real && found.to === to ? found : null; // not the answer for another language
   const canStart = !!(who?.own || who?.hasKey);
 
@@ -107,5 +113,5 @@ export function useTranslation({ place, lang, to }) {
   useEffect(() => () => asked.current.clear(), [to]);
 
   const status = same ? 'same' : !who ? 'loading' : !canStart ? 'none' : 'ready';
-  return { status, error, doc, paragraphs, seen, done: done ?? new Map(), again: () => { setError(''); setAttempt((n) => n + 1); } };
+  return { status, error, doc, from: real, way: who?.way ?? null, paragraphs, seen, done: done ?? new Map(), again: () => { setError(''); setAttempt((n) => n + 1); } };
 }

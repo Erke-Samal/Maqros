@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // who translates words and chapters: languages on this device, DeepL with the reader's own key
 import { useState } from 'react';
-import { cancelLanguage, deleteLanguage, downloadLanguage, getLanguages } from '#api/languageApi.js';
+import { deleteLanguage, getLanguages } from '#api/languageApi.js';
 import { useApp } from '../context/AppContext.js';
-import { t } from '../i18n/index.js';
-import { DEEPL, forgetLanguage, getChoice, saveChoice } from '../reader/ownTranslator.js';
-import { languageName } from '../reader/translator.js';
-import { DownloadButtons, sizeOf, useDownloads } from './Downloads.jsx';
+import { locale, t } from '../i18n/index.js';
+import MissingLanguages from '../reader/MissingLanguages.jsx';
+import { DEEPL, findWay, forgetLanguage, getChoice, isReady, saveChoice } from '../reader/ownTranslator.js';
+import { getTarget, languageName } from '../reader/translator.js';
+import { sizeOf, useDownloads } from './Downloads.jsx';
 import TranslatorKey from './TranslatorKey.jsx';
 
 export default function Translators() {
   const { confirm } = useApp();
-  const { list, error, loading, run } = useDownloads(getLanguages);
+  const { list, error, look, run } = useDownloads(getLanguages);
   const [hasKey, setHasKey] = useState(false);
   const [choice, setChoice] = useState(getChoice);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState(getTarget);
+
+  const codes = [...new Set(list.flatMap((one) => [one.from, one.to]))].sort((a, b) => languageName(a).localeCompare(languageName(b), locale()));
+  const source = from || (to === 'en' ? 'ru' : 'en');
+  const target = codes.includes(to) ? to : source === 'en' ? 'ru' : 'en'; // Kazakh is only in DeepL
+  const way = findWay(list, source, target);
+  const options = codes.map((code) => <option key={code} value={code}>{languageName(code)}</option>);
 
   const nameOf = ({ from, to }) => `${languageName(from)} → ${languageName(to)}`;
   const remove = (language) => confirm({
@@ -30,11 +39,21 @@ export default function Translators() {
     <section className="downloads">
       <h2>{t('Translation')}</h2>
       <p className="muted">{t('These languages are downloaded once from Mozilla, the same ones as in Firefox. After that words and chapters are translated without internet, and the text stays on this device. The translation is simpler than the one of DeepL.')}</p>
+      {list.length > 0 && (
+        <div className="language-pair">
+          <select value={source} aria-label={t('From which language')} onChange={(e) => setFrom(e.target.value)}>{options}</select>
+          <span aria-hidden="true">→</span>
+          <select value={target} aria-label={t('Translation language')} onChange={(e) => setTo(e.target.value)}>{options}</select>
+          {isReady(way) && <small className="muted" role="status">{t('It works without internet')}</small>}
+          {way && !isReady(way) && <MissingLanguages key={way.map(({ id }) => id).join()} way={way} onReady={look} />}
+          {way?.length === 2 && <small className="muted">{t('Between these two the text goes through English')}</small>}
+        </div>
+      )}
       <ul>
-        {list.map((language) => (
+        {list.filter(({ has }) => has).map((language) => (
           <li key={language.id} className="settings-row" data-language={language.id}>
             <span className="download-name">{nameOf(language)} <small className="muted">{sizeOf(language.bytes)} · MPL 2.0</small></span>
-            <DownloadButtons item={language} loading={loading} onDownload={() => run(() => downloadLanguage(language.id))} onCancel={() => run(cancelLanguage)} onDelete={() => remove(language)} />
+            <button type="button" className="btn btn-flat btn-small" onClick={() => remove(language)}>{t('Delete')}</button>
           </li>
         ))}
       </ul>

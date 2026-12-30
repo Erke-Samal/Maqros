@@ -5,6 +5,7 @@ import { withoutHyphens } from './context.js';
 const BLOCKS = 'p, li, blockquote, dd, dt, td, th, h1, h2, h3, h4, h5, h6, figcaption, pre, div, section, article, aside, header, footer, body';
 const SILENT = 'script, style, template, rt, rp, [hidden]';
 const NOTE_MARK = /^[\s[(]*[\d*†‡]{1,4}[\])\s]*$/; // "[12]" after a word is a link to a footnote
+const VERSE = 70; // letters. lines of a poem are short, other lines only follow one another
 const LONGEST = 500; // a page without dots is not one sentence
 // "Mr. Smith", "J. Verne" and "в 1990 г. он" don't end after the dot
 const SHORT = /(?:^|[\s(«"“])(?:Mr|Mrs|Ms|Dr|St|Prof|vs|\p{Lu}|г|гг|т|д|им|ул|стр|см|рис|др|проф)\.\s*$/u;
@@ -61,7 +62,7 @@ function* readBlocks(root, whole) {
   while (walker.nextNode()) {
     const node = walker.currentNode;
     if (node.nodeType === 1) {
-      if (node.localName === 'br') parts.push({ text: ' ' });
+      if (node.localName === 'br') parts.push({ text: '\n' });
       continue;
     }
     const parent = node.parentElement;
@@ -89,15 +90,16 @@ export function readSentences(doc, lang, fixed) {
   return sentences;
 }
 
-// the paragraphs of a chapter for a translator: { text, first, last, heading }, first and last are nodes
+// the paragraphs of a chapter for a translator: { text, block, first, last }, first and last are nodes of its text
 export function readParagraphs(doc) {
   if (!doc.body) return [];
   const paragraphs = [];
   for (const { block, parts } of readBlocks(doc.body)) {
-    const text = withoutHyphens(parts.map((part) => part.text).join('')).replace(/\s+/g, ' ').trim();
+    const lines = parts.map((part) => (part.node ? part.text.replace(/\s+/g, ' ') : part.text)).join('').split('\n').map((line) => withoutHyphens(line).replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const text = lines.join(lines.every((line) => line.length <= VERSE) ? '\n' : ' ');
     if (!/\p{L}/u.test(text)) continue;
     const real = parts.filter((part) => part.node && part.text.trim());
-    paragraphs.push({ text, first: real[0].node, last: real.at(-1).node, heading: /^h\d$/.test(block?.localName) });
+    paragraphs.push({ text, block, first: real[0].node, last: real.at(-1).node });
   }
   return paragraphs;
 }
@@ -131,3 +133,12 @@ export function languageOf(text, bookLang) {
   const other = Object.values(ALPHABETS).some((langs) => langs.includes(lang)) && !['uz', 'kk', 'sr'].includes(lang);
   return isCode && !other ? lang : 'en';
 }
+
+const SAME = { no: 'nb', nn: 'nb', iw: 'he', fil: 'tl', in: 'id' }; // other names of one language
+export const base = (name) => {
+  const code = name?.toLowerCase().split(/[-_]/)[0] ?? '';
+  return SAME[code] ?? code;
+};
+
+// the language of a text: what the book says about itself, but its letters decide
+export const languageOfText = (text, bookLang) => base(languageOf(text, base(bookLang)));

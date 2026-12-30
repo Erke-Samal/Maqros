@@ -6,22 +6,20 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
-import { open, samples, tempDir } from './page.mjs';
+import { BAR, open, samples, tempDir } from './page.mjs';
 
 const FILES = ['model.bin', 'lex.bin', 'vocab.spm']; // in the order of the requests
 
 const TOOLS = `
-  const row = (id) => $('[data-language="' + id + '"]');
-  const button = (id, name) => [...(row(id)?.querySelectorAll('button') ?? [])].find((one) => one.textContent === name && !one.disabled);
-  const press = async (id, name) => (await until(() => button(id, name), 30000)).click();
-  const settings = async () => { await click('a[href="/settings"]'); await tab('Languages and voices'); await until(() => row('en-ru')); };
-  const mistake = () => $('.downloads:not(.own-voices) [role=alert]')?.textContent;
-  const pane = () => $('.translation');
-  const now = () => $$('.translation .now').map((one) => one.textContent);
+  const row = (id) => $('[data-language="' + id + '"]'); // a downloaded one
+  const named = (place, name) => $$(place + ' button').find((one) => one.textContent.startsWith(name) && !one.disabled);
+  const press = async (place, name) => (await until(() => named(place, name), 30000)).click();
+  const pick = (select, value) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); };
+  const settings = async () => { await click('a[href="/settings"]'); await tab('Languages and voices'); await until(() => $('.language-pair')); };
+  const pair = async (from, to) => { pick($('.language-pair [aria-label="From which language"]'), from); pick($('.language-pair [aria-label="Translation language"]'), to); await sleep(50); };
+  const mistake = () => $('.missing-language [role=alert]')?.textContent;
   const isRussian = (text) => (text?.match(/[а-яё]/gi)?.length ?? 0) > 3;
-  const allRussian = () => now().length > 0 && now().every(isRussian);
-  const openPane = async () => { await more('Translation of the chapter'); await until(pane); };
-  const language = async (code) => { const select = await until(() => $('.translation select')); select.value = code; select.dispatchEvent(new Event('change', { bubbles: true })); };
+  ${BAR}
 `;
 
 async function start(t, serve) {
@@ -47,14 +45,14 @@ test('a wrong file is not taken, a missing one is told, a download can be cancel
     if (how === 'slow') answer.write('a');
     else answer.writeHead(how === 'missing' ? 404 : 200).end('this is not a model');
   });
-  assert.match(await it.run(`await settings(); await press('en-ru', 'Download'); return until(mistake);`), /came with mistakes/);
+  assert.match(await it.run(`await settings(); await pair('en', 'ru'); await press('.missing-language', 'Download'); return until(mistake);`), /came with mistakes/);
   assert.equal(it.asked.length, 1);
   how = 'missing';
-  await it.run(`await press('en-ru', 'Download'); await until(() => /does not have this file/.test(mistake()));`);
+  await it.run(`await press('.missing-language', 'Download'); await until(() => /does not have this file/.test(mistake()));`);
   how = 'slow';
-  await it.run(`await press('en-ru', 'Download'); await until(() => row('en-ru').querySelector('progress'));
-    if (button('ru-en', 'Download')) throw new Error('two at once');
-    await press('en-ru', 'Cancel'); await until(() => button('en-ru', 'Download')); if (mistake()) throw new Error('an error stays');`);
+  await it.run(`await press('.missing-language', 'Download'); await until(() => $('.missing-language progress'));
+    if (named('.missing-language', 'Download')) throw new Error('two at once');
+    await press('.missing-language', 'Cancel'); await until(() => named('.missing-language', 'Download')); if (mistake()) throw new Error('an error stays');`);
   assert.equal(await it.run(`return (await core('languages')).some((one) => one.has)`), false);
 });
 
@@ -66,27 +64,25 @@ test('real models translate a chapter and a word', { skip: !process.env.LANGUAGE
   const shot = async (name) => process.env.SHOTS && it.app.screenshot(path.join(process.env.SHOTS, name));
   await it.app.add(path.join(samples, 'alice-in-wonderland.epub'));
   const [title] = await it.app.run('return titles()');
-  await it.run(`await settings(); for (const id of ['en-ru', 'ru-en']) { await press(id, 'Download'); await until(() => button(id, 'Delete'), 30000); }
+  await it.run(`await settings(); for (const [from, to] of [['en', 'ru'], ['ru', 'en']]) { await pair(from, to); await press('.missing-language', 'Download'); await until(() => row(from + '-' + to), 30000); }
     row('en-ru').closest('section').scrollIntoView(); if ($('select[name=translator]')) throw new Error('there is nothing to choose');`);
   await shot('languages.png');
   assert.equal(it.asked.length, 6);
 
   await it.run(`await click('a[href="/library"]'); await until(() => $('.library'));`);
   await it.app.read(title);
-  const first = await it.run(`await view().goTo(4); await openPane(); await language('ru'); const from = performance.now();
-    await until(() => isRussian(now()[0]), 30000); const began = performance.now() - from; await until(allRussian, 30000);
-    return { began, whole: performance.now() - from, now: now() };`);
-  t.diagnostic(`${Math.round(first.began)} ms to the first paragraph, ${Math.round(first.whole)} ms to the page of ${first.now.join('').length} letters: ${first.now[0]}`);
+  const first = await it.run(`await view().goTo(4); await openBar(); const from = performance.now(); await language('ru');
+    await until(() => shown().length && shown().every(isRussian), 30000); return { whole: performance.now() - from, now: shown() };`);
+  t.diagnostic(`${Math.round(first.whole)} ms to the page of ${first.now.join('').length} letters: ${first.now[0]}`);
   await shot('languages-chapter.png');
 
   // quick turning and another language do not lose a page
-  await it.run(`for (let i = 0; i < 4; i++) { await view().next(); await sleep(450); } await until(allRussian, 40000);
-    await language('en'); await until(() => byText('.translation-note', 'The book is already in this language'));
-    await language('ru'); await until(allRussian, 40000);`);
+  await it.run(`for (let i = 0; i < 4; i++) { await view().next(); await sleep(450); } await until(() => shown().length && shown().every(isRussian), 40000);
+    await language('en'); await until(() => bar().textContent.includes('The book is already in this language')); if (shown().length) throw new Error('the translation stays');
+    await language('ru'); await until(() => shown().length && shown().every(isRussian), 40000);`);
 
   // one word
-  await it.run(`localStorage.setItem('translate-to', 'ru'); await click('[aria-label="Close translation"]'); await until(() => !pane());
-    for (let last, calm = 0; calm < 5; await sleep(100)) { const at = view().lastLocation; calm = at === last ? calm + 1 : 0; last = at; }`); // the book gets wide again, that closes the menu of a selection
+  await it.run(`localStorage.setItem('translate-to', 'ru'); await click('[aria-label="Close translation"]'); await until(() => !bar()); await sleep(600);`);
   const word = await it.app.select();
   const meaning = await it.run(`byText('.selection-menu button', 'Translate').click();
     return (await until(() => $('.lookup-text p:not(.muted)'), 20000)).textContent;`);
@@ -96,8 +92,8 @@ test('real models translate a chapter and a word', { skip: !process.env.LANGUAGE
 
   await it.run(`await click('.lookup [aria-label="Close translation"]');`);
   await it.app.toShelf();
-  await it.run(`await settings(); await press('en-ru', 'Delete'); await click('dialog .btn-danger, [role=alertdialog] .btn-danger, [role=dialog] .btn-danger');
-    await until(() => button('en-ru', 'Download'));`);
+  await it.run(`await settings(); await press('[data-language="en-ru"]', 'Delete'); await click('dialog .btn-danger, [role=alertdialog] .btn-danger, [role=dialog] .btn-danger');
+    await until(() => !row('en-ru'));`);
   assert.deepEqual(fs.readdirSync(path.join(it.dir, 'languages')), ['ru-en']);
 });
 
@@ -129,12 +125,12 @@ test('with a key the reader chooses who translates', { timeout: 60000 }, async (
 
   // the device comes first, and its mistake doesn't send the text to somebody else
   await app.read(title);
-  await run(`await view().goTo(4); await openPane(); await language('ru'); await until(() => $('.translation-note')?.textContent.startsWith('the translation on this device did not work'), 20000);`);
+  await run(`await view().goTo(4); await openBar(); await language('ru'); await until(() => $('.translation-note')?.textContent.startsWith('the translation on this device did not work'), 20000);`);
   assert.deepEqual(sent, []);
   await app.toShelf();
   await run(`await settings(); const who = await until(() => $('select[name=translator]')); who.value = 'deepl'; who.dispatchEvent(new Event('change', { bubbles: true }));
     await click('a[href="/library"]'); await until(() => $('.library'));`);
   await app.read(title);
-  await run(`if (!pane()) await openPane(); await until(() => now()[0]?.startsWith('RU: '));`);
+  await run(`if (!bar()) await openBar(); await until(() => shown()[0]?.startsWith('RU: '));`);
   assert.ok(sent.length > 0);
 });

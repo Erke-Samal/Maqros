@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// node --test desktop/tests/translate.mjs, a chapter in two languages with a DeepL on this computer
+// node --test desktop/tests/translate.mjs, a chapter in another language with a DeepL on this computer
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
-import { open, samples, tempDir } from './page.mjs';
+import { BAR, open, samples, tempDir } from './page.mjs';
 
 // translates "text" to "RU: text"
 async function serve(t) {
@@ -28,14 +28,9 @@ async function serve(t) {
   return Object.assign(state, { env: { MAQROS_TEST_DEEPL: `http://127.0.0.1:${server.address().port}` } });
 }
 
-const TOOLS = `
-  const pane = () => $('.translation');
-  const now = () => $$('.translation .now').map((one) => one.textContent);
-  const openPane = async () => { await more('Translation of the chapter'); await until(pane); };
-  const language = async (code) => { const select = await until(() => $('.translation select')); select.value = code; select.dispatchEvent(new Event('change', { bubbles: true })); };
-`;
+const TOOLS = BAR;
 
-test('a chapter and its translation side by side', { timeout: 100000 }, async (t) => {
+test('a chapter is translated in its place', { timeout: 100000 }, async (t) => {
   const deepl = await serve(t);
   const app = await open(tempDir(t), { env: deepl.env });
   const run = (js) => app.run(TOOLS + js);
@@ -49,7 +44,7 @@ test('a chapter and its translation side by side', { timeout: 100000 }, async (t
 
   // without a key nothing goes out
   await app.read(title);
-  await run(`await openPane(); await language('ru'); await until(() => $('.translation-note a'));`);
+  await run(`await openBar(); await language('ja'); await until(() => $('.translation-note .btn-primary')); await language('kk'); await until(() => $('.translation-note a'));`);
   await shot('translation-no-key.png');
   assert.equal(deepl.keys.size, 0);
 
@@ -62,26 +57,39 @@ test('a chapter and its translation side by side', { timeout: 100000 }, async (t
   await shot('translation-key.png');
   assert.equal(await run(`return document.documentElement.outerHTML.includes('good:fx')`), false);
 
-  // only a part of the chapter is translated, and the pane follows the book
+  // only a part of the chapter is translated, and the place in the book stays
   await run(`await click('a[href="/"], a[href="/library"]'); await until(() => $('.shelf-grid'));`);
   await app.read(title);
-  const first = await run(`await view().goTo(4); await openPane(); await language('ru'); await until(() => now()[0]?.startsWith('RU: ')); return now();`);
+  const first = await run(`await view().goTo(4); await sleep(500); const { fraction } = view().lastLocation; const words = pageDoc().body.textContent;
+    await openBar(); await language('ru'); await until(() => shown()[0]?.startsWith('RU: ')); await sleep(300);
+    return { now: shown(), words, moved: view().lastLocation.fraction - fraction, height: pageDoc().querySelector('[data-original]').getBoundingClientRect().height };`);
   await shot('translation.png');
-  assert.ok(first.every((text) => text.startsWith('RU: ')));
+  assert.ok(first.now.every((text) => text.startsWith('RU: ')));
+  assert.equal(first.moved, 0);
+  assert.equal(first.height, 0, 'the words of the book are not seen');
   const sent = deepl.asked.flatMap((one) => one.text);
   assert.equal(new Set(sent).size, sent.length);
-  const total = await run(`return view().renderer.getContents()[0].doc.body.textContent.length`);
+  const total = first.words.length;
   assert.ok(sent.join('').length < total, `${sent.join('').length} of ${total}`);
   assert.equal(deepl.asked[0].source_lang, 'EN');
-  const second = await run(`await view().next(); await until(() => now()[0] && now()[0] !== ${JSON.stringify(first[0])} && now()[0].startsWith('RU: '));
-    const list = $('.translation-text').getBoundingClientRect(); const box = $('.translation .now').getBoundingClientRect(); return { top: box.top - list.top, now: now() };`);
-  assert.ok(second.top >= 0 && second.top < 60, `${second.top}`);
 
-  // a press on a paragraph shows it in the book
-  await run(`const before = view().lastLocation.fraction; $('.translation-text p').click(); await until(() => view().lastLocation.fraction < before);`);
+  // the next page is translated too, and a turn is not taken back
+  await run(`const { cfi } = view().lastLocation; await view().next(); await until(() => view().lastLocation.cfi !== cfi && shown().length && shown().every((text) => text.startsWith('RU: ')));`);
+  const places = await run(`const list = []; for (let i = 0; i < 3; i++) { await view().next(); await sleep(900); list.push(view().lastLocation.fraction); } return list;`);
+  assert.ok(places[0] < places[1] && places[1] < places[2], places.join());
 
-  // what was translated once is not asked again, also after another language
-  await run(`await click('[aria-label="Close translation"]'); await until(() => !pane()); await view().goTo(4); await openPane(); await until(() => now()[0]?.startsWith('RU: ')); await sleep(700);`);
+  // a selection of the translation knows its place in the book
+  const selected = await run(`const paragraph = translated().find((one) => view().lastLocation.range.intersectsNode(one)); const range = pageDoc().createRange(); range.selectNodeContents(paragraph);
+    const cfi = view().getCFI(view().lastLocation.section.current, range); return { cfi, back: view().resolveCFI(cfi).anchor(pageDoc()).toString().trim(), text: paragraph.textContent };`);
+  assert.ok(selected.back.length > 0 && !selected.back.includes('RU: '), JSON.stringify(selected));
+
+  // the words of the book for a moment, and after closing nothing is left of the translation
+  await run(`byText('.translation-bar button', 'Original').click(); await until(() => !translated().length); byText('.translation-bar button', 'Original').click(); await until(() => shown()[0]?.startsWith('RU: '));`);
+  await run(`await click('[aria-label="Close translation"]'); await until(() => !bar()); await view().goTo(4); await sleep(500);`);
+  assert.equal(await run(`return pageDoc().body.textContent`), first.words);
+
+  // what was translated once is not asked again
+  await run(`await openBar(); await until(() => shown()[0]?.startsWith('RU: ')); await sleep(700);`);
   const all = deepl.asked.flatMap((one) => one.text);
   assert.equal(new Set(all).size, all.length);
 
@@ -89,8 +97,8 @@ test('a chapter and its translation side by side', { timeout: 100000 }, async (t
   deepl.broken = true;
   await run(`await language('de'); await until(() => $('.translation-note')?.textContent.startsWith('all letters of your DeepL plan are used'));`);
   deepl.broken = false;
-  await run(`byText('.translation-note button', 'Try again').click(); await until(() => now()[0]?.startsWith('DE: ') && !$('.translation-note'));`);
-  await run(`await language('en'); await until(() => byText('.translation-note', 'The book is already in this language'));`);
+  await run(`byText('.translation-note button', 'Try again').click(); await until(() => shown()[0]?.startsWith('DE: ') && !$('.translation-note'));`);
+  await run(`await language('en'); await until(() => bar().textContent.includes('The book is already in this language'));`);
 
   // one word uses the same key
   assert.deepEqual(await run(`return core('translate', { texts: ['rabbit'], from: 'en', to: 'ru' })`), [{ text: 'RU: rabbit', lang: 'en' }]);
