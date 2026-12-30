@@ -366,6 +366,7 @@ export async function makeTextBook(book, pdf, OPS) {
   });
 
   const pictures = new Map(); // place in the pdf -> url
+  let seenDrawn = Promise.resolve(); // the pictures of the page on the screen
 
   return {
     ...book,
@@ -379,7 +380,7 @@ export async function makeTextBook(book, pdf, OPS) {
       size: (to - from) * 1500,
       load: async () => {
         const url = await load(index);
-        if (index + 1 < parts.length) setTimeout(() => load(index + 1).catch(() => {}), 1200); // the next part is ready before it is needed
+        if (index + 1 < parts.length) setTimeout(() => seenDrawn.then(() => load(index + 1)).catch(() => {}), 1200); // the next part is ready before it is needed, but it must not slow this one
         return url;
       },
     })),
@@ -432,35 +433,42 @@ export async function makeTextBook(book, pdf, OPS) {
           return Math.abs(frame.left + box.left + box.width / 2 - innerWidth / 2) + Math.abs(frame.top + box.top + box.height / 2 - innerHeight / 2);
         }));
       };
-      while (byPage.size) {
-        if (!doc.defaultView) return; // this part is closed
-        // asked again for every page: the reader can turn pages meanwhile
-        const far = new Map([...byPage].map(([page, images]) => [page, farFromScreen(images)]));
-        const index = [...byPage.keys()].reduce((best, page) => (far.get(page) < far.get(best) ? page : best));
-        const images = byPage.get(index);
-        byPage.delete(index);
-        let picture;
-        const width = widths[index];
-        const scale = Math.min(1.6 * Math.max(1.5, doc.defaultView.devicePixelRatio), 3, 3000 / width);
-        for (const img of images) {
-          const { cut } = img.dataset;
-          if (!pictures.has(cut)) {
-            picture ??= await book.getPicture(index, width * scale);
-            const [, x, y, w, h] = cut.split(' ').map((n) => n * scale);
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.round(w));
-            canvas.height = Math.max(1, Math.round(h));
-            const context = canvas.getContext('2d');
-            context.fillStyle = '#fff';
-            context.fillRect(0, 0, canvas.width, canvas.height);
-            context.drawImage(picture, x, y, w, h, 0, 0, canvas.width, canvas.height);
-            const blob = await new Promise((resolve) => canvas.toBlob(resolve));
-            if (!blob) continue;
-            pictures.set(cut, toUrl(blob));
+      let drawn;
+      seenDrawn = new Promise((resolve) => { drawn = resolve; });
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 60)); // the book goes to its place right after a part is loaded
+        while (byPage.size) {
+          if (!doc.defaultView) return; // this part is closed
+          // asked again for every page: the reader can turn pages meanwhile
+          const far = new Map([...byPage].map(([page, images]) => [page, farFromScreen(images)]));
+          const index = [...byPage.keys()].reduce((best, page) => (far.get(page) < far.get(best) ? page : best));
+          const images = byPage.get(index);
+          byPage.delete(index);
+          let picture;
+          const width = widths[index];
+          const scale = Math.min(1.6 * Math.max(1.5, doc.defaultView.devicePixelRatio), 3, 3000 / width);
+          for (const img of images) {
+            const { cut } = img.dataset;
+            if (!pictures.has(cut)) {
+              picture ??= await book.getPicture(index, width * scale);
+              const [, x, y, w, h] = cut.split(' ').map((n) => n * scale);
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, Math.round(w));
+              canvas.height = Math.max(1, Math.round(h));
+              const context = canvas.getContext('2d');
+              context.fillStyle = '#fff';
+              context.fillRect(0, 0, canvas.width, canvas.height);
+              context.drawImage(picture, x, y, w, h, 0, 0, canvas.width, canvas.height);
+              const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+              if (!blob) continue;
+              pictures.set(cut, toUrl(blob));
+            }
+            img.src = pictures.get(cut);
           }
-          img.src = pictures.get(cut);
+          drawn();
         }
-        if (picture) picture.width = 0; // gives the memory back at once
+      } finally {
+        drawn();
       }
     },
     destroy: () => {
