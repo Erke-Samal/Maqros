@@ -50,7 +50,7 @@
   .reader-floating .auto-bar:not(.pen-bar) { right: 70px; bottom: 5px; }
 }
 
-@media (max-width: 600px) and (orientation: portrait) {
+@media (max-width: 600px) {
   .reader-floating:has(.popover) .float-menu { display: none; } /* it would lie on the sheet */
 }
 

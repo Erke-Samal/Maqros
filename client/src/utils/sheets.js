@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // on a phone menus and windows are sheets at the bottom. a sheet follows the finger down and goes away
-export const SHEETS = '(max-width: 600px) and (orientation: portrait)';
+export const SHEETS = '(max-width: 600px)';
 const SHEET = '.popover, .dialog:not(.jump), .sidebar';
 const NOT_A_HANDLE = 'input:not([type="checkbox"], [type="radio"]), textarea, select, canvas, [contenteditable]';
 const FAR = 90; // px

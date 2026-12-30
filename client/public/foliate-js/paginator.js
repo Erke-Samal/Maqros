@@ -209,7 +209,7 @@ const makeMarginals = (length, part) => Array.from({ length }, () => {
 })
 
 // Maqros: a picture that almost fits goes to the next page and leaves a hole. it gets a little smaller instead
-const SMALLEST_FIT = 0.6
+const SMALLEST_FIT = 0.5
 const fitPictures = (doc, size, bottom) => {
     const column = rect => Math.floor((rect.left + 1) / size)
     for (const el of doc.body.querySelectorAll('img')) {
