@@ -15,7 +15,9 @@
 .review-answer { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); }
 .review-answer p { max-height: 36vh; overflow: auto; font-size: var(--fs-l); line-height: 1.5; white-space: pre-line; }
 .review-answer a { color: var(--accent-text); font-size: var(--fs-s); }
-.review-buttons { display: flex; gap: 8px; margin-top: 6px; }
+.review-hint { font-size: var(--fs-s); }
+.review-buttons { display: flex; gap: 8px; }
+.more-words { margin: 16px 0; }
 .review-buttons .btn { flex: 1; flex-wrap: wrap; justify-content: center; }
 .review-buttons small { font-weight: 400; opacity: .75; }
 @media (max-width: 600px) { .word > div { flex-wrap: wrap; } .word strong { flex: 1 1 60%; } .word input { order: 3; flex-basis: 100%; } }

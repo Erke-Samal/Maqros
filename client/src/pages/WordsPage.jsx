@@ -12,10 +12,21 @@ import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import Sentence from '../components/Sentence.jsx';
+import Popover from '../components/Popover.jsx';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
 import { languageName } from '../reader/translator.js';
+import { finishTrash, onRestored, restoreNote, trashNote, withoutTrash } from '../utils/noteTrash.js';
+import { compareTitles } from '../utils/titles.js';
 import './words.css';
+
+const SORTS = {
+  new: { label: 'New first' }, // as the program gives them
+  word: { label: 'By alphabet', order: (a, b) => compareTitles(a.word, b.word) },
+  book: { label: 'By book', order: (a, b) => compareTitles(a.bookTitle ?? '', b.bookTitle ?? '') || compareTitles(a.word, b.word) },
+  empty: { label: 'Without a translation first', order: (a, b) => Boolean(a.translation) - Boolean(b.translation) },
+};
+const PART = 60; // a phone cannot draw a thousand fields at once
 
 function WordRow({ word, onSaved, onDelete }) {
   const { toast } = useApp();
@@ -54,12 +65,14 @@ export default function WordsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [book, setBook] = useState('');
+  const [sort, setSort] = useState('new');
+  const [count, setCount] = useState(PART);
   const [toReview, setToReview] = useState(0);
   const [choosing, setChoosing] = useState(false); // the dialog with the dictionaries
 
   const load = useCallback(async () => {
     try {
-      setWords(await getWords());
+      setWords(withoutTrash(await getWords()));
       setToReview((await getReview()).length);
       setStatus('ready');
     } catch (err) {
@@ -71,15 +84,13 @@ export default function WordsPage() {
     load();
     return onSync(load);
   }, [load]);
+  useEffect(() => onRestored(load), [load]);
 
-  async function remove({ id }) {
-    try {
-      await deleteWord(id);
-      setWords((prev) => prev.filter((w) => w.id !== id));
-      setToReview((await getReview()).length);
-    } catch (err) {
-      toast(err.message);
-    }
+  // it goes away at once and is really deleted when the message with "Undo" is gone
+  function remove({ id, word }) {
+    trashNote(id, () => deleteWord(id), (err) => toast(err.message));
+    setWords((prev) => prev.filter((w) => w.id !== id));
+    toast(t('Deleted: {title}', { title: word }), { label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id).then(() => getReview()).then((due) => setToReview(due.length), () => {}) });
   }
 
   const books = [...new Set(words.map((w) => w.bookTitle).filter(Boolean))].sort();
@@ -87,38 +98,54 @@ export default function WordsPage() {
   const shown = words
     .filter((w) => !book || w.bookTitle === book)
     .filter((w) => [w.word, w.translation, w.sentence].join(' ').toLowerCase().includes(text));
+  if (SORTS[sort].order) shown.sort(SORTS[sort].order);
 
   return (
     <section>
       <PageHeader title={t('Words')} count={status === 'ready' ? shown.length : undefined}>
         <SearchField value={search} onChange={setSearch} placeholder={t('Search words')} />
-        {hasDictionaries && <button type="button" className="btn" onClick={() => setChoosing(true)}><Icon name="library" size={14} /> {t('Dictionaries')}</button>}
-        <button type="button" className="btn" disabled={!words.length} onClick={() => getWordDeck().then((deck) => saveFile('Maqros words.apkg', deck)).catch((err) => toast(err.message))}>
-          <Icon name="download" size={14} /> Anki
-        </button>
+        <div className="page-icons">
+          <Popover quiet icon="filter" label={t('Order and filter')} mark={Boolean(book)}>
+            <label className="field">
+              {t('Sort')}
+              <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                {Object.entries(SORTS).map(([id, { label }]) => <option key={id} value={id}>{t(label)}</option>)}
+              </select>
+            </label>
+            {books.length > 1 && (
+              <label className="field">
+                {t('Book')}
+                <select value={book} onChange={(e) => setBook(e.target.value)}>
+                  <option value="">{t('All books')}</option>
+                  {books.map((title) => <option key={title}>{title}</option>)}
+                </select>
+              </label>
+            )}
+          </Popover>
+          <Popover quiet icon="more" label={t('More')}>
+            {(close) => (
+              <div className="book-menu">
+                {hasDictionaries && <button type="button" onClick={() => { close(); setChoosing(true); }}><Icon name="library" size={18} /> {t('Offline dictionaries')}</button>}
+                <button type="button" disabled={!words.length} onClick={() => { close(); getWordDeck().then((deck) => saveFile('Maqros words.apkg', deck)).catch((err) => toast(err.message)); }}><Icon name="download" size={18} /> {t('Cards for Anki')}</button>
+              </div>
+            )}
+          </Popover>
+        </div>
         {hasReview && toReview > 0 && <Link className="btn btn-primary" to="/words/review">{t('Review {number}', { number: toReview })}</Link>}
       </PageHeader>
 
       {choosing && <DictionariesDialog onClose={() => setChoosing(false)} />}
-
-      {books.length > 1 && (
-        <div className="filters">
-          <select value={book} onChange={(e) => setBook(e.target.value)} aria-label={t('Book')}>
-            <option value="">{t('All books')}</option>
-            {books.map((title) => <option key={title}>{title}</option>)}
-          </select>
-        </div>
-      )}
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your words" />}
       {status === 'ready' && shown.length === 0 && (
         <EmptyState drawing={words.length ? 'nothing' : 'words'} title={words.length ? t('Nothing found') : t('No words yet')} text={!words.length && t('Select a word in a book, press Translate, then Save word.')} />
       )}
       <ul className="words">
-        {shown.map((word) => (
+        {shown.slice(0, count).map((word) => (
           <WordRow key={word.id} word={word} onSaved={(saved) => setWords((prev) => prev.map((w) => (w.id === saved.id ? saved : w)))} onDelete={remove} />
         ))}
       </ul>
+      {shown.length > count && <button type="button" className="btn more-words" onClick={() => setCount(count + PART)}>{t('Show more')}</button>}
     </section>
   );
 }

@@ -11,7 +11,8 @@ import { onOpenedBooks } from '#api/folderApi.js';
 import { getEbooks } from '#api/libraryApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, message as translated, setTexts, t } from './i18n/index.js';
-import { allThemes, applyLook, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withHidden, withTheme } from './theme.js';
+import { isComputer } from './utils/device.js';
+import { allThemes, applyLook, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withBefore, withHidden, withTheme } from './theme.js';
 import { isDarkTheme } from './themes.js';
 import { loadHabits, paperNow } from './reader/habits.js';
 import { loadSettings, paperOf } from './reader/settings.js';
@@ -267,7 +268,8 @@ export default function App({ firstLanguage }) {
     setLanguage(code);
   }
 
-  function changeLook(next) {
+  function changeLook(wanted) {
+    const next = withBefore(wanted, look);
     saveLook(next);
     // another theme melts in, a slider of the own theme moves at once
     if (shownId(next) === shownId(look) && next.eink === look.eink) return setLook(next);
@@ -281,11 +283,13 @@ export default function App({ firstLanguage }) {
     ...allThemes(look).map((theme) => ({ id: theme.id, dark: isDarkTheme(theme), name: theme.label ? t(theme.label) : theme.name || t('My theme') }))
       .map(({ id, dark, name }) => ({ id, icon: dark ? 'moon' : 'sun', title: t('Theme: {name}', { name }), more: shownId(look) === id ? t('on now') : '', run: () => changeLook(withTheme(look, id)) })),
     { id: 'next-theme', icon: 'next', title: t('Next theme'), key: 'theme', run: actions.theme },
-    { id: 'own-theme', icon: 'edit', title: t('Make my own theme from this one'), run: () => { changeLook(ownFrom(look, t('My theme'))); navigate('/settings'); } },
+    { id: 'own-theme', icon: 'edit', title: t('Make my own theme from this one'), run: () => { changeLook(ownFrom(look, t('My theme'))); navigate('/settings?tab=look'); } },
     { id: 'motion', icon: 'play', title: look.motion ? t('Switch the animations off') : t('Switch the animations on'), run: () => changeLook({ ...look, motion: !look.motion }) },
     ...(phone || showcase || reading ? [] : [{ id: 'side', icon: 'side', title: sideHidden ? t('Show the side panel') : t('Hide the side panel'), key: 'side', run: changeSide }]),
-    { id: 'help', icon: 'info', title: t('All the keys'), key: 'help', run: actions.help },
-    { id: 'change-keys', icon: 'gear', title: t('Change the keys'), run: () => navigate('/settings?tab=keys') },
+    ...(isComputer ? [
+      { id: 'help', icon: 'info', title: t('All the keys'), key: 'help', run: actions.help },
+      { id: 'change-keys', icon: 'gear', title: t('Change the keys'), run: () => navigate('/settings?tab=keys') },
+    ] : []),
   ];
 
   // a link to a book: it opens from its cover. a link from the book to the library: it goes back to its place

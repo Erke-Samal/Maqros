@@ -19,6 +19,7 @@ const render = async (page, doc, zoom, drawPage) => {
     const scale = zoom * devicePixelRatio
     doc.documentElement.style.transform = `scale(${1 / devicePixelRatio})`
     doc.documentElement.style.transformOrigin = 'top left'
+    doc.documentElement.style.setProperty('--sharp', devicePixelRatio) // Maqros: for the lines of the pen, see ink.js
     doc.documentElement.style.setProperty('--scale-factor', scale)
     const viewport = page.getViewport({ scale })
 

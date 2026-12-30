@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
-import { allThemes, ownFrom, removeOwn, shownId, themeById, withTheme } from '../theme.js';
+import { allThemes, loadLook, ownFrom, removeOwn, returnOwn, shownId, themeById } from '../theme.js';
 import { derive, glowsOf, isDarkTheme } from '../themes.js';
 import { contrast, mix, reach } from '../utils/colors.js';
 import Icon from './Icon.jsx';
@@ -77,7 +77,7 @@ export function ThemeEditor({ look, onLook }) {
   const paleAccent = contrast(theme.accent, theme.bg) < 3;
   function remove() {
     onLook(removeOwn(look, id));
-    toast(t('The theme is deleted'), { label: t('Undo'), onClick: () => onLook(withTheme(look, id)) });
+    toast(t('The theme is deleted'), { label: t('Undo'), onClick: () => onLook(returnOwn(loadLook(), look, id)) });
   }
   return (
     <div className="theme-editor">

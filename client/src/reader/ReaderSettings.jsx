@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { canKeepAwake, hasVolumeKeys } from '#api/platform.js';
+import { Drawn } from '../components/Drawn.jsx';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.js';
 import { message, t } from '../i18n/index.js';
 import { paperOfTheme } from '../themes.js';
-import { FONTS } from '../utils/fonts.js';
+import { FONTS, showFonts, shownFont } from '../utils/fonts.js';
 import { isAndroid } from '../utils/device.js';
 import useLeave from '../utils/useLeave.js';
 import Recognizer from './Recognizer.jsx';
 import { hasStyle, PAPERS, STYLES } from './settings.js';
 
+// where a drawing says more than a word, it stands over the word, see Drawn.jsx
 export function Choice({ label, value, options, onChange }) {
   return (
     <div className="field">
       {t(label)}
       <div className="segmented" role="group" aria-label={t(label)}>
         {options.map(([id, text]) => (
-          <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{t(text)}</button>
+          <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}><Drawn of={label} name={id} />{t(text)}</button>
         ))}
       </div>
     </div>
@@ -132,12 +134,13 @@ const BOOK_FONTS = [['book', 'Original'], ['serif', 'Serif'], ['sans', 'Sans']];
 
 // own = my own fonts stand here too, where the list of them is not beside
 export function FontChoice({ settings, onChange, own = [] }) {
+  useEffect(showFonts, []);
   const names = [...BOOK_FONTS.map(([id, label]) => [id, t(label)]), ...Object.entries(FONTS).map(([id, font]) => [id, font.name]), ...own.map((family) => [`own:${family}`, family])];
   return (
     <fieldset className="shelf-names">
       <legend>{t('Font')}</legend>
       {names.map(([id, name]) => (
-        <button key={id} type="button" aria-pressed={settings.font === id} onClick={() => onChange({ ...settings, font: id })}>{name}</button>
+        <button key={id} type="button" aria-pressed={settings.font === id} style={{ fontFamily: shownFont(id) }} onClick={() => onChange({ ...settings, font: id })}>{name}</button>
       ))}
     </fieldset>
   );

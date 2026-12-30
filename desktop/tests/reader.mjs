@@ -85,7 +85,7 @@ test('a word is found in a dictionary without internet', { timeout: 60000 }, asy
   const article = await next.run(`return [$('.lookup-articles b').textContent, $('.lookup-articles p').textContent, $('.lookup-articles small').textContent]`);
   assert.deepEqual(article, [word, 'first <img src=x>\nsecond', 'My words']);
   await next.toShelf();
-  await next.run(`await click('a[href="/words"]'); (await until(() => byText('button', 'Dictionaries'))).click(); await until(() => $('.dictionaries li'));`);
+  await next.run(`await click('a[href="/words"]'); (await until(() => $('.page-icons [aria-label="More"]'))).click(); (await until(() => byText('button', 'Offline dictionaries'))).click(); await until(() => $('.dictionaries li'));`);
   if (process.env.SHOTS) await next.screenshot(path.join(process.env.SHOTS, 'dictionaries.png'));
   await next.run(`await click('.dictionaries button'); await until(() => !$('.dictionaries'));`);
   assert.deepEqual(await next.run(`return core('look_up', { text: arguments[0], lang: 'en' })`, word), []);

@@ -31,7 +31,7 @@ export default function DictionariesDialog({ onClose }) {
   }
 
   return (
-    <Dialog title={t('Dictionaries')} onClose={() => !busy && onClose()}>
+    <Dialog title={t('Offline dictionaries')} onClose={() => !busy && onClose()}>
       {list.length > 0 && (
         <ul className="dictionaries">
           {list.map(({ id, name, words }) => (
@@ -43,7 +43,7 @@ export default function DictionariesDialog({ onClose }) {
         </ul>
       )}
       <p className="muted">
-        {t('A dictionary works without internet: select a word in a book and press Translate. Maqros reads StarDict and dictd. Free ones are on freedict.org. Unpack the archive and choose its folder.')}
+        {t('Explanations of words from your own dictionaries, without internet. Select a word in a book and press Translate: the article stands under the translation. Maqros reads StarDict and dictd, free ones are on freedict.org. Unpack the archive and choose its folder.')}
       </p>
       {error && <p className="error" role="alert">{error}</p>}
       {failed.map(([file, reason]) => <p key={file} className="error" role="alert">{file}: {message(reason)}</p>)}

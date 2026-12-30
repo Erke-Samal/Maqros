@@ -11,6 +11,7 @@ import Sentence from '../components/Sentence.jsx';
 import { useApp } from '../context/AppContext.js';
 import './words.css';
 import { t } from '../i18n/index.js';
+import { isComputer } from '../utils/device.js';
 
 const ANSWERS = ['Again', 'Hard', 'Good', 'Easy'];
 
@@ -88,7 +89,7 @@ export default function ReviewPage() {
       </PageHeader>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your words" />}
-      {status === 'ready' && !card && <EmptyState drawing="done" title={t('Done for today')} text={t('The words and questions come back just before you forget them.')} />}
+      {status === 'ready' && !card && <EmptyState drawing="done" title={t('Done for today')} text={t('Your saved words and the notes with a question come here. Each one comes back just before you forget it.')} />}
 
       {card && (
         <article className="review" key={`${id} ${cards.length}`}>
@@ -108,10 +109,11 @@ export default function ReviewPage() {
               {word.ebookId && word.position && <Link to={`/read/${word.ebookId}?at=${encodeURIComponent(word.position)}`}>{word.bookTitle}</Link>}
             </div>
           )}
+          <p className="muted review-hint">{open ? t('How well did you remember it? The better, the later it comes back.') : t('Remember the answer first, then look')}</p>
           <div className="review-buttons">
             {open
               ? ANSWERS.map((name, i) => (
-                <button key={name} type="button" className={i === 2 ? 'btn btn-primary' : 'btn'} title={`${t(name)}: ${i + 1}`} onClick={() => answer(i + 1)}>
+                <button key={name} type="button" className={i === 2 ? 'btn btn-primary' : 'btn'} title={isComputer ? `${t(name)}: ${i + 1}` : undefined} onClick={() => answer(i + 1)}>
                   {t(name)} <small>{when(card.days[i])}</small>
                 </button>
               ))

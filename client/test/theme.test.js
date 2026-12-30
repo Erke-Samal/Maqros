@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hasStyle, PAPERS, STYLES, DEFAULTS, bookCss } from '../src/reader/settings.js';
-import { cleanLook, isHidden, LOOK, ownFrom, pageLookOf, shelfLookOf, themeOf, withHidden } from '../src/theme.js';
+import { cleanLook, isHidden, LOOK, ownFrom, pageLookOf, removeOwn, returnOwn, shelfLookOf, themeOf, withBefore, withHidden } from '../src/theme.js';
 import { cleanOwn, derive, paperOfTheme, PLAIN_STYLE, readerTheme, styleOf, STYLES_OF, THEMES } from '../src/themes.js';
+import { colorsOfPixels, PHOTO, recipeOf } from '../src/utils/backPicture.js';
 import { contrast, hsl, mix, worst } from '../src/utils/colors.js';
 import { FONTS, renamed } from '../src/utils/fonts.js';
 
@@ -84,7 +85,7 @@ test('own themes are checked one by one', () => {
 });
 
 test('the program of an old reader does not change by itself', () => {
-  const rest = { back: 'plain', veil: 'normal', font: 'lora', size: 115, eink: false };
+  const rest = { back: 'plain', veil: 88, font: 'lora', size: 115, eink: false };
   const old = { mode: 'light', color: 'pink', ...rest };
   const look = cleanLook(old, null);
   assert.deepEqual({ ...rest, ...look }, look);
@@ -155,4 +156,43 @@ test('things of the library are hidden and shown again', () => {
   const hidden = withHidden(LOOK, 'side', true);
   assert.ok(isHidden(hidden, 'side') && !isHidden(LOOK, 'side'));
   assert.deepEqual(withHidden(hidden, 'side', false).hide, LOOK.hide);
+});
+
+test('a deleted theme gives its place back to the one from before', () => {
+  const pick = (look, id) => withBefore({ ...look, theme: id }, look);
+  const night = pick(LOOK, 'night');
+  const own = ownFrom(night, 'Mine');
+  const mine = withBefore(own, night);
+  const id = mine.theme;
+  assert.equal(mine.themeBefore, 'night');
+  const gone = withBefore(removeOwn(mine, id), mine);
+  assert.deepEqual([gone.theme, gone.own.length, gone.themeBefore], ['night', 0, 'night']);
+  // what was changed after it stays
+  const back = returnOwn({ ...gone, size: 115 }, mine, id);
+  assert.deepEqual([back.theme, back.own.length, back.size], [id, 1, 115]);
+  assert.equal(returnOwn(back, mine, id), back, 'twice');
+  // a theme that is not on now changes nothing
+  const other = pick(mine, 'forest');
+  assert.equal(removeOwn(other, id).theme, 'forest');
+  assert.equal(removeOwn(other, id).themeBefore, '');
+  // a look from before this version: the ready theme that it was made from
+  assert.equal(removeOwn({ ...mine, themeBefore: '' }, id).theme, 'night');
+  assert.equal(removeOwn({ ...mine, night: id }, id).night, 'night');
+});
+
+test('the picture behind the pages', () => {
+  assert.deepEqual(['faint', 'normal', 'clear', 30, 99, 'x'].map((veil) => cleanLook({ theme: 'paper', veil }, null).veil), [94, 88, 80, 30, 88, 88]);
+  assert.deepEqual(cleanLook({ theme: 'paper', photo: { blur: 900, gray: 1, zoom: 5, x: -3, y: 'a', fit: 'x' } }, null).photo, { blur: 100, gray: false, zoom: 50, x: 0, y: 50, fit: 'fill' });
+  assert.equal(recipeOf(PHOTO), '');
+  assert.equal(recipeOf({ ...PHOTO, x: 5 }), '', 'the place is only css');
+  assert.notEqual(recipeOf({ ...PHOTO, zoom: 150, x: 5 }), recipeOf({ ...PHOTO, zoom: 150 }));
+  assert.equal(recipeOf({ ...PHOTO, fit: 'tiles', zoom: 150 }), '');
+  const pixels = (...colors) => colors.flatMap(([rgb, count]) => Array.from({ length: count }, () => [...rgb, 255]).flat());
+  for (const [picture, dark] of [[pixels([[20, 30, 60], 90], [[250, 160, 20], 10]), true], [pixels([[230, 235, 240], 90], [[40, 130, 90], 10]), false], [pixels([[128, 128, 128], 9]), false]]) {
+    const { bg, text, accent } = colorsOfPixels(picture);
+    assert.ok(contrast(bg, text) >= 7, `${bg} ${text}`);
+    assert.ok(contrast(bg, accent) >= 4.5, `${bg} ${accent}`);
+    assert.equal(contrast('#ffffff', bg) > contrast('#000000', bg), dark, bg);
+  }
+  assert.equal(colorsOfPixels([1, 2, 3, 0]), null, 'nothing is seen');
 });

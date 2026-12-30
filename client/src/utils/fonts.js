@@ -37,3 +37,16 @@ export function useFontCss(id, family) {
   }, [id, family]);
   return loaded.id === id ? loaded.css : '';
 }
+
+// every font is shown by its own letters. the browser loads only the small files with the letters of the names
+let shown = false;
+export function showFonts() {
+  if (shown) return;
+  shown = true;
+  Promise.all(Object.keys(FONTS).map((id) => fontCss(id, `Show-${id}`))).then((css) => {
+    document.head.append(Object.assign(document.createElement('style'), { textContent: css.join('\n') }));
+  }).catch(() => {
+    shown = false; // the names stay in the usual letters
+  });
+}
+export const shownFont = (id) => (FONTS[id] ? `Show-${id}, ${FONTS[id].back}` : { serif: 'serif', sans: 'sans-serif' }[id]);

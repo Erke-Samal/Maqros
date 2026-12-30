@@ -43,7 +43,7 @@
 [data-back='picture'] { --muted: color-mix(in srgb, var(--text) 85%, var(--window)); }
 /* what lies behind everything: a picture of the reader or the colors for the glass. its own layer, painted once */
 [data-back='picture'] body::before, [data-glass] body::before { content: ''; position: fixed; inset: 0; z-index: -1; will-change: transform; background: var(--aurora, none) center / cover; }
-[data-back='picture'] body::before { background: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%), var(--picture, none) center / cover; }
+[data-back='picture'] body::before { background: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%), var(--picture, none) var(--picture-place, center) / var(--picture-size, cover) var(--picture-repeat, no-repeat); }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -374,6 +374,16 @@ html:not([data-eink]) .book-top { --text: var(--tint-text); --muted: var(--tint-
 .thought-form:not(.open) textarea { resize: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .notes { display: grid; gap: 10px; }
 .notes-wide { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-items: start; gap: 14px; }
+.quote-cut { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.quote-more { margin-left: -8px; }
+.note-group { margin-bottom: 18px; }
+.note-group > h2 { margin: 0 0 8px; font-size: var(--fs-m); }
+.note-group > h2 button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-align: start; cursor: pointer; }
+.note-group > h2 .icon { flex: none; color: var(--muted); transition: rotate 0.2s var(--ease); }
+.note-group > h2 [aria-expanded='true'] .icon { rotate: 90deg; }
+.note-group > h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-group > h2 small { color: var(--muted); font-weight: 400; }
+.more-below { height: 1px; }
 .note { padding: 14px 16px 8px; border-radius: var(--r-m); background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
 .note-focused { box-shadow: 0 0 0 2px var(--accent-text); }
 .note-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); }
@@ -758,6 +768,22 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .theme-books s { width: 11px; height: 16px; border-radius: min(var(--r-s), 4px); background: color-mix(in srgb, var(--accent) 75%, var(--card)); box-shadow: var(--shadow); }
 .theme-books s:nth-child(2) { background: color-mix(in srgb, var(--text) 45%, var(--card)); }
 .theme-picture u { right: 6px; bottom: 7px; width: 20px; height: 8px; border-radius: min(var(--r-m), 4px); background: var(--accent); }
+/* how the library and a book are laid out, drawn. see components/Drawn.jsx */
+.layout-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 10px; width: 100%; }
+.layout-card { display: grid; align-content: start; justify-items: center; gap: 8px; min-width: 0; padding: 0 0 4px; border: 0; background: none; font-size: var(--fs-xs); text-align: center; cursor: pointer; }
+.layout-card span { max-width: 100%; overflow-wrap: anywhere; }
+.layout-card[aria-pressed='true'] span { font-weight: 600; }
+.drawn-layout { display: block; width: 100%; max-width: 132px; border-radius: 8px; background: var(--window); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); transition: box-shadow var(--move); }
+.layout-cards.phone { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.layout-cards.phone .drawn-layout { width: min(100%, 62px); }
+.layout-card[aria-pressed='true'] .drawn-layout { box-shadow: 0 0 0 2px var(--accent-text); }
+.d-line { fill: var(--text); opacity: 0.42; }
+.d-soft { fill: var(--text); opacity: 0.13; }
+.d-cover { fill: var(--text); opacity: 0.34; }
+.d-accent { fill: var(--accent); }
+.drawn { display: block; width: 30px; height: 20px; margin: 2px auto 3px; }
+.segmented button[aria-pressed='true'] .drawn .d-line { opacity: 0.75; }
+[data-eink] .segmented button[aria-pressed='true'] .drawn rect { fill: #fff; }
 .theme-editor { display: grid; gap: 16px; width: 100%; padding: 18px; border-radius: var(--r-l); background: var(--card); box-shadow: var(--shadow); }
 .color-fields { display: flex; flex-wrap: wrap; gap: 10px 26px; }
 .color-field { display: flex; align-items: center; gap: 10px; font-size: var(--fs-s); font-weight: 600; cursor: pointer; }
@@ -1011,7 +1037,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 @media (max-width: 600px) {
   .popover, .page-icons .popover-under { position: fixed; inset: auto 0 0; width: auto; max-height: 52dvh; border-radius: var(--r-l) var(--r-l) 0 0; }
   .dialog:not(.jump), .dialog.dialog-wide { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; }
-  .popover, .dialog:not(.jump), .sidebar { --grab: color-mix(in srgb, var(--text) 26%, transparent); --handle: radial-gradient(circle, var(--grab) 2px, transparent 2.5px), radial-gradient(circle, var(--grab) 2px, transparent 2.5px), linear-gradient(var(--grab), var(--grab)); padding-top: 20px; overscroll-behavior: contain; }
+  .popover, .dialog:not(.jump), .sidebar { --grab: color-mix(in srgb, var(--text) 40%, #808080); --handle: radial-gradient(circle, var(--grab) 2px, transparent 2.5px), radial-gradient(circle, var(--grab) 2px, transparent 2.5px), linear-gradient(var(--grab), var(--grab)); padding-top: 20px; overscroll-behavior: contain; }
   .popover, .dialog:not(.jump), .sidebar, [data-glass] :is(.popover, .dialog:not(.jump), .sidebar) { background-image: var(--handle), var(--rim, none), var(--fill, none), var(--over, none), var(--behind, none); background-position: calc(50% - 16px) 8px, calc(50% + 16px) 8px, 50% 8px, 0 0, 0 0, 0 0, center; background-size: 4px 4px, 4px 4px, 32px 4px, 100% 100%, 100% 100%, 100% 100%, cover; background-repeat: no-repeat; }
   .dialog:not(.jump) .dialog-body { padding-top: 8px; }
   .popover .papers { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; }

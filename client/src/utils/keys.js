@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { isComputer } from './device.js';
+
 // all keys of the program in one list. a key is written by its place on the keyboard (Ctrl+KeyK), so it works with any layout
 export const ACTIONS = {
   palette: { label: 'Quick jump', usual: ['Ctrl+KeyK'] },
@@ -74,8 +76,8 @@ export function combosOf(id, keys = changes) {
   return keys[id] ? [keys[id]] : [];
 }
 export const keyOf = (id, keys) => nameOf(combosOf(id, keys)[0]);
-// the text of a hint: Find in the book (Ctrl F)
-export const withKey = (text, id) => (keyOf(id) ? `${text} (${keyOf(id)})` : text);
+// the text of a hint: Find in the book (Ctrl F). a phone has no keys
+export const withKey = (text, id) => (isComputer && keyOf(id) ? `${text} (${keyOf(id)})` : text);
 export const ownerOf = (combo, keys = changes) => Object.keys(ACTIONS).find((id) => combosOf(id, keys).includes(combo));
 export const actionOf = (event) => {
   const combo = comboOf(event);

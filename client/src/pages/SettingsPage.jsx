@@ -7,6 +7,8 @@ import { hasBackups } from '#api/backupApi.js';
 import { hasDictionaries } from '#api/dictionaryApi.js';
 import { isApp } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
+import BackPicture from '../components/BackPicture.jsx';
+import Icon from '../components/Icon.jsx';
 import About from '../components/About.jsx';
 import Backups from '../components/Backups.jsx';
 import Updates from '../components/Updates.jsx';
@@ -17,14 +19,16 @@ import ThemeChoice, { ThemeEditor } from '../components/ThemeChoice.jsx';
 import { KeyEditor } from '../components/KeyList.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
-import { LANGUAGES, message, t } from '../i18n/index.js';
+import { LANGUAGES, t } from '../i18n/index.js';
 import { loadHabits, paperNow, saveHabits } from '../reader/habits.js';
 import { Choice, FontChoice, Papers, Rest, TextLook } from '../reader/ReaderSettings.jsx';
 import { DEFAULTS, familyOf, LINES, loadSettings, OWN_FONT, paperOf, PARAGRAPHS, saveSettings } from '../reader/settings.js';
 import { getTarget, languageOptions, saveTarget } from '../reader/translator.js';
 import { useFonts } from '../reader/useFonts.js';
-import { deletePicture, hasPicture, LOOK, savePicture, SIZES } from '../theme.js';
+import { LOOK, SIZES, themeOf } from '../theme.js';
+import { isComputer } from '../utils/device.js';
 import { FONTS, useFontCss } from '../utils/fonts.js';
+import { usePhone } from '../utils/useWide.js';
 import { getVault, setVault } from '../utils/obsidian.js';
 import { useUpdates } from '../utils/updates.js';
 import './settings.css';
@@ -40,79 +44,67 @@ function Select({ label, value, options, onChange }) {
   );
 }
 
-function Look({ look, onLook }) {
-  const [mine, setMine] = useState(false); // is there a picture on this device
-  const [error, setError] = useState('');
+const Group = ({ title, children }) => <section><h2>{title}</h2>{children}</section>;
+
+function Look({ look, onLook, children }) {
   const set = (key) => (value) => onLook({ ...look, [key]: value });
-
-  useEffect(() => {
-    hasPicture().then(setMine);
-  }, []);
-
-  async function choose(file) {
-    if (!file) return;
-    setError('');
-    try {
-      await savePicture(file);
-      setMine(true);
-      onLook({ ...look, back: 'picture' });
-    } catch (err) {
-      setError(message(err.message));
-    }
-  }
-
-  async function remove() {
-    setError('');
-    try {
-      await deletePicture();
-      setMine(false);
-      onLook({ ...look, back: 'plain' });
-    } catch (err) {
-      setError(message(err.message));
-    }
-  }
-
   return (
-    <section>
-      <ThemeChoice look={look} onLook={onLook} />
-      <ThemeEditor look={look} onLook={onLook} />
-      <ShelfLook look={look} onLook={onLook} />
-      <PageLook look={look} onLook={onLook} />
-      <label className="switch">
-        <input type="checkbox" checked={look.motion} onChange={(e) => set('motion')(e.target.checked)} />
-        {t('Animations')}
-      </label>
-      <label className="switch">
-        <input type="checkbox" checked={look.eink} onChange={(e) => set('eink')(e.target.checked)} />
-        {t('Electronic ink: black and white, bigger buttons, nothing moves')}
-      </label>
-      {mine && <Choice label="Background" value={look.back} onChange={set('back')} options={[['plain', 'Plain'], ['picture', 'My picture']]} />}
-      {mine && look.back === 'picture' && (
-        <Choice label="The picture is" value={look.veil} onChange={set('veil')} options={[['faint', 'Faint'], ['normal', 'Normal'], ['clear', 'Clear']]} />
-      )}
-      <div className="settings-row">
-        <label className="btn btn-small">
-          {mine ? t('Another picture') : t('Picture for the background')}
-          <input type="file" accept="image/*" hidden onChange={(e) => { choose(e.target.files[0]); e.target.value = ''; }} />
+    <>
+      <Group title={t('Theme')}>
+        <ThemeChoice look={look} onLook={onLook} />
+        <ThemeEditor look={look} onLook={onLook} />
+      </Group>
+      <Group title={t('Library and an open book')}>
+        <ShelfLook look={look} onLook={onLook} />
+        <PageLook look={look} onLook={onLook} />
+      </Group>
+      <Group title={t('Background')}>
+        <BackPicture look={look} onLook={onLook} />
+      </Group>
+      <Group title={t('Letters and motion')}>
+        <Select label="Font of the program" value={look.font} onChange={set('font')} options={[['system', t('Usual')], ...Object.entries(FONTS).map(([id, { name }]) => [id, name])]} />
+        <Choice label="Size of the program" value={look.size} onChange={set('size')} options={SIZES.map((size) => [size, `${size}%`])} />
+        <label className="switch">
+          <input type="checkbox" checked={look.motion} onChange={(e) => set('motion')(e.target.checked)} />
+          {t('Animations')}
         </label>
-        {mine && <button type="button" className="btn btn-flat btn-small" onClick={remove}>{t('Delete the picture')}</button>}
-      </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <Select label="Font of the program" value={look.font} onChange={set('font')} options={[['system', t('Usual')], ...Object.entries(FONTS).map(([id, { name }]) => [id, name])]} />
-      <Choice label="Size of the program" value={look.size} onChange={set('size')} options={SIZES.map((size) => [size, `${size}%`])} />
-    </section>
+        <label className="switch">
+          <input type="checkbox" checked={look.eink} onChange={(e) => set('eink')(e.target.checked)} />
+          {t('Electronic ink: black and white, bigger buttons, nothing moves')}
+        </label>
+      </Group>
+      {children}
+    </>
   );
 }
 
 // the test of the translations finds these texts by the word label
 const TABS = [
-  { id: 'look', label: 'Look' },
-  { id: 'reading', label: 'Reading' },
-  { id: 'keys', label: 'Keys' },
-  { id: 'languages', label: 'Languages and voices' },
-  { id: 'books', label: 'Books and notes' },
-  { id: 'about', label: 'About' },
-];
+  { id: 'look', icon: 'sun', label: 'Look' },
+  { id: 'reading', icon: 'library', label: 'Reading' },
+  { id: 'keys', icon: 'more', label: 'Keys' },
+  { id: 'languages', icon: 'translate', label: 'Languages and voices' },
+  { id: 'books', icon: 'folder', label: 'Books and notes' },
+  { id: 'about', icon: 'info', label: 'About' },
+].filter(({ id }) => id !== 'keys' || isComputer); // a phone has no keys
+
+// a phone has no room for all the names in a row: first the list, then a page with the way back
+function Sections({ values, news }) {
+  return (
+    <ul className="settings settings-list">
+      {TABS.map(({ id, icon, label }) => (
+        <li key={id}>
+          <Link to={`/settings?tab=${id}`}>
+            <Icon name={icon} />
+            <span>{t(label)}{values[id] && <small>{values[id]}</small>}</span>
+            {id === 'about' && news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}
+            <Icon name="next" size={16} />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 // a piece of a book with the settings of now
 function Sample({ settings, habits, fonts, eink }) {
@@ -141,12 +133,14 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
   const [vault, setVaultName] = useState(getVault);
   const [choosing, setChoosing] = useState(false);
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some(({ id }) => id === params.get('tab')) ? params.get('tab') : 'look';
+  const phone = usePhone();
+  const asked = TABS.find(({ id }) => id === params.get('tab'))?.id;
+  const tab = asked ?? (phone ? null : 'look');
   const { fonts, addFonts, deleteFont } = useFonts();
   const tabs = useRef(null);
-  useEffect(() => { // on a phone the row is longer than the screen
-    tabs.current.querySelector('[aria-pressed="true"]').scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
-  }, [tab]);
+  useEffect(() => { // in a small window the row is longer than the screen
+    tabs.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+  }, [tab, phone]);
 
   const change = (next) => setSettings(saveSettings(next));
   const changeHabits = (next) => {
@@ -154,31 +148,46 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
     setHabits(next);
   };
 
+  const reset = (
+    <section>
+      <button
+        type="button"
+        className="btn btn-flat"
+        onClick={() => confirm({
+          title: t('Reset the look?'),
+          text: t('Colors, fonts and sizes of the program and of the books become as they were at first. Your books, notes, themes, fonts and picture stay.'),
+          action: t('Reset'),
+          calm: true,
+          onYes: () => {
+            onLook({ ...LOOK, own: look.own });
+            change(DEFAULTS);
+          },
+        })}
+      >
+        <Icon name="undo" size={16} /> {t('Reset the look')}
+      </button>
+    </section>
+  );
+
+  if (!tab) {
+    const theme = themeOf(look);
+    return (
+      <section>
+        <PageHeader title={t('Settings')} />
+        <Sections news={news} values={{ look: theme.label ? t(theme.label) : theme.name || t('My theme'), reading: `${t('Text size')} ${settings.size}%`, languages: LANGUAGES[language], books: t('Sync, backups, dictionaries') }} />
+      </section>
+    );
+  }
+
   return (
     <section>
-      <PageHeader title={t('Settings')}>
-        {(tab === 'look' || tab === 'reading') && <button
-          type="button"
-          className="btn btn-flat"
-          onClick={() => confirm({
-            title: t('Reset the look?'),
-            text: t('Colors, fonts and sizes of the program and of the books become as they were at first. Your books, notes, themes, fonts and picture stay.'),
-            action: t('Reset'),
-            calm: true,
-            onYes: () => {
-              onLook({ ...LOOK, own: look.own });
-              change(DEFAULTS);
-            },
-          })}
-        >
-          {t('Reset the look')}
-        </button>}
-      </PageHeader>
-      <div className="tabs" ref={tabs} role="group" aria-label={t('Settings')}>
-        {TABS.map(({ id, label }) => <button key={id} type="button" className={id === 'keys' ? 'for-keys' : undefined} aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}{id === 'about' && news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}</button>)}
-      </div>
-      <div className="settings">
-        {tab === 'look' && <Look look={look} onLook={onLook} />}
+      {phone && <Link to="/settings" data-back className="btn btn-flat btn-small book-back"><Icon name="back" size={16} /> {t('Back')}</Link>}
+      <PageHeader title={phone ? t(TABS.find(({ id }) => id === tab).label) : t('Settings')} />
+      {!phone && <div className="tabs" ref={tabs} role="group" aria-label={t('Settings')}>
+        {TABS.map(({ id, label }) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setParams({ tab: id }, { replace: true })}>{t(label)}{id === 'about' && news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}</button>)}
+      </div>}
+      <div className="settings" key={tab}>
+        {tab === 'look' && <Look look={look} onLook={onLook}>{reset}</Look>}
 
         {tab === 'reading' && (
           <>
@@ -192,17 +201,20 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
               </label>
               <FontChoice settings={settings} onChange={change} />
               <TextLook settings={settings} onChange={change} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} />
+            </section>
+            <Group title={t('Pages and habits')}>
               <Choice label="On a wide screen" value={settings.columns} onChange={(columns) => change({ ...settings, columns })} options={[[1, 'One page'], [2, 'Two pages']]} />
               <label className="switch">
                 <input type="checkbox" checked={settings.crop} onChange={(e) => change({ ...settings, crop: e.target.checked })} />
                 {t('Cut empty margins of PDF, DjVu and comics')}
               </label>
               <Rest settings={settings} habits={habits} onHabits={changeHabits} />
-            </section>
-            <section className="for-keys">
+            </Group>
+            {isComputer && <section>
               <h2>{t('Keys')}</h2>
               <Link to="/settings?tab=keys" className="btn btn-small">{t('See and change the keys')}</Link>
-            </section>
+            </section>}
+            {reset}
           </>
         )}
 

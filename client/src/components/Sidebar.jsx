@@ -4,6 +4,7 @@ import { hasCatalogs } from '#api/catalogApi.js';
 import { hasReview } from '#api/reviewApi.js';
 import { isApp } from '#api/platform.js';
 import { t } from '../i18n/index.js';
+import { isComputer } from '../utils/device.js';
 import { combosOf } from '../utils/keys.js';
 import { useUpdates } from '../utils/updates.js';
 import Icon from './Icon.jsx';
@@ -55,7 +56,7 @@ export default function Sidebar({ user, shelves, due, showcase, hidden, onSide, 
         )}
       </div>
 
-      <button type="button" className="side-jump" onClick={onJump}><Icon name="search" size={16} /> <span>{t('Quick jump')}</span> {combosOf('palette', keys)[0] && <Caps combo={combosOf('palette', keys)[0]} />}</button>
+      <button type="button" className="side-jump" onClick={onJump}><Icon name="search" size={16} /> <span>{t('Quick jump')}</span> {isComputer && combosOf('palette', keys)[0] && <Caps combo={combosOf('palette', keys)[0]} />}</button>
 
       <nav aria-label={t('Main')}>
         <h2>{t('Library')}</h2>

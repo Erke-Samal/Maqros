@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
 import KeyList, { useKeys } from '../components/KeyList.jsx';
-import { isAndroid } from '../utils/device.js';
+import { isComputer } from '../utils/device.js';
 import { keyOf } from '../utils/keys.js';
 import useLeave from '../utils/useLeave.js';
 
@@ -15,7 +15,7 @@ function Row({ icon, label, hint, value, on, className = '', onClick }) {
   return (
     <button type="button" className={className} aria-pressed={on} onClick={onClick}>
       <Icon name={icon} /> <span>{label}</span>
-      {value ? <output>{value}</output> : on ? <Icon name="check" size={16} /> : hint && <kbd>{hint}</kbd>}
+      {value ? <output>{value}</output> : on ? <Icon name="check" size={16} /> : isComputer && hint && <kbd>{hint}</kbd>}
     </button>
   );
 }
@@ -49,7 +49,7 @@ export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNo
         <Row icon="beside" label={t('Another book beside')} className="wide-row" onClick={onBeside} />
         <Link to={`/book/${ebookId}`}><Icon name="info" /> <span>{t('About the book')}</span></Link>
       </div>
-      {!isAndroid && (
+      {isComputer && (
         <details className="more for-keys">
           <summary>{t('Keys in a book')}</summary>
           <KeyList onlyBook />

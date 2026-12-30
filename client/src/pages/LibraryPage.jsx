@@ -466,12 +466,15 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   return (
     <section
       className={`library library-${shape}${calmTop ? ' library-top' : ''}${told ? ' library-panel' : ''}`}
+      onDragStart={(e) => e.preventDefault()} // a long press on a cover drags its picture, that is not a new book
       onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
         setDragging(true);
       }}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDragging(false)}
       onDrop={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
         setDragging(false);
         droppedFiles(e.dataTransfer).then((files) => upload(files)).catch((err) => toast(err.message));

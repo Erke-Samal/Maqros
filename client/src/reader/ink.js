@@ -88,10 +88,10 @@ export function inkLayer(doc) {
   if (old) return old;
   const layer = doc.createElementNS(SVG, 'svg');
   layer.setAttribute('class', 'maqros-ink');
-  // as wide as the page, and the height does not matter
+  // as wide as the page, and the height does not matter. a page of a pdf is drawn bigger for a sharp screen, see pdf.js
   layer.setAttribute('viewBox', `0 0 ${PAGE} 1`);
   layer.setAttribute('preserveAspectRatio', 'xMinYMin meet');
-  layer.setAttribute('style', 'position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 5; fill: none; stroke-linecap: round; stroke-linejoin: round;');
+  layer.setAttribute('style', 'position: absolute; top: 0; left: 0; width: calc(100% * var(--sharp, 1)); height: calc(100% * var(--sharp, 1)); overflow: visible; pointer-events: none; z-index: 5; fill: none; stroke-linecap: round; stroke-linejoin: round;');
   (doc.body ?? doc.documentElement).append(layer);
   return layer;
 }

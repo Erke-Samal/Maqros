@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getNotes, hasCards } from '#api/libraryApi.js';
 import { onSync } from '#api/folderApi.js';
@@ -11,8 +11,12 @@ import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
 import NoteMap from '../components/NoteMap.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
+import Popover from '../components/Popover.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
 import { t } from '../i18n/index.js';
+import ColorDots from '../reader/ColorDots.jsx';
+import { formatDate } from '../utils/format.js';
+import { booksOf, firstOf, groupsOf, loadList, NOTE_GROUPS, NOTE_SORTS, saveList } from '../utils/noteList.js';
 import { onRestored, withoutTrash } from '../utils/noteTrash.js';
 
 const KINDS = [
@@ -22,6 +26,8 @@ const KINDS = [
   ['bookmark', 'Bookmarks'],
   ...(hasCards ? [['question', 'Questions']] : []),
 ];
+
+const PART = 40; // so many notes are drawn at once, a phone cannot draw a thousand
 
 export default function NotesPage() {
   const navigate = useNavigate();
@@ -33,6 +39,12 @@ export default function NotesPage() {
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
   const [toReview, setToReview] = useState(0);
+  const [list, setList] = useState(loadList); // the order and the groups
+  const [book, setBook] = useState('');
+  const [color, setColor] = useState('');
+  const [closed, setClosed] = useState(() => new Set()); // groups that are folded
+  const [count, setCount] = useState(PART);
+  const end = useRef(null);
   const [params] = useSearchParams();
   const wanted = params.get('note'); // a link from another note
 
@@ -54,7 +66,10 @@ export default function NotesPage() {
 
   useEffect(() => {
     if (wanted) setAsMap(false);
-    if (wanted && status === 'ready') document.getElementById(`note-${wanted}`)?.scrollIntoView({ block: 'center' });
+    if (wanted && status === 'ready') {
+      setCount(Infinity); // it can be far below
+      requestAnimationFrame(() => document.getElementById(`note-${wanted}`)?.scrollIntoView({ block: 'center' }));
+    }
   }, [wanted, status]);
 
   async function put(saved) {
@@ -63,17 +78,68 @@ export default function NotesPage() {
   }
 
   const text = search.trim().toLowerCase();
+  const books = useMemo(() => booksOf(notes), [notes]);
   const shown = notes
+    .filter((n) => (!book || n.ebookId === book) && (!color || (n.kind === 'highlight' && n.color === color)))
     .filter((n) => kind === 'all' || (kind === 'question' ? n.question : n.kind === kind))
     .filter((n) => [n.question, n.text, n.quote, n.bookTitle, n.chapter].join(' ').toLowerCase().includes(text));
+  const groups = groupsOf(shown, list);
+  const parts = firstOf(groups, closed, count);
+  const allClosed = groups.length > 1 && groups.every(({ id }) => closed.has(id));
+  const drawn = parts.reduce((sum, group) => sum + group.notes.length, 0);
+  const more = parts.length < groups.length || parts.some((group) => !closed.has(group.id) && group.notes.length < group.count);
+  const nameOf = ({ day, book: title, chapter }) => (day ? formatDate(day) : [title ?? t('Without a book'), chapter].filter(Boolean).join(' · '));
+
+  useEffect(() => {
+    if (!more || !end.current) return undefined;
+    const watch = new IntersectionObserver(([{ isIntersecting }]) => isIntersecting && setCount((now) => now + PART), { rootMargin: '800px' });
+    watch.observe(end.current);
+    return () => watch.disconnect();
+  }, [more, drawn, asMap]);
+
+  function changeList(next) {
+    setList({ ...list, ...next });
+    saveList({ ...list, ...next });
+    setClosed(new Set());
+  }
+  const fold = (id) => setClosed((old) => {
+    const next = new Set(old);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
 
   return (
     <section>
       <PageHeader title={t('Notes & thoughts')} count={status === 'ready' ? shown.length : undefined}>
         <SearchField value={search} onChange={setSearch} placeholder={t('Search notes')} />
-        <button type="button" className="btn" disabled={!notes.length} onClick={() => setExporting(true)}>
-          <Icon name="download" size={14} /> {t('Export')}
-        </button>
+        <div className="page-icons">
+          <Popover quiet icon="filter" label={t('Order and filter')} mark={Boolean(book || color)}>
+            <label className="field">
+              {t('Sort')}
+              <select value={list.sort} onChange={(e) => changeList({ sort: e.target.value })}>
+                {Object.entries(NOTE_SORTS).map(([id, { label }]) => <option key={id} value={id}>{t(label)}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              {t('Groups')}
+              <select value={list.group} onChange={(e) => changeList({ group: e.target.value })}>
+                {Object.entries(NOTE_GROUPS).map(([id, { label }]) => <option key={id} value={id}>{t(label)}</option>)}
+              </select>
+            </label>
+            {books.length > 1 && (
+              <label className="field">
+                {t('Book')}
+                <select value={book} onChange={(e) => setBook(e.target.value)}>
+                  <option value="">{t('All books')}</option>
+                  {books.map(([id, title, number]) => <option key={id} value={id}>{title} ({number})</option>)}
+                </select>
+              </label>
+            )}
+            <div className="field"><span>{t('Color')}</span> <ColorDots label={t('Color')} value={color} onPick={(name) => setColor(name === color ? '' : name)} /></div>
+            {(book || color) && <button type="button" className="btn btn-small" onClick={() => { setBook(''); setColor(''); }}>{t('Show all the notes')}</button>}
+          </Popover>
+          <button type="button" className="btn btn-flat btn-icon" disabled={!notes.length} aria-label={t('Export')} title={t('Export')} onClick={() => setExporting(true)}><Icon name="download" size={18} /></button>
+        </div>
         {toReview > 0 && <Link className="btn btn-primary" to="/words/review">{t('Review {number}', { number: toReview })}</Link>}
       </PageHeader>
 
@@ -89,28 +155,43 @@ export default function NotesPage() {
           <button type="button" aria-pressed={!asMap} onClick={() => setAsMap(false)}>{t('List')}</button>
           <button type="button" aria-pressed={asMap} onClick={() => setAsMap(true)}>{t('Map')}</button>
         </div>
+        {!asMap && list.group !== 'none' && groups.length > 1 && (
+          <button type="button" className="btn btn-flat btn-small" onClick={() => setClosed(new Set(allClosed ? [] : groups.map(({ id }) => id)))}>{allClosed ? t('Unfold all') : t('Fold all')}</button>
+        )}
       </div>
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your notes" />}
       {status === 'ready' && shown.length === 0 && (
         <EmptyState drawing={notes.length ? 'nothing' : 'note'} title={notes.length ? t('Nothing found') : t('No notes yet')} text={!notes.length && t('Write a thought above, or open a book and select some text.')} />
       )}
-      {asMap ? <NoteMap notes={shown} /> : (
-      <ul className="notes notes-wide">
-        {shown.map((note) => (
-          <NoteCard
-            key={note.id}
-            note={note}
-            showBook
-            focused={note.id === wanted}
-            onLinked={load}
-            onGo={(n) => navigate(`/read/${n.ebookId}?at=${encodeURIComponent(n.position)}`)}
-            onSaved={put}
-            onDeleted={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
-          />
-        ))}
-      </ul>
-      )}
+      {asMap ? <NoteMap notes={shown} /> : parts.map((group) => (
+        <section key={group.id} className="note-group">
+          {list.group !== 'none' && (
+            <h2>
+              <button type="button" aria-expanded={!closed.has(group.id)} onClick={() => fold(group.id)}>
+                <Icon name="next" size={14} /> <span>{nameOf(group)}</span> <small>{group.count}</small>
+              </button>
+            </h2>
+          )}
+          {!closed.has(group.id) && (
+            <ul className="notes notes-wide">
+              {group.notes.map((note) => (
+                <NoteCard
+                  key={note.id}
+                  note={note}
+                  showBook={list.group === 'none' || list.group === 'day'}
+                  focused={note.id === wanted}
+                  onLinked={load}
+                  onGo={(n) => navigate(`/read/${n.ebookId}?at=${encodeURIComponent(n.position)}`)}
+                  onSaved={put}
+                  onDeleted={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+      {!asMap && more && <div ref={end} className="more-below" aria-hidden="true" />}
       {exporting && <ExportDialog notes={notes} onClose={() => setExporting(false)} />}
     </section>
   );

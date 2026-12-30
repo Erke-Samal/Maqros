@@ -8,9 +8,13 @@ import { formatDate } from '../utils/format.js';
 import { finishTrash, restoreNote, trashNote } from '../utils/noteTrash.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import { colorOf } from '../reader/colors.js';
+import { usePhone } from '../utils/useWide.js';
 import ExportDialog from './ExportDialog.jsx';
 import Icon from './Icon.jsx';
 import LinkDialog from './LinkDialog.jsx';
+import Popover from './Popover.jsx';
+
+const LONG = 320; // letters, a longer quote is shown in part
 
 // a bookmark, a quote with a comment or a thought. used in the reader and on the notes page
 // onGo = show this place in the book, onLinked = the other note has a new link too
@@ -19,6 +23,8 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
   const [draft, setDraft] = useState(null); // null = not editing
   const [asking, setAsking] = useState(null); // the question while I write it
   const [linking, setLinking] = useState(false);
+  const [whole, setWhole] = useState(false);
+  const phone = usePhone();
   const [exporting, setExporting] = useState(false);
 
   async function save(e) {
@@ -57,6 +63,15 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
     toast(t('Note deleted'), { label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
   }
 
+  // a phone has no place for all of them in a row
+  const rest = [
+    hasCards && (note.quote || note.text || note.hasPicture) && { id: 'question', icon: 'review', name: t('Question'), run: () => setAsking(note.question ?? '') },
+    hasCards && { id: 'link', icon: 'link', name: t('Link'), run: () => setLinking(true) },
+    { id: 'export', icon: 'download', name: t('Export'), run: () => setExporting(true) },
+    { id: 'delete', icon: 'trash', name: t('Delete note'), run: remove },
+  ].filter(Boolean);
+  const long = note.quote?.length > LONG;
+
   return (
     <li className={`note note-${note.kind}${focused ? ' note-focused' : ''}`} id={`note-${note.id}`}>
       <p className="note-meta">
@@ -86,7 +101,8 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
         </form>
       )}
       {note.hasPicture && <img className="note-picture" src={pictureUrl(note.id)} alt={t('Cut out of the page')} style={{ borderColor: colorOf(note) }} />}
-      {note.quote && <blockquote style={{ borderColor: colorOf(note) }}>{note.quote}</blockquote>}
+      {note.quote && <blockquote className={long && !whole ? 'quote-cut' : undefined} style={{ borderColor: colorOf(note) }}>{note.quote}</blockquote>}
+      {long && <button type="button" className="btn btn-flat btn-small quote-more" aria-expanded={whole} onClick={() => setWhole(!whole)}>{whole ? t('Show less') : t('Show all')}</button>}
 
       {draft === null ? (
         note.text && <p className="note-text">{note.text}</p>
@@ -120,15 +136,21 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
           <button type="button" className="btn btn-flat btn-small" onClick={() => setDraft(note.text ?? '')}>
             {note.text ? t('Edit') : t('Comment')}
           </button>
-          {hasCards && (note.quote || note.text || note.hasPicture) && (
-            <button type="button" className="btn btn-flat btn-small" onClick={() => setAsking(note.question ?? '')}>{t('Question')}</button>
-          )}
-          {hasCards && <button type="button" className="btn btn-flat btn-small" onClick={() => setLinking(true)}>{t('Link')}</button>}
-          <button type="button" className="btn btn-flat btn-small" onClick={() => setExporting(true)}>{t('Export')}</button>
-          <button type="button" className="btn btn-flat btn-small btn-icon" onClick={remove} aria-label={t('Delete note')} title={t('Delete')}>
-            <Icon name="trash" size={15} />
-          </button>
-          {note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={changeColor} />}
+          {phone ? (
+            <Popover quiet icon="more" label={t('More')}>
+              {(close) => (
+                <>
+                  {note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={(color) => { close(); changeColor(color); }} />}
+                  <div className="book-menu">
+                  {rest.map(({ id, icon, name, run }) => <button key={id} type="button" onClick={() => { close(); run(); }}><Icon name={icon} size={18} /> {name}</button>)}
+                  </div>
+                </>
+              )}
+            </Popover>
+          ) : rest.map(({ id, icon, name, run }) => (id === 'delete' ? (
+            <button key={id} type="button" className="btn btn-flat btn-small btn-icon" onClick={run} aria-label={name} title={t('Delete')}><Icon name={icon} size={15} /></button>
+          ) : <button key={id} type="button" className="btn btn-flat btn-small" onClick={run}>{name}</button>))}
+          {!phone && note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={changeColor} />}
         </div>
       )}
       {linking && <LinkDialog note={note} onLinked={onLinked} onClose={() => setLinking(false)} />}

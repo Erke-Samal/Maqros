@@ -12,6 +12,7 @@ import Icon from './Icon.jsx';
 import { combosOf } from '../utils/keys.js';
 import useBack from '../utils/useBack.js';
 import useLeave from '../utils/useLeave.js';
+import { isComputer } from '../utils/device.js';
 import { Caps } from './KeyList.jsx';
 
 const PLACES = [
@@ -119,13 +120,13 @@ export default function QuickJump({ commands, onClose }) {
             <Icon name={jump.icon} />
             <span>{jump.title}</span>
             {jump.more && <small>{jump.more}</small>}
-            {jump.key && combosOf(jump.key)[0] && <Caps combo={combosOf(jump.key)[0]} />}
+            {isComputer && jump.key && combosOf(jump.key)[0] && <Caps combo={combosOf(jump.key)[0]} />}
           </li>
           </Fragment>
         ))}
       </ul>
       {!found.length && <p className="muted jump-none">{t('Nothing found')}</p>}
-      <p className="jump-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> {t('choose')}</span><span><kbd>Enter</kbd> {t('open')}</span><span><kbd>Esc</kbd> {t('close')}</span></p>
+      {isComputer && <p className="jump-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> {t('choose')}</span><span><kbd>Enter</kbd> {t('open')}</span><span><kbd>Esc</kbd> {t('close')}</span></p>}
     </dialog>
   );
 }

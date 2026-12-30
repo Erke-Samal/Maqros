@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // how the library and an open book are laid out, and what is not shown there
 import { t } from '../i18n/index.js';
-import { Choice } from '../reader/ReaderSettings.jsx';
-import { isHidden, shelfLookOf, withHidden } from '../theme.js';
+import { isHidden, pageLookOf, shelfLookOf, withHidden } from '../theme.js';
 import { usePhone } from '../utils/useWide.js';
+import { LayoutCards } from './Drawn.jsx';
 
 // only: the layouts where there is such a thing
 const PARTS = [
@@ -19,7 +19,7 @@ export function ShelfLook({ look, onLook }) {
   const shape = shelfLookOf(look, phone);
   return (
     <>
-      <Choice label="Library" value={look.shelfLook} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
+      <LayoutCards label="Library" kind="shelf" phone={phone} value={look.shelfLook} auto={shelfLookOf({ shelfLook: 'auto' }, phone)} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
         options={[['auto', 'Automatic'], ['calm', 'Calm'], ['showcase', 'Showcase'], ['catalog', 'Catalog']]} />
       <div className="field shown-parts" role="group" aria-label={t('Show in the library')}>
         {t('Show in the library')}
@@ -34,7 +34,10 @@ export function ShelfLook({ look, onLook }) {
   );
 }
 
-export const PageLook = ({ look, onLook }) => (
-  <Choice label="Open book" value={look.pageLook} onChange={(pageLook) => onLook({ ...look, pageLook })}
-    options={[['auto', 'Automatic'], ['empty', 'Empty page'], ['floating', 'Round buttons'], ['desk', 'Desk']]} />
-);
+export function PageLook({ look, onLook }) {
+  const phone = usePhone();
+  return (
+    <LayoutCards label="Open book" kind="page" phone={phone} value={look.pageLook} auto={pageLookOf({ pageLook: 'auto' }, phone)} onChange={(pageLook) => onLook({ ...look, pageLook })}
+      options={[['auto', 'Automatic'], ['empty', 'Empty page'], ['floating', 'Round buttons'], ['desk', 'Desk']]} />
+  );
+}

@@ -2,6 +2,7 @@
 // how the program looks on this device. the themes themselves are in themes.js
 import { fluentTheme } from './fluent.js';
 import { cleanColors, materialTheme } from './material.js';
+import { bake, cleanPhoto, colorsOfPicture, PHOTO, recipeOf, sizeOf } from './utils/backPicture.js';
 import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, likeOf, MOST_OWN, THEMES, TITLE_FONT } from './themes.js';
 import { auroraPicture } from './utils/aurora.js';
 import { isAndroid, isComputer } from './utils/device.js';
@@ -10,12 +11,15 @@ import { SKIES, skyNow } from './utils/sky.js';
 import { finished, withStore } from './utils/store.js';
 
 export const SIZES = [90, 100, 115, 130];
-export const VEILS = { faint: 94, normal: 88, clear: 80 }; // how much of the picture the color of the window hides, in %
+const OLD_VEILS = { faint: 94, normal: 88, clear: 80 }; // three words of the versions before
+export const MOST_VEIL = 96;
 
 // theme = the usual one, night = the one for the dark mode of the system when auto is on. own = themes made by the reader
+// themeBefore, nightBefore = what was there before, a deleted theme gives its place back to it. veil = how much of the picture the
+// color of the window hides, in %. photo = how the picture is shown, see utils/backPicture.js
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 // shelfLook, pageLook = how the library and an open book are laid out, hide = what the reader does not want to see
-export const LOOK = { theme: 'paper', night: 'night', auto: false, own: [], motion: true, back: 'plain', veil: 'normal', font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'] };
+export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'] };
 
 // the first is for a computer, the second for a phone, while the reader has not chosen
 const SHELF_LOOKS = ['calm', 'showcase', 'catalog'];
@@ -34,11 +38,14 @@ const yesOrNo = (value) => typeof value === 'boolean';
 const known = {
   theme: isTheme,
   night: isTheme,
+  themeBefore: (value, look) => value === '' || isTheme(value, look),
+  nightBefore: (value, look) => value === '' || isTheme(value, look),
   auto: yesOrNo,
   own: Array.isArray,
   motion: yesOrNo,
   back: (value) => ['plain', 'picture'].includes(value),
-  veil: (value) => Object.hasOwn(VEILS, value),
+  veil: (value) => Number.isInteger(value) && value >= 0 && value <= MOST_VEIL,
+  photo: () => true, // cleaned before
   font: (value) => value === 'system' || Object.hasOwn(FONTS, value),
   size: (value) => SIZES.includes(value),
   eink: yesOrNo,
@@ -57,6 +64,8 @@ export function cleanLook(saved, oldMode) {
     wanted = { ...wanted, ...fromOldStyle({ style, mode: old.mode, color: old.style ? old.color : old.color ?? 'blue' }) };
   }
   wanted.own = cleanOwn(wanted.own);
+  wanted.photo = cleanPhoto(wanted.photo);
+  if (typeof wanted.veil === 'string' && Object.hasOwn(OLD_VEILS, wanted.veil)) wanted.veil = OLD_VEILS[wanted.veil];
   return Object.fromEntries(Object.entries(LOOK).map(([key, usual]) => [key, known[key](wanted[key], wanted) ? wanted[key] : usual]));
 }
 
@@ -109,20 +118,53 @@ export function nextTheme(look) {
   return withTheme(look, all[(all.indexOf(shownId(look)) + 1) % all.length]);
 }
 
+const newId = () => `own-${Date.now().toString(36)}`;
+
 // a copy of the theme that is on now, the reader changes the copy
 export function ownFrom(look, name) {
   if (look.own.length >= MOST_OWN) return look;
   const { bg, text, accent, r, glass, serif, glows, live } = themeOf(look);
   const like = likeOf(themeOf(look));
-  const id = `own-${Date.now().toString(36)}`;
+  const id = newId();
   return withTheme({ ...look, own: [...look.own, { id, name, bg, text, accent, r, glass, serif, glows: live ? SKIES[skyNow()] : glows, ...(like && { like }) }] }, id);
 }
 
+// a theme in the colors of the picture behind the pages
+export async function ownFromPicture(look, name) {
+  const file = await loadPicture();
+  const colors = file && await colorsOfPicture(file);
+  if (!colors || look.own.length >= MOST_OWN) return look;
+  const { r, serif } = themeOf(look);
+  const id = newId();
+  return withTheme({ ...look, own: [...look.own, { id, name, ...colors, r, glass: 0, serif }] }, id);
+}
+
+const SLOTS = { theme: 'themeBefore', night: 'nightBefore' };
+// remembers what was on before another theme was picked
+export function withBefore(next, last) {
+  const known = Object.entries(SLOTS).filter(([slot]) => next[slot] !== last[slot] && isTheme(last[slot], next)).map(([slot, before]) => [before, last[slot]]);
+  return { ...next, ...Object.fromEntries(known) };
+}
+
 export function removeOwn(look, id) {
+  const gone = look.own.find((one) => one.id === id);
   const next = { ...look, own: look.own.filter((one) => one.id !== id) };
-  if (next.theme === id) next.theme = LOOK.theme;
-  if (next.night === id) next.night = LOOK.night;
+  for (const [slot, before] of Object.entries(SLOTS)) {
+    // the one from before, or the ready one that it was made from
+    if (next[slot] === id) next[slot] = [next[before], gone?.like, LOOK[slot]].find((one) => one !== id && isTheme(one, next));
+    if (next[before] === id) next[before] = '';
+  }
   return next;
+}
+
+// "Undo": the theme comes back to its place, what was changed after it stays. old = the look before the theme was deleted
+export function returnOwn(look, old, id) {
+  if (look.own.some((one) => one.id === id) || look.own.length >= MOST_OWN) return look;
+  const own = [...look.own];
+  const at = old.own.findIndex((one) => one.id === id);
+  own.splice(at, 0, old.own[at]);
+  const slots = Object.keys(SLOTS).filter((slot) => old[slot] === id);
+  return { ...look, own, ...Object.fromEntries(slots.map((slot) => [slot, id])) };
 }
 
 // the system can change it in the evening while the window is open
@@ -170,12 +212,48 @@ async function applyFont(id) {
 }
 
 let picture; // address of the picture that is shown
+let made; // how it was painted, see recipeOf
+let pictureTimer;
 
-async function applyPicture(wanted) {
+function dropPicture() {
+  if (picture) URL.revokeObjectURL(picture);
+  picture = undefined;
+  made = undefined;
+}
+
+// the file as the reader wants it. the painted one is kept, so the next start does not paint it again
+async function pictureFor(photo) {
+  const recipe = recipeOf(photo);
+  if (!recipe) return loadPicture();
+  const kept = await withStore(PICTURE, 'readonly', (store) => finished(store.get('painted')));
+  if (kept?.recipe === recipe) return kept.file;
+  const file = await loadPicture();
+  if (!file) return null;
+  const painted = await bake(file, photo);
+  await withStore(PICTURE, 'readwrite', (store) => finished(store.put({ key: 'painted', recipe, file: painted })));
+  return painted;
+}
+
+let wantedPicture = 0;
+async function applyPicture(wanted, photo) {
   const root = document.documentElement;
-  if (wanted && !picture) {
-    const file = await loadPicture().catch(() => null);
-    if (file && !picture) picture = URL.createObjectURL(file);
+  root.style.setProperty('--picture-place', `${photo.x}% ${photo.y}%`);
+  root.style.setProperty('--picture-size', sizeOf(photo));
+  root.style.setProperty('--picture-repeat', photo.fit === 'tiles' ? 'repeat' : 'no-repeat');
+  const recipe = recipeOf(photo);
+  wantedPicture += 1;
+  const mine = wantedPicture;
+  if (wanted && (!picture || made !== recipe)) {
+    // a slider is being moved: not a new picture for every step
+    clearTimeout(pictureTimer);
+    if (picture) await new Promise((resolve) => { pictureTimer = setTimeout(resolve, 120); });
+    if (mine !== wantedPicture) return;
+    const file = await pictureFor(photo).catch(() => null);
+    if (mine !== wantedPicture) return;
+    const last = picture;
+    picture = file ? URL.createObjectURL(file) : undefined;
+    made = recipe;
+    if (last) setTimeout(() => URL.revokeObjectURL(last), 1000);
   }
   // an own function, because the reader could go back to "plain" while the file was being read
   const shown = root.dataset.back === 'picture' && picture;
@@ -219,12 +297,12 @@ export function applyLook(look) {
   addStyle('theme', look.eink ? '' : `html:root { ${Object.entries(vars).map(([key, value]) => `${key}: ${value};`).join(' ')} }`);
   // the font that the reader has chosen is more important than the one of the theme. book letters of an own theme were chosen too
   root.style.setProperty('--title-font', look.font !== 'system' && (theme.label || !theme.serif) ? 'var(--sans)' : '');
-  root.style.setProperty('--veil', `${VEILS[look.veil]}%`);
+  root.style.setProperty('--veil', `${look.veil}%`);
   root.style.setProperty('--zoom', look.size / 100);
   loadBookFont();
   loadTitleFonts();
   applyFont(look.font);
-  applyPicture(root.dataset.back === 'picture');
+  applyPicture(root.dataset.back === 'picture', look.photo);
   applyAurora(theme, theme.glass > 0 && !look.eink && look.back !== 'picture');
 }
 
@@ -243,15 +321,13 @@ export async function savePicture(file) {
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const small = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
-  await withStore(PICTURE, 'readwrite', (store) => finished(store.put({ key: 'back', file: small })));
-  if (picture) URL.revokeObjectURL(picture);
-  picture = URL.createObjectURL(small);
+  await withStore(PICTURE, 'readwrite', (store) => (store.delete('painted'), finished(store.put({ key: 'back', file: small }))));
+  dropPicture();
 }
 
 export const hasPicture = async () => Boolean(await loadPicture().catch(() => null));
 
 export async function deletePicture() {
-  await withStore(PICTURE, 'readwrite', (store) => finished(store.delete('back')));
-  if (picture) URL.revokeObjectURL(picture);
-  picture = undefined;
+  await withStore(PICTURE, 'readwrite', (store) => (store.delete('painted'), finished(store.delete('back'))));
+  dropPicture();
 }

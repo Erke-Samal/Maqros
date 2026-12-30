@@ -20,7 +20,7 @@ function usedTexts() {
   const direct = [...code.matchAll(/(?<![\w.])t\((?:'([^'\n]+)'|"([^"\n]+)")/g)].map(([, one, two]) => one ?? two);
   // names in lists: label: 'Sepia', <Choice label="Font" options={[['left', 'Left']]} />
   const named = [...code.matchAll(/\blabel(?:: '([^'\n]+)'|="([^"\n]+)")/g)].map(([, one, two]) => one ?? two);
-  const options = [...code.matchAll(/<Choice .*?options=\{(\[.*\])\}/g)].flatMap(([, list]) => [...list.matchAll(/\[(?:'\w+'|\d+), '([^']+)'\]/g)].map(([, text]) => text));
+  const options = [...code.matchAll(/<(?:Choice|LayoutCards)\s[\s\S]*?options=\{(\[.*\])\}/g)].flatMap(([, list]) => [...list.matchAll(/\[(?:'\w+'|\d+), '([^']+)'\]/g)].map(([, text]) => text));
   return new Set([...direct, ...named, ...options]);
 }
 

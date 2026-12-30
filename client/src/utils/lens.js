@@ -2,8 +2,8 @@
 // the edge of a piece of glass: rounded like a drop, so it bends the light that lies behind it and shines where it looks
 // at the lamp. it is counted once for the size and the place of a window and stays a picture, a frame costs nothing
 const GLASS = 1.5; // how much glass bends light
-const DEEP = 26; // px, how high the drop is. more = the colors at the edge come from farther away
-export const RIM = 20; // px, how wide the bent edge is
+const DEEP = 20; // px, how high the drop is. more = the colors at the edge come from farther away
+export const RIM = 13; // px, how wide the bent edge is
 
 // the height of a drop from its edge (0) to its flat middle (1) is a squircle, this is how steep it is there
 export const slopeOf = (t) => {
@@ -42,7 +42,7 @@ export function paintRim(image, box, view, light, { dark = true, density = 1 } =
   const lampX = view.width * 0.28; // over the upper left part of the window
   const lampY = -view.height * 0.12;
   const shine = dark ? 0.62 : 0.9;
-  const strong = dark ? 0.8 : 0.55;
+  const strong = dark ? 0.5 : 0.42;
   const bright = dark ? 1.35 : 1.03;
   const edge = Math.ceil((Math.max(rim, r) + 1) * density);
 
@@ -92,7 +92,7 @@ export function paintRim(image, box, view, light, { dark = true, density = 1 } =
         const seen = Math.min(255, (through * (1 - mirrors[step]) + mirrored * mirrors[step]) * bright);
         data[at + color] = seen + (255 - seen) * white;
       }
-      data[at + 3] = 255 * Math.min(1, deep + 0.5) * Math.max(white, (1 - t) ** 1.7 * strong);
+      data[at + 3] = 255 * Math.min(1, deep + 0.5) * Math.max(white, (1 - t) ** 2.4 * strong);
     }
   }
   return image;
