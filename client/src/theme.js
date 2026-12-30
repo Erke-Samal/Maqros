@@ -210,6 +210,8 @@ export function applyLook(look) {
   root.dataset.back = look.eink ? 'plain' : look.back;
   root.toggleAttribute('data-eink', look.eink);
   root.toggleAttribute('data-glass', theme.glass > 0 && !look.eink);
+  // a phone has no strength for a blur that is counted for every frame: its glass is painted, see index.css
+  root.toggleAttribute('data-frosted', isAndroid && theme.glass > 0 && !look.eink);
   root.toggleAttribute('data-material', theme.id === 'material' && !look.eink);
   root.toggleAttribute('data-fluent', theme.id === 'fluent' && !look.eink);
   root.toggleAttribute('data-still', !look.motion);

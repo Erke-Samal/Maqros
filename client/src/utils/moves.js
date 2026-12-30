@@ -25,17 +25,26 @@ const drawn = (selector, find = () => document.querySelector(selector)) => new P
   setTimeout(look, 16);
 });
 
-// the pressed cover grows into the cover of the page of the book. go = change the page
-export function growCover(link, go) {
+// the pressed cover flies to its place on the page of the book, the page appears under it. a view transition would take a
+// picture of the whole window twice and hold everything still until the page is loaded. go = change the page
+export async function growCover(link, go) {
   const cover = link?.querySelector('.cover');
-  if (!cover || !document.startViewTransition || isStill()) return go();
-  cover.style.viewTransitionName = 'book-cover';
-  document.startViewTransition(() => {
-    go();
-    return drawn('.book-page');
-  }).finished.finally(() => {
-    cover.style.viewTransitionName = '';
-  });
+  const from = cover?.getBoundingClientRect();
+  if (!from?.width || isStill()) return go();
+  const copy = cover.cloneNode(true);
+  copy.classList.add('flying');
+  copy.inert = true;
+  Object.assign(copy.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, maxHeight: 'none' });
+  document.body.append(copy);
+  go();
+  const place = await drawn('.book-page .book-cover .cover');
+  const to = place?.getBoundingClientRect();
+  if (!to?.width) return copy.remove();
+  place.style.visibility = 'hidden';
+  const move = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`;
+  await copy.animate([{ transform: 'none' }, { transform: move }], { duration: 340, easing: 'cubic-bezier(0.3, 0, 0.1, 1)', fill: 'forwards' }).finished.catch(() => {});
+  place.style.visibility = '';
+  requestAnimationFrame(() => copy.remove());
 }
 
 // one look melts into another one

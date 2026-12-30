@@ -24,7 +24,7 @@
 .stat-books li { display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); }
 .stat-books li:first-child { border-top: 0; }
 .stat-books a { flex: 1; min-width: 0; padding: 10px 0; color: inherit; text-decoration: none; }
-.stat-books a:hover .stat-title { color: var(--accent-text); }
+@media (hover: hover) { .stat-books a:hover .stat-title { color: var(--accent-text); } }
 .stat-books .stat-title { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .stat-books b { flex: none; font-weight: 600; }
 

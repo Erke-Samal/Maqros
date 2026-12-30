@@ -14,7 +14,7 @@
 .library-top .page-header { position: static; }
 .library-top .page-header::before { display: none; }
 .now-title { color: inherit; font-family: var(--title-font); font-weight: var(--title-weight); line-height: 1.25; overflow-wrap: anywhere; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.now-title:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (hover: hover) { .now-title:hover { text-decoration: underline; text-underline-offset: 4px; } }
 .now-cover { flex: none; color: inherit; text-decoration: none; }
 .now-info { display: grid; flex: 1; align-content: center; justify-items: start; gap: 5px; min-width: 0; }
 .now-info .progress { width: 100%; }
@@ -61,10 +61,10 @@
 [data-glass] .table-head { top: 64px; background: none; }
 .table-head .col-title { grid-column: 1 / 3; }
 .table-head button { justify-self: start; padding: 3px 0; border: 0; background: none; cursor: pointer; }
-.table-head button:hover { color: var(--text); }
+@media (hover: hover) { .table-head button:hover { color: var(--text); } }
 .table-head button[aria-pressed='true'] { color: var(--accent-text); font-weight: 600; }
 .book-table .book { display: flex; align-items: center; margin: 0 -10px; padding: 0 6px 0 10px; border-radius: var(--r-m); contain-intrinsic-size: auto 54px; }
-.book-table .book:hover { background: var(--hover); }
+@media (hover: hover) { .book-table .book:hover { background: var(--hover); } }
 .book-table .book:is(.book-told, .book-picked) { background: var(--pressed); }
 .book-row { flex: 1; min-width: 0; min-height: 54px; color: inherit; font-size: var(--fs-s); text-decoration: none; }
 .book-row .cover-place { width: 28px; }
@@ -83,7 +83,7 @@
 .book-panel .now-cover { width: 150px; margin-bottom: 8px; }
 .book-panel h2 { overflow-wrap: anywhere; line-height: 1.25; }
 .book-panel h2 a { color: inherit; text-decoration: none; }
-.book-panel h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (hover: hover) { .book-panel h2 a:hover { text-decoration: underline; text-underline-offset: 4px; } }
 .book-panel .book-progress { width: 100%; margin: 0; }
 .book-panel-actions { display: flex; align-items: center; gap: 4px; margin: 6px 0; }
 .book-panel dl { display: grid; gap: 8px; width: 100%; font-size: var(--fs-s); }

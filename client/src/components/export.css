@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 .export { display: grid; gap: 8px; }
 .export button { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line, #8884); border-radius: var(--r-l); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.export button:hover:enabled { background: color-mix(in srgb, currentColor 6%, transparent); }
+@media (hover: hover) { .export button:hover:enabled { background: color-mix(in srgb, currentColor 6%, transparent); } }
 .export button:disabled { opacity: 0.55; cursor: default; }
 .export svg { flex: none; }
 .export span { font-size: var(--fs-s); color: var(--muted); }

@@ -49,14 +49,11 @@ export const isDarkTheme = (theme) => brightness(theme.bg) < 0.2;
 // how strong the colors behind the glass are. bright clouds would eat the letters
 export const glowPower = (theme) => (theme.glass / 100) * (isDarkTheme(theme) ? 0.62 : 0.34);
 
-// light runs along the edge of a piece of glass: bright at the upper left corner, weaker at the lower right one, and a
-// soft shine under the upper edge. shadows and not a border, because a border would scroll away inside a long menu
+// a thin bright line around a piece of glass, the light comes from above. windows get a real bent edge over it, see
+// utils/lens.js. shadows and not a border, because a border would scroll away inside a long menu
 const glassEdge = (dark, glass) => [
-  `inset 1.5px 1.5px 1px -1px ${alpha('#ffffff', dark ? 0.2 + 0.45 * glass : 0.95)}`,
-  `inset -1.5px -1.5px 1px -1px ${alpha('#ffffff', dark ? 0.1 + 0.28 * glass : 0.8)}`,
-  `inset 0 0 0 1px ${alpha('#ffffff', dark ? 0.07 : 0.35)}`,
-  `inset 0 22px 28px -26px ${alpha('#ffffff', dark ? 0.55 * glass : 0.9)}`,
-  `inset 0 0 18px ${alpha('#ffffff', dark ? 0.05 * glass : 0.25)}`,
+  `inset 0 1px ${alpha('#ffffff', dark ? 0.1 + 0.16 * glass : 0.95)}`,
+  `inset 0 0 0 1px ${alpha('#ffffff', dark ? 0.07 : 0.4)}`,
   ...(dark ? [] : ['0 0 0 1px #0000000f']),
 ].join(', ');
 

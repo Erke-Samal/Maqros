@@ -3,7 +3,6 @@
 .book-back { justify-self: start; margin: 18px 0 -18px -10px; color: var(--muted); }
 .book-top { position: relative; display: flex; align-items: center; gap: 40px; padding: 36px; border-radius: var(--r-l); overflow: hidden; }
 .book-cover { flex: none; width: 220px; }
-.book-cover .cover { view-transition-name: book-cover; }
 .book-main { display: grid; flex: 1; justify-items: start; gap: 8px; min-width: 0; }
 .book-main h1 { font-size: var(--fs-xxl); line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
 .book-by { font-size: var(--fs-l); color: var(--muted); }
@@ -28,3 +27,6 @@
   .book-main h1 { font-size: var(--fs-xl); }
   .book-actions { justify-content: center; }
 }
+
+/* the parts that are read later come softly */
+@media (prefers-reduced-motion: no-preference) { .book-page > * { animation: appear 0.24s ease-out; } }
