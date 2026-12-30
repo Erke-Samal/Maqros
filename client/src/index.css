@@ -325,7 +325,7 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent);
 .book-link .cover { transition: transform calc(var(--time) * 0.75) var(--ease), box-shadow calc(var(--time) * 0.75); }
 @media (hover: hover) { .book-link:hover .cover { transform: translateY(var(--lift-by)); box-shadow: 0 2px 4px #0003, 0 12px 24px #0000002e; } }
 .book-under { display: flex; align-items: flex-start; gap: 4px; margin-top: 12px; }
-.book-info { display: grid; flex: 1; gap: 1px; min-width: 0; color: inherit; text-decoration: none; }
+.book-info { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: 1px; min-width: 0; color: inherit; text-decoration: none; }
 .book-more { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: -4px -6px 0 0; padding: 0; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); cursor: pointer; }
 @media (hover: hover) { .book-more:hover { background: var(--hover); color: var(--text); } }
 @media (hover: hover) { .book-info:hover .book-title { text-decoration: underline; text-underline-offset: 3px; } }
@@ -463,7 +463,9 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .cut-bar button:active { background: var(--pressed); }
 [data-eink] .cut-bar { box-shadow: 0 0 0 1px #000; }
 .ruler { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
-.ruler::before { content: ''; position: absolute; inset-inline: 0; top: calc(var(--y, 30%) - var(--lines) / 2); height: var(--lines); box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--paper) 72%, transparent); }
+.ruler::before { content: ''; position: absolute; inset-inline: 0; top: calc(var(--y, 30%) - var(--lines) / 2); height: var(--lines); }
+/* the lines around go pale step by step, a hard edge would cut a line in half */
+.ruler::after { content: ''; position: absolute; inset: 0; --from: calc(var(--y, 30%) - var(--lines) / 2); --to: calc(var(--y, 30%) + var(--lines) / 2); --soft: calc(var(--lines) / 5); background: color-mix(in srgb, var(--paper) 72%, transparent); mask: linear-gradient(#000 calc(var(--from) - var(--soft)), transparent calc(var(--from) + var(--soft)), transparent calc(var(--to) - var(--soft)), #000 calc(var(--to) + var(--soft))); }
 .small-hint { margin: -4px 0 0; font-size: var(--fs-xs); }
 /* a finger holds the ruler here, outside the lines */
 .ruler-handle { display: none; position: absolute; right: 0; top: calc(var(--y, 30%) - 26px); width: 44px; height: 52px; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; }
@@ -1069,6 +1071,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   input[type='checkbox']:not(.switch *) { flex: none; width: 22px; height: 22px; }
   input[type='range'] { height: 44px; }
   .fav { width: 44px; height: 44px; }
+  .note-links a, .word small a { display: inline-flex; align-items: center; min-height: 44px; }
   .book-more { width: 44px; height: 44px; margin: -11px -12px -8px -6px; }
   .dots button, .selection-menu .dots button { width: 38px; height: 44px; }
   .selection-menu button { min-height: 44px; }

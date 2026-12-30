@@ -22,7 +22,7 @@
 @media (max-width: 600px) {
   .book-page { gap: 24px; }
   .book-top { flex-direction: column; align-items: stretch; gap: 20px; margin-inline: -16px; padding: 20px 16px; border-radius: 0; }
-  .book-top .cover-tint { mask: linear-gradient(#000 45%, transparent); } /* no line where the colors end */
+  .book-top .cover-tint { mask: linear-gradient(transparent, #000 22%, #000 45%, transparent); } /* no line where the colors begin and end */
   .book-cover { width: 140px; margin-inline: auto; }
   .book-main { justify-items: center; text-align: center; }
   .book-main h1 { font-size: var(--fs-xl); }

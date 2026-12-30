@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// node --test desktop/tests/phone.mjs, what a reader does in a narrow window: settings, an own theme, the way back, notes
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { BOOKS, open, samples, tempDir } from './page.mjs';
+
+const TOOLS = `
+  const look = () => JSON.parse(localStorage.getItem('look'));
+  const theme = () => getComputedStyle(document.documentElement).getPropertyValue('--window').trim();
+  const go = (address) => { history.pushState({ idx: (history.state?.idx ?? 0) + 1 }, '', address); dispatchEvent(new PopStateEvent('popstate', { state: history.state })); };
+  const section = async (name) => { (await until(() => $$('.settings-list a').find((row) => row.textContent.includes(name)))).click(); await until(() => !$('.settings-list')); };
+`;
+
+async function narrow(t) {
+  const app = await open(tempDir(t));
+  await app.resize(400, 860);
+  await app.run(`await until(() => innerWidth < 500)`);
+  return { ...app, run: (js, ...args) => app.run(TOOLS + js, ...args) };
+}
+
+test('settings are a list, the way back goes one step, a deleted theme gives the last one back', { timeout: 90000 }, async (t) => {
+  const { run } = await narrow(t);
+  await run(`go('/words'); await until(() => location.pathname === '/words' && $('h1')); go('/settings'); await until(() => $('.settings-list'));`);
+  const rows = await run(`return $$('.settings-list a').map((row) => row.textContent)`);
+  assert.ok(rows.length >= 4, rows.join());
+
+  await run(`await section('Look'); (await until(() => byText('.theme-card', 'Forest') ?? $$('.theme-card')[2])).click(); await sleep(100);`);
+  const before = await run(`return [look().theme, theme()]`);
+  await run(`(await until(() => byText('.settings button', 'Make my own theme from this one'))).click(); await until(() => $('.theme-editor'));
+    const bg = $('.theme-editor input[type=color]'); type(bg, '#203040'); await until(() => look().own[0].bg === '#203040');`);
+  const own = await run(`return [look().theme, theme(), look().own.length]`);
+  assert.notEqual(own[0], before[0]);
+  await run(`byText('.theme-editor button', 'Delete the theme').click(); await until(() => !look().own.length);`);
+  assert.deepEqual(await run(`await sleep(100); return [look().theme, theme()]`), before);
+  await run(`(await until(() => byText('button', 'Undo'))).click(); await until(() => look().own.length === 1);`);
+  assert.deepEqual(await run(`await sleep(100); return [look().theme, theme(), look().own.length]`), own);
+
+  // section -> list -> the page before the settings
+  await run(`$('a[data-back]').click(); await until(() => $('.settings-list')); history.back(); await until(() => location.pathname === '/words');`);
+});
+
+test('from the notes to a book, to its settings and back', { timeout: 90000 }, async (t) => {
+  const app = await narrow(t);
+  await app.add(path.join(samples, BOOKS[0]), path.join(samples, BOOKS[1]));
+  const books = await app.run(`const books = await core('books'); return books.map(({ id, title }) => ({ id, title }))`);
+  await app.run(`for (const [i, { id }] of arguments[0].entries()) for (let n = 0; n < 60; n += 1) await core('add_note', { note: { ebookId: id, kind: 'highlight', quote: 'Quote ' + i + ' ' + n + ' word'.repeat(n === 59 ? 100 : 1), chapter: 'Chapter ' + (n % 3), position: 'epubcfi(/6/' + (8 + (n % 3) * 2) + '!/4/2)', color: n % 2 ? 'green' : 'yellow' } });`, books);
+  await app.run(`go('/notes'); await until(() => $$('.note').length);`);
+  const list = await app.run(`return { drawn: $$('.note').length, groups: $$('.note-group').length, cut: $$('.quote-cut').length }`);
+  assert.ok(list.drawn < 120, `${list.drawn} notes are drawn at once`);
+  assert.equal(list.cut, 1);
+  await app.run(`byText('.quote-more', 'Show all').click(); await until(() => !$('.quote-cut'));
+    byText('button', 'Fold all').click(); await until(() => !$('.note') && $$('.note-group').length === 2);
+    $('.note-group h2 button').click(); await until(() => $('.note'));
+    for (let i = 0; i < 6; i += 1) { scrollTo(0, 1e6); await sleep(150); } await until(() => $$('.note').length === 60);`);
+  await app.run(`await click('[aria-label="Order and filter"]'); const [sort, group] = $$('.popover:not([hidden]) select');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(group, 'chapter'); group.dispatchEvent(new Event('change', { bubbles: true })); await until(() => JSON.parse(localStorage.getItem('notes-list')).group === 'chapter');
+    $('.popover:not([hidden]) .dots button').click(); await until(() => $$('.note-group h2 small').reduce((sum, one) => sum + Number(one.textContent), 0) <= 60);
+    await click('[aria-label="Order and filter"]');`);
+
+  await app.run(`(await until(() => byText('.note button', 'Go to page'))).click(); await until(() => $('.reader input[type=range]:not(:disabled)') || view()?.lastLocation); await sleep(400);`);
+  await app.run(`const id = location.pathname.split('/')[2]; go('/book/' + id); await until(() => $('.book-top')); $('a[data-back]').click(); await until(() => $('.reader') && view()?.lastLocation); await sleep(300);
+    $('.reader-bar [data-back]').click(); await until(() => location.pathname === '/notes' && $('.note'));`);
+});
+
+test('a scrolled book goes on from chapter to chapter and keeps its place', { timeout: 90000 }, async (t) => {
+  const app = await narrow(t);
+  await app.add(path.join(samples, BOOKS[0]));
+  const [title] = await app.run(`return titles()`);
+  await app.run(`localStorage.setItem('reader', JSON.stringify({ flow: 'scrolled' }))`);
+  await app.run(`(await until(() => bookLink((name) => name === arguments[0]))).click(); await until(() => view()?.lastLocation && view().renderer.scrolled); await view().goTo(5); await sleep(600);`, title);
+  const seen = await app.run(`const { renderer } = view(); const seen = []; const pages = [];
+    for (let i = 0; i < 24; i += 1) { await view().next(); await sleep(150); seen.push(view().lastLocation.section.current); pages.push(view().lastLocation.fraction); }
+    return { seen, pages };`);
+  assert.ok(seen.seen.at(-1) >= 7, `stopped at ${seen.seen}`);
+  seen.pages.reduce((last, now) => { assert.ok(now >= last, 'it went back'); return now; });
+  const kept = await app.run(`const { fraction } = view().lastLocation; const id = location.pathname; await sleep(700); $('.reader-bar [data-back]').click(); await until(() => $('.library')); await sleep(500);
+    (await until(() => $('.book-link, .now-book a, .case-card a'))).click(); await until(() => view()?.lastLocation && view().renderer.scrolled); await sleep(900); return [fraction, view().lastLocation.fraction];`);
+  assert.ok(Math.abs(kept[0] - kept[1]) < 0.01, `was at ${kept[0]}, opened at ${kept[1]}`);
+});

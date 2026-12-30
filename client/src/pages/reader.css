@@ -38,7 +38,12 @@
 .reader-floating .popover-menu .phone-rows { display: grid; }
 .reader-floating .popover-menu .book-menu.phone-rows + .book-menu { padding-top: 8px; border-top: 1px solid var(--line); }
 .popover-menu .book-menu output { color: var(--muted); font-size: var(--fs-s); }
-.menu-place { display: flex; align-items: center; gap: 4px; }
+.menu-place { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0 8px; }
+.menu-place .place-line { grid-column: 1 / -1; grid-row: 1; }
+.menu-place .page-box { justify-self: end; }
+.menu-place output::before { content: '· '; }
+.menu-place > output { justify-self: start; }
+.menu-place > output:only-of-type { min-width: 0; }
 .menu-place .place-line span, .menu-place .only-wide { display: none; }
 .reader-floating .auto-bar:not(.pen-bar) { right: 78px; bottom: 21px; }
 [data-eink] :is(.reader-floating .reader-bar > .btn, .float-menu) { box-shadow: 0 0 0 1px #000; }
