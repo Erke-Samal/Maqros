@@ -97,6 +97,7 @@ const COMMANDS: &[&str] = &[
     "quotes_deck",
     "words_deck",
     "open_card",
+    "open_deck",
     "save_file",
     "open_url",
     "copy_text",

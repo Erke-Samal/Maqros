@@ -839,12 +839,25 @@ fn open_card(app: AppHandle, shelf: State<Shelf>, note_id: &str) -> Result<()> {
     app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|error| failed(&error))
 }
 
-/// Another program can't read the files of this one on a phone, so the reader saves the card and opens it.
+/// Without Anki on the phone the reader can still save the card.
 #[cfg(mobile)]
 #[command(async)]
 fn open_card(app: AppHandle, shelf: State<Shelf>, note_id: &str) -> Result<()> {
     let card = shelf.lock().quote_card(note_id)?;
+    if app.state::<crate::system::System>().open_deck(&app, &card)? {
+        return Ok(());
+    }
     save(&app, "card.apkg".into(), &card).map(drop)
+}
+
+/// false = there is no Anki here, then the page saves the file.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn open_deck(app: AppHandle, parcels: State<Parcels>, request: Request) -> Result<bool> {
+    #[cfg(mobile)]
+    return app.state::<crate::system::System>().open_deck(&app, &bytes(&request, &parcels)?);
+    #[cfg(desktop)]
+    Ok(false)
 }
 
 /// false = the reader changed their mind.
@@ -1458,6 +1471,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         quotes_deck,
         words_deck,
         open_card,
+        open_deck,
         save_file,
         open_url,
         copy_text,

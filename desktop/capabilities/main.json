@@ -104,6 +104,7 @@
     "allow-quotes-deck",
     "allow-words-deck",
     "allow-open-card",
+    "allow-open-deck",
     "allow-save-file",
     "allow-open-url",
     "allow-copy-text",

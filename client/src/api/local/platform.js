@@ -17,6 +17,9 @@ export const sharePicture = async (name, jpeg) => sendBytes('share_picture', jpe
 
 // only the app can start Anki, on the site a deck is downloaded
 export const openInAnki = (noteId) => ask('open_card', { noteId });
+// a phone opens Anki at once, everywhere else the deck is a file
+export const opensDecks = isAndroid;
+export const saveDeck = async (name, deck) => (isAndroid && await sendBytes('open_deck', new Blob([deck]), {})) || saveFile(name, deck);
 
 export const openUrl = (url) => ask('open_url', { url });
 

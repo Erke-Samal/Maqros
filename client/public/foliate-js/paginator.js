@@ -1064,6 +1064,9 @@ export class Paginator extends HTMLElement {
             done.then(() => this.render())
             return
         }
+        // Maqros: a part of the chapter is another line in another layout, the words on the screen are not
+        const words = this.#lastVisibleRange
+        if (this.#anchor > 0 && this.#anchor < 1 && words?.toString().trim() && words.startContainer.ownerDocument === this.#view.document) this.#anchor = words
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,

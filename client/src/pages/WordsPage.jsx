@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hasDictionaries } from '#api/dictionaryApi.js';
 import { onSync } from '#api/folderApi.js';
-import { saveFile } from '#api/platform.js';
+import { saveDeck } from '#api/platform.js';
 import { getReview, hasReview } from '#api/reviewApi.js';
 import { deleteWord, getWordDeck, getWords, updateWord } from '#api/wordsApi.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
@@ -126,7 +126,7 @@ export default function WordsPage() {
             {(close) => (
               <div className="book-menu">
                 {hasDictionaries && <button type="button" onClick={() => { close(); setChoosing(true); }}><Icon name="library" size={18} /> {t('Offline dictionaries')}</button>}
-                <button type="button" disabled={!words.length} onClick={() => { close(); getWordDeck().then((deck) => saveFile('Maqros words.apkg', deck)).catch((err) => toast(err.message)); }}><Icon name="download" size={18} /> {t('Cards for Anki')}</button>
+                <button type="button" disabled={!words.length} onClick={() => { close(); getWordDeck().then((deck) => saveDeck('Maqros words.apkg', deck)).catch((err) => toast(err.message)); }}><Icon name="download" size={18} /> {t('Cards for Anki')}</button>
               </div>
             )}
           </Popover>

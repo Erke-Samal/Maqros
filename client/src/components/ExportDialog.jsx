@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from 'react';
 import { getAnkiDeck, getEbook } from '#api/libraryApi.js';
-import { copyText, isApp, openInAnki, saveFile } from '#api/platform.js';
+import { copyText, isApp, openInAnki, opensDecks, saveDeck } from '#api/platform.js';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
 import { downloadAll, downloadBook, downloadNote, getVault, safeName, sendAll, sendBook, sendNote, setVault } from '../utils/obsidian.js';
@@ -35,7 +35,7 @@ export default function ExportDialog({ note, book, notes, onClose }) {
     await copyText(quoteWithSource(note, await getEbook(note.ebookId)));
     toast(t('Copied'));
   };
-  const toAnki = async () => saveFile(`${safeName(book?.title ?? 'Maqros')}.apkg`, await getAnkiDeck(book?.id));
+  const toAnki = async () => saveDeck(`${safeName(book?.title ?? 'Maqros')}.apkg`, await getAnkiDeck(book?.id));
 
   return (
     <Dialog title={note ? t('Export this note') : t('Export notes')} onClose={onClose}>
@@ -64,7 +64,7 @@ export default function ExportDialog({ note, book, notes, onClose }) {
           <button type="button" disabled={busy || !hasQuotes} onClick={() => run(toAnki)}>
             <Icon name="books" />
             <span>
-              <b>{t('Download Anki cards')}</b>
+              <b>{opensDecks ? t('Open in Anki') : t('Download Anki cards')}</b>
               {hasQuotes ? t('Your comment is the question, the quote is the answer') : t('Highlight some text first, quotes become cards')}
             </span>
           </button>

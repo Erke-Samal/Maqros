@@ -165,6 +165,15 @@ impl System {
         self.ask::<serde_json::Value>("sharePicture", Sent { path: &path }).map(drop)
     }
 
+    /// false = this phone has no Anki. It reads the file later, so the last one stays until the next.
+    pub fn open_deck(&self, app: &AppHandle, deck: &[u8]) -> Result<bool> {
+        let folder = cache_folder(app, "cards")?;
+        fs::create_dir_all(&folder)?;
+        let path = folder.join("cards.apkg");
+        fs::write(&path, deck)?;
+        self.ask::<Started>("openDeck", Sent { path: &path }).map(|answer| answer.opened)
+    }
+
     pub fn keep_screen(&self, on: bool) -> Result<()> {
         self.ask::<serde_json::Value>("keepScreen", Switch { on }).map(drop)
     }

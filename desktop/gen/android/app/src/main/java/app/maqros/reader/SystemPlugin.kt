@@ -155,6 +155,22 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
+    /** The cards go straight to Anki. opened = false: this phone has no program for them. */
+    @Command
+    fun openDeck(invoke: Invoke) {
+        val file = File(invoke.parseArgs(Sent::class.java).path)
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+        val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/apkg")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val opened = try {
+            activity.startActivity(open)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+        invoke.resolve(JSObject().put("opened", opened))
+    }
+
     /** Only while the window is on the screen, so another program gets nothing of it. */
     @Command
     fun keepScreen(invoke: Invoke) {

@@ -27,6 +27,8 @@ export const bookLink = (id, at) =>
   `${window.location.origin}/read/${id}?at=${encodeURIComponent(at).replaceAll('(', '%28').replaceAll(')', '%29')}`;
 
 export const openInAnki = async () => {}; // the button is only in the app
+export const opensDecks = false;
+export const saveDeck = (name, deck) => saveFile(name, deck);
 
 export const paintBars = () => {}; // a browser paints its own
 export const fullScreen = async (on) => (on ? document.documentElement.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen());
