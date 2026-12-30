@@ -73,7 +73,7 @@ const SYSTEM_MENU = 64; // the menu of the phone and the space around it
 
 // over the text. after a long press this place belongs to the menu of the system, then under the text and its two handles
 function menuTop({ y, below, finger }, height) {
-  if (!finger) return Math.max(y - 52, 60);
+  if (!finger) return y - height - 10 >= 60 ? y - height - 10 : below + 10; // in a narrow window the menu has two rows
   // over the first lines there is no room for the menu of the system, it goes under the text too
   const under = below + 34 + (y < SYSTEM_MENU ? SYSTEM_MENU : 0);
   if (under + height + 8 < window.innerHeight) return under;

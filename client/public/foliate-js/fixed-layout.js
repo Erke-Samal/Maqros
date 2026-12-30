@@ -577,9 +577,12 @@ export class FixedLayout extends HTMLElement {
     prev() {
         return this.#step(-1)
     }
-    // Maqros: only the open pages, not the ones that wait beside them
+    // Maqros: only the open pages, not the ones that wait beside them. on a phone the other page of the pair
+    // waits too, hidden at the same place
     getContents() {
-        return [this.#left, this.#right, this.#center].filter(frame => frame).map(({ iframe }) => ({
+        const open = [this.#left, this.#right, this.#center].filter(frame => frame)
+        const seen = open.filter(({ layer }) => layer?.style.visibility !== 'hidden')
+        return (seen.length ? seen : open).map(({ iframe }) => ({
             doc: iframe.contentDocument,
             // TODO: index, overlayer
         }))

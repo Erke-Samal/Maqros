@@ -77,6 +77,22 @@ for (const [number, name] of [[3, 'pdf'], [4, 'djvu'], [5, 'cbz']]) {
   });
 }
 
+// a high window shows one page of a pair. the other one is ready and hidden at the same place, and took the line
+test('a line comes on the page that is seen, on a phone', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, BOOKS[3]));
+  await app.read((await app.run(`return await core('books')`))[0].title);
+  await app.run(`${PEN} await until(() => frame()?.getBoundingClientRect().height > 100); await more('Draw on the page');`);
+  await app.resize(400, 860);
+  await app.run(`await until(() => innerWidth < 460); await sleep(500)`);
+  for (const [i, page] of [8, 9, 10].entries()) {
+    const found = await app.run(`${PEN} await view().goTo(arguments[0]); await sleep(1200); await draw([[0.2, 0.3], [0.6, 0.5]]);
+      await until(async () => (await saved()).length === arguments[1]); await sleep(200);
+      return [getComputedStyle(frame()).visibility, lines().length, view().renderer.index];`, page, i + 1);
+    assert.deepEqual(found, ['visible', 1, page]);
+  }
+});
+
 test('a flowing book has no pen', { timeout: 60000 }, async (t) => {
   const app = await open(tempDir(t));
   await app.add(path.join(samples, BOOKS[0]));
