@@ -422,11 +422,23 @@ export async function makeTextBook(book, pdf, OPS) {
       return { page, last: Math.max(page, last ? pageOf(last) : page), cfi: cfiOf(page, at) };
     },
 
-    // the pictures of formulas and drawings are cut out of the pages
+    // the pictures of formulas and drawings are cut out of the pages. what the reader sees comes first
     fillPictures: async (doc) => {
       const byPage = Map.groupBy(doc.querySelectorAll('img[data-cut]'), (img) => Number(img.dataset.cut.split(' ')[0]));
-      for (const [index, images] of byPage) {
+      const farFromScreen = (images) => {
+        const frame = doc.defaultView.frameElement.getBoundingClientRect();
+        return Math.min(...images.map((img) => {
+          const box = img.getBoundingClientRect();
+          return Math.abs(frame.left + box.left + box.width / 2 - innerWidth / 2) + Math.abs(frame.top + box.top + box.height / 2 - innerHeight / 2);
+        }));
+      };
+      while (byPage.size) {
         if (!doc.defaultView) return; // this part is closed
+        // asked again for every page: the reader can turn pages meanwhile
+        const far = new Map([...byPage].map(([page, images]) => [page, farFromScreen(images)]));
+        const index = [...byPage.keys()].reduce((best, page) => (far.get(page) < far.get(best) ? page : best));
+        const images = byPage.get(index);
+        byPage.delete(index);
         let picture;
         const width = widths[index];
         const scale = Math.min(1.6 * Math.max(1.5, doc.defaultView.devicePixelRatio), 3, 3000 / width);

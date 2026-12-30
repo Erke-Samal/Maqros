@@ -179,6 +179,17 @@ test('a pdf as text: one place, notes and search in both views', { timeout: 9000
   await app.run(`const doc = view().renderer.getContents()[0].doc;
     await until(() => [...doc.querySelectorAll('img[data-cut]')].every((img) => img.src.startsWith('blob:') && img.naturalWidth), 20000);
     if (doc.querySelectorAll('p').length < 20) throw new Error('no paragraphs');`);
+  // the page that is seen gets its pictures first, not the beginning of the part
+  assert.equal(await app.run(`const { doc } = view().renderer.getContents()[0];
+    const first = new Promise((resolve) => { new MutationObserver(([{ target }]) => resolve(target)).observe(doc, { subtree: true, attributeFilter: ['src'] }); });
+    await view().book.fillPictures(doc);
+    const img = await first; const all = [...doc.querySelectorAll('img[data-cut]')];
+    const pageOf = (item) => item.dataset.cut.split(' ')[0];
+    const far = (item) => { const box = item.getBoundingClientRect(); const frame = doc.defaultView.frameElement.getBoundingClientRect();
+      return Math.abs(frame.left + box.left + box.width / 2 - innerWidth / 2) + Math.abs(frame.top + box.top + box.height / 2 - innerHeight / 2); };
+    const nearest = all.reduce((best, item) => (far(item) < far(best) ? item : best));
+    if (pageOf(nearest) === pageOf(all[0])) throw new Error('the test needs a page that is not the first');
+    return pageOf(img) === pageOf(nearest);`), true);
   await shot('light');
   if (process.env.SHOTS) {
     for (const paper of ['Dark', 'Light']) {

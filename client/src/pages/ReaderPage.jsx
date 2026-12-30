@@ -726,7 +726,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
             </div>
           )}
           {drawing && mayDraw && <PenLayer getPages={book.openPages} getBox={() => book.view.current?.renderer} ink={ink} onClose={toggleDrawing} />}
-          {cutting && <CutLayer hint={fixed ? t('Draw a rectangle around the formula or the picture') : t('Press a picture')} onCut={cutOut} />}
+          {cutting && <CutLayer hint={fixed ? t('Draw a rectangle around the formula or the picture') : t('Press a picture')} onCut={cutOut} onCancel={() => setCutting(false)} />}
         </div>
         {translating && !fixed && <TranslationPane view={book.view} place={place} lang={book.lang} settings={settings} family={familyOf(settings.font)} onClose={() => setTranslating(false)} />}
         {tab && (

@@ -430,7 +430,7 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .reader-stage { position: relative; flex: 1; min-width: 0; color: var(--ink); outline: none; }
 .reader-stage .empty { position: absolute; inset: 0; }
 .cut-layer { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #0000001a; cursor: crosshair; touch-action: none; user-select: none; }
-.cut-layer p { position: absolute; top: 14px; left: 50%; width: max-content; max-width: 90%; padding: 8px 14px; translate: -50% 0; border-radius: var(--r-m); background: #1e1e1eeb; color: #fff; font-size: var(--fs-s); }
+.cut-layer p { position: absolute; display: flex; align-items: center; gap: 12px; top: 14px; left: 50%; width: max-content; max-width: 90%; padding: 8px 14px; translate: -50% 0; border-radius: var(--r-m); background: #1e1e1eeb; color: #fff; font-size: var(--fs-s); }
 .cut-box { position: absolute; border: 2px solid var(--accent); background: #ffffff40; }
 .ruler { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
 .ruler::before { content: ''; position: absolute; inset-inline: 0; top: calc(var(--y, 30%) - var(--lines) / 2); height: var(--lines); box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--paper) 72%, transparent); }
