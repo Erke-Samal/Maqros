@@ -3,6 +3,7 @@
 import { makeBook } from './foliate-js/view.js';
 import { Overlayer } from './foliate-js/overlayer.js';
 import { findMarks, readText } from './book-text.js';
+import { comicLook } from './comic-look.js';
 import { cropper } from './crop.js';
 import { bookLanguage, hyphenateDocument, isRtl, loadHyphenator } from './hyphenate.js';
 import { isNoteLink, readNote } from './footnote.js';
@@ -169,4 +170,4 @@ async function preparePages(book) {
   return { lang, prepare: (doc) => hyphenate && hyphenateDocument(doc, hyphenate, lang) };
 }
 
-window.foliate = { preparePages, guessLanguage, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, addWords, isScan, startRecognizer, startTranslator, highlight: Overlayer.highlight };
+window.foliate = { comicLook, preparePages, guessLanguage, openBook, openAsText, findQuote, letters, readText, findMarks, isNoteLink, readNote, addWords, isScan, startRecognizer, startTranslator, highlight: Overlayer.highlight };

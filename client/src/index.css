@@ -963,10 +963,25 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 
 /* a phone: the settings are a sheet at the bottom, so the text changes before the eyes */
 @media (max-width: 600px) and (orientation: portrait) {
-  .popover, .page-icons .popover-under { position: fixed; inset: auto 0 0; width: auto; max-height: 52dvh; border-radius: var(--r-l) var(--r-l) 0 0; animation-name: rise; }
+  .popover, .page-icons .popover-under { position: fixed; inset: auto 0 0; width: auto; max-height: 52dvh; border-radius: var(--r-l) var(--r-l) 0 0; }
+  .dialog:not(.jump), .dialog.dialog-wide { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; }
+  .popover, .dialog:not(.jump), .sidebar, [data-glass] .sidebar { padding-top: 20px; overscroll-behavior: contain; background-image: radial-gradient(circle, var(--grab) 2px, transparent 2.5px), radial-gradient(circle, var(--grab) 2px, transparent 2.5px), linear-gradient(var(--grab), var(--grab)); background-position: calc(50% - 16px) 8px, calc(50% + 16px) 8px, 50% 8px; background-size: 4px 4px, 4px 4px, 32px 4px; background-repeat: no-repeat; --grab: color-mix(in srgb, var(--text) 26%, transparent); }
+  .dialog:not(.jump) .dialog-body { padding-top: 8px; }
   .popover .papers { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; }
   .popover .papers button { flex: 0 0 82px; }
 }
+
+/* a sheet comes from under the edge of the screen and goes back there */
+@media (max-width: 600px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  .popover, .dialog:not(.jump)[open] { animation: sheet 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
+  .popover-under { transition: translate 0.22s cubic-bezier(0.4, 0, 0.8, 0.6), display 0.22s allow-discrete; }
+  .popover-under[hidden] { opacity: 1; translate: 0 100%; animation: none; }
+  .sidebar, [data-glass] .sidebar { transition: translate 0.22s cubic-bezier(0.4, 0, 0.8, 0.6), visibility 0.22s; }
+  .menu-open .sidebar, [data-glass] .menu-open .sidebar { transition: translate 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
+  .menu-open .backdrop { animation: appear 0.2s ease-out; }
+  main > section { animation: appear 0.16s ease-out; }
+}
+@keyframes sheet { from { translate: 0 100%; } }
 
 /* a phone on its side has no room for a header that stays */
 @media (max-height: 480px) {

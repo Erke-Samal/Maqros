@@ -11,7 +11,7 @@ import { isStill } from '../utils/moves.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { isComic } from '../utils/bookFiles.js';
 import { COLORS, SEARCH_COLOR } from './colors.js';
-import { loadComicMode, saveComicMode } from './comicMode.js';
+import { comicLookOf, loadComicMode, saveComicMode } from './comicMode.js';
 import { cutElement, cutPage } from './cut.js';
 import { contextOf, withoutHyphens } from './context.js';
 import { loadEngine } from './engine.js';
@@ -380,7 +380,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       const engine = loadEngine(); // not after the request but together with it
       engine.catch(() => {}); // the error is shown below, by Promise.all
       const ebook = await getEbook(ebookId);
-      const [{ openBook, openAsText, addWords, highlight, preparePages, findMarks, isNoteLink, readNote }, file] = await Promise.all([
+      const [{ comicLook, openBook, openAsText, addWords, highlight, preparePages, findMarks, isNoteLink, readNote }, file] = await Promise.all([
         engine,
         openBookFile(ebook, { signal: loading.signal, onProgress: (part) => !cancelled && setLoaded(part) }),
       ]);
@@ -389,23 +389,31 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (book.getPageText) addWords(book, await getRecognized(ebookId).catch(() => []));
       source.current = book;
       if (ebook.position) saved.current.add(ebook.position);
+      let comic = null;
+      if (book.rendition?.layout === 'pre-paginated') {
+        // a new book gets its series in the library a bit later, the file knows it already
+        const owner = { id: ebook.id, series: ebook.series || seriesFromFile(book.metadata)?.series };
+        const mode = loadComicMode(owner);
+        const known = isComic(ebook.format);
+        const look = known || book.getPicture ? await comicLookOf(ebook.id, () => comicLook(book, known)) : { drawn: false, tall: false };
+        if (cancelled) return book.destroy?.();
+        const on = known || (mode.on ?? look.drawn);
+        const japanese = !known && look.drawn && (/^ja/i.test([book.metadata?.language].flat()[0] ?? '') || /манга|\bmanga\b/i.test(ebook.title));
+        const strip = mode.strip ?? (on && look.tall);
+        comic = { owner, on, known, dir: (on && mode.dir) || book.dir || (japanese ? 'rtl' : 'ltr'), strip };
+        book.dir = strip ? 'ltr' : comic.dir; // a strip goes only down
+        // a picture over two pages stands alone
+        if (on && book.getPageSize) book.sections.forEach((section, index) => { section.getPictureSize = () => book.getPageSize(index); });
+        if (strip) book.rendition.flow = 'scrolled-continuous';
+      }
       const { columns, asText } = latest.current.settings;
-      const textBook = asText && ebook.format === 'pdf' ? await openAsText(book, file).catch(() => null) : null;
+      const textBook = asText && ebook.format === 'pdf' && !comic?.on ? await openAsText(book, file).catch(() => null) : null;
       const noText = asText && ebook.format === 'pdf' && !textBook;
       book = textBook ?? book;
+      if (textBook) comic = null;
       if (book.rendition?.layout === 'pre-paginated' && columns === 1) book.rendition.spread = 'none';
       if (book.rendition?.layout !== 'pre-paginated') pages = await preparePages(book);
       if (cancelled) return book.destroy?.();
-      let comic = null;
-      if (isComic(ebook.format)) {
-        // a new book gets its series in the library a bit later, the file knows it already
-        const owner = { id: ebook.id, series: ebook.series || seriesFromFile(book.metadata)?.series };
-        const { dir, strip = false } = loadComicMode(owner);
-        comic = { owner, dir: dir ?? book.dir ?? 'ltr', strip };
-        book.dir = strip ? 'ltr' : comic.dir; // a strip goes only down
-        if (strip) book.rendition.flow = 'scrolled-continuous';
-      }
-
       view = document.createElement('foliate-view');
       viewRef.current = view;
       host.append(view);
@@ -613,7 +621,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   // opens the book once more, at the same place
   const reopen = () => setAttempt((n) => n + 1);
 
-  // the direction or the strip of a comic, for its whole series
+  // how the pages go, for the whole series
   function changeComic(change) {
     saveComicMode(state.comic.owner, change);
     reopen();

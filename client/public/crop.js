@@ -43,7 +43,7 @@ const withAir = ([left, top, right, bottom]) => [
   Math.max(0, left - AIR[0]), Math.max(0, top - AIR[1]), Math.min(1, right + AIR[0]), Math.min(1, bottom + AIR[1]),
 ];
 
-function pixels(picture) {
+export function pixels(picture) {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = Math.max(1, Math.round((WIDTH * picture.height) / picture.width));

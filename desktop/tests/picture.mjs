@@ -114,3 +114,28 @@ test('a picture opens on the whole window', { timeout: 90000 }, async (t) => {
   await run(`document.documentElement.dataset.eink = ''; await sleep(100);`);
   await shot('picture-eink');
 });
+
+// a picture that needs a bit more than the rest of the page gets smaller, and one that needs much more goes to the next page
+test('a picture leaves no hole on the page before it', { timeout: 90000 }, async (t) => {
+  const dir = tempDir(t);
+  const file = path.join(dir, 'holes.epub');
+  const text = (height) => `<div style="height:${height}vh">Some text</div>`;
+  const drawing = (id) => `<figure id="${id}" style="margin:0"><img src="photo.png" alt="" style="height:60vh;width:50%"/><figcaption>Words</figcaption></figure>`;
+  const body = `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title></head><body>${text(50)}${drawing('near')}<div style="break-before:column">${text(80)}</div>${drawing('far')}</body></html>`;
+  fs.writeFileSync(file, makeZip(Object.entries({
+    mimetype: 'application/epub+zip',
+    'META-INF/container.xml': '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+    'book.opf': `<package version="3.0" xmlns="http://www.idpf.org/2007/opf" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">holes</dc:identifier><dc:title>Holes</dc:title><dc:language>en</dc:language></metadata>
+    <manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/><item id="photo" href="photo.png" media-type="image/png"/></manifest><spine><itemref idref="one"/></spine></package>`,
+    'one.xhtml': body,
+    'photo.png': bmp,
+  }).map(([name, data]) => ({ name, data: Buffer.from(data) }))));
+  const app = await open(dir);
+  await app.add(file);
+  await app.read('Holes');
+  const seen = await app.run(`await sleep(600); const doc = view().renderer.getContents()[0].doc; const high = doc.documentElement.clientHeight;
+    return ['near', 'far'].map((id) => { const figure = doc.getElementById(id); const box = figure.getBoundingClientRect(); const before = [...figure.previousElementSibling.getClientRects()].pop();
+      return { samePage: Math.abs(box.left - before.left) < 5, inside: box.bottom <= high + 1, part: figure.firstChild.getBoundingClientRect().height / high }; });`);
+  assert.ok(seen[0].samePage && seen[0].inside && seen[0].part > 0.35 && seen[0].part < 0.6, JSON.stringify(seen));
+  assert.ok(!seen[1].samePage && Math.abs(seen[1].part - 0.6) < 0.02, JSON.stringify(seen));
+});

@@ -234,19 +234,25 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, comi
       {comic && (
         <>
           <Choice label="Layout" value={comic.strip} onChange={(strip) => onComic({ strip })} options={[[false, 'Pages'], [true, 'Strip']]} />
-          {!comic.strip && <Choice label="Reading direction" value={comic.dir} onChange={(dir) => onComic({ dir })} options={[['ltr', 'Left to right'], ['rtl', 'Right to left']]} />}
+          {!comic.known && (
+            <label className="switch">
+              <input type="checkbox" checked={comic.on} onChange={(e) => onComic({ on: e.target.checked })} />
+              {t('It is a comic or a manga')}
+            </label>
+          )}
+          {comic.on && !comic.strip && <Choice label="Reading direction" value={comic.dir} onChange={(dir) => onComic({ dir })} options={[['ltr', 'Left to right'], ['rtl', 'Right to left']]} />}
         </>
       )}
       <Papers settings={settings} onChange={onChange} />
       {!fixed && <FontChoice settings={settings} onChange={onChange} own={fonts} />}
-      {isPdf && (
+      {isPdf && !comic?.on && (
         <label className="switch" title={noText ? t('This PDF is a scan: it has no text, only pictures of pages') : undefined}>
           <input type="checkbox" checked={settings.asText && !noText} disabled={noText} onChange={(e) => set('asText')(e.target.checked)} />
           {noText ? t('This PDF is a scan: it has no text, only pictures of pages') : t('Fit the text to the screen')}
         </label>
       )}
-      {recognizer && <Recognizer {...recognizer} />}
-      {fixed && !comic?.strip && (
+      {recognizer && !comic?.on && <Recognizer {...recognizer} />}
+      {fixed && (
         <label className="switch">
           <input type="checkbox" checked={settings.crop} onChange={(e) => set('crop')(e.target.checked)} />
           {t('Cut empty margins')}

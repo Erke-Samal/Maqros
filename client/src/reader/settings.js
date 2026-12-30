@@ -58,13 +58,19 @@ export const hasStyle = (settings, id) => Object.entries(STYLES[id]).every(([key
 // align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
 // paper: a name from PAPERS, 'theme' (as the program), 'own' (colors) or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
-// crop: pdf, djvu and cbz without their empty margins. asText: a pdf as text that fits the screen
-export const DEFAULTS = { v: 2, paper: 'theme', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false, hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: false, asText: false, columns: 2 };
+// crop: pdf, djvu and cbz without their empty margins, on a phone the letters are too small with them. asText: a pdf as text that fits the screen
+const isNarrow = () => globalThis.innerWidth <= 600;
+export const DEFAULTS = { v: 3, paper: 'theme', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false, hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: isNarrow(), asText: false, columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
 
-// before the paper of the theme (v: 2) the light one was the usual one, almost nobody has chosen it
-export const upgraded = (saved) => (saved && !saved.v ? { ...saved, v: 2, paper: !saved.paper || saved.paper === 'light' ? 'theme' : saved.paper } : saved);
+// before the paper of the theme (v: 2) the light one was the usual one, almost nobody has chosen it.
+// before v: 3 a phone did not cut the margins by itself
+export function upgraded(saved) {
+  if (!saved || saved.v >= 3) return saved;
+  const paper = !saved.v && (!saved.paper || saved.paper === 'light') ? 'theme' : saved.paper;
+  return { ...saved, v: 3, paper, crop: saved.crop || isNarrow() };
+}
 
 // a book can have its own settings (own: true), all other books share one set
 export function loadSettings(ebookId) {
@@ -110,6 +116,7 @@ export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, al
     ${kind === 'light' ? '' : 'body * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }'}
     ${kind === 'dark' ? 'img { background-color: #fff !important; }' : ''}
     ${kind === 'light' ? '' : `img.cut-ink { background: none !important; ${kind === 'dark' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }`}
+    ${['light', 'dark'].includes(kind) ? '' : 'img { mix-blend-mode: multiply; }'} /* a drawing lies on the paper, not in a white box */
     ${family ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${family} !important; }` : ''}
     a:any-link { color: ${link} !important; }
     p, li, blockquote, dd { line-height: ${LINES[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }
@@ -119,6 +126,7 @@ export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, al
     ${paragraphs === 'book' ? '' : `html[data-marked] p:not([data-centered]) { ${PARAGRAPHS[paragraphs]} }`}
     ${bolder ? 'body { -webkit-text-stroke: 0.022em; }' : ''}
     img, svg, table { max-width: 100%; }
+    figure { break-inside: avoid; }
     table { overflow-wrap: anywhere; }
 
     /* program code: one font, no hyphens, long lines go to the next line and are not cut */

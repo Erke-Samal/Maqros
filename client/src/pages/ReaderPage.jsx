@@ -30,7 +30,6 @@ import { familyOf, LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
 import { canSpeak } from '../reader/speech.js';
-import { isComic } from '../utils/bookFiles.js';
 import { useFontCss } from '../utils/fonts.js';
 import { useBookView } from '../reader/useBookView.js';
 import { useFurther } from '../reader/useFurther.js';
@@ -569,10 +568,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => {
     if (!active) return;
     const bar = getComputedStyle(readerRef.current).getPropertyValue('--sidebar');
-    const gray = fixed && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !isComic(book.ebook?.format)); // the same as .reader-stage in the css
+    const gray = fixed && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !book.comic?.on); // the same as .reader-stage in the css
     const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
     paintBars(quiet ? page : bar, paper.kind === 'dark');
-  }, [active, quiet, paper, paperName, fixed, book.ebook]);
+  }, [active, quiet, paper, paperName, fixed, book.comic]);
 
   // the small windows of this book close when I go to the other one
   const leave = useRef();
@@ -646,7 +645,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   );
 
   return (
-    <div ref={readerRef} onPointerMove={callBars} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''} reader-${layout}${barsShown ? '' : ' bars-off'}${quiet ? ' reader-quiet' : ''}${isDesk && !fixed && settings.flow === 'paginated' && settings.columns !== 1 ? ' reader-fold' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !isComic(book.ebook?.format) ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(theme, paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
+    <div ref={readerRef} onPointerMove={callBars} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''} reader-${layout}${barsShown ? '' : ' bars-off'}${quiet ? ' reader-quiet' : ''}${isDesk && !fixed && settings.flow === 'paginated' && settings.columns !== 1 ? ' reader-fold' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !book.comic?.on ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(theme, paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {t('Show the menu (Esc)')}</span>

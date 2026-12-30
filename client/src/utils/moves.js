@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // motion that css cannot do alone. only transform and opacity are moved, the graphics card does it without the page.
 // all of it is off on electronic ink, when the reader switched it off, and when the system asks for less motion
+import { isSheet } from './sheets.js';
+
 export const isStill = () => {
   const root = document.documentElement;
   return root.hasAttribute('data-eink') || root.hasAttribute('data-still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,21 +52,25 @@ export function fadeOut(element) {
   const copy = element.cloneNode(true);
   copy.inert = true;
   copy.classList.add('ghost');
+  const sheet = isSheet(element);
+  const away = [{ translate: element.style.translate || '0 0' }, { translate: '0 100%' }];
+  const slide = { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' };
   copy.querySelectorAll('[id]').forEach((one) => one.removeAttribute('id'));
   if (element.matches('dialog')) {
     const scroll = element.scrollTop;
     // two layers: glass inside a layer that fades would lose what is behind it
     const shade = Object.assign(document.createElement('div'), { className: 'ghost-shade', inert: true });
-    Object.assign(copy.style, { position: 'fixed', margin: 0, left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, maxHeight: 'none' });
+    const moved = Number.parseFloat(element.style.translate.split(' ')[1]) || 0; // by the finger
+    Object.assign(copy.style, { position: 'fixed', margin: 0, left: `${box.left}px`, top: `${box.top - moved}px`, width: `${box.width}px`, height: `${box.height}px`, maxHeight: 'none' });
     document.body.append(shade, copy);
     copy.scrollTop = scroll;
     const how = { duration: 130, easing: 'ease-out', fill: 'forwards' };
     shade.animate([{ opacity: 1 }, { opacity: 0 }], how);
-    copy.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.985 }], how).finished.finally(() => { shade.remove(); copy.remove(); });
+    (sheet ? copy.animate(away, slide) : copy.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.985 }], how)).finished.finally(() => { shade.remove(); copy.remove(); });
   } else {
     const parent = element.parentNode;
     parent.append(copy); // the same place and the same rules
-    copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px) scale(0.985)' }], { duration: 120, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => copy.remove());
+    (sheet ? copy.animate(away, slide) : copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px) scale(0.985)' }], { duration: 120, easing: 'ease-out', fill: 'forwards' })).finished.finally(() => copy.remove());
   }
 }
 

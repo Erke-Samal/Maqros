@@ -208,6 +208,33 @@ const makeMarginals = (length, part) => Array.from({ length }, () => {
     return div
 })
 
+// Maqros: a picture that almost fits goes to the next page and leaves a hole. it gets a little smaller instead
+const SMALLEST_FIT = 0.6
+const fitPictures = (doc, size, bottom) => {
+    const column = rect => Math.floor((rect.left + 1) / size)
+    for (const el of doc.body.querySelectorAll('img')) {
+        const rect = el.getBoundingClientRect()
+        if (rect.height < bottom / 4 || rect.width < 1) continue
+        let block = el.closest('figure') ?? el
+        while (block !== doc.body && !block.previousElementSibling) block = block.parentElement
+        // text on the same line: the picture is a part of it
+        if (block === doc.body || Array.from(el.parentNode.childNodes).some(node => node.nodeType === 3 && node.data.trim())) continue
+        const before = Array.from(block.previousElementSibling.getClientRects()).pop()
+        if (!before || column(before) !== column(rect) - 1) continue
+        const own = Array.from(block.getClientRects())
+        if (own.length !== 1) continue
+        const { marginTop } = doc.defaultView.getComputedStyle(block)
+        const { marginBottom } = doc.defaultView.getComputedStyle(block.previousElementSibling)
+        const gap = Math.max(parseFloat(marginTop) || 0, parseFloat(marginBottom) || 0)
+        const room = Math.floor(bottom - before.bottom - gap - (own[0].height - rect.height)) - 1
+        if (room < rect.height * SMALLEST_FIT || room >= rect.height) continue
+        const old = el.style.getPropertyValue('max-height')
+        setStylesImportant(el, { 'max-height': `${room}px` })
+        // it did not help: the picture stays as it was
+        if (column(el.getBoundingClientRect()) !== column(before)) setStylesImportant(el, { 'max-height': old })
+    }
+}
+
 const setStylesImportant = (el, styles) => {
     const { style } = el
     for (const [k, v] of Object.entries(styles)) style.setProperty(k, v, 'important')
@@ -298,7 +325,7 @@ class View {
                 // the resize observer above doesn't work in Firefox
                 // (see https://bugzilla.mozilla.org/show_bug.cgi?id=1832939)
                 // until the bug is fixed we can at least account for font load
-                doc.fonts.ready.then(() => this.expand())
+                doc.fonts.ready.then(() => this.refit())
 
                 resolve()
             }, { once: true })
@@ -359,7 +386,15 @@ class View {
             'max-width': 'none',
             'margin': '0',
         })
+        this.refit()
+    }
+    // Maqros: other letters move the pictures, so their room is counted again
+    refit() {
+        if (!this.#layout || !this.document) return
         this.setImageSize()
+        const { width, height, gap, columnWidth } = this.#layout
+        const columns = Math.max(1, Math.round(width / (columnWidth + gap)))
+        if (this.#column && !this.#vertical && !this.#rtl) fitPictures(this.document, width / columns, height)
         this.expand()
     }
     setImageSize() {
@@ -1310,7 +1345,7 @@ export class Paginator extends HTMLElement {
 
         // needed because the resize observer doesn't work in Firefox
         for (const { view } of this.#chapters.values())
-            view.document?.fonts?.ready?.then(() => view.expand())
+            view.document?.fonts?.ready?.then(() => view.refit())
     }
     focusView() {
         this.#view.document.defaultView.focus()

@@ -151,6 +151,10 @@ export const makePDF = async file => {
         rights: metadata?.get('dc:rights'),
     }
 
+    // Maqros: a manga can say that it goes from right to left
+    const wishes = await pdf.getViewerPreferences().catch(() => null)
+    if (wishes?.get('Direction') === 'R2L') book.dir = 'rtl'
+
     const outline = await pdf.getOutline()
     book.toc = outline?.map(makeTOCItem)
 
@@ -193,6 +197,10 @@ export const makePDF = async file => {
         if (picture) canvas.getContext('2d', onCpu).putImageData(picture, 0, 0)
         else await page.render({ canvasContext: canvas.getContext('2d', onCpu), viewport }).promise
         return canvas
+    }
+    book.getPageSize = async index => { // Maqros
+        const { width, height } = (await pdf.getPage(index + 1)).getViewport({ scale: 1 })
+        return { width, height }
     }
     book.destroy = () => pdf.loadingTask.destroy()
     return book

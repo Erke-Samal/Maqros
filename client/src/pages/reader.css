@@ -8,11 +8,12 @@
 
 /* ---------- empty ---------- */
 /* the bars lie over the page, so the text does not move when they come */
-:is(.reader-empty, .reader-floating) .reader-bar { position: absolute; inset: 0 0 auto; z-index: 8; transition: opacity 0.15s; }
+:is(.reader-empty, .reader-floating) .reader-bar { position: absolute; inset: 0 0 auto; z-index: 8; transition: opacity 0.18s, translate 0.18s; }
 .reader-empty footer.reader-bar { inset: auto 0 0; }
 .reader-empty .reader-bar { padding: 8px 14px; box-shadow: 0 0 0 1px var(--line); }
-.bars-off .reader-bar { opacity: 0; pointer-events: none; }
-.bars-off .reader-bar:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+.bars-off .reader-bar { opacity: 0; translate: 0 -8px; pointer-events: none; }
+.bars-off footer.reader-bar { translate: 0 8px; }
+.bars-off .reader-bar:has(:focus-visible) { opacity: 1; translate: none; pointer-events: auto; }
 :is(.float-menu, .auto-bar) { transition: opacity 0.15s; }
 .bars-off:not(.reader-focus) :is(.float-menu, .auto-bar:not(.pen-bar)):not(:focus-visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
 .reader-empty:not(.bars-off) .auto-bar { bottom: 66px; }
@@ -41,7 +42,7 @@
 .reader-floating .auto-bar:not(.pen-bar) { right: 78px; bottom: 21px; }
 [data-eink] :is(.reader-floating .reader-bar > .btn, .float-menu) { box-shadow: 0 0 0 1px #000; }
 
-/* the text keeps 48px free over and under it, on a small screen the buttons stay there */
+/* the text keeps some place free over and under it, on a wider screen the buttons stay there */
 @media (max-width: 800px) {
   .reader-floating .reader-bar { padding-block: 2px; }
   .float-menu { bottom: 2px; width: 44px; height: 44px; }

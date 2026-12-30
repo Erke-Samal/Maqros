@@ -100,7 +100,8 @@ test('a card from the selection goes to Anki, Alt and the left arrow go back', {
   const app = await open(dir, { env: { PATH: `${bin}:${process.env.PATH}:${os.homedir()}/.cargo/bin` } });
   await app.add(path.join(samples, BOOKS[0]));
   await app.read("Alice's Adventures in Wonderland");
-  await app.run(`for (let i = 0; i < 6; i++) { await click('[aria-label="Next page"]'); await sleep(150); }`);
+  // a turn that is still moving closes the menu, so the last page has to stop first
+  await app.run(`for (let i = 0; i < 6; i++) { await click('[aria-label="Next page"]'); await sleep(150); } await sleep(500);`);
   const word = await app.select();
   const menu = await app.run(`await sleep(100); const { left, right } = $('.selection-menu').getBoundingClientRect(); return left >= 0 && right <= innerWidth;`);
   assert.ok(menu, 'the whole menu is on the screen');

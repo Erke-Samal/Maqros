@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// pages of a comic one under another, like a webtoon wants it. the same methods as <foliate-fxl> has, but it scrolls.
+// pages of a comic or a pdf one under another, like a webtoon wants it. the same methods as <foliate-fxl> has, but it scrolls.
 // only the pages near the screen are real, the others are empty boxes. nobody knows the height of a page before it is
 // loaded, so when a page above the screen gets its height, the scroll moves too and the reader sees no jump
 import { safePage } from './safe-page.js';
@@ -22,6 +22,9 @@ export function placeAt(tops, heights, y) {
   return { index: low, fraction };
 }
 
+const SHARPEST = 3000; // px, a wider picture of a pdf page only takes memory
+const WHOLE = [0, 0, 1, 1];
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 class ComicStrip extends HTMLElement {
@@ -30,7 +33,8 @@ class ComicStrip extends HTMLElement {
   #root = this.attachShadow({ mode: 'closed' });
   #column = document.createElement('div');
   #observer = new ResizeObserver(() => this.#layout());
-  #pages = []; // { section, box, size: { width, height }, frame, loading }
+  #pages = []; // { section, box, size: { width, height }, cut: the part that is shown, frame, loading, draw, drawn: width of the picture }
+  #crop = null; // index -> promise of [left, top, right, bottom], parts of the page
   #tops = [];
   #heights = [];
   #width = 0; // of the column
@@ -42,6 +46,7 @@ class ComicStrip extends HTMLElement {
   #asked = 0; // number of the last goTo
   #wanted = -1; // the page of this goTo, it is kept although the screen is not there yet
   #timer;
+  #drawing;
   #busy = false;
   #closed = false;
 
@@ -77,6 +82,24 @@ class ComicStrip extends HTMLElement {
     this.#observer.observe(this);
   }
 
+  get crop() {
+    return this.#crop;
+  }
+
+  set crop(crop) {
+    if (crop === this.#crop) return;
+    this.#crop = crop;
+    Promise.all(this.#pages.map(async (page, index) => {
+      if (!page.size) return;
+      const cut = page.frame ? await this.#cutOf(index) : WHOLE; // the far ones are cut when they come back
+      if (crop === this.#crop) page.cut = cut;
+    })).then(() => crop === this.#crop && this.#layout());
+  }
+
+  async #cutOf(index) {
+    return (await this.#crop?.(index).catch(() => null)) ?? WHOLE;
+  }
+
   // 1 = a picture has its own size
   get zoomNow() {
     return this.#natural ? this.#width / this.#natural : 1;
@@ -99,17 +122,47 @@ class ComicStrip extends HTMLElement {
     this.#column.style.width = `${this.#width}px`;
     let top = 0;
     this.#pages.forEach((page, index) => {
-      const height = Math.max(1, Math.round(this.#width * (page.size ? page.size.height / page.size.width : this.#usual)));
+      const [left, up, right, down] = page.cut ?? WHOLE;
+      const shape = page.size ? (page.size.height * (down - up)) / (page.size.width * (right - left)) : this.#usual;
+      const height = Math.max(1, Math.round(this.#width * shape));
       this.#tops[index] = top;
       if (this.#heights[index] !== height) page.box.style.height = `${height}px`;
       this.#heights[index] = height;
       top += height;
       if (!page.frame || !page.size) return;
       // whole pixels, otherwise a thin line is seen between two pages
-      page.frame.style.transform = `scale(${this.#width / page.size.width}, ${height / page.size.height})`;
+      const [wide, high] = [this.#width / (right - left), height / (down - up)];
+      const own = page.draw && page.drawn ? page.drawn / page.size.width : 1; // a pdf draws its page in the size that is needed
+      Object.assign(page.frame.style, {
+        width: `${page.size.width * own}px`,
+        height: `${page.size.height * own}px`,
+        transform: `translate(${-left * wide}px, ${-up * high}px) scale(${wide / page.size.width / own}, ${high / page.size.height / own})`,
+      });
+      if (page.draw && Math.abs(this.#sharp(page) - (page.asked ?? 0)) > 0.5) this.#drawSoon();
     });
     this.#toAnchor();
     if (this.#anchor) this.#fill();
+  }
+
+  // while two fingers change the size, the old picture is stretched
+  #drawSoon() {
+    clearTimeout(this.#drawing);
+    this.#drawing = setTimeout(() => this.#pages.forEach((page) => page.draw && page.frame && this.#draw(page)), 150);
+  }
+
+  #sharp({ cut: [left, , right] = WHOLE }) {
+    return Math.min(this.#width / (right - left), SHARPEST / devicePixelRatio);
+  }
+
+  async #draw(page) {
+    const width = this.#sharp(page);
+    if (Math.abs(width - (page.asked ?? 0)) <= 0.5) return;
+    page.asked = width;
+    const { frame } = page;
+    await page.draw({ doc: frame.contentDocument, scale: width / page.size.width });
+    if (page.frame !== frame || page.asked !== width) return;
+    page.drawn = width;
+    this.#layout();
   }
 
   // the strip moved, where is it now
@@ -209,8 +262,14 @@ class ComicStrip extends HTMLElement {
         this.#natural = size.width;
         this.#usual = size.height / size.width;
       }
-      page.size = size;
-      Object.assign(frame.style, { width: `${size.width}px`, height: `${size.height}px` });
+      const cut = await this.#cutOf(index);
+      if (this.#closed || page.frame !== frame) return;
+      Object.assign(page, { size, cut, draw: src.onZoom, asked: null, drawn: null });
+      if (page.draw) {
+        this.#width ||= this.#columnWidth();
+        await this.#draw(page).catch((err) => console.error(err));
+        if (this.#closed || page.frame !== frame) return;
+      }
     }
     this.#layout();
     this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }));
@@ -221,6 +280,7 @@ class ComicStrip extends HTMLElement {
     page.frame.remove();
     page.frame = null;
     page.loading = null;
+    page.draw = null;
     page.section.unload?.();
   }
 
@@ -276,6 +336,7 @@ class ComicStrip extends HTMLElement {
   destroy() {
     this.#closed = true;
     clearTimeout(this.#timer);
+    clearTimeout(this.#drawing);
     this.#observer.disconnect();
     for (const page of this.#pages) if (page.frame) this.#drop(page);
   }

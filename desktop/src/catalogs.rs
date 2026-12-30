@@ -125,11 +125,17 @@ fn clean_address(text: &str) -> Result<Url> {
     url.ok_or_else(|| Error::field("url", "this is not an address"))
 }
 
+const NOT_FOUND: &str = "there is no such site, or there is no internet now";
+
 fn no_answer(error: &ureq::Error) -> Error {
     match error {
         ureq::Error::BodyExceedsLimit(_) => Error::new(413, "the answer of the catalog is too big"),
         ureq::Error::Timeout(_) => Error::new(504, "the catalog does not answer"),
-        error => Error::new(502, format!("no connection to the catalog: {error}")),
+        ureq::Error::HostNotFound => Error::new(502, NOT_FOUND),
+        // the system has only this text for it
+        error if error.to_string().contains("lookup address") => Error::new(502, NOT_FOUND),
+        ureq::Error::Tls(_) | ureq::Error::Rustls(_) => Error::new(502, "the catalog has no safe connection"),
+        _ => Error::new(502, "no connection to the catalog"),
     }
 }
 
