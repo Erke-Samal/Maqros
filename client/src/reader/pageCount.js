@@ -49,7 +49,9 @@ export function createPageCount(id, sizes) {
         save();
       }
       const all = starts();
-      return { number: Math.min(all[index] + Math.min(pages, Math.floor(part / (size || 1) + 0.05) + 1), all.at(-1)), total: all.at(-1) };
+      // a scrolled chapter ends in the middle of its last page: when its end is on the screen, this is the last page
+      const page = part + size > 0.999 ? pages : Math.min(pages, Math.floor(part / (size || 1) + 0.05) + 1);
+      return { number: Math.min(all[index] + page, all.at(-1)), total: all.at(-1) };
     },
     // the way back: a number -> { index, part }
     find(number) {

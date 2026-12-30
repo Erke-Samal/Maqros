@@ -659,6 +659,7 @@ export default {
   'Find': 'Табу',
   'New cover': 'Жаңа мұқаба',
   'The cover is coming, it can take a minute…': 'Мұқаба жүктеліп жатыр, бір минуттай уақыт алуы мүмкін…',
+  'The site with the covers answers slowly now. A book can be chosen without its cover.': 'Мұқабалар сайты қазір баяу жауап береді. Кітапты мұқабасыз да таңдауға болады.',
   'The cover did not come': 'Мұқаба жүктелмеді',
   'Leave the cover as it was': 'Бұрынғы мұқабаны қалдыру',
   'the site has a strange answer': 'сайт түсініксіз жауап берді',

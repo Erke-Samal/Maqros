@@ -50,7 +50,8 @@ test('a wrong file is not taken, a missing one is told, a download can be cancel
   how = 'missing';
   await it.run(`await press('.missing-language', 'Download'); await until(() => /does not have this file/.test(mistake()));`);
   how = 'slow';
-  await it.run(`await press('.missing-language', 'Download'); await until(() => $('.missing-language progress'));
+  await it.run(`await press('.missing-language', 'Download'); await until(() => $('.missing-language progress')?.value > 0); // the site is silent after the first letter
+   
     if (named('.missing-language', 'Download')) throw new Error('two at once');
     await press('.missing-language', 'Cancel'); await until(() => named('.missing-language', 'Download')); if (mistake()) throw new Error('an error stays');`);
   assert.equal(await it.run(`return (await core('languages')).some((one) => one.has)`), false);

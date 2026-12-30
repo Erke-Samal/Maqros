@@ -239,7 +239,7 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent);
 .book-menu .danger { color: var(--danger); }
 
 .form { display: grid; gap: 14px; }
-.form label, .field, .dialog label { display: grid; gap: 5px; font-size: var(--fs-s); font-weight: 600; }
+.form label, .field, .dialog label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; font-size: var(--fs-s); font-weight: 600; }
 .form input, .form textarea, .dialog textarea { font-weight: 400; }
 .form .btn-big { justify-self: start; }
 
@@ -786,7 +786,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .drawn { display: block; width: 30px; height: 20px; margin: 2px auto 3px; }
 .segmented button[aria-pressed='true'] .drawn .d-line { opacity: 0.75; }
 [data-eink] .segmented button[aria-pressed='true'] .drawn rect { fill: #fff; }
-.theme-editor { display: grid; gap: 16px; width: 100%; padding: 18px; border-radius: var(--r-l); background: var(--card); box-shadow: var(--shadow); }
+.theme-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; padding: 18px; border-radius: var(--r-l); background: var(--card); box-shadow: var(--shadow); }
 .color-fields { display: flex; flex-wrap: wrap; gap: 10px 26px; }
 .color-field { display: flex; align-items: center; gap: 10px; font-size: var(--fs-s); font-weight: 600; cursor: pointer; }
 .color-field small { display: block; color: var(--muted); font-weight: 400; }
@@ -1039,7 +1039,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 @media (max-width: 600px) {
   .popover, .page-icons .popover-under { position: fixed; inset: auto 0 0; width: auto; max-height: 52dvh; border-radius: var(--r-l) var(--r-l) 0 0; }
   .dialog:not(.jump), .dialog.dialog-wide { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; }
-  .popover, .dialog:not(.jump), .sidebar { --grab: color-mix(in srgb, var(--text) 40%, #808080); --handle: radial-gradient(circle, var(--grab) 2px, transparent 2.5px), radial-gradient(circle, var(--grab) 2px, transparent 2.5px), linear-gradient(var(--grab), var(--grab)); padding-top: 20px; overscroll-behavior: contain; }
+  .popover, .dialog:not(.jump), .sidebar, [data-glass] .sidebar { --grab: color-mix(in srgb, var(--text) 40%, #808080); --handle: radial-gradient(circle, var(--grab) 2px, transparent 2.5px), radial-gradient(circle, var(--grab) 2px, transparent 2.5px), linear-gradient(var(--grab), var(--grab)); padding-top: 20px; overscroll-behavior: contain; }
   .popover, .dialog:not(.jump), .sidebar, [data-glass] :is(.popover, .dialog:not(.jump), .sidebar) { background-image: var(--handle), var(--rim, none), var(--fill, none), var(--over, none), var(--behind, none); background-position: calc(50% - 16px) 8px, calc(50% + 16px) 8px, 50% 8px, 0 0, 0 0, 0 0, center; background-size: 4px 4px, 4px 4px, 32px 4px, 100% 100%, 100% 100%, 100% 100%, cover; background-repeat: no-repeat; }
   .dialog:not(.jump) .dialog-body { padding-top: 8px; }
   .popover .papers { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; }

@@ -659,6 +659,7 @@ export default {
   'Find': 'Найти',
   'New cover': 'Новая обложка',
   'The cover is coming, it can take a minute…': 'Обложка загружается, это может занять минуту…',
+  'The site with the covers answers slowly now. A book can be chosen without its cover.': 'Сайт с обложками сейчас отвечает медленно. Книгу можно выбрать и без обложки.',
   'The cover did not come': 'Обложка не загрузилась',
   'Leave the cover as it was': 'Оставить прежнюю обложку',
   'the site has a strange answer': 'сайт ответил что-то непонятное',

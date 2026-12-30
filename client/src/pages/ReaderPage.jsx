@@ -813,7 +813,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       ) : <footer className="reader-bar" onPointerDownCapture={held} onKeyDownCapture={held}>{line}</footer>}
 
       {!stands && !barsShown && place && (
-        <div className={`page-foot${fixed || settings.flow === 'scrolled' ? ' page-foot-over' : ''}`} aria-hidden="true">{number ? `${number} / ${pages} · ` : ''}{percent}%</div>
+        <div className={`page-foot${fixed ? ' page-foot-over' : settings.flow === 'scrolled' ? ' page-foot-over page-foot-strip' : ''}`} aria-hidden="true">{number ? `${number} / ${pages} · ` : ''}{percent}%</div>
       )}
 
       {further && (

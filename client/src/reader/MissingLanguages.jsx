@@ -29,12 +29,18 @@ export default function MissingLanguages({ way, onReady }) {
     }
   });
 
+  // a silent site answers nobody for a long time, the button does not wait for it
+  const cancel = () => run(async () => {
+    await cancelLanguage();
+    setWorking(false);
+  });
+
   return (
     <div className="missing-language">
       {isMine ? (
         <>
           <progress value={got} max={all} aria-label={t('Download')} />
-          <button type="button" className="btn btn-flat btn-small" onClick={() => run(cancelLanguage)}>{t('Cancel')}</button>
+          <button type="button" className="btn btn-flat btn-small" onClick={cancel}>{t('Cancel')}</button>
         </>
       ) : (
         <>

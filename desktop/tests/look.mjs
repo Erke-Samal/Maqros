@@ -87,6 +87,11 @@ test('no page is wider than a phone', { timeout: 60000 }, async (t) => {
       return [Math.max(document.documentElement.scrollWidth, ...$$('.filters > *, .welcome > :not(.welcome-look)').map((one) => one.getBoundingClientRect().right)), innerWidth];`, address, part);
     assert.ok(right <= width, `${address}: ${right} of ${width}`);
   }
+  // the fields of an own theme stay inside of their card
+  const out = await app.run(`history.pushState(null, '', '/settings?tab=look'); dispatchEvent(new PopStateEvent('popstate')); (await until(() => byText('.settings button', 'Make my own theme from this one'))).click();
+    const card = await until(() => $('.theme-editor')); await sleep(300); const edge = card.getBoundingClientRect().right;
+    return [...card.querySelectorAll('input, button, p')].map((one) => one.getBoundingClientRect().right - edge).filter((more) => more > 0);`);
+  assert.deepEqual(out, []);
   await app.run(`history.pushState(null, '', '/library'); dispatchEvent(new PopStateEvent('popstate')); await until(() => $('.welcome'));`);
   await shot(app, 'phone-welcome');
 });

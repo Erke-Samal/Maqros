@@ -104,6 +104,8 @@ impl Loads {
         let mut state = lock(&self.state);
         if state.now.as_ref().is_some_and(|now| now.number == number) {
             state.now = None;
+        } else if done.is_err() {
+            return Ok(false); // cancelled long ago, a silent site has let us go only now
         }
         done
     }

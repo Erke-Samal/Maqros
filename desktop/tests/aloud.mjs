@@ -70,6 +70,7 @@ test('sentences are read one after another and the pages follow', { timeout: 100
   await it.run(`await sleep(500);`);
   assert.equal(it.lines().length, before.length);
   await it.run(`press('Faster'); await sleep(50); press('Go on'); await until(spoken);`);
+  for (let i = 0; i < 50 && it.lines().length === before.length; i += 1) await new Promise((done) => setTimeout(done, 100)); // the voice writes it a bit later
   const again = it.lines()[before.length];
   assert.equal(again[2], before.at(-1)[2]);
   assert.equal(again[1], '5');

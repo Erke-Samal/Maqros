@@ -150,7 +150,7 @@ export default function Lookup({ what, ebookId, onClose }) {
       {isWord && (
         <form className="lookup-row" onSubmit={save}>
           <input value={own} maxLength={500} onChange={(e) => { typed.current = Boolean(e.target.value); setOwn(e.target.value); }} placeholder={t('Translation')} aria-label={t('Translation to save')} disabled={saved} />
-          <button type="submit" className="btn btn-primary btn-small" disabled={saved || state.status === 'loading'}>{saved ? t('Saved') : t('Save word')}</button>
+          <button type="submit" className="btn btn-primary btn-small" disabled={saved || (state.status === 'loading' && !own.trim())}>{saved ? t('Saved') : t('Save word')}</button>
         </form>
       )}
     </section>

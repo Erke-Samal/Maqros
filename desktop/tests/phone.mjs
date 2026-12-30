@@ -82,3 +82,34 @@ test('a scrolled book goes on from chapter to chapter and keeps its place', { ti
     (await until(() => $('.book-link, .now-book a, .case-card a'))).click(); await until(() => view()?.lastLocation && view().renderer.scrolled); await sleep(900); return [fraction, view().lastLocation.fraction];`);
   assert.ok(Math.abs(kept[0] - kept[1]) < 0.01, `was at ${kept[0]}, opened at ${kept[1]}`);
 });
+
+test('the pages and the scroll begin with the same words', { timeout: 60000 }, async (t) => {
+  const app = await narrow(t);
+  await app.add(path.join(samples, BOOKS[0]));
+  const [title] = await app.run(`return titles()`);
+  const out = await app.run(`(await until(() => bookLink((name) => name === arguments[0]))).click(); await until(() => view()?.lastLocation); await sleep(600);
+    const words = () => view().lastLocation.range.toString().replace(/[\\u00ad\\s]+/g, '');
+    const layout = async (name) => { $('[aria-label="Text and page settings"]').click(); (await until(() => byText('.popover button', name))).click(); await sleep(900); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await sleep(500); };
+    const out = [];
+    for (const place of [0.2, 0.537, 0.71]) {
+      await view().goToFraction(place); await sleep(500); const page = words().slice(0, 25);
+      await layout('Scroll'); const inScroll = words().includes(page);
+      await view().next(); await sleep(400); const line = words().slice(0, 25);
+      await layout('Pages'); out.push([inScroll, words().includes(line)]);
+    }
+    return out;`, title);
+  assert.deepEqual(out, [[true, true], [true, true], [true, true]]);
+});
+
+test('a deleted word comes back, a picture that is dragged inside of the page is not a new book', { timeout: 60000 }, async (t) => {
+  const app = await narrow(t);
+  await app.add(path.join(samples, BOOKS[0]));
+  await app.run(`const [{ id }] = await core('books'); await core('add_word', { word: { ebookId: id, word: 'rabbit', translation: 'кролик', sentence: 'A white rabbit.', position: 'epubcfi(/6/8!/4/2)', lang: 'en' } });
+    go('/words'); await until(() => $('.word')); $('.word [aria-label^="Delete"]').click(); await until(() => !$('.word')); (await until(() => byText('button', 'Undo'))).click(); await until(() => $('.word'));
+    if ((await core('words')).length !== 1) throw new Error('the word is lost');`);
+  const seen = await app.run(`go('/library/all'); await until(() => titles().length === 1);
+    const over = (add) => { const data = new DataTransfer(); add(data); const event = new DragEvent('dragover', { bubbles: true, cancelable: true }); Object.defineProperty(event, 'dataTransfer', { value: data }); $('.library .book-link, .library img').dispatchEvent(event); };
+    over((data) => data.setData('text/uri-list', 'http://a')); await sleep(200); const inside = Boolean($('.drop-hint'));
+    over((data) => data.items.add(new File(['a'], 'a.epub'))); await sleep(200); return [inside, Boolean($('.drop-hint'))];`);
+  assert.deepEqual(seen, [false, true]);
+});

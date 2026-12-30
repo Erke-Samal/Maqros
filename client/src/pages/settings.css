@@ -9,7 +9,7 @@
 .settings > section > :is(.switch, .field) + :not(.switch, .field) { margin-top: 12px; }
 .settings > section > :not(.switch, .field, h2) + :is(.switch, .field) { margin-top: 16px; }
 .settings > section > * { max-width: 100%; }
-.settings input:not([type]), .settings input[type='range'] { width: 320px; max-width: 100%; font-weight: 400; }
+.settings input:not([type]), .settings input[type='range'] { width: 320px; max-width: 100%; margin-inline: 0; font-weight: 400; }
 .settings select { max-width: 100%; }
 .settings .papers, .settings .sample, .settings .keys { width: 100%; }
 .settings .keys { padding-top: 0; border: 0; font-size: var(--fs-s); }
