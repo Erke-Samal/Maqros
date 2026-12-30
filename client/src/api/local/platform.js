@@ -11,6 +11,10 @@ export const MAX_MB = 1000; // the whole file is in memory while it is added
 // a window of the system asks where to save. closing it is not an error
 export const saveFile = async (name, content) => sendBytes('save_file', new Blob([content]), { name });
 
+// the picture goes to another program: a messenger, a mail
+export const canShare = isAndroid;
+export const sharePicture = async (name, jpeg) => sendBytes('share_picture', jpeg, { name });
+
 // only the app can start Anki, on the site a deck is downloaded
 export const openInAnki = (noteId) => ask('open_card', { noteId });
 

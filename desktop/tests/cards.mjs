@@ -78,7 +78,11 @@ test('a formula cut out of a page becomes a card', { timeout: 110000 }, async (t
       await more('Cut out a picture');
       const stage = $('.reader-stage').getBoundingClientRect();
       const frame = frames().map((one) => one.getBoundingClientRect()).find((box) => box.width && box.left < stage.right && box.right > stage.left);
-      await draw(frame, [0.25, 0.2], [0.75, 0.4]);
+      await draw(frame, [0.25, 0.2], [0.5, 0.3]);
+      await draw(frame, [0.5, 0.3], [0.75, 0.4]); // the corner is pulled, it is not a new frame
+      const cut = $('.cut-box').getBoundingClientRect();
+      if (Math.abs(cut.width / frame.width - 0.5) > 0.03) throw new Error('the frame is ' + cut.width / frame.width);
+      byText('.cut-layer button', 'Card').click();
       const size = await pictureSize('.dialog .note-picture');
       return [...size, frame.width * 0.5 / (frame.height * 0.2)];`);
     // a comic has its own size, it cannot be drawn sharper: the first page is 440 pixels wide
@@ -109,6 +113,7 @@ test('a formula cut out of a page becomes a card', { timeout: 110000 }, async (t
     await sleep(500); await more('Cut out a picture'); (await until(() => byText('.cut-layer button', 'Cancel'))).click(); await until(() => !$('.cut-layer'));
     await sleep(500); await more('Cut out a picture');
     await draw(box, [0.5, 0.5], [0.5, 0.5]);
+    (await until(() => byText('.cut-layer button', 'Card'))).click();
     await pictureSize('.dialog .note-picture');
     byText('.dialog button', 'Save').click(); await until(() => !$('.dialog'));`);
   await app.toShelf();

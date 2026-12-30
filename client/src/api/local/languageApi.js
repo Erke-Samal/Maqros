@@ -11,7 +11,7 @@ export const downloadLanguage = (id) => ask('download_language', { id }); // com
 export const cancelLanguage = () => ask('cancel_language');
 export const deleteLanguage = (id) => ask('delete_language', { id });
 
-// { model, words, letters } as ArrayBuffers
+// { model, words, letters, maybe letters2 } as ArrayBuffers
 export async function readLanguage({ id, files }) {
   const whole = {};
   for (const { name, size } of files) {

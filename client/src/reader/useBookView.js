@@ -12,7 +12,7 @@ import { seriesFromFile } from '../utils/shelves.js';
 import { isComic } from '../utils/bookFiles.js';
 import { COLORS, SEARCH_COLOR, kindOf } from './colors.js';
 import { comicLookOf, loadComicMode, saveComicMode } from './comicMode.js';
-import { cutElement, cutPage } from './cut.js';
+import { cutElement, cutPage, pageBox, pictureBox } from './cut.js';
 import { contextOf, withoutHyphens } from './context.js';
 import { createPageCount } from './pageCount.js';
 import { textOf, widerRange, wholeWords } from './select.js';
@@ -74,6 +74,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   const opened = useRef({});
   const goal = useRef(null); // the page of a pdf I asked for, it can begin in the middle of the screen
   const foundRef = useRef([]); // results of the search in a pdf as text
+  const translation = useRef(''); // the language of the translation that stands on the pages
   const count = useRef(null); // the pages of a text that flows
   const [attempt, setAttempt] = useState(0);
   const source = useRef(null); // the book as it is in the file, also when it is shown as flowing text
@@ -157,7 +158,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       }
       if (count.current && !view.isFixedLayout && !book.placeOf && detail.inside) {
         const { size, spacing, margins, font, flow, columns, bolder, paragraphs, align, hyphens } = latest.current.settings;
-        const look = [size, spacing, margins, font, flow, columns, bolder, paragraphs, align, hyphens, host.clientWidth, host.clientHeight].join();
+        const look = [size, spacing, margins, font, flow, columns, bolder, paragraphs, align, hyphens, host.clientWidth, host.clientHeight, translation.current].join();
         detail = { ...detail, count: count.current.at(look, detail.section.current, detail.inside.part, detail.inside.size) };
       }
       setPlace(detail);
@@ -179,7 +180,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       const { index, places } = hitRef.current;
       if (view.isFixedLayout) return Math.abs(section.current - index) < 2; // two pages can be open
       if (section.current !== index || !range) return false;
-      return range.intersectsNode(view.resolveNavigation(places[0]).anchor(range.startContainer.ownerDocument).startContainer);
+      return range.intersectsNode(window.foliate.toShown(view.resolveNavigation(places[0]).anchor(range.startContainer.ownerDocument)).startContainer);
     }
 
     // finds the words of a search result in the book
@@ -272,6 +273,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         quote: quote.slice(0, 5000),
         // a page of a pdf has no stable text positions, so the page is remembered
         position: view.isFixedLayout ? view.getCFI(index) : view.book.placeOf?.(range).cfi ?? view.getCFI(index, range),
+        original: window.foliate.originalText(range.startContainer) || window.foliate.originalText(range.endContainer), // the words belong to a translation
         ...placeOnScreen(range),
         finger,
         lang: pages.lang,
@@ -553,22 +555,32 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   // so the text melts away, changes unseen and comes back
   const applied = useRef(null);
   const melting = useRef(null);
+  function restyleNow() {
+    applied.current = latest.current.settings;
+    applySettings(viewRef.current, applied.current);
+  }
   function restyle() {
+    if (applied.current === latest.current.settings || melting.current || !viewRef.current?.renderer) return; // the running one takes the newest settings
+    melt(restyleNow);
+  }
+
+  // work() changes the text while nobody sees it
+  function melt(work) {
     const view = viewRef.current;
     const host = hostRef.current;
-    if (applied.current === latest.current.settings || melting.current) return; // the running one takes the newest settings
-    const change = () => {
-      applied.current = latest.current.settings;
-      if (view === viewRef.current && view?.renderer) applySettings(view, applied.current);
-    };
-    if (state.fixed || isStill()) return change();
+    if (state.fixed || isStill()) return work();
     const frames = (n) => new Promise((resolve) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : resolve()); next(); });
     melting.current = (async () => {
       host.style.transition = 'opacity 0.09s ease-out';
       host.style.opacity = 0;
       await new Promise((resolve) => setTimeout(resolve, 100));
       do {
-        change();
+        try {
+          if (view === viewRef.current && view?.renderer) work();
+        } catch (err) { // the page must come back
+          console.error(err);
+        }
+        work = restyleNow;
         await frames(3);
       } while (applied.current !== latest.current.settings && view === viewRef.current);
       host.style.transition = 'opacity 0.2s ease-out';
@@ -611,7 +623,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     try {
       const target = view.resolveNavigation(position);
       if (target?.index !== place.section.current) return false;
-      const range = target.anchor(place.range.startContainer.ownerDocument);
+      const range = window.foliate.toShown(target.anchor(place.range.startContainer.ownerDocument));
       return place.range.isPointInRange(range.startContainer, range.startOffset);
     } catch {
       return false; // between two chapters the old page is already gone, the next relocate checks again
@@ -643,11 +655,19 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     return 1;
   }
 
+  // any piece of such a page can be cut out, not only a picture of the text
+  const cutsFreely = () => Boolean(viewRef.current?.isFixedLayout && viewRef.current.book.getPicture);
+
+  function findToCut(rect) {
+    const view = viewRef.current;
+    if (cutsFreely()) return pageBox(openPages(), rect);
+    return pictureBox(view.isFixedLayout ? openPages() : view.renderer.getContents(), rect);
+  }
+
   // a piece of the page as { jpeg, position }, null = there is no picture under the rectangle
   async function cut(rect) {
     const view = viewRef.current;
-    if (view.isFixedLayout && view.book.getPicture) {
-      if (rect.pressed) return null;
+    if (cutsFreely()) {
       const piece = await cutPage(view.book, openPages(), rect);
       return piece && { jpeg: piece.jpeg, position: view.getCFI(piece.index) };
     }
@@ -695,6 +715,45 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     if (index >= 0) viewRef.current?.goTo({ index, anchor: part });
   }
 
+  // the text of the page is changed, and the same place of the book stays open
+  function changeText(doc, work) {
+    const view = viewRef.current;
+    if (!view?.renderer || !doc.defaultView) return;
+    const now = view.lastLocation;
+    const isOpen = now?.range?.startContainer.ownerDocument === doc;
+    let cfi = now?.cfi;
+    const kept = view.renderer.kept?.cloneRange();
+    if (isOpen && kept?.startContainer.ownerDocument === doc) { // otherwise the book goes a page back every time
+      kept.collapse(true);
+      cfi = view.getCFI(now.section.current, kept);
+    }
+    work();
+    view.redrawAnnotations(doc);
+    if (!isOpen || !cfi) return;
+    try {
+      view.renderer.scrollToAnchor(view.resolveNavigation(cfi).anchor(doc));
+    } catch { /* a place that is not found is not worth the page, the book stays where it is */ }
+  }
+
+  // pairs = [[paragraph, its translation]], see useTranslation.js. softly = the reader is looking at them
+  async function putTranslations(doc, pairs, lang, softly) {
+    translation.current = lang;
+    await viewRef.current?.renderer?.settled?.();
+    const put = () => translation.current === lang && changeText(doc, () => { // it can be closed while the page melts
+      for (const [paragraph, text] of pairs) if (!paragraph.shown) paragraph.shown = window.foliate.putTranslation(paragraph, text, lang) ?? { first: paragraph.first, last: paragraph.last };
+    });
+    if (!softly || melting.current) return put();
+    melt(put);
+  }
+
+  // the words of the book are back on all pages
+  function dropTranslations() {
+    translation.current = '';
+    for (const { doc } of viewRef.current?.renderer?.getLoaded?.() ?? viewRef.current?.renderer?.getContents() ?? []) {
+      if (doc?.querySelector('[data-original]')) changeText(doc, () => window.foliate.dropTranslations(doc));
+    }
+  }
+
   function clearSelection() {
     viewRef.current?.deselect();
     setSelection(null);
@@ -740,5 +799,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, widen, goToPage, isHere, currentZoom, canGoBack, loaded, goTo, cut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
+  return { ...state, place, selection, clearSelection, putTranslations, dropTranslations, widen, goToPage, isHere, currentZoom, canGoBack, loaded, goTo, cut, cutsFreely, findToCut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
 }

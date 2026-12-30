@@ -6,7 +6,22 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-const COLORS: [&str; 5] = ["black", "red", "blue", "green", "marker"];
+/// The ones with "marker" are wide and let the text through.
+const COLORS: [&str; 13] = [
+    "black",
+    "white",
+    "red",
+    "orange",
+    "green",
+    "blue",
+    "purple",
+    "marker",
+    "marker-orange",
+    "marker-pink",
+    "marker-green",
+    "marker-blue",
+    "marker-purple",
+];
 const WIDEST: u32 = 1000;
 const MAX_POINTS: usize = 100_000; // bytes, a very long line
 

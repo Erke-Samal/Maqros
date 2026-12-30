@@ -109,6 +109,7 @@ const COMMANDS: &[&str] = &[
     "paint_bars",
     "full_screen",
     "translate_text",
+    "share_picture",
     "keep_screen",
     "take_volume_keys",
     "show_player",

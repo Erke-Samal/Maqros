@@ -116,6 +116,7 @@
     "allow-paint-bars",
     "allow-full-screen",
     "allow-translate-text",
+    "allow-share-picture",
     "allow-keep-screen",
     "allow-take-volume-keys",
     "allow-show-player",

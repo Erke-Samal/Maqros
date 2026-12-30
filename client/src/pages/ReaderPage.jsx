@@ -9,7 +9,7 @@ import { lastLibrary } from '../utils/goBack.js';
 import { bookIsReady } from '../utils/openBook.js';
 import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId, setNoteColor } from '#api/libraryApi.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
-import { copyText, fullScreen, isApp, openInAnki, paintBars, quit } from '#api/platform.js';
+import { copyPicture, copyText, fullScreen, isApp, openInAnki, paintBars, quit, saveFile, sharePicture } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -22,7 +22,7 @@ import Footnote from '../reader/Footnote.jsx';
 import Lookup from '../reader/Lookup.jsx';
 import PenLayer from '../reader/PenLayer.jsx';
 import PictureView from '../reader/PictureView.jsx';
-import TranslationPane from '../reader/TranslationPane.jsx';
+import TranslationBar from '../reader/TranslationBar.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderMore from '../reader/ReaderMore.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
@@ -31,7 +31,7 @@ import NotePeek from '../reader/NotePeek.jsx';
 import Ribbon from '../reader/Ribbon.jsx';
 import Ruler from '../reader/Ruler.jsx';
 import SelectionMenu from '../reader/SelectionMenu.jsx';
-import { familyOf, LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
+import { LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
 import { canSpeak } from '../reader/speech.js';
@@ -39,6 +39,7 @@ import { useFontCss } from '../utils/fonts.js';
 import { useBookView } from '../reader/useBookView.js';
 import { useFurther } from '../reader/useFurther.js';
 import { useFonts } from '../reader/useFonts.js';
+import { toCanvas } from '../reader/cut.js';
 import { useInk } from '../reader/useInk.js';
 import { useIdle } from '../reader/useIdle.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
@@ -53,6 +54,7 @@ import { useVolumeKeys } from '../reader/useVolumeKeys.js';
 import { isAndroid } from '../utils/device.js';
 import { finishAllTrash, finishTrash, onRestored, restoreNote, trashNote, withoutTrash } from '../utils/noteTrash.js';
 import { savePlace } from '../utils/lastPlace.js';
+import { safeName } from '../utils/obsidian.js';
 import useBack from '../utils/useBack.js';
 import { usePhone } from '../utils/useWide.js';
 import './reader.css';
@@ -152,7 +154,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const [comment, setComment] = useState(null); // { quote, position, text, color, card } while the dialog is open, card = the text is a question, picture = { jpeg, url } instead of the quote
   const [cutting, setCutting] = useState(false); // the reader draws a rectangle on the page
   const [drawing, setDrawing] = useState(false); // the pen is in the hand
-  const [translating, setTranslating] = useState(false); // the translation of the chapter is beside it
+  const [translating, setTranslating] = useState(false); // the page is shown in another language
   const [auto, setAuto] = useState(false); // the book moves by itself
   const barsShown = stands || Boolean(bars || small);
   const quiet = focus || !barsShown || layout === 'floating'; // nothing under the text
@@ -376,10 +378,17 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     }
   }
 
-  async function cutOut(rect) {
+  async function cutOut(action, rect) {
     try {
       const piece = await book.cut(rect);
-      if (!piece) return toast(fixed ? t('Draw a rectangle around the formula or the picture') : t('There is no picture here'));
+      if (!piece) return toast(t('There is no picture here'));
+      if (action !== 'card') {
+        const name = `${safeName(book.ebook?.title ?? 'Maqros')}.jpg`;
+        if (action === 'copy') await copyPicture(await toCanvas(piece.jpeg));
+        else if ((await (action === 'share' ? sharePicture : saveFile)(name, piece.jpeg)) === false) return; // no place was chosen
+        if (action !== 'share') toast(action === 'copy' ? t('Copied') : t('The picture is saved'));
+        return setCutting(false);
+      }
       setCutting(false);
       setComment({ quote: '', position: piece.position, picture: { jpeg: piece.jpeg, url: URL.createObjectURL(piece.jpeg) }, text: '', color: 'blue', card: true });
     } catch {
@@ -411,7 +420,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     if (aloud.on) return aloud.stop();
     setAuto(false);
     setSmall(null);
-    aloud.start();
+    if (translating) { // the voice reads the words of the book, they have to be on the page
+      setTranslating(false);
+      setTimeout(aloud.start, 300);
+    } else aloud.start();
     book.clearSelection();
   }
 
@@ -429,6 +441,12 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setDrawing(!drawing);
   }
 
+  function toggleTranslating() {
+    aloud.stop();
+    setSmall(null);
+    setTranslating(!translating);
+  }
+
   function toggleAuto() {
     aloud.stop();
     setSmall(null);
@@ -441,7 +459,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   function handleKey(e) {
     if (e.ctrlKey || e.metaKey) {
       if (isApp && e.code === 'KeyQ') return (finishAllTrash().then(quit), true);
-      if (drawing && e.code === 'KeyZ') return (ink.undo(), true);
+      if (drawing && e.code === 'KeyZ') return (e.shiftKey ? ink.redo() : ink.undo(), true);
     }
     const act = {
       find: () => showTab('search'),
@@ -453,7 +471,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       auto: toggleAuto,
       aloud: canSpeak && book.status === 'ready' && toggleAloud,
       draw: mayDraw && toggleDrawing,
-      mark: selection && (() => {
+      mark: selection && !selection.original && (() => {
         highlight(lastColor());
         book.clearSelection();
       }),
@@ -616,6 +634,15 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   }, [layout, book.status, book.view, fixed]);
   const held = () => { byBar.current = Date.now(); };
 
+  const copyAction = {
+    icon: 'copy',
+    label: t('Copy'),
+    onClick: () => {
+      copyText(selection.quote).then(() => toast(t('Copied')), () => toast(t('Could not copy')));
+      book.clearSelection();
+    },
+  };
+
   const isFloating = layout === 'floating';
   // the place in the book: the lower bar, or a row of the menu
   const line = (
@@ -652,7 +679,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       read={isFloating ? `${percent}%` : undefined}
       onAloud={canSpeak && book.status === 'ready' ? toggleAloud : undefined}
       aloud={aloud.on}
-      onTranslate={canTranslateChapters && !fixed ? () => { setTranslating(!translating); setSmall(null); } : undefined}
+      onTranslate={canTranslateChapters && !fixed ? toggleTranslating : undefined}
       translating={translating}
       onAuto={toggleAuto}
       auto={auto}
@@ -748,10 +775,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
               <button type="button" aria-label={t('Stop')} title={withKey(t('Stop'), 'aloud')} onClick={aloud.stop}><Icon name="close" size={16} /></button>
             </div>
           )}
-          {drawing && mayDraw && <PenLayer getPages={book.openPages} getBox={() => book.view.current?.renderer} ink={ink} onClose={toggleDrawing} />}
-          {cutting && <CutLayer hint={fixed ? t('Draw a rectangle around the formula or the picture') : t('Press a picture')} onCut={cutOut} onCancel={() => setCutting(false)} />}
+          {translating && !fixed && book.status === 'ready' && place && <TranslationBar book={book} onClose={() => setTranslating(false)} />}
+          {drawing && mayDraw && <PenLayer getPages={book.openPages} getBox={() => book.view.current?.renderer} ink={ink} onTurn={book.turnSide} onClose={toggleDrawing} />}
+          {cutting && <CutLayer free={book.cutsFreely()} hint={book.cutsFreely() ? t('Draw a frame around the formula or the picture, or press it') : t('Press a picture')} find={book.findToCut} onTake={cutOut} onMiss={() => toast(t('There is no picture here'))} onCancel={() => setCutting(false)} />}
         </div>
-        {translating && !fixed && <TranslationPane view={book.view} place={place} lang={book.lang} settings={settings} family={familyOf(settings.font)} onClose={() => setTranslating(false)} />}
         {tab && (
           <ReaderPanel
             tab={tab}
@@ -806,20 +833,16 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       {selection && (
         <SelectionMenu
           selection={selection}
-          onColor={(color) => { highlight(color); book.clearSelection(); }}
-          actions={[
+          onColor={selection.original ? undefined : (color) => { highlight(color); book.clearSelection(); }}
+          actions={selection.original ? [ // notes belong to the words of the book
+            { icon: 'contents', label: t('Original'), onClick: () => { setFootnote({ ...selection, mark: t('Original'), text: selection.original }); book.clearSelection(); } },
+            !selection.finger && copyAction,
+          ] : [
             { icon: 'comment', label: t('Comment'), onClick: () => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); } },
             isApp && { icon: 'review', label: t('Card'), onClick: () => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); } },
             { icon: 'translate', label: t('Translate'), onClick: () => { setLookup(selection); book.clearSelection(); } },
             !fixed && { icon: 'widen', label: t('More text'), onClick: book.widen },
-            !selection.finger && { // the menu of the phone has it already
-              icon: 'copy',
-              label: t('Copy'),
-              onClick: () => {
-                copyText(selection.quote).then(() => toast(t('Copied')), () => toast(t('Could not copy')));
-                book.clearSelection();
-              },
-            },
+            !selection.finger && copyAction, // the menu of the phone has it already
           ]}
         />
       )}
@@ -838,7 +861,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
 
       {lookup && <Lookup key={`${lookup.quote} ${lookup.x} ${lookup.y}`} what={lookup} ebookId={ebookId} onClose={() => setLookup(null)} />}
 
-      {footnote && <Footnote note={footnote} onClose={() => setFootnote(null)} onGo={() => { setFootnote(null); goTo(footnote.href); }} />}
+      {footnote && <Footnote note={footnote} onClose={() => setFootnote(null)} onGo={footnote.href ? () => { setFootnote(null); goTo(footnote.href); } : undefined} />}
 
       {picture && <PictureView element={picture} name={book.ebook?.title ?? 'Maqros'} toast={toast} onClose={() => setPicture(null)} />}
 

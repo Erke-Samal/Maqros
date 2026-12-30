@@ -861,6 +861,19 @@ fn save(app: &AppHandle, name: String, data: &[u8]) -> Result<bool> {
     Ok(true)
 }
 
+/// The reader chooses the program that gets the picture. A computer has the clipboard for it.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn share_picture(app: AppHandle, parcels: State<Parcels>, request: Request) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().share_picture(
+        &app,
+        &header(&request, "x-name")?,
+        &bytes(&request, &parcels)?,
+    )?;
+    Ok(())
+}
+
 /// The page only offers a name, the place is chosen by the reader.
 #[command(async)]
 fn save_file(app: AppHandle, parcels: State<Parcels>, request: Request) -> Result<bool> {
@@ -1457,6 +1470,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         paint_bars,
         full_screen,
         translate_text,
+        share_picture,
         keep_screen,
         take_volume_keys,
         show_player,

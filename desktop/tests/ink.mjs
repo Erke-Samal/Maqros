@@ -53,10 +53,19 @@ for (const [number, name] of [[3, 'pdf'], [4, 'djvu'], [5, 'cbz']]) {
 
     // undo, the rubber, and a palm next to a pen
     await app.run(`${PEN} press('z', { ctrlKey: true }); await count(1); press('0'); await sleep(700);
-      await click('[aria-label="Blue pen"]');
+      await click('[aria-label="Blue"]');
       await draw([[0.2, 0.8], [0.5, 0.8]], { pointerType: 'pen' }); await count(2);
       await draw([[0.2, 0.2], [0.5, 0.2]], { pointerType: 'touch', pointerId: 2 }); await sleep(200); await count(2);
-      await click('[aria-label="Rubber"]'); await draw([[0.35, 0.7], [0.35, 0.9]]); await count(1);`);
+      await click('[aria-label="Rubber"]'); await draw([[0.35, 0.7], [0.35, 0.9]]); await count(1);
+      // the rubbed line comes back and goes again
+      press('z', { ctrlKey: true }); await count(2); press('z', { ctrlKey: true, shiftKey: true }); await count(1);
+      // a frame has four corners, a straight line two points
+      await click('[aria-label="Frame"]'); await click('[aria-label="Thin"]'); await draw([[0.1, 0.1], [0.3, 0.15], [0.5, 0.2]]); await count(2);
+      const frameOf = (await saved()).at(-1); if (frameOf.points.split(' ').length !== 16 || frameOf.width !== 16) throw new Error(JSON.stringify(frameOf));
+      await click('[aria-label="Straight line"]'); await draw([[0.1, 0.6], [0.3, 0.65], [0.5, 0.6]]); await count(3);
+      if ((await saved()).at(-1).points.split(' ').length !== 4) throw new Error('not straight');
+      press('z', { ctrlKey: true }); press('z', { ctrlKey: true }); await count(1);
+      await click('[aria-label="Clean the page"]'); await count(0); await click('[aria-label="Take back the last line"]'); await count(1);`);
 
     // the lines are here after the book is opened again
     await app.run(`${PEN} press('Escape'); await until(() => !$('.pen-layer'));`);

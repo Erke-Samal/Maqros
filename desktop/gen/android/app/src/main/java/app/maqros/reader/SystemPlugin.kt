@@ -5,6 +5,7 @@ import android.Manifest
 import android.R
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -18,6 +19,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.view.WindowManager.LayoutParams
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat.Type
@@ -52,6 +54,11 @@ class Switch {
 @InvokeArg
 class Words {
     lateinit var text: String
+}
+
+@InvokeArg
+class Sent {
+    lateinit var path: String
 }
 
 @InvokeArg
@@ -133,6 +140,19 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
             false
         }
         invoke.resolve(JSObject().put("opened", opened))
+    }
+
+    /** The system asks which program gets the picture, and only that one may read it. */
+    @Command
+    fun sharePicture(invoke: Invoke) {
+        val file = File(invoke.parseArgs(Sent::class.java).path)
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).setType("image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri) // the picture is shown in the window of the system too
+        activity.startActivity(Intent.createChooser(send, null))
+        invoke.resolve()
     }
 
     /** Only while the window is on the screen, so another program gets nothing of it. */

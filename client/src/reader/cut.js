@@ -40,6 +40,16 @@ async function toJpeg(source, part, size) {
   });
 }
 
+// the clipboard of a computer wants the points of the picture
+export async function toCanvas(jpeg) {
+  const image = await createImageBitmap(jpeg);
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [image.width, image.height];
+  canvas.getContext('2d').drawImage(image, 0, 0);
+  image.close();
+  return canvas;
+}
+
 // a picture inside of a text is taken whole
 async function drawElement(element, box) {
   const whole = { x: 0, y: 0, width: 1, height: 1 };
@@ -81,11 +91,19 @@ export async function cutPage(book, pages, rect) {
   return { index: page.index, jpeg: await toJpeg(picture, part, picture) };
 }
 
-// in a flowing text: the picture under the rectangle. gives { index, element, jpeg } or null
-export async function cutElement(contents, rect) {
+// where the page under the rectangle is in the window, or null
+export const pageBox = (pages, rect) => biggest(pages.map(({ doc }) => ({ box: doc.defaultView.frameElement.getBoundingClientRect() })), rect)?.box ?? null;
+
+function pictureUnder(contents, rect) {
   const found = contents.flatMap(({ doc, index }) => (doc ? [...doc.querySelectorAll(PICTURES)] : [])
     .filter((element) => !element.parentElement?.closest('svg'))
     .map((element) => ({ index, element, box: inWindow(element.getBoundingClientRect(), doc) })));
-  const best = biggest(found, rect);
+  return biggest(found, rect);
+}
+export const pictureBox = (contents, rect) => pictureUnder(contents, rect)?.box ?? null;
+
+// in a flowing text: the picture under the rectangle. gives { index, element, jpeg } or null
+export async function cutElement(contents, rect) {
+  const best = pictureUnder(contents, rect);
   return best && { index: best.index, element: best.element, jpeg: await drawElement(best.element, best.box) };
 }

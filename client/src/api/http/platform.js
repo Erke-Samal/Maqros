@@ -14,6 +14,9 @@ export async function saveFile(name, content) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export const canShare = false; // here a picture is saved or copied
+export const sharePicture = async () => {};
+
 export async function openUrl(url) {
   if (/^https?:/i.test(url)) window.open(url, '_blank', 'noopener');
   else window.location.href = url; // another program, this page stays

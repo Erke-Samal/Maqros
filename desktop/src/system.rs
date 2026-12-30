@@ -48,6 +48,11 @@ struct Words<'a> {
     text: &'a str,
 }
 
+#[derive(Serialize)]
+struct Sent<'a> {
+    path: &'a Path,
+}
+
 #[derive(Deserialize)]
 struct Started {
     opened: bool,
@@ -142,6 +147,22 @@ impl System {
     /// false = this phone has no Google Translate.
     pub fn translate_text(&self, text: &str) -> Result<bool> {
         self.ask::<Started>("translateText", Words { text }).map(|answer| answer.opened)
+    }
+
+    /// The other program reads the file later, so the last one stays until the next.
+    pub fn share_picture(&self, app: &AppHandle, name: &str, jpeg: &[u8]) -> Result<()> {
+        let folder = cache_folder(app, "shared")?;
+        if folder.exists() {
+            fs::remove_dir_all(&folder)?;
+        }
+        fs::create_dir_all(&folder)?;
+        // the name of a book must not lead out of the folder
+        let name: String =
+            name.chars().map(|one| if one.is_alphanumeric() || " .-_".contains(one) { one } else { ' ' }).collect();
+        let name = name.trim().trim_matches('.');
+        let path = folder.join(if name.is_empty() { "picture.jpg" } else { name });
+        fs::write(&path, jpeg)?;
+        self.ask::<serde_json::Value>("sharePicture", Sent { path: &path }).map(drop)
     }
 
     pub fn keep_screen(&self, on: bool) -> Result<()> {

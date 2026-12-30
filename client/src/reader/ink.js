@@ -4,8 +4,16 @@
 export const PAGE = 10000;
 
 // the same names are in core/src/ink.rs
-export const PENS = { black: '#1f2328', red: '#d03238', blue: '#2563d9', green: '#1f8a4c', marker: '#ffd500' };
-export const widthOf = (color) => (color === 'marker' ? 220 : 28);
+export const PENS = {
+  black: '#1f2328', white: '#ffffff', red: '#d03238', orange: '#e8730c', green: '#1f8a4c', blue: '#2563d9', purple: '#8a3fd1',
+  marker: '#ffd500', 'marker-orange': '#ff9a3d', 'marker-pink': '#ff6fae', 'marker-green': '#5fd35f', 'marker-blue': '#4db8ff', 'marker-purple': '#b388ff',
+};
+export const isMarker = (color) => color.startsWith('marker');
+export const WIDTHS = ['thin', 'middle', 'thick'];
+export const widthOf = (color, size = 'middle') => (isMarker(color) ? [130, 220, 360] : [16, 28, 60])[WIDTHS.indexOf(size)];
+
+// a frame from one corner to the other. a point that comes twice is a sharp corner, see pathOf
+export const frameOf = ([ax, ay], [bx, by]) => [[ax, ay], [bx, ay], [bx, ay], [bx, by], [bx, by], [ax, by], [ax, by], [ax, ay]];
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -71,7 +79,7 @@ export function drawLine(doc, { color, width, points }) {
   line.setAttribute('d', pathOf(points));
   line.setAttribute('stroke', PENS[color] ?? PENS.black);
   line.setAttribute('stroke-width', width);
-  if (color === 'marker') line.setAttribute('stroke-opacity', '.4');
+  if (isMarker(color)) line.setAttribute('stroke-opacity', '.4');
   return line;
 }
 
