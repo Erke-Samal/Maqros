@@ -39,7 +39,7 @@ export default function Showcase({ books, onOpen }) {
         <div className="case-cards" role="group" aria-label={t('Reading now')}>
           {now.map((book) => {
             const about = `/book/${book.id}`;
-            const { chapter } = placeOf(book.id);
+            const { chapter } = placeOf(book);
             return (
               <article key={book.id} className="now-book case-card">
                 <CoverTint book={book} />

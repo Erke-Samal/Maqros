@@ -11,7 +11,7 @@ export default function NowReading({ books, onOpen }) {
     <div className="now">
       {books.slice(0, 3).map((book, i) => {
         const about = `/book/${book.id}`;
-        const chapter = !i && placeOf(book.id).chapter;
+        const chapter = !i && placeOf(book).chapter;
         return (
           <article key={book.id} className={`now-book${i ? '' : ' now-first'}`}>
             <Link to={`/read/${book.id}`} className="now-cover" aria-label={t('Read “{title}”', book)}><EbookCover book={book} /></Link>

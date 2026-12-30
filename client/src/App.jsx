@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
@@ -181,11 +180,13 @@ export default function App({ firstLanguage }) {
   const reading = location.pathname.startsWith('/read/');
   const plain = !user || reading;
 
+  const melting = useRef(null); // the look that is on its way to the screen
+  const wear = (one) => {
+    applyLook(one);
+    if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--window'), isDarkTheme(themeOf(one)));
+  };
   useEffect(() => {
-    const show = () => {
-      applyLook(look);
-      if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--window'), isDarkTheme(themeOf(look)));
-    };
+    const show = () => !melting.current && wear(look);
     const again = () => {
       show();
       setEvening((n) => n + 1);
@@ -272,10 +273,17 @@ export default function App({ firstLanguage }) {
     const next = withBefore(wanted, look);
     saveLook(next);
     // another theme melts in, a slider of the own theme moves at once
-    if (shownId(next) === shownId(look) && next.eink === look.eink) return setLook(next);
+    if (shownId(next) === shownId(look) && next.eink === look.eink) {
+      melting.current = null;
+      return setLook(next);
+    }
+    // the program knows the new one at once: the next press must not start from the old look and lose this one
+    melting.current = next;
+    setLook(next);
     melt(() => {
-      flushSync(() => setLook(next));
-      applyLook(next);
+      if (melting.current !== next) return; // a newer one is coming
+      melting.current = null;
+      wear(next);
     });
   }
 

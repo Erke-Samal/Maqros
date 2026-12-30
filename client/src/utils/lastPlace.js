@@ -12,12 +12,16 @@ function load() {
   }
 }
 
-export function savePlace(id, { chapter, minutes }) {
+export function savePlace(id, { chapter, minutes, progress }) {
   const others = load().filter((one) => one.id !== String(id)).slice(0, KEPT - 1);
-  const place = { id: String(id), chapter: chapter?.trim() ?? '', minutes: Number.isFinite(minutes) ? Math.round(minutes) : null };
+  const place = { id: String(id), chapter: chapter?.trim() ?? '', minutes: Number.isFinite(minutes) ? Math.round(minutes) : null, progress };
   try {
     localStorage.setItem(KEY, JSON.stringify([place, ...others]));
   } catch { /* no room, the library shows only the percent */ }
 }
 
-export const placeOf = (id) => load().find((one) => one.id === String(id)) ?? { chapter: '', minutes: null };
+// a book that was read further on another device has a new percent, the chapter and the time from here are old then
+export function placeOf({ id, progress }) {
+  const place = load().find((one) => one.id === String(id));
+  return place && Math.abs(place.progress - progress) < 0.005 ? place : { chapter: '', minutes: null };
+}

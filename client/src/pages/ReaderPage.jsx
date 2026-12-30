@@ -295,7 +295,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const chapter = paged ? t('Page {page}', { page }) : tocLabel;
   const left = paged ? null : place?.time?.total; // minutes, pages of a file are not counted
   useEffect(() => { // the library shows it
-    if (place && !isCopy) savePlace(ebookId, { chapter: tocLabel, minutes: left });
+    if (place && !isCopy) savePlace(ebookId, { chapter: tocLabel, minutes: left, progress: place.fraction });
   }, [ebookId, isCopy, place, tocLabel, left]);
   const peeked = peek && notes.find((n) => n.id === peek.id);
   const bookmark = place && notes.find((n) => n.kind === 'bookmark' && book.isHere(n.position));

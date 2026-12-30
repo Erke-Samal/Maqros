@@ -25,14 +25,21 @@ test('settings are a list, the way back goes one step, a deleted theme gives the
   const rows = await run(`return $$('.settings-list a').map((row) => row.textContent)`);
   assert.ok(rows.length >= 4, rows.join());
 
-  await run(`await section('Look'); (await until(() => byText('.theme-card', 'Forest') ?? $$('.theme-card')[2])).click(); await sleep(100);`);
+  await run(`await section('Look'); (await until(() => byText('.theme-card', 'Forest') ?? $$('.theme-card')[2])).click(); await until(() => theme() === '#101a15');`);
   const before = await run(`return [look().theme, theme()]`);
+  // two quick presses while one theme melts into another: the first one is not forgotten
+  await run(`const card = (name) => $$('.theme-card').find((one) => one.textContent.includes(name));
+    card('Strict').click(); await 0; byText('.settings button', 'Make my own theme from this one').click(); await sleep(600);
+    if (look().themeBefore !== 'strict' || look().own[0].bg !== '#ffffff') throw new Error('the last theme is lost ' + JSON.stringify(look()));
+    byText('.theme-editor button', 'Delete the theme').click(); await until(() => !look().own.length); await sleep(600);
+    if (look().theme !== 'strict' || theme() !== '#ffffff') throw new Error('not strict: ' + look().theme + theme());
+    card('Forest').click(); await until(() => theme() === '#101a15');`);
   await run(`(await until(() => byText('.settings button', 'Make my own theme from this one'))).click(); await until(() => $('.theme-editor'));
     const bg = $('.theme-editor input[type=color]'); type(bg, '#203040'); await until(() => look().own[0].bg === '#203040');`);
   const own = await run(`return [look().theme, theme(), look().own.length]`);
   assert.notEqual(own[0], before[0]);
   await run(`byText('.theme-editor button', 'Delete the theme').click(); await until(() => !look().own.length);`);
-  assert.deepEqual(await run(`await sleep(100); return [look().theme, theme()]`), before);
+  assert.deepEqual(await run(`await sleep(600); return [look().theme, theme()]`), before);
   await run(`(await until(() => byText('button', 'Undo'))).click(); await until(() => look().own.length === 1);`);
   assert.deepEqual(await run(`await sleep(100); return [look().theme, theme(), look().own.length]`), own);
 

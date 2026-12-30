@@ -84,7 +84,7 @@ export default function BookPage() {
     );
   }
 
-  const place = placeOf(book.id);
+  const place = placeOf(book);
   const percent = `${Math.round(book.progress * 100)}%`;
   const finished = book.progress >= 0.99;
   const categories = categoriesOf(book).map((key) => t(CATEGORIES[key]));

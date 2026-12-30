@@ -10,7 +10,7 @@ export const Bar = ({ book }) => <span className="progress"><span style={{ width
 
 // "35% read · 4 h to the end"
 export function placeText(book) {
-  const { minutes } = placeOf(book.id);
+  const { minutes } = placeOf(book);
   return `${t('{percent} read', { percent: percentOf(book) })}${minutes > 0 ? ` · ${t('{time} to the end', { time: formatTime(minutes * 60) })}` : ''}`;
 }
 
