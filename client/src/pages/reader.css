@@ -33,7 +33,7 @@
 .reader-floating .reader-bar > .btn[aria-expanded] { border-radius: 0 22px 22px 0; clip-path: inset(-12px -12px -12px 0); }
 .float-menu { position: absolute; right: 16px; bottom: 16px; z-index: 9; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); box-shadow: 0 2px 12px #0000002e; cursor: pointer; }
 .reader-focus .float-menu { display: none; }
-.reader-floating > .popover-menu { position: absolute; inset: auto 16px 76px auto; z-index: 9; width: min(300px, calc(100% - 32px)); max-height: calc(100% - 100px); border-radius: var(--r-l); transform-origin: 100% 100%; }
+.reader-floating > .popover-menu { position: absolute; inset: auto 16px 76px auto; z-index: 9; width: min(300px, calc(100% - 32px)); max-height: calc(100% - 100px); padding-top: 10px; border-radius: var(--r-l); background-image: none; transform-origin: 100% 100%; }
 .reader-floating .popover-menu .phone-rows { display: grid; }
 .reader-floating .popover-menu .book-menu.phone-rows + .book-menu { padding-top: 8px; border-top: 1px solid var(--line); }
 .popover-menu .book-menu output { color: var(--muted); font-size: var(--fs-s); }

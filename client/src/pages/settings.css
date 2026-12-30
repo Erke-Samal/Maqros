@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-.settings { display: grid; gap: 34px; max-width: 620px; }
-.settings > section { display: grid; justify-items: start; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; max-width: 620px; }
+.settings > section { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .settings > section > * + * { margin-top: 16px; }
 /* even rows: the name on the left, what is changed on the right */
 .settings > section > :is(.switch, .field) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; width: 100%; min-height: 52px; margin-top: 0; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -15,6 +15,8 @@
 .settings .keys { padding-top: 0; border: 0; font-size: var(--fs-s); }
 .settings > section > .own-fonts { margin-top: 8px; }
 .settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-row > * { max-width: 100%; }
+.settings .btn { white-space: normal; }
 .sample { max-height: 320px; overflow: hidden; padding: 18px 22px; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--line); }
 .own-voices .voices { display: grid; justify-items: start; gap: 10px; width: 100%; }
 .own-voices h3 { margin: 0; font-size: var(--fs-m); }

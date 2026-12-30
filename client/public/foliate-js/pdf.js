@@ -122,9 +122,10 @@ const makeTOCItem = item => ({
 
 export const makePDF = async file => {
     const transport = new pdfjsLib.PDFDataRangeTransport(file.size, [])
+    let closed = false // Maqros: a part of the file can come after the book is closed, and nobody waits for it then
     transport.requestDataRange = (begin, end) => {
         file.slice(begin, end).arrayBuffer().then(chunk => {
-            transport.onDataRange(begin, chunk)
+            if (!closed) transport.onDataRange(begin, chunk)
         })
     }
     const pdf = await pdfjsLib.getDocument({
@@ -202,6 +203,9 @@ export const makePDF = async file => {
         const { width, height } = (await pdf.getPage(index + 1)).getViewport({ scale: 1 })
         return { width, height }
     }
-    book.destroy = () => pdf.loadingTask.destroy()
+    book.destroy = () => {
+        closed = true
+        return pdf.loadingTask.destroy()
+    }
     return book
 }

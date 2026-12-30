@@ -369,7 +369,7 @@ html:not([data-eink]) .book-top { --text: var(--tint-text); --muted: var(--tint-
 .thought-form { display: grid; gap: 8px; justify-items: start; margin-bottom: 20px; }
 .thought-form:not(.open) textarea { resize: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .notes { display: grid; gap: 10px; }
-.notes-wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; gap: 14px; }
+.notes-wide { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-items: start; gap: 14px; }
 .note { padding: 14px 16px 8px; border-radius: var(--r-m); background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
 .note-focused { box-shadow: 0 0 0 2px var(--accent-text); }
 .note-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); }
@@ -741,7 +741,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .caps { display: inline-flex; gap: 3px; }
 .caps kbd, .keys kbd, .jump-foot kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--line), inset 0 -1px var(--line); color: var(--text); font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; }
 .dialog.dialog-wide { width: min(760px, calc(100vw - 32px)); }
-.key-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 36px; }
+.key-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 20px 36px; }
 .key-lists .keys { gap: 9px; padding: 0; border: 0; font-size: var(--fs-s); color: var(--text); }
 .key-lists .keys > div { flex-direction: row-reverse; justify-content: space-between; align-items: center; }
 .key-lists dt { display: flex; flex: none; gap: 6px; }
@@ -932,6 +932,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .page-header { margin-inline: -16px; padding: 10px 16px; }
   .page-header h1 { font-size: var(--fs-xl); }
   .page-tools { flex: 1 1 100%; flex-wrap: wrap; margin: 0; }
+  .page-tools:has(> .btn ~ .btn) .search { flex-basis: 100%; }
   /* the icons stand beside the title, under them the search and the main button */
   .page-header:not(:has(.search)) .page-tools { flex: 0 1 auto; margin-left: auto; }
   .page-header:has(.page-icons) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 8px; }

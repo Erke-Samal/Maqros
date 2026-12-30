@@ -91,21 +91,21 @@ test('no page is wider than a phone', { timeout: 60000 }, async (t) => {
   await shot(app, 'phone-welcome');
 });
 
-// Russian and Kazakh words are longer, and the lists have long titles
+// Russian and Kazakh words are longer, the lists have long titles, and some people need big letters
 test('no page is wider than a phone in any language', { timeout: 90000 }, async (t) => {
   const app = await library(t);
   await app.resize(...PHONE);
   await app.run(`await until(() => Math.abs(innerWidth - arguments[0]) < 60);
     const { id } = (await core('books')).find((book) => book.title.includes('Calculus')); await core('add_time', { bookId: id, seconds: 100, day: new Date().toLocaleDateString('sv') });`, PHONE[0]);
-  for (const language of ['en', 'ru', 'kk']) {
-    await app.run(`window.old = true; localStorage.setItem('language', arguments[0]); setTimeout(() => location.reload(), 50);`, language);
+  for (const [language, size] of [['en', 100], ['ru', 100], ['kk', 100], ['en', 130], ['ru', 130]]) {
+    await app.run(`window.old = true; localStorage.setItem('language', arguments[0]); localStorage.setItem('look', JSON.stringify({ ...JSON.parse(localStorage.getItem('look')), size: arguments[1] })); setTimeout(() => location.reload(), 50);`, language, size);
     await sleep(400);
     await app.run(`await until(() => !window.old && $('main h1'));`);
-    for (const [address, part] of [['/stats', '.stats'], ['/settings?tab=look', '.settings'], ['/settings?tab=reading', '.settings'], ['/settings?tab=languages', '.settings'], ['/settings?tab=books', '.settings'], ['/notes', '.filters'], ['/catalogs', 'h1']]) {
+    for (const [address, part] of [['/stats', '.stats'], ['/settings?tab=look', '.settings'], ['/settings?tab=reading', '.settings'], ['/settings?tab=languages', '.settings'], ['/settings?tab=books', '.settings'], ['/notes', '.filters'], ['/words', 'h1'], ['/catalogs', 'h1']]) {
       const wide = await app.run(`history.pushState(null, '', arguments[0]); dispatchEvent(new PopStateEvent('popstate')); await until(() => $(arguments[1])); await sleep(300);
         const scrolls = (one) => { for (let up = one.parentElement; up; up = up.parentElement) if (getComputedStyle(up).overflowX !== 'visible') return true; };
         return $$('main *').filter((one) => one.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !scrolls(one)).map((one) => one.localName + '.' + one.className);`, address, part);
-      assert.deepEqual(wide, [], `${language} ${address}`);
+      assert.deepEqual(wide, [], `${language} ${size}% ${address}`);
     }
   }
 });
