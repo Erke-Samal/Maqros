@@ -27,7 +27,7 @@ export const openUrl = (url) => ask('open_url', { url });
 export const bookLink = (id, at) =>
   `maqros://read/${id}?at=${encodeURIComponent(at).replaceAll('(', '%28').replaceAll(')', '%29')}`;
 
-export const paintBars = (color, dark) => ask('paint_bars', { color, dark }).catch(() => {}); // only for beauty
+export const paintBars = (color, dark, foot = color) => ask('paint_bars', { color, foot, dark }).catch(() => {}); // only for beauty
 
 export const fullScreen = (on) => (isAndroid ? ask('full_screen', { on }) : on ? document.documentElement.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen());
 // the small window of Google Translate over the page. false = only the link is left

@@ -44,7 +44,6 @@
 
 @media (max-width: 800px) {
   [data-material] .app:not(.app-plain) { --tabs: 68px; }
-  :where([data-material]) .bottom-tabs { border-top: 0; }
   :where([data-material]) .bottom-tab { font-weight: 500; }
   :where([data-material]) .bottom-tab .icon { box-sizing: content-box; padding: 5px 19px; border-radius: 16px; transition: background-color var(--move); }
   :where([data-material]) .bottom-tab:is([aria-current], .active) { color: var(--text); }

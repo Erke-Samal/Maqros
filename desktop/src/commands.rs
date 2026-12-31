@@ -611,6 +611,11 @@ async fn found_about(app: AppHandle, work: String) -> Result<Option<String>> {
 }
 
 #[command]
+async fn found_covers(app: AppHandle, work: String) -> Result<Vec<u64>> {
+    slowly(app, move |app| app.state::<Finder>().covers(&work)).await
+}
+
+#[command]
 async fn found_cover(app: AppHandle, number: u64) -> Result<Response> {
     slowly(app, move |app| app.state::<Finder>().cover(number)).await.map(Response::new)
 }
@@ -1108,12 +1113,12 @@ fn opened_link(link: State<OpenedLink>) -> Option<String> {
     link.take()
 }
 
-/// The bars of a phone around the page. On a computer the window has none.
+/// The bars of a phone around the page: over it and under it (foot). On a computer the window has none.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables))]
-fn paint_bars(app: AppHandle, color: &str, dark: bool) -> Result<()> {
+fn paint_bars(app: AppHandle, color: &str, foot: &str, dark: bool) -> Result<()> {
     #[cfg(mobile)]
-    app.state::<crate::system::System>().paint_bars(color, dark)?;
+    app.state::<crate::system::System>().paint_bars(color, foot, dark)?;
     Ok(())
 }
 
@@ -1472,6 +1477,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         find_details,
         found_about,
         found_cover,
+        found_covers,
         has_translator,
         set_translator_key,
         translator_usage,

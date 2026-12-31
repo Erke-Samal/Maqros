@@ -45,6 +45,7 @@ import { useIdle } from '../reader/useIdle.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
 import { useAutoPaper } from '../reader/useAutoPaper.js';
 import SleepTimer from '../reader/SleepTimer.jsx';
+import AwakeNote from '../reader/AwakeNote.jsx';
 import { useAwake } from '../reader/useAwake.js';
 import { useBreak } from '../reader/useBreak.js';
 import { usePlayer } from '../reader/usePlayer.js';
@@ -444,7 +445,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => {
     turnScreen(habits.turn);
   }, [habits.turn]);
-  useAwake(habits.awake && active && book.status === 'ready' && !aloud.sleep && !aloud.asleep);
+  const awake = useAwake(habits.awake && active && book.status === 'ready' && !aloud.sleep && !aloud.asleep, habits.away);
   // who listens needs the sound of these buttons
   useVolumeKeys(habits.volume && active && book.status === 'ready' && !waits && !exporting && !choosing && !aloud.on, book.turnPage);
   const setVoice = (step) => changeHabits({ ...habits, voice: Math.min(VOICE.most, Math.max(VOICE.least, Math.round((habits.voice + step) * 10) / 10)) });
@@ -910,6 +911,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           onClose={() => setPeek(null)}
         />
       )}
+
+      <AwakeNote {...awake} />
 
       {lookup && <Lookup key={`${lookup.quote} ${lookup.x} ${lookup.y}`} what={lookup} ebookId={ebookId} onClose={() => setLookup(null)} />}
 

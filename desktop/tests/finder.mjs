@@ -37,6 +37,8 @@ const books = (app) => app.run(`return (await core('books')).map(({ title, autho
 test('a found cover and description are saved only with the book', { timeout: 60000 }, async (t) => {
   const { asked, env } = await serve(t, ({ pathname }) => {
     if (pathname === '/search.json') return { docs: [work(1, 'The Time Machine!', 'Herbert George Wells', 5), work(2, 'Other', 'Nobody', 6)] };
+    if (pathname === '/works/OL1W/editions.json') return { entries: [{ covers: [5] }, { covers: [7] }, { covers: [-1] }] };
+    if (pathname === '/b/id/7-L.jpg') return PNG;
     if (pathname === '/works/OL1W.json') return { description: { value: 'A traveller.\n----------\nlinks' } };
     if (pathname === '/b/id/5-L.jpg') return { to: '/far' };
     if (pathname === '/b/id/6-L.jpg') return { to: 'http://127.0.0.1:1/' }; // another site
@@ -51,7 +53,8 @@ test('a found cover and description are saved only with the book', { timeout: 60
     (await until(() => byText('.find-book button', 'Find the cover and the description'))).click();
     await until(() => $$('.found-books button').length === 2 && $('.found-books img')?.naturalWidth === 1);`);
   await shot(app, 'found.png');
-  await app.run(`$('.found-books button').click(); await until(() => $('.new-cover img'));`);
+  await app.run(`$('.found-books button').click(); await until(() => $('.new-cover img')); const first = $('.new-cover img').src;
+    (await until(() => $('.find-book .cover-pages button:has(img)'))).click(); await until(() => $('.new-cover img') && $('.new-cover img').src !== first);`);
   await shot(app, 'found-form.png');
   assert.deepEqual(await books(app), before); // nothing is saved yet
   await app.run(`const old = $('.book img')?.src; byText('dialog button', 'Save').click();

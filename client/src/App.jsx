@@ -11,9 +11,11 @@ import { getEbooks } from '#api/libraryApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, message as translated, setTexts, t } from './i18n/index.js';
 import { isAndroid, isComputer } from './utils/device.js';
-import { allThemes, applyLook, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withBefore, withHidden, withTheme } from './theme.js';
+import { allThemes, applyLook, edgesOf, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withBefore, withHidden, withTheme } from './theme.js';
 import { isDarkTheme } from './themes.js';
 import { loadHabits, paperNow, turnOutside } from './reader/habits.js';
+import HandNote from './components/HandNote.jsx';
+import AwakeNote from './reader/AwakeNote.jsx';
 import { useAwake } from './reader/useAwake.js';
 import { loadSettings, paperOf } from './reader/settings.js';
 import GlassLens from './components/GlassLens.jsx';
@@ -208,15 +210,20 @@ export default function App({ firstLanguage }) {
   // the reader takes the whole window, a guest has nothing to see in the sidebar
   const reading = location.pathname.startsWith('/read/');
   const plain = !user || reading;
-  useAwake(isAndroid && !reading && loadHabits().awake); // an open book has its own rules, see ReaderPage
+  const awake = useAwake(isAndroid && !reading && loadHabits().awake, loadHabits().away); // an open book has its own rules, see ReaderPage
   useEffect(() => {
     if (!reading) turnScreen(turnOutside(loadHabits()));
   }, [reading]);
 
   const melting = useRef(null); // the look that is on its way to the screen
+  const worn = useRef(null); // the look the bars of the phone are painted for
   const wear = (one) => {
-    applyLook(one);
-    if (!reading) paintBars(getComputedStyle(document.documentElement).getPropertyValue('--window'), isDarkTheme(themeOf(one)));
+    const ready = applyLook(one);
+    if (reading) return;
+    const dark = isDarkTheme(themeOf(one));
+    paintBars(getComputedStyle(document.documentElement).getPropertyValue('--window'), dark);
+    worn.current = one;
+    if (isAndroid) ready.then(() => edgesOf(one)).then(([top, foot]) => worn.current === one && paintBars(top, dark, foot));
   };
   useEffect(() => {
     const show = () => !melting.current && wear(look);
@@ -453,6 +460,8 @@ export default function App({ firstLanguage }) {
           </Dialog>
         )}
         <Hints />
+        <AwakeNote {...awake} />
+        {phone && isAndroid && loggedIn && !reading && !look.hand && <HandNote onHand={(hand) => changeLook({ ...look, hand })} />}
         <div className={`toast${message && !message.gone ? ' show' : ''}`} role="status" onClick={hideToast}>
           {message && <i aria-hidden="true"><Icon name={message.action?.icon ?? 'info'} size={16} filled={message.action?.icon === 'bookmark'} /></i>}
           <span>{message?.text}</span>

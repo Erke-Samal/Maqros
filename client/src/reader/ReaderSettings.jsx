@@ -210,10 +210,13 @@ export function Rest({ settings, habits, onHabits }) {
         {t('Pages slide when they are turned')}
       </label>
       {canKeepAwake && (
-        <label className="switch" title={t('After 10 minutes without a touch it may go out again')}>
+        <label className="switch" title={t('Before it goes out Maqros warns you')}>
           <input type="checkbox" checked={habits.awake} onChange={(e) => onHabits({ ...habits, awake: e.target.checked })} />
           {isAndroid ? t('The screen does not go out while Maqros is open') : t('The screen does not go out while I read')}
         </label>
+      )}
+      {canKeepAwake && habits.awake && (
+        <Choice label="It may go out when nothing was pressed for" value={habits.away} onChange={(away) => onHabits({ ...habits, away })} options={[[5, '5 min'], [10, '10 min'], [30, '30 min'], [0, 'Never']]} />
       )}
       {hasVolumeKeys && (
         <label className="switch">

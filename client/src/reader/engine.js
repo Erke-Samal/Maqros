@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { t } from '../i18n/index.js';
-import { authorAndTitle, isRealTitle, titleFromFile } from '../utils/bookFiles.js';
+import { authorAndTitle, cleanAuthor, cleanTitle, isRealTitle, titleFromFile } from '../utils/bookFiles.js';
+import { findCover } from './coverFinder.js';
 
 // loads public/foliate.js once, only when somebody opens or uploads a book
 let loading;
@@ -55,8 +56,8 @@ export async function inspectBook(file) {
   const { openBook } = await loadEngine();
   const book = await openBook(file);
   if (!book.sections?.length) throw new Error(t('no pages'));
-  const title = toText(book.metadata?.title).trim();
-  const author = toText(book.metadata?.author).trim();
+  const title = cleanTitle(toText(book.metadata?.title));
+  const author = cleanAuthor(toText(book.metadata?.author));
   const fromName = authorAndTitle(titleFromFile(file.name));
   const info = {
     title: isRealTitle(title) ? title : fromName.title,
@@ -64,7 +65,7 @@ export async function inspectBook(file) {
     cover: null,
   };
   try {
-    const cover = await book.getCover?.();
+    const cover = await findCover(book);
     if (cover) info.cover = await shrinkCover(cover);
   } catch {
     // no cover is not a problem, the shelf draws one

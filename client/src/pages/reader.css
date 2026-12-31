@@ -38,6 +38,9 @@
 .reader-floating .reader-bar > .btn[aria-expanded] { border-radius: 0 var(--r-bubble) var(--r-bubble) 0; clip-path: inset(-12px -12px -12px 0); }
 :is(.float-menu, .float-return) { position: absolute; bottom: 16px; z-index: 9; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--r-bubble); background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: 0 2px 12px #0000002e; cursor: pointer; }
 .float-menu { right: 16px; }
+[data-left] .float-menu { right: auto; left: 16px; }
+[data-left] .float-return { left: auto; right: 16px; }
+[data-left] .reader-floating .auto-bar:not(.pen-bar) { translate: calc(-50% + 31px) 0; }
 /* back to the place before the jump. it is offered for a while, then it comes with the other buttons */
 .float-return { left: 16px; z-index: 7; animation: pop-in 0.26s var(--ease); }
 @keyframes pop-in { from { opacity: 0; scale: 0.7; } }

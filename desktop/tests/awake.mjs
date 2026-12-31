@@ -10,9 +10,10 @@ test('the screen does not go out over a book', { timeout: 100000 }, async (t) =>
   await app.add(path.join(samples, BOOKS[0]));
   const [title] = await app.run(`return titles()`);
   // the real lock of the engine, I only look at it. without window.kept the engine forgets my change
-  // 10 minutes go by in 2 seconds
+  // 9.5 minutes go by in 2 seconds, then the note counts the last half a minute with a clock that I move
   await app.run(`window.kept = navigator.wakeLock; const later = window.setTimeout.bind(window);
-    window.setTimeout = (what, ms, ...rest) => later(what, ms === 600000 ? 2000 : ms, ...rest);
+    window.setTimeout = (what, ms, ...rest) => later(what, ms === 570000 ? 2000 : ms, ...rest);
+    const now = Date.now.bind(Date); window.ahead = 0; Date.now = () => now() + window.ahead;
     const ask = navigator.wakeLock.request.bind(navigator.wakeLock); window.locks = [];
     navigator.wakeLock.request = async (type) => { const lock = await ask(type); window.locks.push(lock); return lock; };`);
   const held = () => app.run(`await sleep(300); return window.locks.filter((lock) => !lock.released).length`);
@@ -23,7 +24,12 @@ test('the screen does not go out over a book', { timeout: 100000 }, async (t) =>
   assert.equal(await held(), 1);
   await app.run(`await view().next(); await view().next()`);
   assert.equal(await held(), 1); // not one more for every page
-  await app.run(`await sleep(2500)`);
+  // the note comes first, and its button keeps the screen on
+  await app.run(`await until(() => $('.awake-note'), 5000)`);
+  assert.equal(await held(), 1);
+  await app.run(`$$('.awake-note button')[0].click(); await until(() => !$('.awake-note'))`);
+  assert.equal(await held(), 1);
+  await app.run(`await until(() => $('.awake-note'), 5000); window.ahead += 31000; await until(() => !$('.awake-note'), 4000)`);
   assert.equal(await held(), 0); // the book was put aside
   await app.run(`await view().next()`);
   assert.equal(await held(), 1);

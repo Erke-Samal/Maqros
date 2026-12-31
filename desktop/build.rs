@@ -61,6 +61,7 @@ const COMMANDS: &[&str] = &[
     "find_details",
     "found_about",
     "found_cover",
+    "found_covers",
     "has_translator",
     "set_translator_key",
     "translator_usage",

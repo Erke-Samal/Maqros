@@ -4,10 +4,10 @@
 // ruler = only a few lines are bright. pace = seconds for one screen when the book moves by itself
 // voice = the speed of reading aloud, 1 is the usual one
 // shift = a page moves a little to the side when it is turned
-// awake = the screen does not go out during the reading. volume = the volume buttons of a phone turn pages
+// awake = the screen does not go out during the reading, away = minutes without a touch when it may, 0 = never. volume = the volume buttons of a phone turn pages
 // turn = 'up' a phone stays upright, 'side' the open book lies on its side, 'free' = as the phone is held
 // evening and night = hours when the "Auto" paper changes
-const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22, ruler: false, pace: 40, voice: 1, shift: true, awake: true, volume: false, turn: 'up' };
+const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22, ruler: false, pace: 40, voice: 1, shift: true, awake: true, away: 10, volume: false, turn: 'up' };
 const MORNING = 7;
 
 export function loadHabits() {

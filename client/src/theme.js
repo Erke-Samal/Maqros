@@ -20,7 +20,7 @@ export const MOST_VEIL = 96;
 // color of the window hides, in %. photo = how the picture is shown, see utils/backPicture.js
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 // shelfLook, pageLook = how the library and an open book are laid out, hide = what the reader does not want to see
-export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet', buttons: 'auto', panels: 'auto' };
+export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet', buttons: 'auto', panels: 'auto', hand: '' };
 
 // shape = the corners of the buttons. tone = the color of the round buttons and the messages: like the paper, the accent, or an own one
 export const SHAPES = ['round', 'soft', 'square'];
@@ -28,6 +28,7 @@ export const SHAPES = ['round', 'soft', 'square'];
 export const CLEAR = ['auto', 'solid', 'glass', 'clear'];
 const PANELS = { solid: 0, glass: 55, clear: 90 };
 export const BOARDS = ['none', 'quiet', 'wood']; // what the books stand on
+export const HANDS = ['', 'right', 'left']; // which hand holds the phone, '' = the reader has not said
 export const isTone = (value) => ['paper', 'accent'].includes(value) || (typeof value === 'string' && HEX.test(value));
 
 // the first is for a computer, the second for a phone, while the reader has not chosen
@@ -65,6 +66,7 @@ const known = {
   board: (value) => BOARDS.includes(value),
   buttons: (value) => CLEAR.includes(value),
   panels: (value) => CLEAR.includes(value),
+  hand: (value) => HANDS.includes(value),
   hide: (value) => Array.isArray(value) && value.every((one) => HIDABLE.includes(one)),
 };
 
@@ -312,6 +314,7 @@ export function applyLook(look) {
   root.toggleAttribute('data-fluent', theme.id === 'fluent' && !look.eink);
   root.toggleAttribute('data-still', !look.motion);
   root.dataset.shape = look.shape;
+  root.toggleAttribute('data-left', look.hand === 'left');
   root.dataset.board = look.eink ? 'none' : look.board;
   const bubble = look.eink || look.tone === 'paper' ? '' : look.tone === 'accent' ? theme.accent : look.tone;
   const seen = { glass: 65, clear: 40 }[look.buttons];
@@ -326,8 +329,34 @@ export function applyLook(look) {
   loadBookFont();
   loadTitleFonts();
   applyFont(look.font);
-  applyPicture(root.dataset.back === 'picture', look.photo);
-  applyAurora(theme, theme.glass > 0 && !look.eink && look.back !== 'picture');
+  return Promise.all([ // the pictures come a little later
+    applyPicture(root.dataset.back === 'picture', look.photo),
+    applyAurora(theme, theme.glass > 0 && !look.eink && look.back !== 'picture'),
+  ]);
+}
+
+// the bars of a phone are not a part of the page. they get the colors of its upper and lower edge, so nothing is cut off there
+export async function edgesOf(look) {
+  const plain = getComputedStyle(document.documentElement).getPropertyValue('--window').trim();
+  const back = document.documentElement.dataset.back === 'picture' ? picture : aurora;
+  if (!back) return [plain, plain];
+  try {
+    const image = new Image();
+    image.src = back;
+    await image.decode();
+    const brush = Object.assign(document.createElement('canvas'), { width: 1, height: 24 }).getContext('2d');
+    // like "cover" on an upright screen: the middle of the picture in its whole height
+    const width = Math.min(image.width, image.height * (window.innerWidth / window.innerHeight));
+    brush.drawImage(image, (image.width - width) / 2, 0, width, image.height, 0, 0, 1, 24);
+    if (back === picture) {
+      brush.globalAlpha = look.veil / 100;
+      brush.fillStyle = plain;
+      brush.fillRect(0, 0, 1, 24);
+    }
+    return [0, 23].map((y) => `#${[...brush.getImageData(0, y, 1, 1).data].slice(0, 3).map((part) => part.toString(16).padStart(2, '0')).join('')}`);
+  } catch {
+    return [plain, plain];
+  }
 }
 
 // ---------- the picture behind the pages ----------

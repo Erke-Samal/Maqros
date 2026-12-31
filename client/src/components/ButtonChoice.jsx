@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the shape and the color of the buttons and of the messages. what is chosen is seen at once in the example
 import { t } from '../i18n/index.js';
+import { isComputer } from '../utils/device.js';
 import Icon from './Icon.jsx';
 
 const SHAPES = [['round', 'Round'], ['soft', 'Soft corners'], ['square', 'Straight']];
@@ -19,6 +20,14 @@ export default function ButtonChoice({ look, onLook }) {
         <span className="btn">{t('A button')}</span>
         <span className="btn btn-primary">{t('The main one')}</span>
       </div>
+      {!isComputer && (
+        <div className="field">
+          {t('Which hand holds the phone?')}
+          <div className="segmented" role="group" aria-label={t('Which hand holds the phone?')}>
+            {[['left', 'Left'], ['right', 'Right']].map(([hand, name]) => <button key={hand} type="button" aria-pressed={(look.hand || 'right') === hand} onClick={() => onLook({ ...look, hand })}>{t(name)}</button>)}
+          </div>
+        </div>
+      )}
       <div className="field">
         {t('Shape of the buttons')}
         <div className="shape-cards" role="group" aria-label={t('Shape of the buttons')}>

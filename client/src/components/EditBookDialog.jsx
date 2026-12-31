@@ -7,6 +7,7 @@ import { locale, t } from '../i18n/index.js';
 import { shrinkCover } from '../reader/engine.js';
 import { LANGUAGE_CODES, languageCode, languageName } from '../utils/categories.js';
 import { seriesOf, shelvesOf } from '../utils/shelves.js';
+import CoverChoice from './CoverChoice.jsx';
 import Dialog from './Dialog.jsx';
 import FindBook from './FindBook.jsx';
 
@@ -39,12 +40,13 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
 
   const [open, setOpen] = useState(false); // are the details shown
   const [cover, setCover] = useState(null); // { status, jpeg, url } of a found cover, it is saved with the rest
-  const choice = useRef(0);
+  const choice = useRef(0); // of the cover
+  const taken = useRef(0); // of the book
   useEffect(() => () => cover?.url && URL.revokeObjectURL(cover.url), [cover]);
 
   // the title and the author are replaced, of the rest only what was empty
   async function take(found) {
-    const mine = ++choice.current;
+    const mine = ++taken.current;
     setTitle(found.title);
     if (found.author) setAuthor(found.author);
     setOpen(true);
@@ -53,15 +55,23 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
       setChanged(true);
     };
     fill({ year: found.year, genres: found.genres.join(', ') });
-    setCover(found.cover && { status: 'loading' });
-    found.about.then((about) => mine === choice.current && about && fill({ about }));
-    if (!found.cover) return;
+    found.about.then((about) => mine === taken.current && about && fill({ about }));
+    if (found.cover) await takeCover(found.cover);
+    else keepCover();
+  }
+  async function takeCover(coming) {
+    const mine = ++choice.current;
+    setCover({ status: 'loading' });
     try {
-      const jpeg = await shrinkCover(await found.cover);
+      const jpeg = await shrinkCover(await coming);
       if (mine === choice.current) setCover({ status: 'ready', jpeg, url: URL.createObjectURL(jpeg) });
     } catch {
       if (mine === choice.current) setCover({ status: 'error' });
     }
+  }
+  function pickCover(jpeg) {
+    choice.current += 1;
+    setCover({ status: 'ready', jpeg, url: URL.createObjectURL(jpeg) });
   }
   function keepCover() {
     choice.current += 1;
@@ -100,7 +110,8 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
       <form onSubmit={save}>
         <label>{t('Title')}<input autoFocus required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label>{t('Author')}<input maxLength={300} value={author} onChange={(e) => setAuthor(e.target.value)} /></label>
-        {canFind && <FindBook title={title} author={author} onFound={take} />}
+        {canFind && <FindBook title={title} author={author} onFound={take} onCover={takeCover} />}
+        <CoverChoice book={book} title={title} author={author} onPick={pickCover} />
         {cover && (
           <div className="new-cover" role="status">
             {cover.url && <img src={cover.url} alt={t('New cover')} />}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// the covers were 360 px wide before, a big shelf needs more. they are taken from the files again
+// covers of the time before are taken from the files again: they were 360 px wide, and some of them are not covers at all
+import { findCover, isCover } from '../reader/coverFinder.js';
 import { shrinkCover } from '../reader/engine.js';
 
 const OLD_WIDTH = 360;
@@ -28,15 +29,26 @@ function brightnessOf(image) {
   return Uint8Array.from(sums, (sum, cell) => sum / counts[cell]);
 }
 
-// null = the cover stays: it is big enough, the reader has chosen another one or the file has nothing better.
-// open gives the book, a file is not opened for a cover that is already big. saved gives the picture of the shelf
-export async function biggerCover(open, saved) {
+const isSame = (a, b) => sameCover(brightnessOf(a), brightnessOf(b));
+
+// null = the cover stays: it is good enough, the reader has chosen another one or the file has nothing better.
+// open gives the book. saved gives the picture of the shelf, null = there is none
+export async function betterCover(open, saved) {
   try {
-    if ((await createImageBitmap(await saved())).width > OLD_WIDTH) return null;
-    const jpeg = await shrinkCover(await (await open()).getCover());
+    if (!saved) {
+      const found = await findCover(await open());
+      return found && await shrinkCover(found);
+    }
+    const old = await createImageBitmap(await saved());
+    const small = old.width <= OLD_WIDTH;
+    if (!small && isCover(old)) return null; // the file is not opened for it
+    const book = await open();
+    const [first, best] = [await shrinkCover(await book.getCover()), await findCover(book)];
+    const now = await createImageBitmap(await saved()); // once more: the reader could change it while the file was opened
+    if (now.width !== old.width || !isSame(old, now) || !isSame(now, await createImageBitmap(first))) return null; // it is not from the file
+    const jpeg = best ? await shrinkCover(best) : first;
     const found = await createImageBitmap(jpeg);
-    const old = await createImageBitmap(await saved()); // once more: the reader could change it while the file was opened
-    return found.width > old.width && old.width <= OLD_WIDTH && sameCover(brightnessOf(old), brightnessOf(found)) ? jpeg : null;
+    return !isSame(now, found) || found.width > now.width ? jpeg : null;
   } catch {
     return null;
   }

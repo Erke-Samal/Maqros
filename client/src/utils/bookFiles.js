@@ -12,11 +12,23 @@ export const isBookFile = (name) => KNOWN_FILE.test(name);
 // the engine looks at the name to tell a comic or a zipped fb2 from an epub, and a text from markdown
 export const fileNameFor = (format) => `book.${format === 'fbz' ? 'fb2.zip' : format}`;
 
+// what the sites add to the names of their files and to the titles inside
+const SITE = String.raw`(?:www\.)?[\p{L}\d-]+\.(?:com|net|org|info|ru|su|ua|kz|me|cc|io|club|online|site|xyz|sk|se|is|lol)`;
+const TAGS = new RegExp(String.raw`[([{][^()[\]{}]*(?:z-?lib|1lib|libgen|pdfdrive|anna[’'s]*\s?archive|${SITE})[^()[\]{}]*[)\]}]|_?z[-_]?library|^(?:www\.)?${SITE}[\s_–—-]+|[\s_–—-]+${SITE}$|[\s_-]+(?:libgen|pdfdrive|anna[’'s]*\s?archive)$`, 'giu');
+const NOBODY = /^(unknown( author)?|no author|author|anonymous|admin(istrator)?|user|owner|calibre|scanner|неизвест(ен|ный)( автор)?|автор неизвестен|без автора|белгісіз|н\/?д|none|null|n\/a|-+|\?+)$/iu;
+
+const GUTENBERG = /^the project gutenberg e(?:book|text)(?: #\d+| of)?\s*[:,]?\s*(?=\S)/i;
+export const cleanTitle = (title) => title.trim().replace(GUTENBERG, '').replace(TAGS, ' ').replace(/\s+/g, ' ').trim();
+export function cleanAuthor(author) {
+  const clean = cleanTitle(author);
+  return NOBODY.test(clean) || new RegExp(`^${SITE}$`, 'iu').test(clean) ? '' : clean;
+}
+
 // "Tour_of_C++_(z-library.sk, 1lib.sk).pdf" -> "Tour of C++"
 export function titleFromFile(name) {
   const title = name
     .replace(KNOWN_FILE, '')
-    .replace(/\([^()]*(z-?lib|1lib)[^()]*\)|_?z[-_]library/gi, '')
+    .replace(TAGS, ' ')
     .replace(/^dokumen\.pub_|^_?media_books_/i, '')
     .replace(/_+/g, ' ')
     .replace(/(\w)\.(?=\w{2,})/g, '$1 ')
@@ -32,7 +44,10 @@ export const formatSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes /
 
 // "Frank Herbert - Dune" -> { author, title }. only when the first part looks like a name of a person:
 // two to four words with capital letters, without numbers, and it is not a subject, as in "Linear Algebra - Lectures"
+// a big archive writes "Title -- Author -- Place, year -- Publisher -- a long number"
 export function authorAndTitle(name) {
+  const parts = name.split(/\s+--\s+/);
+  if (parts.length >= 3) return { author: cleanAuthor(parts[1].replace(/;.*$/, '')), title: parts[0] };
   const [, first, rest] = name.match(/^(.+?)\s+[-–—]\s+(.+)$/) ?? [];
   const words = first?.replaceAll(',', '').split(/\s+/) ?? [];
   const isName = words.length >= 2 && words.length <= 4 && words.every((word) => /^\p{Lu}[\p{L}.'’-]*$/u.test(word)) && !categoryOfTitle(first);

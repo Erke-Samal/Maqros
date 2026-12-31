@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // looks for the book in Open Library. the answer only fills the form, the reader saves it
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { findDetails, foundAbout, foundCover } from '#api/finderApi.js';
+import { findDetails, foundAbout, foundCover, foundCovers } from '#api/finderApi.js';
 import { t } from '../i18n/index.js';
 import './find.css';
 
@@ -35,7 +35,8 @@ function FoundCover({ number, covers, onSlow }) {
 }
 
 // onFound({ title, author, year, genres, about, cover }), cover = a promise of a picture or null
-export default function FindBook({ title, author, onFound }) {
+// onCover(the promise of another cover of the chosen book)
+export default function FindBook({ title, author, onFound, onCover }) {
   const [state, setState] = useState({ status: 'idle' });
   const [slow, setSlow] = useState(false);
   const onSlow = useCallback(() => setSlow(true), []);
@@ -55,8 +56,14 @@ export default function FindBook({ title, author, onFound }) {
     }
   }
 
+  const chosen = useRef('');
   function choose(book) {
     setState({ status: 'idle' });
+    chosen.current = book.work;
+    foundCovers(book.work).then((numbers) => {
+      const others = numbers.filter((number) => number !== book.cover);
+      if (others.length && chosen.current === book.work) setState((now) => (now.status === 'idle' ? { status: 'idle', others } : now));
+    }, () => {}); // the first cover is enough
     onFound({ ...book, about: foundAbout(book.work).catch(() => null), cover: book.cover ? covers(book.cover) : null });
   }
 
@@ -69,6 +76,15 @@ export default function FindBook({ title, author, onFound }) {
       {state.status === 'error' && <p className="error" role="alert">{state.error}</p>}
       {state.status === 'ready' && !state.found.length && <p className="muted" role="status">{t('Nothing found. Try a shorter title or no author.')}</p>}
       {state.found?.length > 0 && slow && <small className="muted" role="status">{t('The site with the covers answers slowly now. A book can be chosen without its cover.')}</small>}
+      {state.others && (
+        <div className="cover-pages" role="group" aria-label={t('Covers of other editions')}>
+          {state.others.map((number, i) => (
+            <button key={number} type="button" aria-label={t('Picture {number}', { number: i + 1 })} onClick={() => onCover(covers(number))}>
+              <FoundCover number={number} covers={covers} onSlow={onSlow} />
+            </button>
+          ))}
+        </div>
+      )}
       {state.found?.length > 0 && (
         <ul className="found-books">
           {state.found.map((book) => (

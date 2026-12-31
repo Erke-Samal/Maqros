@@ -40,6 +40,7 @@ struct Picked {
 #[derive(Serialize)]
 struct Bars<'a> {
     color: &'a str,
+    foot: &'a str,
     dark: bool,
 }
 
@@ -141,8 +142,8 @@ impl System {
         }
     }
 
-    pub fn paint_bars(&self, color: &str, dark: bool) -> Result<()> {
-        self.ask::<serde_json::Value>("paintBars", Bars { color, dark }).map(drop)
+    pub fn paint_bars(&self, color: &str, foot: &str, dark: bool) -> Result<()> {
+        self.ask::<serde_json::Value>("paintBars", Bars { color, foot, dark }).map(drop)
     }
 
     pub fn full_screen(&self, on: bool) -> Result<()> {

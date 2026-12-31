@@ -10,6 +10,8 @@ use ureq::{Agent, Body};
 /// The limits of one request: 50 texts and 128 KB.
 const MANY: usize = 50;
 const LONG: usize = 60_000;
+/// Letters of the paragraphs around.
+const CONTEXT: usize = 6000;
 const MAX_ANSWER: u64 = 5 * 1024 * 1024;
 
 /// How many letters of this month are used.
@@ -48,6 +50,15 @@ fn parts(texts: &[String]) -> Vec<&[String]> {
         parts.push(&texts[from..]);
     }
     parts
+}
+
+/// DeepL translates every paragraph alone. With the paragraphs around it understands names, "he" and "she",
+/// and it does not count these letters. Only texts of the same question are given, so nothing more goes out.
+fn around(texts: &[String], from: usize, to: usize) -> String {
+    if texts.len() < 2 {
+        return String::new();
+    }
+    texts[from.saturating_sub(2)..to].join("\n").chars().take(CONTEXT).collect()
 }
 
 fn is_code(lang: &str) -> bool {
@@ -126,8 +137,18 @@ impl Translator {
             return Err(Error::new(400, "this language is not supported by the translator"));
         }
         let url = self.address(key, "/v2/translate");
+        let mut end = 0;
         for part in parts(texts) {
-            let mut question = json!({ "text": part, "target_lang": to.to_uppercase() });
+            let start = end;
+            end += part.len();
+            let mut question = json!({
+                "text": part, "target_lang": to.to_uppercase(),
+                "model_type": "prefer_quality_optimized", "preserve_formatting": true,
+            });
+            let context = around(texts, start, end);
+            if !context.is_empty() {
+                question["context"] = context.into();
+            }
             if is_code(from) {
                 question["source_lang"] = from.to_uppercase().into();
             }
@@ -155,7 +176,7 @@ impl Translator {
 
 #[cfg(test)]
 mod tests {
-    use super::{LONG, MANY, Translator, parts};
+    use super::{LONG, MANY, Translator, around, parts};
 
     #[test]
     fn a_long_chapter_goes_in_parts() {
@@ -164,6 +185,14 @@ mod tests {
         assert_eq!(sizes(&vec!["a".to_string(); MANY * 2 + 1]), [MANY, MANY, 1]);
         let long = "a".repeat(LONG - 1);
         assert_eq!(sizes(&[long.clone(), "ab".into(), "c".into(), long.repeat(2), "d".into()]), [1, 2, 1, 1]);
+    }
+
+    #[test]
+    fn a_part_knows_its_neighbours() {
+        let texts: Vec<String> = ["a", "b", "c", "d", "e"].map(String::from).into();
+        assert_eq!(around(&texts, 0, 2), "a\nb");
+        assert_eq!(around(&texts, 3, 4), "b\nc\nd");
+        assert_eq!(around(&texts[..1], 0, 1), "");
     }
 
     #[test]

@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -44,6 +45,7 @@ import kotlin.concurrent.thread
 @InvokeArg
 class Bars {
     lateinit var color: String
+    lateinit var foot: String
     var dark = false
 }
 
@@ -108,7 +110,8 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
     fun paintBars(invoke: Invoke) {
         val bars = invoke.parseArgs(Bars::class.java)
         activity.runOnUiThread {
-            activity.window.decorView.setBackgroundColor(Color.parseColor(bars.color))
+            // the page covers the middle, so only the ends of it are seen
+            activity.window.decorView.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(bars.color, bars.color, bars.foot, bars.foot).map(Color::parseColor).toIntArray())
             WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
                 isAppearanceLightStatusBars = !bars.dark
                 isAppearanceLightNavigationBars = !bars.dark

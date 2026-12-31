@@ -764,8 +764,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 /* the glass of a phone: the colors behind the page are painted into it, nothing is counted while it moves */
 :root[data-frosted], [data-frosted] .reader { --blur: none !important; }
 [data-frosted] .reader { --float: var(--solid) !important; --panel: var(--sidebar) !important; }
-[data-frosted] :is(.popover, .dialog, .picked-bar, .sidebar) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--aurora, none); background: var(--rim, none) 0 0 / 100% 100%, var(--fill), var(--over, none), var(--behind) center / cover, var(--window); }
-[data-frosted][data-back='picture'] :is(.popover, .dialog, .picked-bar, .sidebar) { --over: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%); --behind: var(--picture, none); }
+[data-frosted] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--aurora, none); background: var(--rim, none) 0 0 / 100% 100%, var(--fill), var(--over, none), var(--behind) center / cover, var(--window); }
+[data-frosted][data-back='picture'] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs) { --over: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%); --behind: var(--picture, none); }
 [data-frosted] .reader :is(.popover, .dialog) { --over: none; --behind: none; }
 [data-frosted] :is(.page-header, .all-head)::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(color-mix(in srgb, var(--window) 94%, transparent) 60%, transparent); }
 /* a slow computer, see utils/glass.js */
@@ -978,6 +978,22 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .shelf-names button[aria-pressed='true'] { border-color: transparent; background: var(--accent); color: var(--on); }
 .shelf-names input { flex: 1 1 130px; min-width: 0; }
 
+/* the screen goes out soon */
+.awake-note { position: fixed; left: 50%; bottom: 28px; z-index: 60; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; width: min(380px, calc(100vw - 24px)); padding: 14px; border-radius: var(--r-l); background: var(--page-solid, var(--solid)); color: var(--page-text, var(--text)); box-shadow: 0 0 0 1px var(--line), 0 10px 34px #00000038; translate: -50% 0; animation: rise calc(var(--time) * 1.1) var(--ease); }
+.awake-note > i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, currentColor 10%, transparent); }
+.awake-note p { display: grid; align-content: center; line-height: 1.35; }
+.awake-note span { font-size: var(--fs-s); opacity: 0.78; font-variant-numeric: tabular-nums; }
+.awake-note > div { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.awake-note .btn { justify-content: center; }
+/* which hand holds the phone */
+.hand-note { position: fixed; inset: auto 12px calc(var(--tabs, 14px) + 10px); z-index: 14; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 6px; max-width: 420px; margin-inline: auto; padding: 12px 12px 12px 16px; border-radius: var(--r-l); background: var(--solid); box-shadow: 0 0 0 1px var(--line), 0 8px 26px #0000002b; animation: rise calc(var(--time) * 1.1) var(--ease); }
+.hand-note p { display: grid; justify-items: start; gap: 2px; }
+.hand-note p button { padding: 4px 0; border: 0; background: none; color: var(--accent-text); font-size: var(--fs-s); cursor: pointer; }
+.hand-note .hands { grid-column: 1 / -1; }
+.hands { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hands .btn { justify-content: center; }
+.dialog .hands { margin-top: 14px; }
+
 /* a small card in the colors of the round buttons */
 .toast, .toast-sample { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 20px 6px 6px; border-radius: var(--r-bubble); background: var(--bubble, var(--page-solid, var(--solid))); color: var(--bubble-text, var(--page-text, var(--text))); font-weight: 500; line-height: 1.35; }
 .toast {
@@ -1052,8 +1068,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 @media (max-width: 800px) {
   .app, [data-glass] .app { grid-template-columns: minmax(0, 1fr); align-content: start; }
   html { scroll-padding-bottom: 70px; }
-  .app:not(.app-plain) { --tabs: 58px; padding-bottom: var(--tabs); }
-  .bottom-tabs { position: fixed; inset: auto 0 0; z-index: 15; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: var(--tabs); border-top: 1px solid var(--line); background: var(--window); }
+  .app:not(.app-plain) { --tabs: 72px; padding-bottom: calc(var(--tabs) + 6px); }
+  .bottom-tabs { position: fixed; inset: auto 12px 10px; z-index: 15; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 60px; padding: 0 6px; border-radius: min(30px, var(--r-bubble)); background: var(--solid); box-shadow: 0 0 0 1px var(--line), 0 6px 22px #00000024; }
+  [data-left] .bottom-tab:last-child { order: -1; }
   .bottom-tab { display: grid; place-content: center; justify-items: center; gap: 3px; min-width: 0; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-decoration: none; cursor: pointer; }
   .bottom-tab { position: relative; }
   .bottom-tab .news-dot { position: absolute; top: 8px; left: calc(50% + 11px); }

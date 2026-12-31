@@ -209,7 +209,7 @@ test('a pdf as text: one place, notes and search in both views', { timeout: 9000
     while (![...p.childNodes].some(long)) p = p.nextElementSibling;
     const range = doc.createRange(); const node = [...p.childNodes].find(long); range.setStart(node, 0); range.setEnd(node, 50);
     const selection = doc.getSelection(); selection.empty(); selection.addRange(range);
-    doc.dispatchEvent(new Event('pointerup')); await click('.selection-menu button');
+    doc.dispatchEvent(new Event('pointerup')); await click('.selection-menu .dots:not(.style-dots) button');
     await until(async () => (await core('notes')).length === 1);`);
   const [note] = await app.run(`return core('notes')`);
   assert.equal(note.chapter, 'Page 12');
@@ -314,7 +314,7 @@ test('a bookmark and a color are on the screen before they are saved', { timeout
   assert.equal((await app.run(`return core('notes', { bookId: null })`)).length, 0);
 
   assert.ok(await app.select());
-  await app.run(`$('.selection-menu .dots button').click(); await until(() => view().renderer.getContents().some(({ overlayer }) => overlayer?.element.querySelector('rect, path')), 1000);`);
+  await app.run(`$('.selection-menu .dots:not(.style-dots) button').click(); await until(() => view().renderer.getContents().some(({ overlayer }) => overlayer?.element.querySelector('rect, path')), 1000);`);
   await app.run(`window.disk.wait = 0; await until(async () => (await core('notes', { bookId: null })).length === 1);`);
 
   // a bookmark that could not be saved goes away with a message
