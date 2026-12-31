@@ -31,12 +31,18 @@ export function useInk(ebookId, { onError, onSaved }) {
     });
   }
 
-  function change({ added = [], gone = [] }) {
+  function show({ added = [], gone = [] }) {
     const ids = new Set(gone.map(({ id }) => id));
     setStrokes((prev) => [...prev.filter(({ id }) => !ids.has(id)), ...added]);
-    save(() => Promise.all([...added.map((one) => addStroke(ebookId, one)), ...gone.map(({ id }) => deleteStroke(id))]));
     setCan(history.current.can());
   }
+
+  function keep({ added = [], gone = [] }) {
+    if (added.length || gone.length) save(() => Promise.all([...added.map((one) => addStroke(ebookId, one)), ...gone.map(({ id }) => deleteStroke(id))]));
+  }
+
+  const change = (action) => { show(action); keep(action); };
+  const withIds = (list) => list.map((stroke) => ({ ...stroke, id: crypto.randomUUID() }));
 
   const did = (action) => { history.current.did(action); change(action); };
   const step = (action) => action && change(action);
@@ -45,14 +51,21 @@ export function useInk(ebookId, { onError, onSaved }) {
     strokes,
     load,
     can,
-    add: (stroke) => did({ added: [{ ...stroke, id: crypto.randomUUID() }] }),
-    // together = this belongs to the same move of the rubber
-    erase: (gone, together) => {
-      if (!gone.length) return;
-      if (together) history.current.more(gone);
-      else history.current.did({ gone });
-      change({ gone });
+    // other lines in the place of these ones. gives them back with their new ids
+    change: (gone, instead = []) => {
+      const added = withIds(instead);
+      if (gone.length || added.length) did({ added, gone });
+      return added;
     },
+    // the same, but it is saved only when the rubber is lifted. together = this belongs to the same move of it
+    rub: (gone, left, together) => {
+      const action = { added: withIds(left), gone };
+      if (together) history.current.more(action);
+      else history.current.did(action);
+      show(action);
+      return action.added;
+    },
+    lift: () => keep(history.current.last()),
     undo: () => step(history.current.undo()),
     redo: () => step(history.current.redo()),
   };

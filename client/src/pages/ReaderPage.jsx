@@ -7,7 +7,7 @@ import { readerTheme } from '../themes.js';
 import { actionOf, withKey } from '../utils/keys.js';
 import { lastLibrary } from '../utils/goBack.js';
 import { bookIsReady } from '../utils/openBook.js';
-import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId, setNoteColor } from '#api/libraryApi.js';
+import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId, setNoteColor, setNoteStyle } from '#api/libraryApi.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import { copyPicture, copyText, fullScreen, isApp, openInAnki, ownMenu, ownsMenu, paintBars, quit, saveFile, sharePicture, turnScreen } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
@@ -26,7 +26,7 @@ import TranslationBar from '../reader/TranslationBar.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderMore from '../reader/ReaderMore.jsx';
 import ReaderSettings from '../reader/ReaderSettings.jsx';
-import { colorOf, lastColor, rememberColor } from '../reader/colors.js';
+import { colorOf, lastColor, lastStyle, rememberColor } from '../reader/colors.js';
 import NotePeek from '../reader/NotePeek.jsx';
 import Ribbon from '../reader/Ribbon.jsx';
 import Ruler from '../reader/Ruler.jsx';
@@ -363,10 +363,11 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     } catch { /* it was not saved, addAtOnce has said so */ }
   }
 
-  async function recolor(note, color) {
-    putNote({ ...note, color }); // the page doesn't wait
+  // look = { color } or { style }
+  async function restyle(note, look) {
+    putNote({ ...note, ...look }); // the page doesn't wait
     try {
-      putNote(await setNoteColor(note.id, color));
+      putNote(await (look.color ? setNoteColor(note.id, look.color) : setNoteStyle(note.id, look.style)));
       tell();
     } catch (err) {
       putNote(note);
@@ -380,10 +381,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     toast(text, { icon, label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
   }
 
-  function highlight(color) {
+  function highlight(color, style = lastStyle()) {
     const { quote, position } = selection;
     rememberColor(color);
-    offerUndo(t('Highlighted'), 'marker', addAtOnce({ kind: 'highlight', quote, position, color }));
+    offerUndo(t('Highlighted'), 'marker', addAtOnce({ kind: 'highlight', quote, position, color, ...(style && { style }) }));
   }
 
   // a comment waits for the answer: with an error the dialog stays open and the text is not lost
@@ -902,7 +903,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           key={peek.id}
           note={peeked}
           at={peek}
-          onColor={(color) => recolor(peeked, color)}
+          onColor={(color) => restyle(peeked, { color })}
+          onStyle={(style) => restyle(peeked, { style })}
           onOpen={() => { setPeek(null); setTab('notes'); setFocusedId(peek.id); }}
           onDelete={() => { setPeek(null); dropWithUndo(peeked); }}
           onClose={() => setPeek(null)}

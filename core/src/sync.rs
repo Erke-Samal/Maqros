@@ -107,6 +107,8 @@ const TABLES: [Table; 9] = [
             "deleted_at",
             "question",
             "has_picture",
+            "style",
+            "shade",
         ],
     },
     Table {
@@ -169,7 +171,7 @@ impl Table {
                 format!("{column} = CASE WHEN books.deleted_at IS NULL THEN books.{column} ELSE excluded.{column} END")
             }
             // an older program does not write them, and it must not empty the shelves
-            "series" | "series_number" | "shelves" | "question" | "has_picture" => {
+            "series" | "series_number" | "shelves" | "question" | "has_picture" | "style" | "shade" => {
                 format!(
                     "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN {name}.{column} ELSE excluded.{column} END"
                 )

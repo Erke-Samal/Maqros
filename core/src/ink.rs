@@ -36,12 +36,18 @@ pub struct Stroke {
     pub points: String,
 }
 
+/// A known name, or an own color of the reader: "#1e90ff" for a pen and "marker#1e90ff" for a marker.
+fn is_color(color: &str) -> bool {
+    let own = color.strip_prefix("marker").unwrap_or(color).strip_prefix('#');
+    COLORS.contains(&color) || own.is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 impl Stroke {
     fn check(&self) -> Result<()> {
         let numbers = self.points.split(' ');
         let good = Uuid::parse_str(&self.id).is_ok_and(|id| id.to_string() == self.id)
             && self.page < 1_000_000
-            && COLORS.contains(&self.color.as_str())
+            && is_color(&self.color)
             && (1..=WIDEST).contains(&self.width)
             && self.points.len() <= MAX_POINTS
             && numbers.clone().all(|number| number.parse::<u32>().is_ok())

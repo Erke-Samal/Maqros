@@ -9,22 +9,29 @@ export const PENS = {
   marker: '#ffd500', 'marker-orange': '#ff9a3d', 'marker-pink': '#ff6fae', 'marker-green': '#5fd35f', 'marker-blue': '#4db8ff', 'marker-purple': '#b388ff',
 };
 export const isMarker = (color) => color.startsWith('marker');
+// a name, or an own color: #1e90ff, for a marker marker#1e90ff
+export const hexOf = (color) => PENS[color] ?? color.match(/^(?:marker)?(#[\da-f]{6})$/i)?.[1] ?? PENS.black;
 export const WIDTHS = ['thin', 'middle', 'thick'];
 export const widthOf = (color, size = 'middle') => (isMarker(color) ? [130, 220, 360] : [16, 28, 60])[WIDTHS.indexOf(size)];
 
-// a frame from one corner to the other. a point that comes twice is a sharp corner, see pathOf
-export const frameOf = ([ax, ay], [bx, by]) => [[ax, ay], [bx, ay], [bx, ay], [bx, by], [bx, by], [ax, by], [ax, by], [ax, ay]];
-
 const SVG = 'http://www.w3.org/2000/svg';
 
-export const toText = (points) => points.map(([x, y]) => `${x} ${y}`).join(' ');
+// a fountain pen has a third number in a point, the width of the line there. it is kept in front of x
+const PACK = 100000;
+export const toText = (points) => points.map(([x, y, width = 0]) => `${x + width * PACK} ${y}`).join(' ');
 
 export function toPoints(text) {
   const numbers = text.split(' ').map(Number);
   const points = [];
-  for (let i = 0; i + 1 < numbers.length; i += 2) if (Number.isFinite(numbers[i]) && Number.isFinite(numbers[i + 1])) points.push([numbers[i], numbers[i + 1]]);
+  for (let i = 0; i + 1 < numbers.length; i += 2) if (Number.isFinite(numbers[i]) && Number.isFinite(numbers[i + 1])) {
+    const width = Math.floor(numbers[i] / PACK);
+    points.push(width > 0 ? [numbers[i] % PACK, numbers[i + 1], width] : [numbers[i], numbers[i + 1]]);
+  }
   return points;
 }
+
+export const far = ([ax, ay], [bx, by]) => Math.hypot(ax - bx, ay - by);
+export const middle = (from, to) => from.map((value, k) => (value + to[k]) / 2);
 
 // how far a point is from the line between a and b
 function away([x, y], [ax, ay], [bx, by]) {
@@ -44,7 +51,8 @@ export function simplify(points, most = 5) {
     let far = most;
     let at = 0;
     for (let i = from + 1; i < to; i++) {
-      const distance = away(points[i], points[from], points[to]);
+      const change = points[i][2] ? Math.abs(points[i][2] - (points[from][2] + points[to][2]) / 2) / 2 : 0;
+      const distance = Math.max(change, away(points[i], points[from], points[to]));
       if (distance > far) [far, at] = [distance, i];
     }
     if (!at) continue;
@@ -67,6 +75,48 @@ export function pathOf(points) {
   return `M${first.join(' ')}${curves.join('')}L${last.join(' ')}`;
 }
 
+// the drawn line as many short steps
+export function resample(points, step) {
+  const line = [points[0]];
+  for (const point of points.slice(1)) {
+    const last = line.at(-1);
+    const steps = Math.ceil(far(last, point) / step);
+    for (let i = 1; i <= steps; i += 1) line.push(point.map((value, k) => last[k] + ((value - last[k]) * i) / steps));
+  }
+  return line;
+}
+
+// the same curve as pathOf draws, as a line of short steps
+export function flatten(points, step = 25) {
+  if (points.length < 3) return resample(points, step);
+  const line = [points[0]];
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const from = line.at(-1);
+    const pull = points[i];
+    const to = i < points.length - 2 ? middle(pull, points[i + 1]) : middle(pull, points.at(-1));
+    const steps = Math.ceil((far(from, pull) + far(pull, to)) / step);
+    for (let j = 1; j <= steps; j += 1) {
+      const part = j / steps;
+      line.push(from.map((value, k) => (1 - part) ** 2 * value + 2 * part * (1 - part) * pull[k] + part ** 2 * to[k]));
+    }
+  }
+  line.push(...resample([line.at(-1), points.at(-1)], step).slice(1));
+  return line;
+}
+
+// a line of a fountain pen is a figure: down along one side of the line and back along the other
+export function inkPath(points) {
+  const line = flatten(points, 40);
+  const circle = ([x, y, width]) => `M${x - width / 2} ${y}a${width / 2} ${width / 2} 0 1 0 ${width} 0a${width / 2} ${width / 2} 0 1 0 ${-width} 0z`;
+  if (line.length < 2) return circle(line[0]);
+  const side = (way) => line.map(([x, y, width], i) => {
+    const [from, to] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
+    const length = far(from, to) || 1;
+    return [x - (way * width * (to[1] - from[1])) / length / 2, y + (way * width * (to[0] - from[0])) / length / 2].map((value) => Math.round(value * 10) / 10).join(' ');
+  });
+  return `M${[...side(1), ...side(-1).reverse()].join('L')}z${circle(line[0])}${circle(line.at(-1))}`;
+}
+
 // the rubber touches the line
 export function isTouched({ points, width }, at, size) {
   const line = toPoints(points);
@@ -76,8 +126,13 @@ export function isTouched({ points, width }, at, size) {
 
 export function drawLine(doc, { color, width, points }) {
   const line = doc.createElementNS(SVG, 'path');
+  if (points[0]?.[2]) {
+    line.setAttribute('d', inkPath(points));
+    line.setAttribute('fill', hexOf(color));
+    return line;
+  }
   line.setAttribute('d', pathOf(points));
-  line.setAttribute('stroke', PENS[color] ?? PENS.black);
+  line.setAttribute('stroke', hexOf(color));
   line.setAttribute('stroke-width', width);
   if (isMarker(color)) line.setAttribute('stroke-opacity', '.4');
   return line;
@@ -97,6 +152,7 @@ export function inkLayer(doc) {
 }
 
 const shown = new WeakMap(); // layer -> Map(id -> its line)
+export const lineOf = (doc, id) => shown.get(doc.querySelector('svg.maqros-ink'))?.get(id);
 
 // only what is new is drawn, a page can have a thousand lines
 export function paintInk(doc, strokes) {

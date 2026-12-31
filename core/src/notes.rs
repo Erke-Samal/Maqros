@@ -7,7 +7,8 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 const KINDS: [&str; 3] = ["bookmark", "highlight", "thought"];
-const COLORS: [&str; 4] = ["yellow", "green", "blue", "pink"];
+const COLORS: [&str; 6] = ["yellow", "green", "blue", "pink", "orange", "purple"];
+const STYLES: [&str; 3] = ["line", "wave", "strike"];
 const MAX_TEXT: usize = 5000;
 
 /// In JSON it is the same as the answer of the server.
@@ -25,6 +26,8 @@ pub struct Note {
     pub quote: Option<String>,
     pub text: Option<String>,
     pub color: String,
+    /// None = a marker.
+    pub style: Option<String>,
     pub created_at: String,
     /// With a question the note comes again in the review, the quote and the text are the answer.
     pub question: Option<String>,
@@ -61,11 +64,12 @@ pub struct NewNote {
     pub suffix: Option<String>,
     pub text: Option<String>,
     pub color: Option<String>,
+    pub style: Option<String>,
 }
 
 const SELECT_NOTE: &str = "
   SELECT n.id, n.kind, n.book_id, b.title AS book_title, b.author AS book_author, n.position, n.chapter, n.quote,
-         n.text, n.color, strftime('%Y-%m-%dT%H:%M:%fZ', n.created_at / 1000.0, 'unixepoch') AS created_at,
+         n.text, n.color, n.style, n.shade, strftime('%Y-%m-%dT%H:%M:%fZ', n.created_at / 1000.0, 'unixepoch') AS created_at,
          n.question, n.has_picture = 1 AS has_picture
   FROM notes n
   LEFT JOIN books b ON b.id = n.book_id
@@ -82,12 +86,27 @@ fn to_note(row: &Row) -> rusqlite::Result<Note> {
         chapter: row.get("chapter")?,
         quote: row.get("quote")?,
         text: row.get("text")?,
-        color: row.get("color")?,
+        color: shown_color(row.get("color")?, row.get("shade")?),
+        style: row.get("style")?,
         created_at: row.get("created_at")?,
         question: row.get("question")?,
         links: Vec::new(),
         has_picture: row.get::<_, Option<bool>>("has_picture")?.unwrap_or_default(),
     })
+}
+
+/// The table takes only the first four colors: (what it keeps, the real one if it is newer).
+fn kept_color(color: &str) -> (&str, Option<&str>) {
+    match color {
+        "orange" => ("yellow", Some(color)),
+        "purple" => ("blue", Some(color)),
+        _ => (color, None),
+    }
+}
+
+/// An older program changes only the first one, then the other is not true any more.
+fn shown_color(color: String, shade: Option<String>) -> String {
+    shade.filter(|shade| kept_color(shade) == (color.as_str(), Some(shade))).unwrap_or(color)
 }
 
 fn trimmed(text: Option<&str>) -> Option<String> {
@@ -114,6 +133,11 @@ fn check_text(kind: &str, text: &Option<String>) -> Option<(&'static str, String
 
 fn check_color(color: &str) -> Option<(&'static str, String)> {
     (!COLORS.contains(&color)).then(|| ("color", format!("color must be one of {}", COLORS.join(", "))))
+}
+
+fn check_style(style: &str) -> Option<(&'static str, String)> {
+    (!style.is_empty() && !STYLES.contains(&style))
+        .then(|| ("style", format!("style must be one of {}", STYLES.join(", "))))
 }
 
 impl Library {
@@ -173,6 +197,7 @@ impl Library {
         let quote = if has_picture { Some(String::new()) } else { trimmed(new.quote.as_deref()) };
         let text = trimmed(new.text.as_deref());
         let color = new.color.as_deref().unwrap_or("yellow");
+        let style = new.style.as_deref().unwrap_or_default();
 
         let mut wrong = Vec::new();
         if !KINDS.contains(&kind) || (has_picture && kind != "highlight") {
@@ -189,16 +214,18 @@ impl Library {
             wrong.push(("quote", format!("quote too long (max {MAX_TEXT})")));
         }
         wrong.extend(check_color(color));
+        wrong.extend(check_style(style));
         wrong.extend(check_text(kind, &text));
         Error::check(&wrong)?;
         if let Some(book) = &new.book_id {
             self.book(book)?;
         }
 
+        let (color, shade) = kept_color(color);
         self.db.execute(
             "INSERT INTO notes (id, book_id, kind, position, page, chapter, quote, prefix, suffix, text, color,
-               anki_guid, created_at, updated_at, has_picture)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13, ?14)",
+               anki_guid, created_at, updated_at, has_picture, style, shade)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13, ?14, NULLIF(?15, ''), ?16)",
             params![
                 id,
                 new.book_id,
@@ -213,7 +240,9 @@ impl Library {
                 color,
                 format!("maqros-{id}"),
                 now(),
-                has_picture.then_some(1)
+                has_picture.then_some(1),
+                style,
+                shade
             ],
         )?;
         self.note(id)
@@ -229,9 +258,21 @@ impl Library {
         let color = color.unwrap_or(&old.color);
         let wrong: Vec<_> = check_color(color).into_iter().chain(check_text(&old.kind, &text)).collect();
         Error::check(&wrong)?;
+        let (color, shade) = kept_color(color);
         self.db.execute(
-            "UPDATE notes SET text = ?2, color = ?3, updated_at = MAX(?4, updated_at + 1) WHERE id = ?1",
-            params![id, text, color, now()],
+            "UPDATE notes SET text = ?2, color = ?3, shade = ?5, updated_at = MAX(?4, updated_at + 1) WHERE id = ?1",
+            params![id, text, color, now(), shade],
+        )?;
+        self.note(id)
+    }
+
+    /// A line under the words instead of a marker. An empty style = the marker again.
+    pub fn style_note(&mut self, id: &str, style: &str) -> Result<Note> {
+        self.note(id)?;
+        Error::check(&check_style(style).into_iter().collect::<Vec<_>>())?;
+        self.db.execute(
+            "UPDATE notes SET style = NULLIF(?2, ''), updated_at = MAX(?3, updated_at + 1) WHERE id = ?1",
+            params![id, style, now()],
         )?;
         self.note(id)
     }

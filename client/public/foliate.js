@@ -172,8 +172,9 @@ async function preparePages(book) {
 }
 
 // a highlight. with a comment there is a line under it and a small bubble at its end, with a card a dashed line and a small card
-function drawMark(rects, { color, kind }) {
-  const colored = Overlayer.highlight(rects, { color });
+function drawMark(rects, { color, kind, style }) {
+  const draw = { line: 'underline', wave: 'squiggly', strike: 'strikethrough' }[style];
+  const colored = draw ? Overlayer[draw](rects, { color, width: 2 }) : Overlayer.highlight(rects, { color });
   if (!['comment', 'card'].includes(kind) || !rects.length) return colored;
   const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   group.append(colored); // it is half clear, the sign on it is not
@@ -183,7 +184,7 @@ function drawMark(rects, { color, kind }) {
     group.append(element);
   };
   const vertical = rects[0].height > rects[0].width * 3;
-  for (const { left, right, top, bottom } of rects) {
+  for (const { left, right, top, bottom } of draw ? [] : rects) {
     const line = vertical ? { x1: right - 1, x2: right - 1, y1: top, y2: bottom } : { x1: left, x2: right, y1: bottom - 1, y2: bottom - 1 };
     add('line', { ...line, stroke: color, 'stroke-width': 2, ...(kind === 'card' && { 'stroke-dasharray': '5 3' }) });
   }

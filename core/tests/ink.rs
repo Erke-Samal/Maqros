@@ -42,5 +42,14 @@ fn only_a_real_stroke_is_taken() {
     assert_eq!(status(library.add_stroke(&book.id, &Stroke { width: 0, ..good.clone() })), 400);
     assert_eq!(status(library.add_stroke(&book.id, &Stroke { id: "x".into(), ..good.clone() })), 400);
     assert_eq!(status(library.add_stroke("nothing", &good)), 404);
+    for color in ["#12345", "#12345g", "marker#", "#1234567", "pen#123456"] {
+        assert_eq!(
+            status(library.add_stroke(&book.id, &Stroke { color: color.into(), ..good.clone() })),
+            400,
+            "{color}"
+        );
+    }
     library.add_stroke(&book.id, &good).unwrap();
+    library.add_stroke(&book.id, &Stroke { color: "#1e90ff".into(), ..stroke(2, 0) }).unwrap();
+    library.add_stroke(&book.id, &Stroke { color: "marker#1e90ff".into(), ..stroke(3, 0) }).unwrap();
 }

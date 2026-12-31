@@ -151,3 +151,22 @@ fn a_note_can_be_a_picture() {
     maqros_core::Library::open(dir.path()).unwrap();
     assert_eq!(pictures(), 0);
 }
+
+#[test]
+fn a_highlight_has_a_style_and_new_colors() {
+    let (dir, mut library) = empty();
+    let book = book(&mut library, "Physics");
+    let new = NewNote { color: Some("orange".into()), style: Some("wave".into()), ..quote(&book, "a", None) };
+    let note = library.add_note(new).unwrap();
+    assert_eq!((note.color.as_str(), note.style.as_deref()), ("orange", Some("wave")));
+    let note = library.edit_note(&note.id, None, Some("purple")).unwrap();
+    assert_eq!((note.color.as_str(), note.style.as_deref()), ("purple", Some("wave")));
+    let note = library.style_note(&note.id, "").unwrap();
+    assert_eq!((note.color.as_str(), note.style), ("purple", None));
+    assert_eq!(fields(library.style_note(&note.id, "gold")), ["style"]);
+    assert_eq!(status(library.style_note("nothing", "line")), 404);
+
+    // an older program knows only the first colors, and what it writes is true
+    sql(&dir).execute("UPDATE notes SET color = 'green'", []).unwrap();
+    assert_eq!(library.notes(None).unwrap()[0].color, "green");
+}

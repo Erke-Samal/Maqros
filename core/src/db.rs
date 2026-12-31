@@ -13,7 +13,7 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 13] = [
+const MIGRATIONS: [&str; 14] = [
     include_str!("../migrations/001_start.sql"),
     include_str!("../migrations/002_folder.sql"),
     include_str!("../migrations/003_reviews.sql"),
@@ -27,6 +27,7 @@ const MIGRATIONS: [&str; 13] = [
     include_str!("../migrations/011_translations.sql"),
     include_str!("../migrations/012_recognized.sql"),
     include_str!("../migrations/013_trash.sql"),
+    include_str!("../migrations/014_styles.sql"),
 ];
 
 /// A file that is not complete yet.

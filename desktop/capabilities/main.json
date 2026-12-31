@@ -87,6 +87,7 @@
     "allow-add-note",
     "allow-add-picture",
     "allow-edit-note",
+    "allow-style-note",
     "allow-delete-note",
     "allow-ink",
     "allow-add-stroke",

@@ -5,9 +5,9 @@ import { t } from '../i18n/index.js';
 import { COLORS, kindOf, SEARCH_COLOR } from './colors.js';
 
 // a comment has a line under it, a card a dashed one. the same signs as in public/foliate.js
-const LINES = { comment: 'solid', card: 'dashed' };
+const LINES = { comment: 'underline solid', card: 'underline dashed', line: 'underline solid', wave: 'underline wavy', strike: 'line-through solid' };
 const MARKS_CSS = `${Object.entries(COLORS).map(([name, color]) => `::highlight(note-${name}) { background: ${color}66; }
-${Object.entries(LINES).map(([kind, line]) => `::highlight(${kind}-${name}) { text-decoration: underline ${line} ${color} 2px; }`).join('\n')}`).join('\n')}
+${Object.entries(LINES).map(([kind, line]) => `::highlight(${kind}-${name}) { text-decoration: ${line} ${color} 2px; }`).join('\n')}`).join('\n')}
 ::highlight(search) { background: ${SEARCH_COLOR}80; }`;
 
 const noSpaces = (text) => text.toLowerCase().replace(/\s+/g, '');
@@ -74,10 +74,10 @@ export function paintPage(doc, notes, words) {
     return findRanges(doc, exact(), note.quote).slice(0, 1).map((range) => ({ note, range })); // a quote of only signs: "+"
   });
   for (const color of Object.keys(COLORS)) {
-    const mine = marks.filter((mark) => mark.note.color === color);
+    const mine = marks.filter((mark) => (mark.note.color in COLORS ? mark.note.color : 'yellow') === color);
     const put = (name, some) => win.CSS.highlights.set(`${name}-${color}`, new win.Highlight(...some.map((mark) => mark.range)));
-    put('note', mine);
-    for (const kind of Object.keys(LINES)) put(kind, mine.filter((mark) => kindOf(mark.note) === kind));
+    put('note', mine.filter((mark) => !mark.note.style));
+    for (const kind of Object.keys(LINES)) put(kind, mine.filter(({ note }) => (note.style || kindOf(note)) === kind));
   }
   win.CSS.highlights.set('search', new win.Highlight(...words.flatMap((word) => findRanges(doc, exact(), word))));
   return marks;

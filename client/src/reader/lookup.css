@@ -11,6 +11,7 @@
 .lookup-row select { min-width: 0; padding: 4px 8px; }
 .lookup-row input { flex: 1; min-width: 0; padding: 6px 10px; }
 .lookup-row .btn { white-space: nowrap; }
+.note-peek .lookup-row { flex-wrap: wrap; }
 .note-peek .lookup-note { white-space: pre-line; }
 .lookup-ends { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .lookup-text p { margin: 0; }

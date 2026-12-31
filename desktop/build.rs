@@ -83,6 +83,7 @@ const COMMANDS: &[&str] = &[
     "delete_stroke",
     "add_picture",
     "edit_note",
+    "style_note",
     "delete_note",
     "ask_note",
     "link_notes",

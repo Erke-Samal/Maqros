@@ -18,7 +18,7 @@ function page() {
     names: () => strokes.map(({ name }) => name).sort().join(''),
     ids: () => strokes.map(({ id }) => id),
     did: (action) => { history.did(action); change(action); },
-    more: (gone) => { history.more(gone); change({ gone }); },
+    more: (action) => { history.more(action); change(action); },
     undo: () => change(history.undo()),
     redo: () => change(history.redo()),
     find: (name) => strokes.find((one) => one.name === name),
@@ -29,7 +29,7 @@ test('lines go back and forward, also after the rubber', () => {
   const it = page();
   for (const name of 'abc') it.did({ added: [{ id: name, name }] });
   it.did({ gone: [it.find('a')] });
-  it.more([it.find('b')]);
+  it.more({ gone: [it.find('b')] });
   assert.equal(it.names(), 'c');
   it.undo();
   assert.equal(it.names(), 'abc');
@@ -51,4 +51,17 @@ test('a new line forgets what was taken back', () => {
   assert.deepEqual(it.history.can(), { undo: true, redo: false });
   it.redo();
   assert.equal(it.names(), 'b');
+});
+
+test('a rubber that cuts a line many times is one step', () => {
+  const it = page();
+  it.did({ added: [{ id: 'a', name: 'a' }] });
+  it.did({ gone: [it.find('a')], added: [{ id: 'x', name: 'x' }, { id: 'y', name: 'y' }] });
+  it.more({ gone: [it.find('x')], added: [{ id: 'z', name: 'z' }] });
+  assert.equal(it.names(), 'yz');
+  assert.deepEqual([it.history.last().gone, it.history.last().added].map((list) => list.map(({ name }) => name).join('')), ['a', 'yz']);
+  it.undo();
+  assert.equal(it.names(), 'a');
+  it.redo();
+  assert.equal(it.names(), 'yz');
 });

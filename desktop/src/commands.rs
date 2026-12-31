@@ -760,6 +760,11 @@ fn edit_note(shelf: State<Shelf>, id: &str, text: Option<&str>, color: Option<&s
 }
 
 #[command(async)]
+fn style_note(shelf: State<Shelf>, id: &str, style: &str) -> Result<Note> {
+    shelf.lock().style_note(id, style)
+}
+
+#[command(async)]
 fn ask_note(shelf: State<Shelf>, id: &str, question: &str) -> Result<Note> {
     shelf.lock().ask_note(id, question)
 }
@@ -1489,6 +1494,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         delete_stroke,
         add_picture,
         edit_note,
+        style_note,
         delete_note,
         ask_note,
         link_notes,

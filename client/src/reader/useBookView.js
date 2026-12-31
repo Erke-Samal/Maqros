@@ -457,11 +457,11 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       });
       // a chapter appeared -> draw my highlights on it
       view.addEventListener('create-overlay', () => {
-        for (const note of latest.current.highlights) view.addAnnotation({ value: markOf(note), color: note.color, kind: kindOf(note) });
+        for (const note of latest.current.highlights) view.addAnnotation({ value: markOf(note), color: note.color, kind: kindOf(note), style: note.style });
         for (const value of [...(hitRef.current?.places ?? []), ...foundRef.current]) view.addAnnotation({ value, color: 'search' });
       });
       highlightRef.current = highlight;
-      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] ?? SEARCH_COLOR, kind: detail.annotation.kind }));
+      view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] ?? SEARCH_COLOR, kind: detail.annotation.kind, style: detail.annotation.style }));
       view.addEventListener('show-annotation', ({ detail }) => {
         if (hasSelection(detail.range.startContainer.ownerDocument)) return;
         const note = latest.current.highlights.find((n) => markOf(n) === detail.value);
@@ -594,15 +594,15 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   }
 
   // a highlight was added, deleted or got another color -> redraw. `drawn` remembers what is on the page now
-  const drawn = useRef(new Map()); // place -> color and kind
+  const drawn = useRef(new Map()); // place -> color, kind and style
   useEffect(() => {
     const view = viewRef.current;
     if (state.status !== 'ready') return;
     if (view.isFixedLayout) return repaint();
-    const now = new Map(highlights.map((note) => [markOf(note), `${note.color} ${kindOf(note)}`]));
+    const now = new Map(highlights.map((note) => [markOf(note), `${note.color} ${kindOf(note)} ${note.style ?? ''}`]));
     for (const [value, look] of now) {
-      const [color, kind] = look.split(' ');
-      if (drawn.current.get(value) !== look) view.addAnnotation({ value, color, kind });
+      const [color, kind, style] = look.split(' ');
+      if (drawn.current.get(value) !== look) view.addAnnotation({ value, color, kind, style });
     }
     for (const value of drawn.current.keys()) if (!now.has(value)) view.deleteAnnotation({ value });
     drawn.current = now;

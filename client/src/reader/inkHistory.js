@@ -20,11 +20,17 @@ export function createHistory(newId = () => crypto.randomUUID()) {
       done.push({ added, gone });
       undone = [];
     },
-    // one move of the rubber is one step, however many lines it takes
-    more(gone) {
+    // one move of the rubber is one step, however many lines it takes. a piece that came and went in it was never there
+    more({ added = [], gone = [] }) {
       const last = done.at(-1);
-      if (last) done[done.length - 1] = { ...last, gone: [...last.gone, ...gone] };
+      if (!last) return;
+      const has = (list, { id }) => list.some((one) => one.id === id);
+      done[done.length - 1] = {
+        added: [...last.added.filter((one) => !has(gone, one)), ...added],
+        gone: [...last.gone, ...gone.filter((one) => !has(last.added, one))],
+      };
     },
+    last: () => done.at(-1),
     undo() {
       const action = done.pop();
       if (!action) return null;

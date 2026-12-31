@@ -53,6 +53,7 @@ export const getNotes = (ebookId) => ask('notes', { bookId: ebookId });
 export const createNote = (note) => ask('add_note', { note });
 export const updateNote = (id, text) => ask('edit_note', { id, text });
 export const setNoteColor = (id, color) => ask('edit_note', { id, color });
+export const setNoteStyle = (id, style) => ask('style_note', { id, style }); // '' = a marker again
 export const deleteNote = (id) => ask('delete_note', { id });
 // a note with a question comes in the review, notes of different books can be linked
 export const hasCards = true;

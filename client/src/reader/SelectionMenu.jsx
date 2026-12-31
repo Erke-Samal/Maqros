@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { setNoteStyle } from '#api/libraryApi.js';
 import { ownsMenu } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
 import useLeave from '../utils/useLeave.js';
 import ColorDots from './ColorDots.jsx';
-import { lastColor } from './colors.js';
+import { lastColor, lastStyle, rememberStyle } from './colors.js';
+import StyleDots from './StyleDots.jsx';
 
 const SYSTEM_MENU = 64; // the menu of the phone and the space around it
 
@@ -26,6 +28,7 @@ function menuTop({ y, below, finger }, height) {
 // what can be done with the selected text. actions = [{ icon, label, onClick }], an empty place is skipped
 export default function SelectionMenu({ selection, onColor, actions }) {
   const box = useRef(null);
+  const [style, setStyle] = useState(lastStyle);
   useLeave(box);
   useLayoutEffect(() => {
     const menu = box.current;
@@ -37,7 +40,12 @@ export default function SelectionMenu({ selection, onColor, actions }) {
   }, [selection]);
   return (
     <div className="selection-menu" ref={box}>
-      {onColor && <ColorDots label={t('Highlight')} last={lastColor()} onPick={onColor} />}
+      {onColor && (
+        <div className="selection-marks">
+          {setNoteStyle && <StyleDots value={style} onPick={(name) => { setStyle(name); rememberStyle(name); }} />}
+          <ColorDots label={t('Highlight')} last={lastColor()} style={style} onPick={(color) => onColor(color, style)} />
+        </div>
+      )}
       <div className="selection-actions">
         {actions.filter(Boolean).map(({ icon, label, onClick }) => (
           <button key={icon} type="button" onClick={onClick}><Icon name={icon} size={17} /><span>{label}</span></button>
