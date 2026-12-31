@@ -24,7 +24,7 @@ function Row({ icon, id, label, hint, value, on, className = '', onClick }) {
 
 export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNotes, place, read, onAloud, aloud, onTranslate, translating, onAuto, auto, onRuler, ruler, onDraw, drawing, onCut, cutting, onBeside, onFocus }) {
   const box = useRef(null);
-  useLeave(box);
+  useLeave(box, true);
   useEffect(() => { prepareBook(ebookId); }, [ebookId]); // “About the book” is one of the rows
   const keys = useKeys();
   return (

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isEnough, isWeak } from '../src/utils/glass.js';
-import { derive, SHINE, THEMES } from '../src/themes.js';
+import { derive, readyTheme, SHINE, THEMES } from '../src/themes.js';
 import { contrast, mix } from '../src/utils/colors.js';
 
 test('a cap of 30 frames is not a weak computer', () => assert.equal(isWeak(Array(60).fill(33.4)), false));
@@ -19,7 +19,7 @@ test('a very slow computer is measured until there are enough frames', () => {
 
 test('letters are readable under the shine', () => {
   const own = { bg: '#202020', text: '#777777', accent: '#5555aa', r: 8, glass: 90 };
-  for (const theme of [...Object.values(THEMES).filter(({ glass }) => glass), own]) {
+  for (const theme of [...Object.keys(THEMES).filter((id) => THEMES[id].glass).flatMap((id) => [readyTheme(id, false), readyTheme(id, true)]), own]) {
     const { backs, vars } = derive(theme);
     for (const back of [theme.bg, vars['--solid'], vars['--sidebar']].map((color) => mix(color, '#ffffff', SHINE))) {
       assert.ok(backs.includes(back));

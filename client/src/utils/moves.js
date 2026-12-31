@@ -2,6 +2,7 @@
 // motion that css cannot do alone. only transform and opacity are moved, the graphics card does it without the page.
 // all of it is off on electronic ink, when the reader switched it off, and when the system asks for less motion
 import { isSheet } from './sheets.js';
+import { foldInto } from './unfold.js';
 
 export const isStill = () => {
   const root = document.documentElement;
@@ -75,7 +76,7 @@ export function fadeOut(element) {
   const pulled = isSheet(element) && element.style.translate;
   const leave = () => {
     if (!pulled) copy.style.animation = '';
-    return (!pulled && goBack(copy)) || copy.animate(pulled ? [{ translate: pulled }, { translate: '0 100%' }] : [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
+    return (!pulled && (foldInto(element, copy) ?? goBack(copy))) || copy.animate(pulled ? [{ translate: pulled }, { translate: '0 100%' }] : [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
   };
   copy.querySelectorAll('[id]').forEach((one) => one.removeAttribute('id'));
   if (element.matches('dialog')) {

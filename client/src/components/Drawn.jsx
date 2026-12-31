@@ -90,3 +90,16 @@ export function Drawn({ of, name }) {
   const list = LINES[of]?.[name];
   return list ? <svg className="drawn" viewBox="0 0 30 20" aria-hidden="true"><Pieces list={list} /></svg> : null;
 }
+
+// how far the thumb of this hand reaches, and the menu under it
+export function HandDrawing({ hand }) {
+  return (
+    <svg className="drawn-layout" viewBox="0 0 44 72" aria-hidden="true">
+      <g transform={hand === 'left' ? 'matrix(-1 0 0 1 44 0)' : undefined}>
+        <Pieces list={page(6, 9, 32, 11)} />
+        <path className="d-accent" opacity="0.2" d="M44 26A46 46 0 0 0 0 66v6h44z" />
+        <circle className="d-accent" cx="36" cy="63" r="5" />
+      </g>
+    </svg>
+  );
+}

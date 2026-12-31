@@ -25,14 +25,14 @@ test('settings are a list, the way back goes one step, a deleted theme gives the
   const rows = await run(`return $$('.settings-list a').map((row) => row.textContent)`);
   assert.ok(rows.length >= 4, rows.join());
 
-  await run(`await section('Look'); (await until(() => byText('.theme-card', 'Forest') ?? $$('.theme-card')[2])).click(); await until(() => theme() === '#101a15');`);
+  await run(`await section('Look'); (await until(() => byText('.settings .segmented button', 'Dark'))).click(); (await until(() => byText('.theme-card', 'Forest'))).click(); await until(() => theme() === '#101a15');`);
   const before = await run(`return [look().theme, theme()]`);
   // two quick presses while one theme melts into another: the first one is not forgotten
   await run(`const card = (name) => $$('.theme-card').find((one) => one.textContent.includes(name));
     card('Strict').click(); await 0; byText('.settings button', 'Make my own theme from this one').click(); await sleep(600);
-    if (look().themeBefore !== 'strict' || look().own[0].bg !== '#ffffff') throw new Error('the last theme is lost ' + JSON.stringify(look()));
+    if (look().themeBefore !== 'strict' || look().own[0].bg !== '#1c1c1f' || look().own[0].other.bg !== '#ffffff') throw new Error('the last theme is lost ' + JSON.stringify(look()));
     byText('.theme-editor button', 'Delete the theme').click(); await until(() => !look().own.length); await sleep(600);
-    if (look().theme !== 'strict' || theme() !== '#ffffff') throw new Error('not strict: ' + look().theme + theme());
+    if (look().theme !== 'strict' || theme() !== '#1c1c1f') throw new Error('not strict: ' + look().theme + theme());
     card('Forest').click(); await until(() => theme() === '#101a15');`);
   await run(`(await until(() => byText('.settings button', 'Make my own theme from this one'))).click(); await until(() => $('.theme-editor'));
     const bg = $('.theme-editor input[type=color]'); type(bg, '#203040'); await until(() => look().own[0].bg === '#203040');`);
@@ -77,7 +77,7 @@ test('from the notes to a book, to its settings and back', { timeout: 90000 }, a
 test('a scrolled book goes on from chapter to chapter and keeps its place', { timeout: 90000 }, async (t) => {
   const app = await narrow(t);
   await app.add(path.join(samples, BOOKS[0]));
-  const [title] = await app.run(`return titles()`);
+  const [title] = await app.run(`go('/library/all'); await until(() => titles().length); return titles()`);
   await app.run(`localStorage.setItem('reader', JSON.stringify({ flow: 'scrolled' }))`);
   await app.run(`(await until(() => bookLink((name) => name === arguments[0]))).click(); await until(() => view()?.lastLocation && view().renderer.scrolled); await view().goTo(5); await sleep(600);`, title);
   const seen = await app.run(`const { renderer } = view(); const seen = []; const pages = [];
@@ -86,14 +86,14 @@ test('a scrolled book goes on from chapter to chapter and keeps its place', { ti
   assert.ok(seen.seen.at(-1) >= 7, `stopped at ${seen.seen}`);
   seen.pages.reduce((last, now) => { assert.ok(now >= last, 'it went back'); return now; });
   const kept = await app.run(`const { fraction } = view().lastLocation; const id = location.pathname; await sleep(700); $('.reader-bar [data-back]').click(); await until(() => $('.library')); await sleep(500);
-    (await until(() => $('.book-link, .now-book a, .case-card a'))).click(); await until(() => view()?.lastLocation && view().renderer.scrolled); await sleep(900); return [fraction, view().lastLocation.fraction];`);
+    (await until(() => $('.book-link, .now-book a'))).click(); await until(() => view()?.lastLocation && view().renderer.scrolled); await sleep(900); return [fraction, view().lastLocation.fraction];`);
   assert.ok(Math.abs(kept[0] - kept[1]) < 0.01, `was at ${kept[0]}, opened at ${kept[1]}`);
 });
 
 test('the pages and the scroll begin with the same words', { timeout: 60000 }, async (t) => {
   const app = await narrow(t);
   await app.add(path.join(samples, BOOKS[0]));
-  const [title] = await app.run(`return titles()`);
+  const [title] = await app.run(`go('/library/all'); await until(() => titles().length); return titles()`);
   const out = await app.run(`(await until(() => bookLink((name) => name === arguments[0]))).click(); await until(() => view()?.lastLocation); await sleep(600);
     const words = () => view().lastLocation.range.toString().replace(/[\\u00ad\\s]+/g, '');
     const layout = async (name) => { $('[aria-label="Text and page settings"]').click(); (await until(() => byText('.popover button', name))).click(); await sleep(900); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await sleep(500); };

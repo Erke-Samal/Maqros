@@ -28,8 +28,11 @@ export async function packPage() {
 export async function unpackPage(text) {
   const { settings, fonts, picture } = JSON.parse(text);
   if (!settings || typeof settings !== 'object') return;
+  const steps = localStorage.getItem('first-steps');
   localStorage.clear();
   Object.entries(settings).forEach(([key, value]) => typeof value === 'string' && localStorage.setItem(key, value));
+  // a copy older than the setup must not bring it back, and a copy with all the settings makes it needless
+  if (!settings['first-steps']) localStorage.setItem('first-steps', steps === 'lesson' ? steps : 'done');
 
   const records = [];
   for (const font of Array.isArray(fonts) ? fonts : []) {

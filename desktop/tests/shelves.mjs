@@ -11,14 +11,10 @@ const shot = async (app, name) => {
   await app.screenshot(path.join(process.env.SHOTS, name));
 };
 
-test('the empty library sets the language and the theme', { timeout: 60000 }, async (t) => {
+test('the empty library shows the ways to add books', { timeout: 60000 }, async (t) => {
   const app = await open(tempDir(t));
   await shot(app, 'welcome.png');
-  await app.run(`byText('.welcome .theme-card', 'Night').click(); await until(() => document.documentElement.dataset.mode === 'dark');
-    byText('.welcome button', 'Қазақша').click(); await until(() => document.documentElement.lang === 'kk');`);
-  assert.notEqual(await app.run(`return $('.welcome h2').textContent`), 'Your library is empty');
-  await shot(app, 'welcome-dark.png');
-  await app.run(`byText('.welcome button', 'English').click(); await click('.welcome a[href="/catalogs"]'); await until(() => location.pathname === '/catalogs');`);
+  await app.run(`await click('.welcome a[href="/catalogs"]'); await until(() => location.pathname === '/catalogs');`);
 });
 
 test('fields in the search, a saved search, and one change for several books', { timeout: 90000 }, async (t) => {

@@ -12,6 +12,8 @@ import { withoutTrash } from '../utils/noteTrash.js';
 import Icon from './Icon.jsx';
 import { combosOf } from '../utils/keys.js';
 import useBack from '../utils/useBack.js';
+import { isStill } from '../utils/moves.js';
+import { unfold } from '../utils/unfold.js';
 import useLeave from '../utils/useLeave.js';
 import { isComputer } from '../utils/device.js';
 import { Caps } from './KeyList.jsx';
@@ -54,7 +56,10 @@ export default function QuickJump({ commands, onClose }) {
   useEffect(() => {
     const element = dialog.current;
     const before = document.activeElement;
-    if (!element.open) element.showModal();
+    if (!element.open) {
+      element.showModal();
+      unfold(element, isStill());
+    }
     // what does not come is simply not found
     getEbooks().then(setBooks, () => {});
     getNotes().then((found) => setNotes(withoutTrash(found)), () => {});

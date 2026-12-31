@@ -72,7 +72,7 @@ test('a new version is shown quietly, and the check can be switched off', async 
 test('a build without an address never asks', async (t) => {
   const app = await open(tempDir(t));
   assert.equal(await app.run(`${about} await until(() => document.body.innerText.includes('Version 0.'));
-    return $$('.settings button, .settings .switch').length`), 0);
+    return $$('.settings-row button').length && $$('.settings .switch').length + (byText('.settings button', 'Check for a new version') ? 1 : 0)`), 0);
 });
 
 test('the program replaces itself only with a signed file', async (t) => {

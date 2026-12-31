@@ -91,7 +91,7 @@ const COVERS = { medium: true, small: true, large: true };
 
 let isSeen = false; // the shelf comes up one book after another only once, when the program starts
 
-export default function LibraryPage({ look, onLook, language, onLanguage }) {
+export default function LibraryPage({ look, onLook }) {
   const { toast, confirm, onBooks } = useApp();
   const navigate = useNavigate();
   const { shelf: shelfParam } = useParams();
@@ -529,7 +529,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
 
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
       {status === 'ready' && ebooks.length === 0 && !uploading && (
-        <Welcome look={look} onLook={onLook} language={language} onLanguage={onLanguage} onFiles={choose}
+        <Welcome onFiles={choose}
           onFolder={canChooseFolder ? () => chooseMany().catch((err) => toast(err.message)) : null}
           onCalibre={canChooseFolder ? () => importCalibre().catch((err) => toast(err.message)) : null}
         />

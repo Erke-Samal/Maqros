@@ -31,8 +31,8 @@ test('letters are readable in the colors of any wallpaper', () => {
 test('the theme of the phone follows its light and dark mode', () => {
   assert.equal(themeOf(look, false).bg, USUAL.light.bg);
   assert.equal(themeOf(look, true).bg, USUAL.dark.bg);
-  const evening = { ...LOOK, auto: true, night: 'material' };
-  assert.deepEqual([themeOf(evening, false).id, themeOf(evening, true).bg], ['paper', USUAL.dark.bg]);
+  assert.deepEqual([themeOf({ ...look, mode: 'dark' }, false).bg, themeOf({ ...look, mode: 'light' }, true).bg], [USUAL.dark.bg, USUAL.light.bg]);
+  assert.equal(cleanLook({ theme: 'material', auto: false }).mode, 'auto');
   assert.equal(styleOf(themeOf(look, false)), STYLES_OF.material);
 });
 

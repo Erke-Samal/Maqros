@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the themes, each one is a small window of the program in its own colors
-import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
-import { allThemes, loadLook, ownFrom, removeOwn, returnOwn, shownId, themeById } from '../theme.js';
+import { allThemes, loadLook, MODES, ownFrom, removeOwn, returnOwn, themeById, withOwn } from '../theme.js';
 import { derive, glowsOf, isDarkTheme } from '../themes.js';
 import { contrast, mix, reach } from '../utils/colors.js';
 import Icon from './Icon.jsx';
@@ -26,25 +25,20 @@ function Card({ theme, on, onPick }) {
   );
 }
 
-// part = which theme is chosen now: 'theme' or 'night'
+const MODE_NAMES = { light: ['Light', 'sun'], dark: ['Dark', 'moon'], auto: ['Like the system', 'halves'] };
+
 export default function ThemeChoice({ look, onLook }) {
-  const [part, setPart] = useState(() => (look.auto && shownId(look) === look.night ? 'night' : 'theme'));
-  const chosen = look.auto ? look[part] : look.theme;
-  const pick = (id) => onLook(look.auto ? { ...look, [part]: id } : { ...look, theme: id });
   return (
     <>
-      <label className="switch">
-        <input type="checkbox" checked={look.auto} onChange={(e) => onLook({ ...look, auto: e.target.checked })} />
-        {t('Like the system: one theme for the day, another one for the night')}
-      </label>
-      {look.auto && (
-        <div className="segmented" role="group" aria-label={t('Which theme to choose')}>
-          <button type="button" aria-pressed={part === 'theme'} onClick={() => setPart('theme')}><Icon name="sun" size={16} /> {t('For the day')}</button>
-          <button type="button" aria-pressed={part === 'night'} onClick={() => setPart('night')}><Icon name="moon" size={16} /> {t('For the night')}</button>
-        </div>
-      )}
+      <div className="segmented" role="group" aria-label={t('Light or dark')}>
+        {MODES.map((mode) => (
+          <button key={mode} type="button" aria-pressed={look.mode === mode} onClick={() => onLook({ ...look, mode })}>
+            <Icon name={MODE_NAMES[mode][1]} size={16} /> {t(MODE_NAMES[mode][0])}
+          </button>
+        ))}
+      </div>
       <div className="theme-cards" role="group" aria-label={t('Theme')}>
-        {allThemes(look).map((theme) => <Card key={theme.id} theme={theme} on={chosen === theme.id} onPick={() => pick(theme.id)} />)}
+        {allThemes(look).map((theme) => <Card key={theme.id} theme={theme} on={look.theme === theme.id} onPick={() => onLook({ ...look, theme: theme.id })} />)}
       </div>
     </>
   );
@@ -66,13 +60,12 @@ function Range({ label, value, unit, ...more }) {
 // a theme of the reader changes at once, the whole program is its picture
 export function ThemeEditor({ look, onLook }) {
   const { toast } = useApp();
-  const id = shownId(look);
-  const theme = look.own.find((one) => one.id === id);
-  if (!theme) {
+  const id = look.theme;
+  if (!look.own.some((one) => one.id === id)) {
     return <button type="button" className="btn" onClick={() => onLook(ownFrom(look, t('My theme')))}><Icon name="edit" size={16} /> {t('Make my own theme from this one')}</button>;
   }
-  // the clouds of a copied theme belong to its old colors
-  const set = (more) => onLook({ ...look, own: look.own.map((one) => (one.id === id ? { ...one, ...more, ...((more.accent || more.bg) && { glows: undefined }) } : one)) });
+  const theme = themeById(look, id); // the side that is seen now
+  const set = (more) => onLook(withOwn(look, id, more));
   const paleText = contrast(theme.text, theme.bg) < 4.5;
   const paleAccent = contrast(theme.accent, theme.bg) < 3;
   function remove() {
@@ -81,7 +74,7 @@ export function ThemeEditor({ look, onLook }) {
   }
   return (
     <div className="theme-editor">
-      <label className="field">{t('Name of the theme')}<input value={theme.name} maxLength={40} placeholder={nameOf(themeById(look, id))} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label className="field">{t('Name of the theme')}<input value={theme.name} maxLength={40} placeholder={t('My theme')} onChange={(e) => set({ name: e.target.value })} /></label>
       <div className="color-fields">
         <ColorField label={t('Background')} value={theme.bg} onChange={(bg) => set({ bg })} />
         <ColorField label={t('Text')} value={theme.text} onChange={(text) => set({ text })} />

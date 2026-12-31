@@ -17,13 +17,18 @@ const PARTS = [
 const SHELF_HINTS = { calm: 'The books you read stand on top, all covers under them', showcase: 'Big cards of the books you read and rows of covers', catalog: 'A list with columns, for a big library' };
 const PAGE_HINTS = { empty: 'Only the text. The buttons come when you touch the page', floating: 'Round buttons over the text, they go away while you read', desk: 'All tools stand on bars around the page' };
 
-export function ShelfLook({ look, onLook }) {
+// brief = only the layout, for the first start
+export function ShelfLook({ look, onLook, brief }) {
   const phone = usePhone();
   const shape = shelfLookOf(look, phone);
+  const layouts = (
+    <LayoutCards label="Library" kind="shelf" phone={phone} value={shape} hints={SHELF_HINTS} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
+      options={[['calm', 'Calm'], ['showcase', 'Showcase'], ['catalog', 'Catalog']]} />
+  );
+  if (brief) return layouts;
   return (
     <>
-      <LayoutCards label="Library" kind="shelf" phone={phone} value={shape} hints={SHELF_HINTS} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
-        options={[['calm', 'Calm'], ['showcase', 'Showcase'], ['catalog', 'Catalog']]} />
+      {layouts}
       <div className="field">
         {t('What the books stand on')}
         <div className="board-cards" role="group" aria-label={t('What the books stand on')}>

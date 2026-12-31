@@ -3,7 +3,7 @@
 import { fluentTheme } from './fluent.js';
 import { cleanColors, materialTheme } from './material.js';
 import { bake, cleanPhoto, colorsOfPicture, PHOTO, recipeOf, sizeOf } from './utils/backPicture.js';
-import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, likeOf, MOST_OWN, THEMES, TITLE_FONT } from './themes.js';
+import { changedOwn, cleanOwn, derive, fromOldStyle, glowPower, glowsOf, isDarkTheme, likeOf, MOST_OWN, ownTheme, readyTheme, THEMES, TITLE_FONT } from './themes.js';
 import { auroraPicture } from './utils/aurora.js';
 import { isAndroid, isComputer } from './utils/device.js';
 import { contrast, HEX } from './utils/colors.js';
@@ -15,12 +15,12 @@ export const SIZES = [90, 100, 115, 130];
 const OLD_VEILS = { faint: 94, normal: 88, clear: 80 }; // three words of the versions before
 export const MOST_VEIL = 96;
 
-// theme = the usual one, night = the one for the dark mode of the system when auto is on. own = themes made by the reader
-// themeBefore, nightBefore = what was there before, a deleted theme gives its place back to it. veil = how much of the picture the
+// every theme is a light and a dark one. mode: 'light', 'dark' or 'auto' = like the system. own = themes made by the reader
+// themeBefore = what was there before, a deleted theme gives its place back to it. veil = how much of the picture the
 // color of the window hides, in %. photo = how the picture is shown, see utils/backPicture.js
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 // shelfLook, pageLook = how the library and an open book are laid out, hide = what the reader does not want to see
-export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet', buttons: 'auto', panels: 'auto', hand: '' };
+export const LOOK = { theme: 'paper', mode: 'auto', themeBefore: '', own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet', buttons: 'auto', panels: 'auto', hand: '' };
 
 // shape = the corners of the buttons. tone = the color of the round buttons and the messages: like the paper, the accent, or an own one
 export const SHAPES = ['round', 'soft', 'square'];
@@ -28,6 +28,7 @@ export const SHAPES = ['round', 'soft', 'square'];
 export const CLEAR = ['auto', 'solid', 'glass', 'clear'];
 const PANELS = { solid: 0, glass: 55, clear: 90 };
 export const BOARDS = ['none', 'quiet', 'wood']; // what the books stand on
+export const MODES = ['light', 'dark', 'auto'];
 export const HANDS = ['', 'right', 'left']; // which hand holds the phone, '' = the reader has not said
 export const isTone = (value) => ['paper', 'accent'].includes(value) || (typeof value === 'string' && HEX.test(value));
 
@@ -47,10 +48,8 @@ const isTheme = (value, { own }) => typeof value === 'string' && (Object.hasOwn(
 const yesOrNo = (value) => typeof value === 'boolean';
 const known = {
   theme: isTheme,
-  night: isTheme,
+  mode: (value) => MODES.includes(value),
   themeBefore: (value, look) => value === '' || isTheme(value, look),
-  nightBefore: (value, look) => value === '' || isTheme(value, look),
-  auto: yesOrNo,
   own: Array.isArray,
   motion: yesOrNo,
   back: (value) => ['plain', 'picture'].includes(value),
@@ -70,6 +69,22 @@ const known = {
   hide: (value) => Array.isArray(value) && value.every((one) => HIDABLE.includes(one)),
 };
 
+// before every theme had two sides, a theme was only light or only dark, and auto had another one for the night:
+// the program looks the same after the update
+const WERE_DARK = ['glass', 'night', 'forest', 'sunset', 'aurora'];
+function fromOneMode(look) {
+  const { theme, night = 'night', auto, own } = look;
+  const mine = (id) => own.find((one) => one.id === id);
+  const isDarkOne = (id) => (mine(id) ? isDarkTheme(mine(id)) : WERE_DARK.includes(id));
+  if (SYSTEM.includes(theme) && (auto !== true || night === theme)) return { ...look, mode: 'auto' };
+  if (auto !== true || !isTheme(theme, look) || !isTheme(night, look)) return { ...look, mode: isTheme(theme, look) ? (isDarkOne(theme) ? 'dark' : 'light') : 'auto' };
+  // two themes become the two sides of an own one
+  const sideOf = (id, dark) => (mine(id) || SYSTEM.includes(id) ? themeById(look, id, mine(id) ? isDarkOne(id) : dark) : readyTheme(id, isDarkOne(id)));
+  const [day, dusk] = [sideOf(theme, false), sideOf(night, true)];
+  const both = { id: 'own-both', name: '', bg: day.bg, text: day.text, accent: day.accent, glows: day.glows, r: day.r, glass: day.glass, serif: day.serif, dark: false, other: dusk, like: likeOf(day) };
+  return { ...look, mode: 'auto', theme: 'own-both', own: cleanOwn([both, ...own.filter(({ id }) => id !== 'own-both')]) };
+}
+
 // anything unknown goes back to the usual value. oldMode = from the versions before the settings page
 export function cleanLook(saved, oldMode) {
   let wanted = { ...saved };
@@ -80,6 +95,7 @@ export function cleanLook(saved, oldMode) {
     wanted = { ...wanted, ...fromOldStyle({ style, mode: old.mode, color: old.style ? old.color : old.color ?? 'blue' }) };
   }
   wanted.own = cleanOwn(wanted.own);
+  if (saved?.theme && saved.mode === undefined) wanted = fromOneMode(wanted);
   wanted.photo = cleanPhoto(wanted.photo);
   if (typeof wanted.veil === 'string' && Object.hasOwn(OLD_VEILS, wanted.veil)) wanted.veil = OLD_VEILS[wanted.veil];
   return Object.fromEntries(Object.entries(LOOK).map(([key, usual]) => [key, known[key](wanted[key], wanted) ? wanted[key] : usual]));
@@ -116,26 +132,28 @@ export function setSystemColors(colors) {
   return true;
 }
 
-// the theme of the system is light and dark in one
-export function themeById(look, id, dark = isDark()) {
+// system = the system is dark now
+export const isDarkMode = ({ mode }, system = isDark()) => (mode === 'auto' ? system : mode === 'dark');
+
+export function themeById(look, id, dark = isDarkMode(look)) {
   if (SYSTEM.includes(id)) return id === 'material' ? materialTheme(systemColors, dark) : fluentTheme(dark);
-  return (Object.hasOwn(THEMES, id) ? { id, ...THEMES[id] } : look.own.find((one) => one.id === id)) ?? { id: 'paper', ...THEMES.paper };
+  const own = look.own.find((one) => one.id === id);
+  return own ? ownTheme(own, dark) : readyTheme(Object.hasOwn(THEMES, id) ? id : 'paper', dark);
 }
 export const allThemes = (look) => [...SYSTEM, ...Object.keys(THEMES), ...look.own.map(({ id }) => id)].map((id) => themeById(look, id));
-export const shownId = (look, dark = isDark()) => (look.auto && dark ? look.night : look.theme);
 // the theme that is on now
-export const themeOf = (look, dark) => ({
-  ...themeById(look, shownId(look, dark), dark),
+export const themeOf = (look, system) => ({
+  ...themeById(look, look.theme, isDarkMode(look, system)),
   ...(CLEAR.indexOf(look.buttons) > 0 && { buttons: look.buttons }),
   ...(CLEAR.indexOf(look.panels) > 0 && { glass: PANELS[look.panels] }),
 });
-// picking a theme changes the one that is seen now
-export const withTheme = (look, id) => ({ ...look, [shownId(look) === look.night && look.auto && isDark() ? 'night' : 'theme']: id });
+export const withTheme = (look, id) => ({ ...look, theme: id });
+export const withOwn = (look, id, more) => ({ ...look, own: look.own.map((one) => (one.id === id ? changedOwn(one, more, isDarkMode(look)) : one)) });
 
 // the next one in the list, the themes of the reader are after the ready ones
 export function nextTheme(look) {
   const all = allThemes(look).map(({ id }) => id);
-  return withTheme(look, all[(all.indexOf(shownId(look)) + 1) % all.length]);
+  return withTheme(look, all[(all.indexOf(look.theme) + 1) % all.length]);
 }
 
 const newId = () => `own-${Date.now().toString(36)}`;
@@ -143,10 +161,15 @@ const newId = () => `own-${Date.now().toString(36)}`;
 // a copy of the theme that is on now, the reader changes the copy
 export function ownFrom(look, name) {
   if (look.own.length >= MOST_OWN) return look;
-  const { bg, text, accent, r, glass, serif, glows, live } = themeOf(look);
+  const { r, glass, serif } = themeOf(look);
+  const dark = isDarkMode(look);
+  const colors = (kind) => {
+    const { bg, text, accent, glows, live } = themeById(look, look.theme, kind);
+    return { bg, text, accent, glows: live ? SKIES[skyNow()] : glows };
+  };
   const like = likeOf(themeOf(look));
   const id = newId();
-  return withTheme({ ...look, own: [...look.own, { id, name, bg, text, accent, r, glass, serif, glows: live ? SKIES[skyNow()] : glows, ...(like && { like }) }] }, id);
+  return withTheme({ ...look, own: [...look.own, { id, name, ...colors(dark), r, glass, serif, dark, other: colors(!dark), ...(like && { like }) }] }, id);
 }
 
 // a theme in the colors of the picture behind the pages
@@ -156,24 +179,20 @@ export async function ownFromPicture(look, name) {
   if (!colors || look.own.length >= MOST_OWN) return look;
   const { r, serif } = themeOf(look);
   const id = newId();
-  return withTheme({ ...look, own: [...look.own, { id, name, ...colors, r, glass: 0, serif }] }, id);
+  return withTheme({ ...look, own: [...look.own, { id, name, ...colors, r, glass: 0, serif, dark: isDarkMode(look) }] }, id);
 }
 
-const SLOTS = { theme: 'themeBefore', night: 'nightBefore' };
 // remembers what was on before another theme was picked
 export function withBefore(next, last) {
-  const known = Object.entries(SLOTS).filter(([slot]) => next[slot] !== last[slot] && isTheme(last[slot], next)).map(([slot, before]) => [before, last[slot]]);
-  return { ...next, ...Object.fromEntries(known) };
+  return next.theme !== last.theme && isTheme(last.theme, next) ? { ...next, themeBefore: last.theme } : next;
 }
 
 export function removeOwn(look, id) {
   const gone = look.own.find((one) => one.id === id);
   const next = { ...look, own: look.own.filter((one) => one.id !== id) };
-  for (const [slot, before] of Object.entries(SLOTS)) {
-    // the one from before, or the ready one that it was made from
-    if (next[slot] === id) next[slot] = [next[before], gone?.like, LOOK[slot]].find((one) => one !== id && isTheme(one, next));
-    if (next[before] === id) next[before] = '';
-  }
+  // the one from before, or the ready one that it was made from
+  if (next.theme === id) next.theme = [next.themeBefore, gone?.like, LOOK.theme].find((one) => one !== id && isTheme(one, next));
+  if (next.themeBefore === id) next.themeBefore = '';
   return next;
 }
 
@@ -183,8 +202,7 @@ export function returnOwn(look, old, id) {
   const own = [...look.own];
   const at = old.own.findIndex((one) => one.id === id);
   own.splice(at, 0, old.own[at]);
-  const slots = Object.keys(SLOTS).filter((slot) => old[slot] === id);
-  return { ...look, own, ...Object.fromEntries(slots.map((slot) => [slot, id])) };
+  return { ...look, own, ...(old.theme === id && { theme: id }) };
 }
 
 // the system can change it in the evening while the window is open

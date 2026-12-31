@@ -12,10 +12,10 @@ import { hasWriting } from '#api/draftApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, message as translated, setTexts, t } from './i18n/index.js';
 import { isAndroid, isComputer } from './utils/device.js';
-import { allThemes, applyLook, edgesOf, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withBefore, withHidden, withTheme } from './theme.js';
+import { allThemes, applyLook, edgesOf, isDarkMode, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, themeOf, withBefore, withHidden, withTheme } from './theme.js';
 import { isDarkTheme } from './themes.js';
 import { loadHabits, paperNow, turnOutside } from './reader/habits.js';
-import HandNote from './components/HandNote.jsx';
+import FirstSteps from './components/FirstSteps.jsx';
 import AwakeNote from './reader/AwakeNote.jsx';
 import { useAwake } from './reader/useAwake.js';
 import { loadSettings, paperOf } from './reader/settings.js';
@@ -43,6 +43,7 @@ import { prepareBook, prepareTabs } from './utils/bookFacts.js';
 import { shelvesOf } from './utils/shelves.js';
 import { actionOf } from './utils/keys.js';
 import { isPlainClick, melt, watchMarks } from './utils/moves.js';
+import { watchPresses } from './utils/unfold.js';
 import { closeBook, openBook } from './utils/openBook.js';
 import { takeOpened } from './utils/openedBooks.js';
 import { hasMissed, rememberTouch } from './utils/trueTouch.js';
@@ -92,16 +93,17 @@ export default function App({ firstLanguage }) {
   const [message, setMessage] = useState(null); // { text, action }
   const [question, setQuestion] = useState(null); // { title, text, action, onYes, onNo, calm }, calm = nothing is deleted
   const [look, setLook] = useState(loadLook);
-  const shown = shownId(look); // "like the system" changes it in the evening
+  const isDark = isDarkMode(look); // "like the system" changes it in the evening
   const [evening, setEvening] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const theme = useMemo(() => themeOf(look), [look, shown, evening]);
+  const theme = useMemo(() => themeOf(look), [look, isDark, evening]);
   const [language, setLanguage] = useState(firstLanguage);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shelves, setShelves] = useState([]); // in the sidebar, the pages with the list of books send it
   const [due, setDue] = useState(0); // cards for the review of today
   const [jumping, setJumping] = useState(false); // Ctrl K
   const [keysOpen, setKeysOpen] = useState(false); // the list of the keys
+  const [guide, setGuide] = useState(null); // 'setup' or 'lesson', called again by the reader
   useBack(menuOpen, () => setMenuOpen(false));
   const phone = usePhone();
   const showcase = shelfLookOf(look, phone) === 'showcase';
@@ -297,6 +299,7 @@ export default function App({ firstLanguage }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [loggedIn]);
   useEffect(watchMarks, []);
+  useEffect(watchPresses, []);
   useEffect(watchUpdates, []);
 
   setTexts(language); // before the pages are drawn
@@ -317,7 +320,7 @@ export default function App({ firstLanguage }) {
     const next = withBefore(wanted, look);
     saveLook(next);
     // another theme melts in, a slider of the own theme moves at once
-    if (shownId(next) === shownId(look) && next.eink === look.eink) {
+    if (next.theme === look.theme && isDarkMode(next) === isDarkMode(look) && next.eink === look.eink) {
       melting.current = null;
       return setLook(next);
     }
@@ -332,12 +335,14 @@ export default function App({ firstLanguage }) {
   }
 
   const commands = !jumping ? [] : [
-    ...allThemes(look).map((theme) => ({ id: theme.id, dark: isDarkTheme(theme), name: theme.label ? t(theme.label) : theme.name || t('My theme') }))
-      .map(({ id, dark, name }) => ({ id, icon: dark ? 'moon' : 'sun', title: t('Theme: {name}', { name }), more: shownId(look) === id ? t('on now') : '', run: () => changeLook(withTheme(look, id)) })),
+    { id: 'mode', icon: isDark ? 'sun' : 'moon', title: isDark ? t('Make the program light') : t('Make the program dark'), run: () => changeLook({ ...look, mode: isDark ? 'light' : 'dark' }) },
+    ...allThemes(look).map((theme) => ({ id: theme.id, name: theme.label ? t(theme.label) : theme.name || t('My theme') }))
+      .map(({ id, name }) => ({ id, icon: isDark ? 'moon' : 'sun', title: t('Theme: {name}', { name }), more: look.theme === id ? t('on now') : '', run: () => changeLook(withTheme(look, id)) })),
     { id: 'next-theme', icon: 'next', title: t('Next theme'), key: 'theme', run: actions.theme },
     { id: 'own-theme', icon: 'edit', title: t('Make my own theme from this one'), run: () => { changeLook(ownFrom(look, t('My theme'))); navigate('/settings?tab=look'); } },
     { id: 'motion', icon: 'play', title: look.motion ? t('Switch the animations off') : t('Switch the animations on'), run: () => changeLook({ ...look, motion: !look.motion }) },
     ...(phone || showcase || reading ? [] : [{ id: 'side', icon: 'side', title: sideHidden ? t('Show the side panel') : t('Hide the side panel'), key: 'side', run: changeSide }]),
+    ...(reading ? [] : [{ id: 'lesson', icon: 'play', title: t('Watch the lesson again'), run: () => setGuide('lesson') }]),
     ...(isComputer ? [
       { id: 'help', icon: 'info', title: t('All the keys'), key: 'help', run: actions.help },
       { id: 'change-keys', icon: 'gear', title: t('Change the keys'), run: () => navigate('/settings?tab=keys') },
@@ -388,7 +393,7 @@ export default function App({ firstLanguage }) {
     }
   }
 
-  const shared = useMemo(() => ({ user, toast, hideToast, confirm: setQuestion, onBooks, look, theme }), [user, toast, hideToast, onBooks, look, theme]);
+  const shared = useMemo(() => ({ user, toast, hideToast, confirm: setQuestion, onBooks, look, theme, showGuide: setGuide }), [user, toast, hideToast, onBooks, look, theme]);
 
   const forLook = { look, onLook: changeLook, language, onLanguage: changeLanguage };
 
@@ -401,7 +406,7 @@ export default function App({ firstLanguage }) {
   return (
     <AppContext.Provider value={shared}>
       {theme.glass > 0 && !look.eink && <GlassLens />}
-      {theme.live && !reading && !look.eink && look.back !== 'picture' && <LivingSky onSky={() => applyLook(look)} />}
+      {theme.live && !reading && !look.eink && look.back !== 'picture' && <LivingSky dark={isDark} onSky={() => applyLook(look)} />}
       <div className={`app${menuOpen ? ' menu-open' : ''}${plain ? ' app-plain' : sideHidden ? ' app-free' : ''}${!plain && sideHidden && !showcase ? ' app-with-menu' : ''}`}>
         {!plain && (
           <>
@@ -472,7 +477,7 @@ export default function App({ firstLanguage }) {
         )}
         <Hints />
         <AwakeNote {...awake} />
-        {phone && isAndroid && loggedIn && !reading && !look.hand && <HandNote onHand={(hand) => changeLook({ ...look, hand })} />}
+        {loggedIn && !reading && <FirstSteps asked={guide} onEnd={() => setGuide(null)} {...forLook} />}
         <div className={`toast${message && !message.gone ? ' show' : ''}`} role="status" onClick={hideToast}>
           {message && <i aria-hidden="true"><Icon name={message.action?.icon ?? 'info'} size={16} filled={message.action?.icon === 'bookmark'} /></i>}
           <span>{message?.text}</span>

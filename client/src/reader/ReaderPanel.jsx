@@ -32,7 +32,8 @@ function Toc({ items, current, onGo }) {
 export default function ReaderPanel({ ready, search, stopSearch, recognizer, tab, onTab, onClose, toc, current, notes, drawn, focusedId, onGo, onSaved, onDeleted, onLinked, ebookId, onExport }) {
   const [color, setColor] = useState(null); // show only this color, null = everything
   const marks = notes.filter((n) => n.kind !== 'thought');
-  const manyColors = new Set(marks.filter((n) => n.kind === 'highlight').map((n) => n.color)).size > 1;
+  const colors = new Set(marks.filter((n) => n.kind === 'highlight').map((n) => n.color));
+  const manyColors = colors.size > 1;
   // a note opened from the page is always visible
   const places = marks.filter((n) => !color || !manyColors || (n.kind === 'highlight' && n.color === color) || n.id === focusedId);
   const thoughts = notes.filter((n) => n.kind === 'thought');
@@ -77,7 +78,7 @@ export default function ReaderPanel({ ready, search, stopSearch, recognizer, tab
         {tab === 'search' && <SearchTab key={String(ready)} ready={ready} search={search} stopSearch={stopSearch} recognizer={recognizer} onGo={onGo} />}
         {tab === 'notes' && (
           <>
-            {manyColors && <div className="color-filter">{t('Show only')} <ColorDots label={t('Show only')} value={color} onPick={(name) => setColor(name === color ? null : name)} /></div>}
+            {manyColors && <div className="color-filter">{t('Show only')} <ColorDots label={t('Show only')} only={colors} value={color} onPick={(name) => setColor(name === color ? null : name)} /></div>}
             {drawn.length > 0 && (
               <p className="drawn-pages">
                 {t('Drawn on pages')}: {drawn.map((page) => <button key={page} type="button" onClick={() => onGo(page)}>{page + 1}</button>)}

@@ -243,7 +243,7 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, comi
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const box = useRef(null);
   const isPhone = usePhone(); // there the window lies over the text
-  useLeave(box);
+  useLeave(box, true);
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
     <div className="popover" ref={box}>

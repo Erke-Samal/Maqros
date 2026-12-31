@@ -53,9 +53,9 @@ test('the library: calm, showcase, catalog', { timeout: 90000 }, async (t) => {
   await app.run(`await click('.table-head .col-title'); await until(() => $('.table-head [aria-pressed=true]')); const all = titles(); if (all[0] > all.at(-1)) throw new Error(all.join());`);
   await app.run(`await click('.page-icons [aria-label="More"]'); await click('[aria-label="Select"]'); await until(() => $('.picked-bar') && !$('.book-panel')); await click('.book-row'); await until(() => $('.table-mark.on'));`);
   await shot(app, 'catalog-select');
-  for (const [name, change] of [['eink', { eink: true }], ['glass', { theme: 'glass' }], ['night', { theme: 'night' }]]) {
+  for (const [name, change] of [['eink', { eink: true }], ['glass', { theme: 'glass', mode: 'dark' }], ['night', { theme: 'night', mode: 'dark' }]]) {
     for (const shelfLook of ['calm', 'showcase', 'catalog']) if (process.env.SHOTS) {
-      await look(app, { eink: false, theme: 'paper', ...change, shelfLook });
+      await look(app, { eink: false, theme: 'paper', mode: 'light', ...change, shelfLook });
       await shot(app, `${name}-${shelfLook}`);
     }
   }
@@ -84,7 +84,7 @@ test('no page is wider than a phone', { timeout: 60000 }, async (t) => {
   await app.run(`await until(() => Math.abs(innerWidth - arguments[0]) < 60)`, PHONE[0]);
   for (const [address, part] of [['/library', '.welcome'], ['/notes', '.filters'], ['/words', 'h1'], ['/settings', '.settings']]) {
     const [right, width] = await app.run(`history.pushState(null, '', arguments[0]); dispatchEvent(new PopStateEvent('popstate')); await until(() => $(arguments[1])); await sleep(300);
-      return [Math.max(document.documentElement.scrollWidth, ...$$('.filters > *, .welcome > :not(.welcome-look)').map((one) => one.getBoundingClientRect().right)), innerWidth];`, address, part);
+      return [Math.max(document.documentElement.scrollWidth, ...$$('.filters > *, .welcome > *').map((one) => one.getBoundingClientRect().right)), innerWidth];`, address, part);
     assert.ok(right <= width, `${address}: ${right} of ${width}`);
   }
   // the fields of an own theme stay inside of their card
@@ -186,4 +186,16 @@ test('glass buttons over a plain page', { timeout: 90000 }, async (t) => {
     assert.ok(box > 120);
     await shot(app, `glass-${theme}-${buttons}`);
   }
+});
+
+test('a window grows out of its button and goes back into it', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, BOOKS[0]));
+  // the first picture of the window lies on the button, whatever the size of the window is
+  const [button, plate] = await app.run(`const one = $('[aria-label="View"]'); const { left, top, width, height } = one.getBoundingClientRect();
+    one.click(); const popover = await until(() => $('.popover:not([hidden])')); const all = await until(() => popover.getAnimations().length && popover.getAnimations());
+    all.forEach((move) => { move.pause(); move.currentTime = 0; }); const now = popover.getBoundingClientRect(); all.forEach((move) => move.play());
+    return [[left, top, width, height], [now.left, now.top, now.width, now.height]];`);
+  button.forEach((side, i) => assert.ok(Math.abs(side - plate[i]) < 1.5, `${button} and ${plate}`));
+  await app.run(`await sleep(600); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await until(() => !$('.popover:not([hidden])') && !$('.ghost'));`);
 });

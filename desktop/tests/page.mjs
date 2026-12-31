@@ -71,12 +71,23 @@ export const BAR = `
   };
 `;
 
-// the last argument can be { env }
+// the last argument can be { env, firstSteps }
 export async function open(dataDir, ...args) {
-  const { env } = typeof args.at(-1) === 'object' ? args.pop() : {};
+  const { env, firstSteps } = typeof args.at(-1) === 'object' ? args.pop() : {};
   const app = await openApp({ dataDir, args, env });
   opened.push([dataDir, app]);
   const run = (js, ...args) => app.run(HELPERS + js, ...args);
+  // the setup and the lesson of the first start have their own test
+  const steps = await run(`const first = !localStorage.getItem('first-steps'); if (first) localStorage.setItem('first-steps', 'done'); return first`);
+  if (steps && !args.length && !firstSteps) {
+    await run(`window.old = true; setTimeout(() => location.reload(), 50);`);
+    // a question asked in the middle of the reload has no answer, so it is asked again
+    for (let i = 0, fresh = false; i < 40 && !fresh; i += 1) {
+      await new Promise((done) => setTimeout(done, 250));
+      fresh = await run(`return !window.old && document.readyState === 'complete'`).catch(() => false);
+    }
+  }
+  if (firstSteps) await run(`localStorage.removeItem('first-steps');`);
   if (!args.length) await run(`await until(() => $('.library') && !$('.library [role=status]'));`);
   return {
     ...app,
@@ -84,9 +95,10 @@ export async function open(dataDir, ...args) {
 
     async add(...files) {
       const list = files.map((file) => ({ name: path.basename(file), data: fs.readFileSync(file).toString('base64') }));
-      await run(`const before = $$('.book').length;
+      await run(`const count = () => Number($('.case-all .muted')?.textContent) || $$('.book').length; // the showcase of a phone has no list
+        const before = count();
         choose(arguments[0].map(({ name, data }) => new File([bytes(data)], name)));
-        await until(() => $$('.book').length === before + arguments[0].length || $('.failed'), 40000);
+        await until(() => count() === before + arguments[0].length || $('.failed'), 40000);
         if ($('.failed')) throw new Error($('.failed').innerText);
         await until(() => !$('.uploading'));`, list);
     },

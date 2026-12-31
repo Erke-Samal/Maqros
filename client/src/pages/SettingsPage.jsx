@@ -112,7 +112,7 @@ function Sections({ values, news }) {
 }
 
 export default function SettingsPage({ look, onLook, language, onLanguage }) {
-  const { confirm } = useApp();
+  const { confirm, showGuide } = useApp();
   const { news } = useUpdates();
   const [settings, setSettings] = useState(() => loadSettings());
   const [habits, setHabits] = useState(loadHabits);
@@ -247,6 +247,10 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
         {tab === 'about' && (
           <section>
             <h2>Maqros</h2>
+            <div className="settings-row">
+              <button type="button" className="btn" onClick={() => showGuide('lesson')}><Icon name="play" size={16} /> {t('Watch the lesson again')}</button>
+              <button type="button" className="btn" onClick={() => showGuide('setup')}><Icon name="gear" size={16} /> {t('Set up the program again')}</button>
+            </div>
             <Updates />
             <About />
           </section>

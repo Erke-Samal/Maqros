@@ -21,6 +21,14 @@ test('the library in the window', { timeout: 90000 }, async (t) => {
     return $$('.book img').map((img) => img.naturalWidth);`);
   assert.ok(covers.length >= 4 && covers.every((width) => width > 0), `covers: ${covers}`);
 
+  // the page of a book shows the cover too, with the sign "read" in its corner
+  const sizes = await app.run(`const { id } = (await core('books')).find((one) => one.title.includes('Alice'));
+    history.pushState(null, '', '/book/' + id); dispatchEvent(new PopStateEvent('popstate')); await until(() => $('.book-cover .cover'));
+    const width = (one) => Math.round(one.getBoundingClientRect().width);
+    const sizes = [width($('.book-cover')), width($('.book-cover > .cover')), width($('.book-cover > span:not(.cover)'))];
+    history.back(); await until(() => titles().length === 6); return sizes;`);
+  assert.deepEqual(sizes, [220, 220, 42]);
+
   const found = await app.run(`type($('input[type=search]'), 'time mach'); await until(() => titles().length === 1);
     const found = titles(); type($('input[type=search]'), ''); await until(() => titles().length === 6); return found;`);
   assert.match(found[0], /Time Machine/);

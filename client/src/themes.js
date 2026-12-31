@@ -3,17 +3,51 @@
 import { alpha, brightness, contrast, HEX, hsl, mix, reach, worst } from './utils/colors.js';
 import { SKIES, skyBacks } from './utils/sky.js';
 
+// every theme is a light one and a dark one of the same character.
 // r = roundness of corners, glass = how clear the panels are, in %. serif = headings in a font of books.
 // live = the light behind the glass moves and follows the time of the day
 export const THEMES = {
-  paper: { label: 'Paper', bg: '#f9f4ea', text: '#2d2720', accent: '#1f6b49', r: 12, glass: 0, serif: true },
-  strict: { label: 'Strict', bg: '#ffffff', text: '#232326', accent: '#1264a3', r: 10, glass: 0, serif: false },
-  glass: { label: 'Glass', bg: '#0b0d17', text: '#f5f6fa', accent: '#a9c4ff', r: 16, glass: 80, serif: false, glows: ['#4a5cff', '#a04bf0', '#0f9fb1'] },
-  night: { label: 'Night', bg: '#0b0c0e', text: '#f4f4f6', accent: '#ff7a5e', r: 11, glass: 0, serif: false },
-  forest: { label: 'Forest', bg: '#101a15', text: '#e8efe9', accent: '#6fcf97', r: 12, glass: 0, serif: true },
-  sunset: { label: 'Sunset', bg: '#1c1016', text: '#fbede6', accent: '#ffa25e', r: 14, glass: 55, serif: true, glows: ['#d0552f', '#8f3468', '#2b5a76'] },
-  aurora: { label: 'Aurora', bg: '#0c1220', text: '#f2f5fb', accent: '#8fd9c4', r: 16, glass: 60, serif: true, glows: SKIES.night, live: true },
+  paper: {
+    label: 'Paper', r: 12, glass: 0, serif: true,
+    light: { bg: '#f9f4ea', text: '#2d2720', accent: '#1f6b49' },
+    dark: { bg: '#1f1b17', text: '#efe7da', accent: '#83cfa3' },
+  },
+  strict: {
+    label: 'Strict', r: 10, glass: 0, serif: false,
+    light: { bg: '#ffffff', text: '#232326', accent: '#1264a3' },
+    dark: { bg: '#1c1c1f', text: '#f0f0f2', accent: '#82bfea' },
+  },
+  glass: {
+    label: 'Glass', r: 16, glass: 80, serif: false,
+    light: { bg: '#e8ecf9', text: '#1a2036', accent: '#3b50c8', glows: ['#5f7dff', '#b77bf5', '#3fbfd2'] },
+    dark: { bg: '#0b0d17', text: '#f5f6fa', accent: '#a9c4ff', glows: ['#4a5cff', '#a04bf0', '#0f9fb1'] },
+  },
+  night: { // the name from the time when it was only dark
+    label: 'Coral', r: 11, glass: 0, serif: false,
+    light: { bg: '#fff4f0', text: '#30211e', accent: '#bf3d26' },
+    dark: { bg: '#0b0c0e', text: '#f4f4f6', accent: '#ff7a5e' },
+  },
+  forest: {
+    label: 'Forest', r: 12, glass: 0, serif: true,
+    light: { bg: '#e9f1e7', text: '#1c2a21', accent: '#28703f' },
+    dark: { bg: '#101a15', text: '#e8efe9', accent: '#6fcf97' },
+  },
+  sunset: {
+    label: 'Sunset', r: 14, glass: 55, serif: true,
+    light: { bg: '#fdece1', text: '#35201c', accent: '#a9451a', glows: ['#ff8a52', '#e673a4', '#6fa8d6'] },
+    dark: { bg: '#1c1016', text: '#fbede6', accent: '#ffa25e', glows: ['#d0552f', '#8f3468', '#2b5a76'] },
+  },
+  aurora: {
+    label: 'Aurora', r: 16, glass: 60, serif: true, live: true,
+    light: { bg: '#edf4f6', text: '#172730', accent: '#17695e', glows: SKIES.day },
+    dark: { bg: '#0c1220', text: '#f2f5fb', accent: '#8fd9c4', glows: SKIES.night },
+  },
 };
+
+export function readyTheme(id, dark) {
+  const { light, dark: night, ...rest } = THEMES[id];
+  return { id, ...rest, ...(dark ? night : light) };
+}
 
 // what the numbers of a theme do not say. title = the font of headings, time (ms) and ease = how things move, lift (px) =
 // how far a book rises under the mouse. covers = the hues of drawn covers: span degrees after from, s = saturation,
@@ -87,7 +121,7 @@ export function derive(theme, flat = false) {
   const solid = mix(bg, '#ffffff', dark ? 0.08 : 0.6);
   const side = mix(bg, theme.text, dark ? 0.045 : 0.04);
   // the letters stay the same all day, so they are counted for every sky
-  const skies = theme.live ? Object.keys(SKIES).flatMap((sky) => skyBacks(bg, sky)) : [];
+  const skies = theme.live ? Object.keys(SKIES).flatMap((sky) => skyBacks(bg, sky, dark)) : [];
   const clouds = glass && !flat ? [...glowsOf(theme).map((glow) => mix(bg, glow, glowPower(theme))), ...skies] : [];
   const still = [bg, solid, side, ...clouds];
   const button = buttonOf(theme, glass, dark, flat);
@@ -178,27 +212,56 @@ export function paperOfTheme({ bg: wanted, text, accent }) {
 
 // ---------- themes of the reader ----------
 export const MOST_OWN = 30;
+const areColors = (one) => [one?.bg, one?.text, one?.accent].every((color) => typeof color === 'string' && HEX.test(color));
+const colorsOf = ({ bg, text, accent, glows }) => ({
+  bg,
+  text,
+  accent,
+  ...(Array.isArray(glows) && glows.length === 3 && glows.every((glow) => typeof glow === 'string' && HEX.test(glow)) && { glows }),
+});
 const between = (value, low, high, usual) => (Number.isFinite(value) ? Math.min(high, Math.max(low, Math.round(value))) : usual);
 
 export function cleanOwn(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
   return list.filter((one) => {
-    const good = typeof one?.id === 'string' && one.id.startsWith('own-') && !seen.has(one.id) && [one.bg, one.text, one.accent].every((color) => typeof color === 'string' && HEX.test(color));
+    const good = typeof one?.id === 'string' && one.id.startsWith('own-') && !seen.has(one.id) && areColors(one);
     if (good) seen.add(one.id);
     return good;
   }).slice(0, MOST_OWN).map((one) => ({
     id: one.id,
     name: typeof one.name === 'string' ? one.name.slice(0, 40) : '',
-    bg: one.bg,
-    text: one.text,
-    accent: one.accent,
+    ...colorsOf(one),
     r: between(one.r, 0, 24, 12),
     glass: between(one.glass, 0, 100, 0),
     serif: one.serif === true,
     ...(isReady(one.like) && { like: one.like }),
-    ...(Array.isArray(one.glows) && one.glows.length === 3 && one.glows.every((glow) => typeof glow === 'string' && HEX.test(glow)) && { glows: one.glows }),
+    ...(typeof one.dark === 'boolean' && { dark: one.dark }),
+    ...(areColors(one.other) && { other: colorsOf(one.other) }),
   }));
+}
+
+// the colors of an own theme are for the light or for the dark mode, other = the ones for the other mode. until the reader
+// has chosen them they are counted: the same accent on a paper of the other kind
+const isForDark = (own) => own.dark ?? isDarkTheme(own);
+function turned({ bg, text, accent }, dark) {
+  const back = mix(dark ? '#131316' : '#ffffff', accent, dark ? 0.06 : 0.07);
+  const ink = mix(isDarkTheme({ bg }) === dark ? text : bg, dark ? '#ffffff' : '#000000', 0.3);
+  return { bg: back, text: reach(ink, [back], 10), accent: reach(accent, [back], 4.5) };
+}
+export function ownTheme({ other, ...own }, dark) {
+  if (isForDark(own) === dark) return own;
+  const { glows, ...rest } = own;
+  return { ...rest, ...(other ?? turned(own, dark)) };
+}
+// colors change only in the mode that is seen, the rest is the same for both
+export function changedOwn(own, { bg, text, accent, ...rest }, dark) {
+  const colors = Object.fromEntries(Object.entries({ bg, text, accent }).filter(([, color]) => color));
+  // the clouds of a copied theme belong to its old colors
+  const paint = (old) => ({ ...colorsOf(old), ...colors, ...((bg || accent) && { glows: undefined }) });
+  const next = { ...own, dark: isForDark(own), ...rest };
+  if (!Object.keys(colors).length) return next;
+  return next.dark === dark ? { ...next, ...paint(own) } : { ...next, other: paint(ownTheme(own, dark)) };
 }
 
 // ---------- before the themes there were two styles, a dark mode and seven colors ----------
@@ -213,16 +276,11 @@ export function fromOldStyle({ style, mode, color }) {
   const usual = style === 'warm' ? 'green' : 'blue';
   const [hue, light] = OLD_COLORS[color] ?? OLD_COLORS[usual];
   const make = (kind) => ({
-    id: `own-old-${kind}`, name: '', bg: OLD_PAGES[style][kind][0], text: OLD_PAGES[style][kind][1],
+    name: '', bg: OLD_PAGES[style][kind][0], text: OLD_PAGES[style][kind][1],
     accent: kind === 'dark' ? hsl(hue, 0.6, 0.68) : hsl(hue, 0.78, light / 100), r: style === 'warm' ? 12 : 10, glass: 0, serif: style === 'warm',
   });
-  const own = [];
-  const keep = (theme) => {
-    own.push(theme);
-    return theme.id;
-  };
-  const day = () => ((color ?? usual) === usual ? (style === 'warm' ? 'paper' : 'strict') : keep(make('light')));
-  if (mode === 'dark') return { theme: keep(make('dark')), own };
-  if (mode === 'light') return { theme: day(), own };
-  return { theme: day(), night: keep(make('dark')), auto: true, own };
+  const theme = style === 'warm' ? 'paper' : 'strict';
+  const shown = mode === 'dark' || mode === 'light' ? mode : 'auto';
+  if ((color ?? usual) === usual) return { theme, mode: shown, own: [] };
+  return { theme: 'own-old', mode: shown, own: [{ ...make('light'), id: 'own-old', dark: false, other: make('dark'), like: theme }] };
 }

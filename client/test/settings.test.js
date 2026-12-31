@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bookCss, DEFAULTS, loadSettings, PAPERS, paperOf, saveSettings, upgraded } from '../src/reader/settings.js';
-import { THEMES } from '../src/themes.js';
+import { readyTheme } from '../src/themes.js';
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) };
 test.beforeEach(() => saved.clear());
+
+const FOREST = readyTheme('forest', true);
 
 test('the usual paper of an old reader follows the theme, a chosen one stays', () => {
   assert.equal(upgraded({ paper: 'light' }).paper, 'theme');
@@ -34,10 +36,10 @@ test('the own settings of one book are not touched', () => {
 });
 
 test('a book takes the colors of the theme', () => {
-  const css = bookCss({ ...DEFAULTS, theme: THEMES.forest });
-  assert.match(css, new RegExp(`background: ${THEMES.forest.bg} !important`));
+  const css = bookCss({ ...DEFAULTS, theme: FOREST });
+  assert.match(css, new RegExp(`background: ${FOREST.bg} !important`));
   assert.match(css, /::selection \{ background: rgba\(111, 207, 151, 0\.3\)/);
-  assert.match(bookCss({ ...DEFAULTS, paper: 'sepia', theme: THEMES.forest }), /::selection \{ background: hsl\(206/);
-  assert.equal(paperOf({ paper: 'sepia', theme: THEMES.forest }).bg, PAPERS.sepia.bg);
-  assert.equal(paperOf({ paper: 'eink', theme: THEMES.forest }).bg, '#ffffff');
+  assert.match(bookCss({ ...DEFAULTS, paper: 'sepia', theme: FOREST }), /::selection \{ background: hsl\(206/);
+  assert.equal(paperOf({ paper: 'sepia', theme: FOREST }).bg, PAPERS.sepia.bg);
+  assert.equal(paperOf({ paper: 'eink', theme: FOREST }).bg, '#ffffff');
 });
