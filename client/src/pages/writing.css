@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 @import '@fontsource-variable/literata/wght.css';
 @import '@fontsource-variable/literata/wght-italic.css';
+@import '@fontsource/stix-two-math/400.css';
 
 /* the list */
 .drafts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; }
@@ -26,8 +27,12 @@
 
 /* one text */
 .draft-page { max-width: 760px; min-height: 100vh; margin: 0 auto; padding: 0 22px 130px; }
-.write-head { position: sticky; top: 0; z-index: 12; display: flex; align-items: center; gap: 4px; margin: 0 -14px; padding: 8px 0; }
+.write-head { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 4px; margin: 0 -14px; padding: 8px 0; }
 .write-head::before { content: ''; position: absolute; inset: 0 -8px -10px; z-index: -1; background: linear-gradient(var(--window) 70%, transparent); pointer-events: none; }
+/* over a picture a strip of one color would be a dark box: the line is a floating bar of glass there */
+:is([data-back='picture'], [data-glass]) .write-head { top: 6px; padding: 3px 6px; }
+:is([data-back='picture'], [data-glass]) .write-head::before { inset: 0; border-radius: var(--r-full); background: var(--float); -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none); box-shadow: 0 0 0 1px var(--line); }
+[data-frosted] .write-head::before { background: var(--window); }
 .write-status { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--fs-s); text-align: center; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .write-status b { color: var(--danger); }
 .write-head .popover { right: 0; left: auto; max-height: calc(100vh - 90px); overflow-y: auto; }
@@ -49,6 +54,7 @@
 .sheet ::placeholder { color: var(--muted); opacity: .55; }
 :is(.draft-story, .draft-poem) .sheet :is(.sheet-title, .sheet-author) { text-align: center; }
 .sheet-text { min-height: 45vh; outline: 0; overflow-wrap: anywhere; font-variant-ligatures: normal; counter-reset: note; }
+.sheet-text :is(h1, h2, h3) { font-family: inherit; } /* a theme has its own font for titles */
 .sheet-text a { color: var(--accent-text); }
 .sheet-text sup[data-note] { padding: 0 2px; color: var(--accent-text); font-weight: 600; cursor: pointer; counter-increment: note; }
 .sheet-text sup[data-note]::after { content: counter(note); }
@@ -86,6 +92,20 @@
 .write-ask .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .write-ask .chip { justify-content: center; min-width: 40px; padding-inline: 12px; }
 .write-ask textarea { width: 100%; resize: vertical; }
+.write-formula math { font-family: 'STIX Two Math', math; }
 .write-formula { overflow-x: auto; padding: 14px; border-radius: var(--r-m); background: var(--hover); font-size: 1.15rem; text-align: center; }
 .write-ask .check { display: flex; align-items: center; gap: 10px; font-weight: 500; }
 .app:has(.draft-page) .toast { bottom: 84px; }
+@media (max-width: 600px) { .sheet-text p:not([style]) { text-align: start; } } /* a short line stretched to both edges has holes */
+/* with the keyboard open there is half a screen: the button "Done" stays in sight */
+@media (max-width: 600px) {
+  .write-ask .chips { flex-wrap: nowrap; margin-inline: -20px; padding-inline: 20px; overflow-x: auto; scrollbar-width: none; }
+  .write-ask .chip { flex: none; }
+  .write-ask .dialog-actions { margin-top: 0; }
+}
+@media (max-width: 600px) and (max-height: 560px) {
+  .dialog:has(.write-ask) { max-height: 96dvh; }
+  .write-ask { gap: 9px; }
+  .write-ask textarea { height: 62px; min-height: 0; }
+  .write-formula { padding: 8px; }
+}

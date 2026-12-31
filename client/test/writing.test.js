@@ -68,3 +68,10 @@ test('the zip is a real one', () => {
   assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50);
   assert.equal(bytes.readUInt32LE(bytes.readUInt32LE(bytes.length - 6)), 0x02014b50);
 });
+
+test('a book with formulas brings their font', () => {
+  const font = new Uint8Array([1, 2, 3]);
+  const names = (...content) => epubFiles(DRAFT, make(...content), math, font).map(([name]) => name);
+  assert.ok(names({ type: 'formula', attrs: { tex: 'x' } }).includes('book/math.woff2'));
+  assert.ok(!names({ type: 'paragraph' }).includes('book/math.woff2'));
+});

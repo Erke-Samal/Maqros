@@ -129,7 +129,7 @@ function nest(heads) {
 }
 
 // day = "2026-12-31", so a text that did not change is the same book again
-export function epubFiles({ id, kind, title, author, day }, doc, math) {
+export function epubFiles({ id, kind, title, author, day }, doc, math, mathFont) {
   const splits = hasChapters(kind);
   const pictureName = (src, number) => `pictures/${number}.${typeOf(src).slice(6)}`;
   const { chapters, pictures } = makeChapters(doc, { kind, math, splits, pictureName });
@@ -141,11 +141,13 @@ export function epubFiles({ id, kind, title, author, day }, doc, math) {
   const heads = chapters.flatMap(({ heads: own }, i) => own.map((head) => ({ ...head, href: `text-${i + 1}.xhtml#${head.id}` })));
   const contents = nest(heads.length ? heads : [{ href: pages[0][0], level: 1, title }]);
 
+  const font = mathFont && chapters.some(({ html }) => html.includes('<math')) && mathFont;
   const items = [
     '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
     '<item id="style" href="style.css" media-type="text/css"/>',
     ...pages.map(([name, , html]) => `<item id="${name.replace('.xhtml', '')}" href="${name}" media-type="application/xhtml+xml"${html.includes('<math') ? ' properties="mathml"' : ''}/>`),
     ...pictures.map((src, i) => `<item id="picture-${i + 1}" href="${pictureName(src, i + 1)}" media-type="${typeOf(src)}"/>`),
+    ...(font ? ['<item id="math-font" href="math.woff2" media-type="font/woff2"/>'] : []),
   ];
   return [
     ['mimetype', 'application/epub+zip'],
@@ -165,13 +167,14 @@ ${items.join('\n')}
 </package>
 `],
     ['book/nav.xhtml', page(lang, title, `<nav epub:type="toc"><h1>${escape(title)}</h1>${contents}</nav>\n`)],
-    ['book/style.css', styleOf(kind, 'body') + TITLE],
+    ['book/style.css', (font ? "@font-face { font-family: 'STIX Two Math'; src: url(math.woff2) format('woff2'); }" : '') + styleOf(kind, 'body') + TITLE],
+    ...(font ? [['book/math.woff2', font]] : []),
     ...pages.map(([name, own, html]) => [`book/${name}`, page(lang, own, html, style)]),
     ...pictures.map((src, i) => [`book/${pictureName(src, i + 1)}`, bytesOf(src)]),
   ];
 }
 
-export const makeEpub = (draft, doc, math) => new Blob(zip(epubFiles(draft, doc, math)), { type: 'application/epub+zip' });
+export const makeEpub = (draft, doc, math, mathFont) => new Blob(zip(epubFiles(draft, doc, math, mathFont)), { type: 'application/epub+zip' });
 
 // everything in one file, a browser and an office program open it
 export function makeWebPage({ kind, title, author }, doc, math) {

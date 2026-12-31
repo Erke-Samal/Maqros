@@ -48,6 +48,7 @@ const COMMON = `
 :root mark.pink { background: #ff9ac173; }
 :root sup, :root sub { font-size: .72em; line-height: 0; }
 :root [data-tex] { text-indent: 0; }
+:root math { font-family: 'STIX Two Math', 'Cambria Math', math; }
 :root div[data-tex] { margin: 1em 0; overflow-x: auto; overflow-y: hidden; text-align: center; }`;
 
 const OWN = {

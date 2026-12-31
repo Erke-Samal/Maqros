@@ -15,7 +15,7 @@ import { t } from '../i18n/index.js';
 import { finishTrash, restoreNote, trashNote } from '../utils/noteTrash.js';
 import AskDialog from '../writing/AskDialog.jsx';
 import { fileName, makeEpub, makeWebPage } from '../writing/book.js';
-import { goTo, loadMath, math, openEditor, pictureOf, shownState } from '../writing/editor.js';
+import { goTo, loadMath, loadMathFont, math, openEditor, pictureOf, shownState } from '../writing/editor.js';
 import { firstDoc, KINDS, kindOf, numbersOf, styleOf } from '../writing/kinds.js';
 import { countWords, headingsOf, readDoc, schema, startOf } from '../writing/schema.js';
 import Tools from '../writing/Tools.jsx';
@@ -226,7 +226,9 @@ export default function DraftPage() {
     try {
       await save();
       await loadMath();
-      await action(view.current.state.doc);
+      const { doc } = view.current.state;
+      const formulas = JSON.stringify(doc).includes('"tex"');
+      await action(doc, formulas ? await loadMathFont() : undefined);
     } catch (err) {
       toast(err.message);
     } finally {
@@ -234,12 +236,12 @@ export default function DraftPage() {
     }
   }
 
-  const makeBook = () => work(async (doc) => {
+  const makeBook = () => work(async (doc, font) => {
     const old = about.bookId && await getEbook(about.bookId).catch(() => null);
     const make = async () => {
       let book;
       try {
-        book = await uploadEbook(new File([makeEpub(file, doc, math)], `${fileName(file.title)}.epub`), { title: file.title, author: file.author });
+        book = await uploadEbook(new File([makeEpub(file, doc, math, font)], `${fileName(file.title)}.epub`), { title: file.title, author: file.author });
       } catch (err) {
         if (err.status === 409 && old) return navigate(`/read/${old.id}`); // nothing has changed since
         throw err;
@@ -260,8 +262,8 @@ export default function DraftPage() {
     });
   });
 
-  const saveAs = (extension, make) => work(async (doc) => {
-    if (await saveFile(`${fileName(file.title)}.${extension}`, make(file, doc, math)) !== false) toast(t('Saved'));
+  const saveAs = (extension, make) => work(async (doc, font) => {
+    if (await saveFile(`${fileName(file.title)}.${extension}`, make(file, doc, math, font)) !== false) toast(t('Saved'));
   });
 
   function remove() {

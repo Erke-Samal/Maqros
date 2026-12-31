@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the sheet that can be written on. React draws the buttons around it, everything inside belongs to ProseMirror
+import mathFontUrl from '@fontsource/stix-two-math/files/stix-two-math-math-400-normal.woff2?url';
 import { baseKeymap, chainCommands, exitCode, lift, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { ellipsis, emDash, InputRule, inputRules, textblockTypeInputRule, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules';
@@ -130,6 +131,8 @@ const plugins = () => [
 // formulas come as MathML, the small library for it is loaded with the first one
 let temml;
 export const loadMath = async () => { temml ??= (await import('temml')).default; };
+// the font of the formulas for a book, other readers may have none
+export const loadMathFont = async () => new Uint8Array(await (await fetch(mathFontUrl)).arrayBuffer());
 export const math = (tex, displayMode) => temml.renderToString(tex, { displayMode, xml: true });
 export function goodFormula(tex) {
   try { temml.renderToString(tex, { throwOnError: true }); return true; } catch { return false; }
