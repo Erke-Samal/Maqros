@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { isApp, openUrl } from '#api/platform.js';
 import { t } from '../i18n/index.js';
 
@@ -26,6 +27,11 @@ export default function About() {
       </p>
       <p className="muted">
         {t('Books are opened with foliate-js (MIT), PDF.js (Apache 2.0) and djvu-rs (MIT).')}
+      </p>
+      <p className="muted about-legal">
+        <span>Copyright © 2026 {AUTHOR}</span>
+        <span>{t('Maqros is free software and comes without any warranty. You may change and share it under the AGPL license, version 3 or later, if you keep the name of the author and a link to the original.')}</span>
+        <span><Outside href={`${SOURCE}/blob/main/LICENSE`}>{t('License')}</Outside> <Outside href={`${SOURCE}/blob/main/NOTICE`}>{t('Additional terms')}</Outside></span>
       </p>
     </>
   );

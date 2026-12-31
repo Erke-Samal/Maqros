@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a theme is a few numbers, all the other colors of the program are counted from them
 import { alpha, brightness, contrast, HEX, hsl, mix, reach, worst } from './utils/colors.js';
 import { SKIES, skyBacks } from './utils/sky.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the app has no server: every request is a command of desktop/src/commands.rs
 import { invoke } from '@tauri-apps/api/core';
 import { ApiError } from '../../utils/apiError.js';

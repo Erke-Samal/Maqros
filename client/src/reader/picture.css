@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .picture-view { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #141414f2; color: #fff; touch-action: none; user-select: none; outline: 0; }
 .picture-view::backdrop { background: none; }
 /* many drawings are black lines on nothing, so there is always a paper under them */

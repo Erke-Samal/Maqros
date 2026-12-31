@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The key of the reader for a translator, and what it has already translated. Both stay on this device.
 //! The app itself asks the translator (desktop/src/translator.rs).
 use crate::db::{Library, now};

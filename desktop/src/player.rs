@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // reading aloud as a player of the system: the keys of a keyboard and of headphones, the panel of the desktop and its
 // lock screen talk to it (MPRIS). the page hears maqros-player and decides itself. Android has PlayerService.kt
 use maqros_core::{Error, Result};

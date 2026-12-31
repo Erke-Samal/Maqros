@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // translates the chapter a little ahead of the reader: a page that nobody opens costs nothing
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasTranslator, keepTranslations, keptTranslations, translateMany } from '#api/translatorApi.js';

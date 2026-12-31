@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .find-book { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .find-book > p, .found-books { flex-basis: 100%; margin: 0; }
 .found-books { display: grid; gap: 2px; max-height: 340px; padding: 0; overflow: auto; list-style: none; }

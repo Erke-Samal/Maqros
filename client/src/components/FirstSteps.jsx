@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the first start: a short setup, then a short lesson. both can be called again from the settings
 import { lazy, Suspense, useState } from 'react';
 

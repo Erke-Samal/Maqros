@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Additional terms under section 7: see NOTICE
 -- The files in `maqros-sync`. Every device writes only its own ones, a row in one line, and of two versions of a row
 -- the newer one is right. The same rules are in core/src/sync.rs.
 

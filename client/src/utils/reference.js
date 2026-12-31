@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a quote with its source, for an essay or a paper: “…” (Author. Title. Publisher, 1937. P. 12)
 import { t } from '../i18n/index.js';
 import { pdfPlace } from '../reader/pageText.js';

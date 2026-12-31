@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 /* the shapes of Android for the theme "Like Android", its colors are in material.js. only the look: every button stays where
    it is in the other themes. :where, so the rules of a page and of a finger are stronger, as they are for the other themes */
 :root[data-material] { --title-weight: 500; }

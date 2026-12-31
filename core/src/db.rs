@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 use crate::backup::{self, finish_restore};
 use crate::folder::{NewFile, SETTING};
 use crate::sync::SYNC_DIR;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the frame of a piece that is cut out. a box = { left, top, right, bottom }, a point = [x, y], in pixels of the window
 export const SMALLEST = 24;
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // decodes djvu pages away from the page, so the reader doesn't freeze. source of the wasm: client/djvu-wasm
 import init, { Book } from './maqros_djvu.js';
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a window comes from the side of the button that opened it and goes back there. it is painted once, with its background and
 // everything inside, and then only becomes a little bigger and visible. a sheet of a phone comes from the edge of the screen
 import { isSheet } from './sheets.js';

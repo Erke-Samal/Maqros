@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The files of `maqros-sync` under a password, for a folder that goes through somebody else's cloud. A locked file is
 //! `maqros-lock-1`, 16 bytes of salt, 24 bytes of nonce and the text in XChaCha20-Poly1305. The key is Argon2id of the
 //! password and the salt. The kind of the file is signed too, so a file can't be given out as another one.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Deleted books. For 30 days a book keeps everything it had and can come back, after that only a mark stays for the
 //! other devices. Its file in the folder of the reader is never destroyed, it stays in `.deleted`.
 use crate::books::{BOOK_IDS, Book};

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 /* the shapes of Windows 11 for the theme "Like Windows", its colors are in fluent.js. only the look, as in material.css */
 :root[data-fluent] {
   --sans: var(--ui-font, 'Segoe UI Variable Text'), 'Segoe UI', 'Adwaita Sans', Inter, system-ui, sans-serif;

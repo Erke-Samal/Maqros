@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the translation of a paragraph stands in its place in the book. the words of the book stay in the page, only hidden:
 // every place in the book is counted by them, so notes and bookmarks don't know about the translation
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // manga and comics: the direction, pictures over two pages, the strip, and what a series remembers
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

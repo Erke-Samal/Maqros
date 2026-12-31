@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a scan is only pictures. this reads the words from them, page by page, so the search, the highlights,
 // reading aloud and the flowing text work in it too. what is done is saved, the rest can be done another day
 import { useEffect, useRef, useState } from 'react';

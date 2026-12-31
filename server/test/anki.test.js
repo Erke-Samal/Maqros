@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the .apkg is opened again as a real SQLite database
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // is there a newer version? asked once a day, nothing about the reader is sent. the answer is only a dot at "About"
 import { useSyncExternalStore } from 'react';
 import { getVersion, isApp, lookForUpdate } from '#api/platform.js';

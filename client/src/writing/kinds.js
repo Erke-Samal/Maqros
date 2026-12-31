@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // five ways a text can look. the same rules draw the sheet of the editor (root = ".sheet") and the pages of the book ("body")
 import { t } from '../i18n/index.js';
 

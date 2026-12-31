@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 use crate::db::{Library, now, remove_file, write_file};
 use crate::folder::{first_bytes, read_bytes, sha256, take};
 use crate::{Error, Result};

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a button and a small window under it. quiet = only the icon, its name is in the tooltip. mark = something is chosen inside.
 // a press outside or Esc closes it. children can be a function, it gets the one that closes
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';

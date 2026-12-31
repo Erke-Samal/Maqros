@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! What the reader draws on the pages with a pen.
 use crate::db::{Library, now};
 use crate::{Error, Result};

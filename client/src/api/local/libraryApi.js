@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // personal library: books, reading position, notes. the files of the books are in bookFile.js
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { isAndroid } from '../../utils/device.js';

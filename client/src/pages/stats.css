@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 860px; margin-top: 20px; }
 .stat-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .stat-cards > div, .stat-box { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--card); }

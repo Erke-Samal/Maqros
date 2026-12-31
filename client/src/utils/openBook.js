@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a book opens from its cover on the shelf and goes back there. the library melts into the color of the paper, the cover
 // rises a little and turns around the spine with two leaves after it, the page under them grows to the whole window. the real page is loaded
 // under it meanwhile. the cover itself almost does not grow, so it is never blurred

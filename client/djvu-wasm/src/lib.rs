@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // DjVu for the reader. djvu-rs decodes, here is only what the page needs: a png, the words and the contents.
 // The ready npm package of djvu-rs has no contents and gives raw pixels, they are too big to keep
 use djvu_rs::djvu_render::{RenderOptions, render_pixmap};

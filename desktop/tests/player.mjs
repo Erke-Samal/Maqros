@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/player.mjs, reading aloud as a player: the sleep timer and the buttons of the system.
 // busctl stands for headphones and for the panel of the desktop
 import assert from 'node:assert/strict';

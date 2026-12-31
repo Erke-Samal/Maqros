@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The newest models that Mozilla gives to everybody, the list of Firefox (translations-models) on 2026-12-30.
 //! The order of the files: model, words, letters, and the letters of the other language when they are apart.
 use crate::loads::Remote;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // colored folds of light behind the glass. they are painted once and stay a picture: a blur that is counted
 // again for every frame is too much for a weak graphics card
 import { pngOf } from './png.js';

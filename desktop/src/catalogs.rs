@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Catalogs of other libraries. It asks only the ones that the reader has added, and the two of `free.rs` when a book is
 //! looked for on the internet.
 //!

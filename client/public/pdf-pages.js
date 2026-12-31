@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // PDFium draws pages of a pdf two or three times faster than pdf.js, and the next pages before you ask for them.
 // it needs the whole file and a moment to start, so the first page is still from pdf.js. so are the pages that
 // PDFium can't draw here (see hasFonts in pdfium/worker.js), and all of them if it does not start at all

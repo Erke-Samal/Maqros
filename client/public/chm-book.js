@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a .chm as a book: every page of it is a chapter, its own table of contents is the table of contents
 import { encodingOf, openChm, readSystem, resolveInside } from './chm.js';
 import { decode } from './plain-text.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what the tests do inside the window, with the same buttons as a reader. every function here is one step
 import fs from 'node:fs';
 import os from 'node:os';

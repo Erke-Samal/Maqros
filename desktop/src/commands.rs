@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
 use crate::catalogs::{Catalogs, Download, Page, catalog_of};

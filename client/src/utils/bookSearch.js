@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the search of the library: words, "a phrase", author:tolkien, year:1950-1970, is:unread, and a minus before what is not wanted
 import { categoriesOf, languageCode } from './categories.js';
 import { looksLike, plain } from './spelling.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a finger has no "title": a button that is held says its name and what it does, and is not pressed then
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';

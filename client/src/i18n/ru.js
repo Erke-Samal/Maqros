@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 export default {
   // library
   Library: 'Библиотека',
@@ -1270,5 +1271,7 @@ export default {
   'The cover is coming…': 'Обложка загружается…',
   '{done} of {count}': '{done} из {count}',
   'Code on GitHub': 'Код на GitHub',
-  'Author': 'Автор',
+  'Maqros is free software and comes without any warranty. You may change and share it under the AGPL license, version 3 or later, if you keep the name of the author and a link to the original.': 'Maqros это свободная программа, она распространяется без каких-либо гарантий. Её можно менять и распространять по лицензии AGPL версии 3 или новее, если сохранить имя автора и ссылку на оригинал.',
+  'License': 'Лицензия',
+  'Additional terms': 'Дополнительные условия',
 };

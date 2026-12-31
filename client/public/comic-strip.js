@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // pages of a comic or a pdf one under another, like a webtoon wants it. the same methods as <foliate-fxl> has, but it scrolls.
 // only the pages near the screen are real, the others are empty boxes. nobody knows the height of a page before it is
 // loaded, so when a page above the screen gets its height, the scroll moves too and the reader sees no jump

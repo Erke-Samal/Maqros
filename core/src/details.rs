@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! What is known about a book besides its title and author: language, year, genres...
 use crate::books::{Book, clean};
 use crate::db::now;

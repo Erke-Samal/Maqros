@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the WebView of Android does not give the files of the app to a worker, so there the page reads them for it
 export const mustCarry = /Android/.test(navigator.userAgent) && '__TAURI_INTERNALS__' in window;
 

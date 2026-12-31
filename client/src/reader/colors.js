@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the same names are in core/src/notes.rs. the server of the web page knows only the first four
 export const COLORS = {
   yellow: '#f5c211', green: '#2ec27e', blue: '#3584e4', pink: '#e6569c',

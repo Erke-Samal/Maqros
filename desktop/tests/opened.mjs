@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/opened.mjs
 // "Open with" in a file manager: the program gets the paths of books
 import assert from 'node:assert/strict';

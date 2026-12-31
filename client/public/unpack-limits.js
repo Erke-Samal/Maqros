@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // most books are archives, and a file of 1 MB can become 10 GB when it is unpacked. here is what a book may be.
 // the real books are far below: a big EPUB has some thousands of files, and pictures almost don't shrink
 const MB = 1024 * 1024;

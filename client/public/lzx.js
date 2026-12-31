@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // LZX, the compression inside .chm. one call unpacks one piece that doesn't need the pieces before it
 const FRAME = 0x8000;
 const LENGTHS = 249;

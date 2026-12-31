@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useRef } from 'react';
 
 const LONGEST = 30 * 60; // the reader may have fallen asleep, the place in the book must not run away

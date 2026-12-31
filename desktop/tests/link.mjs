@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/link.mjs
 // maqros://read/<id>?at=<place>, the link "Open in the book" in the notes for Obsidian
 import assert from 'node:assert/strict';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // asks one after another: the next one when the last has failed or is slow. who was slow can still be the first with an answer
 export function firstGood(list, ask, slow) {
   return new Promise((resolve, reject) => {

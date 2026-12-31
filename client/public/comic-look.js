@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // many comics and manga are saved as a pdf, and nothing in the file says so. this looks at a few pages:
 // a drawn page has big dark or colored places, a page of text is light gray everywhere
 import { pixels } from './crop.js';

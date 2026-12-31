@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what a page has shown is kept until the program is closed: the way back draws it at once, new data comes after it
 import { useEffect, useState } from 'react';
 

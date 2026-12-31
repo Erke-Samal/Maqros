@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Dictionaries that work without internet: StarDict and dictd. A dictionary is read once and kept in its own file,
 //! `dictionaries.db`. The articles become plain text, so nothing from a dictionary can run in the page.
 use crate::db::{is_sound, put_away};

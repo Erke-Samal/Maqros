@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { mix } from './colors.js';
 
 // the living light of the theme Aurora: other colors in the morning, by day, in the evening and at night

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Books that came from other programs: "Open with" in a file manager, "Share" on a phone.
 //! The page gets only their names and numbers. It asks when it starts and when it hears maqros-file.
 use maqros_core::{BookFile, Error, Result};

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a .txt file knows nothing about itself: which alphabet, where a paragraph ends, what is a chapter. here it is guessed
 
 // ---------- letters ----------

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // models that are downloaded once and then translate without internet
 import { isAndroid } from '../../utils/device.js';
 import { ask } from './client.js';

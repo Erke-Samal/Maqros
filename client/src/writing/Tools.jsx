@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the buttons over the lower edge, right above the keyboard. one row, the rest is in two small panels
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { finishAllTrash, finishTrash, onRestored, restoreNote, trashNote, withoutTrash } from '../src/utils/noteTrash.js';

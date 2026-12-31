@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // how the program looks on this device. the themes themselves are in themes.js
 import { fluentTheme } from './fluent.js';
 import { cleanColors, materialTheme } from './material.js';

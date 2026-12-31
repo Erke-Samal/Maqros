@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Covers and descriptions from the sites in `sources.rs`. Only the title and the author of a book go there, and only
 //! after the reader has pressed the button.
 //!

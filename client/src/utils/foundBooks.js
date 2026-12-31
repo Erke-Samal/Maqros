@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // one list out of the answers of several sites. a book that two sites know is one row with the covers and the words of both
 import { isSameBook, isSameTitle, nameWords } from './sameBook.js';
 

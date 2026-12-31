@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the same author, series, language or genres for several books. an empty field changes nothing
 import { useState } from 'react';
 import { arrangeBook, describeBook, getAbout, updateEbook } from '#api/libraryApi.js';

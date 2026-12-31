@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // everything that can be changed, in one place. all of it is only for this device
 import { PageLook, ShelfLook } from '../components/LookChoices.jsx';
 import { useEffect, useRef, useState } from 'react';

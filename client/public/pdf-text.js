@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a pdf as a book with flowing text. places are still pages of the pdf, so notes and progress are the same in both views
 import * as CFI from './foliate-js/epubcfi.js';
 import { lineBox } from './ocr.js';

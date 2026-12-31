@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { onBackButtonPress } from '@tauri-apps/api/app';
 import { Channel, PluginListener } from '@tauri-apps/api/core';
 import { isAndroid } from '../../utils/device.js';

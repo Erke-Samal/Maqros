@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // npm run db:reset -> clean demo data. stop the server first
 import { resetDb, closeDb, dbKind } from "../src/db.js";
 import { addSampleBooks } from "../src/sampleBooks.js";

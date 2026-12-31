@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // lines of a pen on a page of a pdf, djvu or comic. a stroke = { id, page, color, width, points: 'x y x y' },
 // 10000 is the width of the page, so a line stays on its place with every zoom
 export const PAGE = 10000;

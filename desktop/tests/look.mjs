@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/look.mjs, after `npm run build:app` and `cargo build -p maqros --features tauri/custom-protocol`
 // the layouts of the library and of an open book, on a computer and in a narrow window
 import assert from 'node:assert/strict';

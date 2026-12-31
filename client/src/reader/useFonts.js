@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the reader's own fonts. they stay on this device, in the database of the browser
 import { useCallback, useEffect, useState } from 'react';
 import { FONT_BOX, fontRecord, missingLetters } from '../utils/fontFile.js';

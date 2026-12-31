@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // words of a scan. they are read from the pictures of the pages by Tesseract (ocr/worker.js), on this device.
 // lines of a page = [[[x, y, width, height, word], ...], ...], 10000 = the whole side of the page
 import { mustCarry, readFile, scriptUrl, startWorker } from './worker-files.js';

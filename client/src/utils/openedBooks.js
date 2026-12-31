@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // books that another program gave to this one: they are added to the library, and one book is opened at once
 import { addOpened, openedCopy, readOpened } from '#api/folderApi.js';
 import { uploadCover } from '#api/libraryApi.js';

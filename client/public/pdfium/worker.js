@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // draws pages of a pdf away from the page. pdfium is a program in C++, but as wasm it sees only its own memory,
 // so a broken or a bad file can't do anything outside
 /* global Module, importScripts */

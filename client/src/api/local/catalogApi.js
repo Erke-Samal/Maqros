@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // opds catalogs that the reader has added. links are numbers: the page never sees or names an address.
 // hosts = other sites that the reader has allowed. an answer 403 with fields.host asks for one more
 import { convertFileSrc } from '@tauri-apps/api/core';

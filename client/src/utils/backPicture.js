@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the picture behind the pages: how the reader wants it, and the colors in it
 import { brightness, mix, reach } from './colors.js';
 

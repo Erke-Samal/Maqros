@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // files of the reader that stay on this device: fonts, the picture behind the pages. in the database of the browser
 const STORE = 'files';
 

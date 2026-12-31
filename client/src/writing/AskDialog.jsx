@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what can not be written on the sheet itself: a footnote, a link, a formula, the words under a picture
 import { useEffect, useRef, useState } from 'react';
 import Dialog from '../components/Dialog.jsx';

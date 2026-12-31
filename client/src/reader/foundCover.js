@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a cover from a site. some of them are blank sheets, title pages or strips, so every one is looked at and the next is taken
 import { foundCover } from '#api/finderApi.js';
 import { isCoverSize } from '../utils/coverLook.js';

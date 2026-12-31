@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { canCopyPicture, copyPicture, saveFile } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';

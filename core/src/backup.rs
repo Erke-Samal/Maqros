@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! One file with the whole library, and the way back from it. The file is an ordinary zip: `maqros-backup.json`,
 //! `maqros.db`, `covers/`, `pictures/`, `page-settings.json` and, when the reader wants, `books/`. Passwords and keys
 //! are never in it. After a restore the library that was here waits in `before-restore` for 30 days.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the order and the groups of a long list of notes or words
 import { comparePlaces } from './noteTree.js';
 import { compareTitles } from './titles.js';

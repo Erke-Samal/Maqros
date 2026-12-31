@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // cuts a piece out of the open page: a formula, a drawing. rect = what the reader has drawn, in pixels of the window
 import { PICTURES, addressOf, innerImage, loadImage, svgFile } from './picture.js';
 

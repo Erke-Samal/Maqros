@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // small drawings of what a setting does. a name alone does not say how "Calm" or "Desk" looks
 import { t } from '../i18n/index.js';
 

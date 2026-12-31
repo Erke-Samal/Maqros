@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a wrong name draws an empty place, and nobody hears about it
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';

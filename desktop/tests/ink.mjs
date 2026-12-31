@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a pen draws on the pages of a pdf, a djvu and a comic, and the lines hold on to their place
 import assert from 'node:assert/strict';
 import path from 'node:path';

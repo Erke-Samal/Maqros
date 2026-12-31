@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // looks for the book on several sites at once. the answer only fills the form, the reader saves it
 import { useEffect, useRef, useState } from 'react';
 import { findDetails, foundAbout } from '#api/finderApi.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // from reading to knowing: a note gets a question, comes in the review, and leads to a note of another book
 import assert from 'node:assert/strict';
 import path from 'node:path';

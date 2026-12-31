@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Books out of a calibre library. Its folder is only read: the books are copied, calibre keeps its own.
 use crate::books::{Book, NewBook, clean};
 use crate::details::Details;

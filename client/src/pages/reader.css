@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 /* how an open book is laid out: empty = only the page, floating = round buttons, desk = everything stands around the paper */
 .place-line { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
 .place-line input { flex: 1; min-width: 0; width: 100%; }

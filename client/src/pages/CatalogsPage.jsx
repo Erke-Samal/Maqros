@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { addCatalog, addDownload, catalogCover, deleteCatalog, downloadBook, getCatalogs, openCatalog, readDownload, searchCatalog, searchFree } from '#api/catalogApi.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! What the reader writes: stories, articles, poems. The window makes the document, here it is only kept.
 use crate::db::{Library, now};
 use crate::{Error, Result};

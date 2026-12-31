@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Notes that are a picture: a formula or a drawing cut out of a page. Next to the covers, `pictures/<note>.jpg`.
 use crate::db::{Library, remove_file, write_file};
 use crate::lock::Lock;

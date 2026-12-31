@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // translation without leaving the book. first the downloaded languages, then the translator inside Chrome (free, works on this computer),
 // then DeepL with the key of the reader. if all are missing: the models that can be downloaded and Google Translate
 import { translateOnServer } from '#api/wordsApi.js';

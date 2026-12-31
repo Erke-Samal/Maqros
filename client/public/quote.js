@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a quote on a page of a pdf. the page and the flowing text have different spaces, hyphens, ligatures and formulas,
 // so only letters and numbers are compared
 

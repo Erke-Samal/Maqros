@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Is a file from the internet a book at all? Nothing in a book is ever started by Maqros, but a program that calls itself
 //! a book must not come into the library: from there it could go further, to a folder or to a friend.
 use crate::{Error, Result};

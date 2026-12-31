@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the whole library in one file, and back
 import { useEffect, useState } from 'react';
 import { getBackups, restoreBackup, saveBackup, undoRestore } from '#api/backupApi.js';

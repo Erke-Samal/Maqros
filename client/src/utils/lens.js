@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the edge of a piece of glass: rounded like a drop, so it bends the light that lies behind it and shines where it looks
 // at the lamp. it is counted once for the size and the place of a window and stays a picture, a frame costs nothing
 const GLASS = 1.5; // how much glass bends light

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // one picture of a flowing book: which one was pressed, its own file, and how it is moved and zoomed on the whole screen
 import { pngOf } from '../utils/png.js';
 

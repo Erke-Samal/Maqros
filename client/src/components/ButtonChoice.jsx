@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the shape and the color of the buttons and of the messages. what is chosen is seen at once in the example
 import { t } from '../i18n/index.js';
 import { isComputer } from '../utils/device.js';

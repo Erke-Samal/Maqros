@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // runs inside the library page: when 500 books are on the shelf, how fast the search is, how smooth the scroll is
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const cards = () => document.querySelectorAll('.book').length;

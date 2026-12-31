@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // how a page is turned. sliding pages are moved by the engines themselves, they follow the finger. for everything else the
 // browser takes a picture of the old page and of the new one (a view transition), and turns.css moves the pictures. so it is the
 // same for text, pdf and comics. kinds: slide, leaf = around its edge like paper, over = the old one goes off the new one, fade, none

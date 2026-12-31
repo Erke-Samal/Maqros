@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';

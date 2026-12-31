@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a phone: the places that are opened most often lie under the thumb, everything else is one touch further
 import { Link, useLocation } from 'react-router-dom';
 import { t } from '../i18n/index.js';

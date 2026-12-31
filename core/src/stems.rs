@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Cuts a text into words and leaves only the part that doesn't change: читал, читала, читать -> чита.
 use rust_stemmers::{Algorithm, Stemmer};
 use std::collections::HashMap;

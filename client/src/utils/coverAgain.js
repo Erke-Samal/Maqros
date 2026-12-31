@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // covers of the time before are taken from the files again: they were 360 px wide, and some of them are not covers at all
 import { findCover, isCover } from '../reader/coverFinder.js';
 import { shrinkCover } from '../reader/engine.js';

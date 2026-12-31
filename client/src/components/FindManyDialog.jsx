@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // covers and descriptions for many books at once. only empty places are filled, and only when the title and the author are the same
 import { useEffect, useRef, useState } from 'react';
 import { findDetails, foundAbout } from '#api/finderApi.js';

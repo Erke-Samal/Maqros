@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // ComicInfo.xml: what a comic says about itself. ComicRack began it, Kavita, Komga and Mihon write it too
 const MAX = 2 * 1024 * 1024; // it is a page of text
 

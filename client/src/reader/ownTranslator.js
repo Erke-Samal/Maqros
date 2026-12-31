@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // translation on this device with downloaded languages. it comes before DeepL, unless the reader wants DeepL
 import { getLanguages, readLanguage } from '#api/languageApi.js';
 import { hasTranslator } from '#api/translatorApi.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the English text is the key, so the code stays readable and a missing translation is simply English
 export const LANGUAGES = { en: 'English', kk: 'Қазақша', ru: 'Русский' };
 const LOCALES = { en: 'en-GB', kk: 'kk', ru: 'ru' }; // en-GB: 27 Dec 2026

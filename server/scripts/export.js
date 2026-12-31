@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node scripts/export.js <copy of .data> <new folder> --email <email>   one person's library as files, for maqros-import
 // node scripts/export.js <copy of .data>                                shows the accounts
 import { createHash } from "node:crypto";

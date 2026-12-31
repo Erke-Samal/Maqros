@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Several devices with one folder of books, which Syncthing or a cloud carries between them. Next to the books, in
 //! `maqros-sync`, every device writes everything it knows, and only into its own files, so two devices never write the
 //! same one. Reading a file twice or in another order changes nothing: of two versions of a row the newer one stays.

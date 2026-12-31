@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .book-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 980px; }
 .book-back { justify-self: start; margin: 18px 0 -18px -10px; color: var(--muted); }
 .book-top { position: relative; display: flex; align-items: center; gap: 40px; padding: 36px; border-radius: var(--r-l); overflow: hidden; }

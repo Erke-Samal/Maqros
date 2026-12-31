@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the catalog: what is known about the chosen book, beside the list
 import { Link } from 'react-router-dom';
 import { EbookCover } from '../../components/BookCover.jsx';

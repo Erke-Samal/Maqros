@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // .docx and .odt -> { html, title, author, language }. both are a zip with xml inside.
 // the html is not trusted, text-book.js takes only the allowed tags from it
 import { openZip } from './unpack-limits.js';

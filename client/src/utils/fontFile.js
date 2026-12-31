@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // reads from a TTF or OTF file what the css has to know: name of the family, weight, italic
 const OPENTYPE = [0x00010000, 0x4f54544f, 0x74727565]; // 1.0, OTTO, true
 const FAMILY = [16, 1]; // 16 = without "Light" or "Condensed" in the name, not every font has it

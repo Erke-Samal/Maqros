@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the look, the keys, own fonts and the picture live in this page, so they go into a backup from here
 import { forgetRestoredPage, getBackups, getRestoredPage, keepOwnCopy } from '#api/backupApi.js';
 import { locale } from '../i18n/index.js';

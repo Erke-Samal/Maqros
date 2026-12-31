@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // translators have a limit for one text, so a long paragraph is given in parts that end with a sentence
 const LONGEST = 1500;
 

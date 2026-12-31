@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 /* the pictures of two pages while one is turned, see turns.js. the rest of the program is not a part of it */
 [data-turning] { view-transition-name: none; }
 [data-turning]::view-transition { pointer-events: none; }

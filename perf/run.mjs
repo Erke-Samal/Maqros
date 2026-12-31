@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // speed test: node perf/run.mjs [chromium|webkit] [label] [samples|heavy|library]
 // one part takes less than a minute, without the third word all of them run
 // starts the built site with an empty database in memory, so real books are never touched. `sh perf/books.sh` first

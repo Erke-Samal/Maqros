@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the order of titles. Chromium doesn't know where the Kazakh letters stand, WebKit does, so the order is written here
 const LETTERS = ['а', 'ә', 'б', 'в', 'г', 'ґ', 'ғ', 'д', 'её', 'є', 'ж', 'з', 'и', 'й', 'к', 'қ', 'л', 'м', 'н', 'ң', 'о', 'ө', 'п', 'р',
   'с', 'т', 'у', 'ў', 'ұ', 'ү', 'ф', 'х', 'һ', 'ц', 'ч', 'ш', 'щ', 'ъ', 'ы', 'і', 'ї', 'ь', 'э', 'ю', 'я'];

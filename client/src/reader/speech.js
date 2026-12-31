@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // one voice for the whole program. in the app a downloaded voice comes first, then the voice of the browser
 // (also on Windows), and on Linux and Android the voice of the system
 import { hush, say } from '#api/platform.js';

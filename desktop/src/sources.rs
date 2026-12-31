@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The sites that know books: how each of them is asked and what its answer says. Nothing here uses the network.
 //!
 //! None of them wants a key. The address of Google Books is its old one, the new one answers only to keys: if it goes away

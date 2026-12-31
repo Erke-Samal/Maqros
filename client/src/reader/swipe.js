@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // was it a swipe that turns the page? the text pages (paginator.js) and the pages of a file (touch.js) ask here
 export const SURE = 10; // px, after them it is known where the finger goes
 const LEAST = 24; // px, a shorter move is an accident

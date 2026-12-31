@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the first start: the setup, the lesson, and both again from the settings
 import assert from 'node:assert/strict';
 import path from 'node:path';

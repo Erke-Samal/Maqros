@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 export default {
   // library
   Library: 'Кітапхана',
@@ -1270,5 +1271,7 @@ export default {
   'The cover is coming…': 'Мұқаба жүктеліп жатыр…',
   '{done} of {count}': '{count} ішінен {done}',
   'Code on GitHub': 'GitHub-тағы код',
-  'Author': 'Автор',
+  'Maqros is free software and comes without any warranty. You may change and share it under the AGPL license, version 3 or later, if you keep the name of the author and a link to the original.': 'Maqros еркін бағдарлама, ол ешқандай кепілдіксіз таратылады. Автордың аты мен түпнұсқаға сілтеме сақталса, оны AGPL лицензиясының 3 немесе одан кейінгі нұсқасы бойынша өзгертуге және таратуға болады.',
+  'License': 'Лицензия',
+  'Additional terms': 'Қосымша шарттар',
 };

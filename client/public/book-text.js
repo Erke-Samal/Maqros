@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the plain text of a book for the search in all books. the same way of counting letters is used twice:
 // here for the index, and later to find the place of a result in the opened book
 import { bookLanguage } from './hyphenate.js';

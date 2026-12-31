@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useState } from 'react';
 import { chooseBooksFolder, resetBooksFolder, setSync, setSyncPassword, syncNow } from '#api/folderApi.js';
 import { locale, message, t } from '../i18n/index.js';

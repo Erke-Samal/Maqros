@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .lookup { position: fixed; z-index: 15; width: min(336px, calc(100vw - 16px)); translate: -50% 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 14px 12px; border-radius: var(--r-l); background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 10px 34px #0004; }
 .lookup header { display: flex; align-items: center; gap: 4px; margin-right: -6px; }
 .lookup strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }

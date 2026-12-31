@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { login, register } from '#api/authApi.js';

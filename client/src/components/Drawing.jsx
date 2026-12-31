@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // small drawings for the empty pages. .d-fill = the main color, faint, everything else is a line
 const DRAWINGS = {
   shelf: (

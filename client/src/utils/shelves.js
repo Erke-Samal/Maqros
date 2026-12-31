@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // own shelves and series, and groups that are made by themselves. in the address of the library: ?shelf=Physics or ?category=math
 import { CATEGORIES, categoriesOf, languageCode } from './categories.js';
 import { compareTitles } from './titles.js';

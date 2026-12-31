@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# Additional terms under section 7: see NOTICE
 # opens pages in WebKitGTK, the engine Tauri uses on Linux. no window appears, so there is no video card either.
 # stdin: [{ "url": ..., "js": ... }], stdout: one line of json for every page
 import json, sys

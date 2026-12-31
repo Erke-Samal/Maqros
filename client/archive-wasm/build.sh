@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# Additional terms under section 7: see NOTICE
 # makes ../public/archive/libarchive.js and .wasm. needs cmake and emscripten 7.0.5 (emcc in PATH)
 # the sources are downloaded to $WORK. a new version: change it here with its sum, then in scripts/bundled.json
 set -e

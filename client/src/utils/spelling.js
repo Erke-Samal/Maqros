@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // words that are written almost right: a slip of the finger, the keyboard of the other language, "Dostoevsky" for "Достоевский".
 // it is asked only when nothing was found by the words as they are
 export const plain = (text) => String(text ?? '').normalize('NFC').toLowerCase().replaceAll('ё', 'е');

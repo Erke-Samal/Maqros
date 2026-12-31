@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the file of the library was damaged, so the program has opened an empty one and asks what to do
 import { useEffect, useState } from 'react';
 import { forgetDamage, getBackups, restoreBackup } from '#api/backupApi.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // which voice reads which language. a downloaded one comes before the voice of the system
 import { getVoices } from '#api/voiceApi.js';
 

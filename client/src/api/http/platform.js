@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what the browser and the app do differently
 import { keepPageLit } from '../../utils/switch.js';
 

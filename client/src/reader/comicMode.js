@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // how a book of pictures is read: { dir: 'ltr' | 'rtl', strip: true | false, on: is a pdf a comic }. a series has one way for all its books, so the
 // next volume opens like the last one. what the reader did not choose is not here, then the file says it
 const seriesKey = ({ series }) => (series?.trim() ? `comic-series-${series.trim().toLowerCase()}` : null);

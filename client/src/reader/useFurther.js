@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the book is open here, but on another device I have read further. gives that place: { position, progress } or null
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onSync } from '#api/folderApi.js';

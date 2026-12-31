@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // for a guest of the site. the reader finds the same in the settings
 import { Link } from 'react-router-dom';
 import About from '../components/About.jsx';

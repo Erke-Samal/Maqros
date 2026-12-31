@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/settings.mjs, the look of the program and of the books
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

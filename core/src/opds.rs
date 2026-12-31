@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Catalogs of books on the internet. Here an answer of a catalog is only read, the app asks for it (desktop/src/catalogs.rs).
 //! OPDS 1 is xml, OPDS 2 is json.
 use crate::db::{Library, now};

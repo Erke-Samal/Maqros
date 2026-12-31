@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node desktop/tests/speed.mjs [books|library]
 // how fast the app opens and turns the sample books, and scrolls a shelf of 500. close other heavy programs first
 // "interface" is the part of a turn that React needs to show the new place: slider, percent, chapter

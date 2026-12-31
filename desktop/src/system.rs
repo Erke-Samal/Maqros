@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what only Android can do. the other half is SystemPlugin.kt in gen/android
 use crate::opened::Opened;
 use maqros_core::{Error, Result};

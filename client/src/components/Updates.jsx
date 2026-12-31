@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the version, what is new in the next one, and the button that brings it
 import { useState } from 'react';
 import { installUpdate, openUrl, restart } from '#api/platform.js';

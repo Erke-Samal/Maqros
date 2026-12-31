@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // translation with a downloaded model (bergamot/worker.js), on this device
 import { mustCarry, readFile, scriptUrl, startWorker } from './worker-files.js';
 

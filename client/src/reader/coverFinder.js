@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // takes the cover out of an open book. what the file calls a cover is looked at first, and when it is not one, the next pages are
 import { cleanTitle } from '../utils/bookFiles.js';
 import { isBlank, isContents, isCoverSize, isDense, isPicture, isTextPage, marksOf, titleScore } from '../utils/coverLook.js';

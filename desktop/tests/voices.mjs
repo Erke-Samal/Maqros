@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/voices.mjs, voices that are downloaded, from a site on this computer.
 // VOICES=<folder with vits-piper-kk_KZ-raya-x_low.tar.bz2 of sherpa-onnx> also tries a real one, into a file and not aloud
 import assert from 'node:assert/strict';

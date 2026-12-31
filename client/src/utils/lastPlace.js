@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the chapter and the time to the end of the last opened books, for the library. the exact place itself is in the database
 const KEY = 'last-places';
 const KEPT = 30;

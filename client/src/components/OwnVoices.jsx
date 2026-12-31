@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // voices for reading aloud that the reader downloads. nothing is shown where there are none
 import { useEffect } from 'react';
 import { cancelVoice, deleteVoice, downloadVoice } from '#api/voiceApi.js';

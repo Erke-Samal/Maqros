@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the first page of the showcase: big cards of the books that are being read, under them rows of covers and the whole library
 import { Link } from 'react-router-dom';
 import { CoverTint, EbookCover } from '../../components/BookCover.jsx';

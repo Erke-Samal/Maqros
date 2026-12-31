@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .translation-bar { right: auto; left: 50%; translate: -50% 0; flex-direction: column; align-items: stretch; max-width: min(360px, calc(100% - 32px)); }
 .translation-row { display: flex; align-items: center; min-width: 0; padding-left: 14px; }
 .translation-row select { flex: 0 1 auto; min-width: 0; padding: 9px 8px; border: 0; background: transparent; color: inherit; font-weight: 600; text-overflow: ellipsis; }

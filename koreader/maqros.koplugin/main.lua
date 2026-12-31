@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Additional terms under section 7: see NOTICE
 -- KOReader as one more device of Maqros: it reads and writes the same files in `maqros-sync`.
 
 local ConfirmBox = require("ui/widget/confirmbox")

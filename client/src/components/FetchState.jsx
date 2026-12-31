@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { t } from '../i18n/index.js';
 
 // "loading" or the error with a Try again button, the same on every page

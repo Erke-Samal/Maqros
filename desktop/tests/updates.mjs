@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a new version, from a site on this computer. the "AppImage" that is replaced is a copy of a small program
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

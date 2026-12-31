@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // DeepL with the key of the reader. the page gives the key once and never gets it back
 import { ask } from './client.js';
 

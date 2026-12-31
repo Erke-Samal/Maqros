@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/phone.mjs, what a reader does in a narrow window: settings, an own theme, the way back, notes
 import assert from 'node:assert/strict';
 import path from 'node:path';

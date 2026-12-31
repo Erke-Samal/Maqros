@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Voices that the reader downloads once. After that they speak without internet, and no text leaves the device.
 //!
 //! The page can not name an address: it knows only the ids of this list, and every file has a known checksum.

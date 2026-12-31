@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // reads the text of new books in the background, one by one, so the search can find it
 import { openBookFile } from '#api/bookFile.js';
 import { booksToIndex, canSearchText, indexBook } from '#api/searchApi.js';

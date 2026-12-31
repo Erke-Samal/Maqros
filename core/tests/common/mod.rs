@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 #![allow(dead_code)] // every test file takes only what it needs
 use maqros_core::{Book, Error, Library, NewBook, NewNote, NewWord};
 use tempfile::TempDir;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a text of the reader becomes an EPUB or one web page
 import { hasChapters, styleOf } from './kinds.js';
 import { zip } from './zip.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // Android gives a tap to the nearest link when the finger has missed it a bit. good for small buttons, but a book
 // must not open from the shelf under it. pointerdown has the wrong element too, but the true place of the finger
 let touched = null;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // fingers on the pages of a book. a tap at the side turns the page, a tap in the middle hides the bars.
 // pages of a file (pdf, djvu, comics) also follow the finger, normal text does it in the engine itself
 import { speedOf, SURE, swiped } from './swipe.js';

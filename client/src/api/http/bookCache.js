@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the last opened books stay on this device, so the second time a book opens without downloading.
 // every user has an own "box" in the Cache Storage of the browser. it exists only on https and localhost
 const KEEP = 5;

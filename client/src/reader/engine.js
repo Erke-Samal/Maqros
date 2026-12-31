@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { t } from '../i18n/index.js';
 import { authorAndTitle, cleanAuthor, cleanTitle, isRealTitle, titleFromFile } from '../utils/bookFiles.js';
 import { findCover } from './coverFinder.js';

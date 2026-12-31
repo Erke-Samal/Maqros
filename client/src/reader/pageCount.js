@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // "12 of 340" in a book whose text flows. the engine knows only the pages of the open chapter, the others are measured by
 // their size. what was open once is counted exactly and remembered, so the next page is always the next number
 const KEPT = 30; // books

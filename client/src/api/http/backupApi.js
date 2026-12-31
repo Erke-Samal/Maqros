@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the library of the site is on the server, its owner makes the copies there
 export const hasBackups = false;
 export const getBackups = async () => null;

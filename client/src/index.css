@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 /* colors, corners and glass are counted in themes.js and written over these ones. here is what is left without them */
 :root {
   /* six sizes of letters and four of corners, nothing else is used */
@@ -1126,6 +1127,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .login-lead { text-align: center; color: var(--muted); }
 .about { display: grid; justify-items: center; gap: 14px; max-width: 580px; margin: 8vh auto 0; text-align: center; }
 .about-author { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.about-legal { display: grid; gap: 4px; }
+.about-legal a { margin: 0 9px; }
 
 [data-eink] *, [data-eink] *::before, [data-eink] *::after { transition: none !important; animation: none !important; box-shadow: none !important; }
 [data-eink] :is(.btn, .segmented, input, textarea, select) { border: 1px solid #000; }

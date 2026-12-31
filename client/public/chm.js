@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // .chm is a small file system with web pages. this reads its list of files and gives one file at a time
 import { unpackLzx } from './lzx.js';
 

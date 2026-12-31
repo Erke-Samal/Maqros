@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // runs inside the page of a book as the body of an async function. TURNS is put here by run.mjs
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const view = () => document.querySelector('foliate-view');

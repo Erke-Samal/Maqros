@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // .txt, .md, .html, .docx, .odt, .rtf and .pdb as a book with chapters. such a file can come from anywhere, so only the tags and attributes
 // from the lists below get into the page: no scripts, no styles, nothing from the internet
 import { isPalm, readPalm } from './palm.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // reads the words from the picture of a page. the page gives it all files, see ocr.js
 importScripts('/ocr/tesseract.js');
 

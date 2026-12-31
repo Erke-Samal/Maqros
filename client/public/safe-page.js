@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // The second wall against code inside a book, the first one is the CSP of the app. Every page of every format goes
 // through here just before it is shown. What could run is replaced by an empty element in the same place, because the
 // notes and the bookmarks remember a place by counting elements.

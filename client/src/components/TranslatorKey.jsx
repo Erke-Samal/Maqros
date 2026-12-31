@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the reader's own key of DeepL. it is written once and never comes back to the page
 import { useEffect, useState } from 'react';
 import { getUsage, hasTranslator, setTranslatorKey } from '#api/translatorApi.js';

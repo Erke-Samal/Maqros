@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the words and the notes with a question come again before they are forgotten, see core/src/review.rs
 import { ask } from './client.js';
 import { localDay } from '../../utils/day.js';

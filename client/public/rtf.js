@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // .rtf -> { html, title, author }. only what a reader needs: letters, paragraphs, titles, tables, pictures, notes, links.
 // the html is not trusted, text-book.js takes only the allowed tags from it
 const CODE_PAGES = { 437: 'windows-1252', 850: 'windows-1252', 866: 'ibm866', 874: 'windows-874', 932: 'shift_jis', 936: 'gbk', 949: 'euc-kr', 950: 'big5', 10007: 'x-mac-cyrillic' };

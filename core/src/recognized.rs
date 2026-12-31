@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The words of scans. The page of the reader finds them in the pictures (client/public/ocr), here they are only kept.
 use crate::db::{Library, now};
 use crate::{Error, Result};

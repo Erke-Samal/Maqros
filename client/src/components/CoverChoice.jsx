@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // another cover: a page or a picture of the book itself, a picture of the reader, or one drawn from the title
 import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';

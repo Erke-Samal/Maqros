@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the little that ../public/archive/worker.js needs from libarchive: only reading, and only what comics come in
 #include <archive.h>
 #include <archive_entry.h>

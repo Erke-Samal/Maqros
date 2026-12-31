@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { speedOf, swiped } from './swipe.js';
 import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // who translates words and chapters: languages on this device, DeepL with the reader's own key
 import { useState } from 'react';
 import { deleteLanguage, getLanguages } from '#api/languageApi.js';

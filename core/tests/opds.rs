@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 use maqros_core::{Library, Searching, fill_template, read_feed, search_template};
 
 const FEED: &str = r#"<?xml version="1.0" encoding="utf-8"?>

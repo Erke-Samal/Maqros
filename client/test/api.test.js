@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the pages don't know where the data comes from, so the site and the app must offer the same functions
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

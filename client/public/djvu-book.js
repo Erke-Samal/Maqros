@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // DjVu for the reader. foliate-js can't open it, so here a .djvu becomes the same kind of "book" object
 // that foliate-js makes from a pdf: a list of pages, every page is a small html with a picture and text over it
 import { mustCarry, readFile, scriptUrl, startWorker } from './worker-files.js';

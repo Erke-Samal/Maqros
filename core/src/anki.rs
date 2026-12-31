@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Makes an .apkg, the file Anki opens with a double click. Inside it is a zip with a small SQLite
 //! database (collection.anki2) and the pictures: they are called 0, 1, 2…, and `media` has their
 //! real names.

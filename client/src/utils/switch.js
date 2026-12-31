@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // something of the system that is on or off. turn(on, lost) does it and may take time: two turns at once could end
 // in the wrong order, so the next one waits, and only the last wish counts. lost() = the system took it back by itself
 // a refusal is not an error for the reader, the next call tries again

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { query, transaction } from "../db.js";
 
 const MB = 1024 * 1024;

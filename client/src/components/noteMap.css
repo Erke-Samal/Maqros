@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .map-scroll { overflow-x: auto; margin: 0 -4px; padding: 4px 4px 12px; }
 .map { position: relative; width: max-content; min-width: 100%; padding-right: 110px; box-sizing: border-box; }
 .map ul { display: grid; gap: 8px; align-content: center; margin: 0; padding: 0; list-style: none; }

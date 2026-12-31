@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Additional terms under section 7: see NOTICE
 -- A patch for KOReader, only for koreader.mjs: when a book is open, it does what MAQROS_DO says, writes the answer
 -- to MAQROS_ANSWER and closes the program.
 

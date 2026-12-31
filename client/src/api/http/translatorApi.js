@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the translator of the site is set on the server, see wordsApi.js
 export const canTranslateChapters = false;
 export const hasTranslator = async () => false;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a book on the internet: the free libraries are asked together, the most similar titles go first
 import { looksLike, otherKeyboard, plain } from './spelling.js';
 

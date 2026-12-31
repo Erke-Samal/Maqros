@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // archives for the tests that are small on the disk and huge inside
 import zlib from 'node:zlib';
 

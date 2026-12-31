@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a page of a pdf is only letters with coordinates. here they become lines, and the lines become paragraphs.
 // formulas, tables and drawings can't flow, so they stay pictures: "cut" is a place of the page to cut out.
 // coordinates: x to the right, y down, a page of 100% is about 600 x 800

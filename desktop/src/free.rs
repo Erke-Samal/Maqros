@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Two libraries that everybody knows, for "Find a book on the internet": Project Gutenberg and Wikisource. Both give only
 //! books that are free by law. They are asked after the reader has pressed the button, and only the words go there.
 //!

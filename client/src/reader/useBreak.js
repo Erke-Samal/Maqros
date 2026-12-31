@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useCallback, useEffect, useState } from 'react';
 
 const REST = 3 * 60 * 1000; // no reading for 3 minutes = the eyes had a break

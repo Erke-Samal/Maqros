@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // npm run check, before every release: are there known holes in the code of other people that Maqros brings along?
 // Rust and npm packages, and the libraries that lie as files in client/public (scripts/bundled.json).
 // Needs the internet and cargo-audit (cargo install cargo-audit). Only names and versions of the libraries are sent.

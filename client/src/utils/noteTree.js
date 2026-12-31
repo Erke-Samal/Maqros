@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the notes as a tree: book -> chapter -> note, in the order of the text
 
 const numbersOf = (position) => (position ?? '').replace(/\[[^\]]*\]/g, '').match(/\d+/g)?.map(Number) ?? [];

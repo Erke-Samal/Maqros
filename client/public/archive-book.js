@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // comics in .cbr, .cb7 and .cbt. inside they are the same pictures as in a .cbz
 import { makeComicBook } from './foliate-js/comic-book.js';
 import { MAX_FILE, MAX_FILES, maxTotal, SILENCE, TOO_BIG } from './unpack-limits.js';

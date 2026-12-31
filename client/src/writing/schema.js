@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what a text of the reader is made of. the same document is shown by the editor and becomes a book in book.js.
 // a text can also come from the folder of the devices, so every value is checked before it is shown
 import { Schema } from 'prosemirror-model';

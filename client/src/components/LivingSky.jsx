@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { paintLayer } from '../utils/aurora.js';
 import { SKIES, skyNow, skyShare } from '../utils/sky.js';

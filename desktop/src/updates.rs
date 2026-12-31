@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Is there a newer version? The program reads one small file from the address that was given when
 //! it was built, and sends nothing about the reader. Without an address it never asks.
 //!

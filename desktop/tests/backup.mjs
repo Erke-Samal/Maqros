@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/backup.mjs, the whole library in one file and back
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

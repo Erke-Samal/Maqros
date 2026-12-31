@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // Finds the empty margins of a page in a pdf, djvu or cbz, so the text can be bigger on the same screen.
 // A box is [left, top, right, bottom], parts of the page from 0 to 1.
 // All pages of a book get one common box, or the text would change its size on every turn. A page with more on it

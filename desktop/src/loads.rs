@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Big files that the reader downloads once with a button: voices and languages for the translation.
 //!
 //! The page can not name an address. The lists are in the program, and every file has a known checksum.

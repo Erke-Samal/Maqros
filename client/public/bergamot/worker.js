@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // translates with one model of Mozilla. the page gives it all files, see translator.js
 importScripts('/bergamot/bergamot-translator.js');
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the empty library: the ways to add books
 import { Link } from 'react-router-dom';
 import { hasCatalogs } from '#api/catalogApi.js';

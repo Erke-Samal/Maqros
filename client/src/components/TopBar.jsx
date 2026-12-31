@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the showcase on a computer: the main places in one line above the page, everything else is behind the menu button
 import { Link, useLocation } from 'react-router-dom';
 import { t } from '../i18n/index.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // everything that can be pressed goes down under the finger, and light spreads from the place of the touch.
 // :active is not enough: a quick tap is over before it is painted, and a page that is being scrolled blinks
 const BUTTONS = 'button, summary, a[href], [role="button"], [role="option"]';

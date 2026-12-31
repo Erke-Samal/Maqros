@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // small moving pictures of the lesson. every picture is one circle of 5 seconds, see .scene in index.css.
 // without motion they show the result, so the first look of every piece is how it ends
 import { useId } from 'react';

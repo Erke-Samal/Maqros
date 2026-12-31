@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { query } from "../db.js";
 
 // one row = one book on one day. the first call of the day makes the row, the next ones add to it

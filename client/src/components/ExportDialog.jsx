@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useState } from 'react';
 import { getAnkiDeck, getEbook } from '#api/libraryApi.js';
 import { copyText, isApp, openInAnki, opensDecks, saveDeck } from '#api/platform.js';

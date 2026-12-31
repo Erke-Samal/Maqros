@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useState } from 'react';
 import { getNotes, linkNotes } from '#api/libraryApi.js';
 import { useApp } from '../context/AppContext.js';

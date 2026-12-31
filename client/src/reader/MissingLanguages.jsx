@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the models that this translation needs are downloaded here, without going to the settings
 import { useEffect, useRef, useState } from 'react';
 import { cancelLanguage, downloadLanguage, getLanguages } from '#api/languageApi.js';

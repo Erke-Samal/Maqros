@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // everything that is not needed on every page: one list behind one button on the bar of the reader
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';

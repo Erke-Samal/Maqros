@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hasDictionaries } from '#api/dictionaryApi.js';

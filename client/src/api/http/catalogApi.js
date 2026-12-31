@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // only the app has catalogs: a browser may not ask other sites, and the server must not do it for anybody
 export const hasCatalogs = false;
 export const getCatalogs = async () => [];

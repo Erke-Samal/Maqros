@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // one window with short steps: the setup of the program or the lesson. everything of the setup is also in the settings
 import { useEffect, useId, useRef, useState } from 'react';
 import { LANGUAGES, t } from '../i18n/index.js';

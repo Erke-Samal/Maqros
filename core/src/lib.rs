@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The library of one reader: books, notes, words. It knows nothing about the window.
 
 mod anki;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // books of old Palm computers, .pdb. the text is cut into records of 4 KB, each one is packed by itself
 const MAX_TEXT = 64 * 1024 * 1024;
 

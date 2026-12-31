@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // every shop and every program has its own names for genres. here they become a few categories that a reader can choose.
 // first the codes of fb2, then words of the genres in English, Russian and Kazakh. the first category that fits is taken
 const RULES = [

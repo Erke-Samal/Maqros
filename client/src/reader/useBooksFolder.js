@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a book that was put into the folder of the reader appears on the shelf by itself
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadCover } from '#api/libraryApi.js';

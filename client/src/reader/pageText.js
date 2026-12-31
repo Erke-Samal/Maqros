@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // marks in books made of pictures (pdf, djvu). foliate-js draws highlights only in epub-like books,
 // so here the text layer of a page is searched for the quote and painted with the CSS Highlight API
 import { t } from '../i18n/index.js';

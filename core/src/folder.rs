@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The books as ordinary files in a folder that the reader has chosen. A new file there becomes a book.
 use crate::books::{BOOK_IDS, Book, NewBook, detect_format, hex};
 use crate::db::{Library, PART, now, remove_file};

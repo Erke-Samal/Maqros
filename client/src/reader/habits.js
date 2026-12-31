@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // habits of the reader, the same for all books. saved in the browser like the page settings
 // break = minutes of reading before a reminder, goal = minutes a day, 0 = off
 // ruler = only a few lines are bright. pace = seconds for one screen when the book moves by itself

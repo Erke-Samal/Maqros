@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The words and the notes with a question come again just before they are forgotten. The days are counted by FSRS, the same method as in Anki.
 use crate::db::{Library, now};
 use crate::stats::BAD_DAY;

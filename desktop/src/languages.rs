@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Models of Mozilla that translate on this device, the same ones as in Firefox. Here they are only downloaded and
 //! kept. The page translates with them itself (client/public/bergamot), so it works on every device.
 use crate::language_files::{PAIRS, Pair};

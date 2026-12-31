@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 const KINDS = ["bookmark", "highlight", "thought"];
 const COLORS = ["yellow", "green", "blue", "pink"];
 const BAD_COLOR = `color must be one of ${COLORS.join(", ")}`;

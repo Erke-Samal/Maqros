@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a click on "[3]" shows the note next to it, without leaving the page
 const LONGEST = 3000; // letters. a longer one is a chapter, not a note
 const BLOCKS = 'p, div, li, dd, dt, td, tr, aside, section, blockquote, h1, h2, h3, h4, h5, h6';

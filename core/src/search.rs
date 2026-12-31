@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! Search in the text of all books. The index is a separate file: it is made only from the books,
 //! so it can be deleted and made again, and a backup of `maqros.db` stays small.
 use crate::stems::{Token, tokens};

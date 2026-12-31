@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { isComputer } from './device.js';
 
 // all keys of the program in one list. a key is written by its place on the keyboard (Ctrl+KeyK), so it works with any layout

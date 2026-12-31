@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // dictionaries without internet, see core/src/dictionary.rs
 import { ask } from './client.js';
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/library.mjs, after `npm run build:app` and `cargo build -p maqros --features tauri/custom-protocol`
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

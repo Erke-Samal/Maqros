@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# Additional terms under section 7: see NOTICE
 # makes heavy books for the speed test in perf/.books. needs pdftoppm, pdfunite, c44, djvm and python3
 set -e
 cd "$(dirname "$0")"

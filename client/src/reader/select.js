@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a finger cannot hit a letter: the selected text gets whole words, without spaces at its ends
 import { blockOf } from './context.js';
 

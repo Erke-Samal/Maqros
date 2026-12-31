@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useRef, useState } from 'react';
 import { languageOf, readSentences } from './sentences.js';
 import { silence, speak } from './speech.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what Ctrl K shows. without letters: the last books and the pages. a name that starts with the letters goes first
 import { looksLike, plain } from './spelling.js';
 

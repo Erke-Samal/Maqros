@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useLayoutEffect, useRef } from 'react';
 import { goBack, isStill } from '../utils/moves.js';
 

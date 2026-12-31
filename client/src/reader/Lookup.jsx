@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useRef, useState } from 'react';
 import { lookUp } from '#api/dictionaryApi.js';
 import { createWord } from '#api/wordsApi.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // covers and descriptions from sites about books. only a title and an author go there
 import { ask } from './client.js';
 

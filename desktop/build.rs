@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // every command here is closed until capabilities/main.json opens it for the main window
 const COMMANDS: &[&str] = &[
     "books",

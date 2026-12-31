@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the picture behind the pages: which one, which part of it, how soft
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // what the page of a book shows, asked before the page is opened: when the finger is already on the link or the menu is open.
 // the page is drawn whole then, in its first frame
 import { getAbout, getEbooks, getNotes } from '#api/libraryApi.js';

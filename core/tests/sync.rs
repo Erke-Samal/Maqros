@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 mod common;
 use common::{note, quote, sql, status, word};
 use maqros_core::{Book, Details, Draft, Library, NewBook, NewNote, Note, Stroke, Word};

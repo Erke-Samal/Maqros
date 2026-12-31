@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // free fonts (OFL) that come with the program. all of them have the Kazakh letters. a font is loaded when it is chosen
 import { useEffect, useState } from 'react';
 

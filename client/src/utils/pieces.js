@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a big file that is read in blocks. for the reading engine it looks like a File: only size, name and slice().
 // the first page is on the screen before the whole book is here
 const BLOCK = 256 * 1024;

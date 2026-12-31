@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // starts the real app and controls its window over WebDriver. needs tauri-driver and WebKitWebDriver.
 // the window opens on an invisible screen when kwin_wayland is installed, otherwise on yours
 import fs from 'node:fs';

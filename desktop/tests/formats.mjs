@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // documents and comics that are not zip. the small files in the folder "files" are made for this test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

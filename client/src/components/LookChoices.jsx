@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // how the library and an open book are laid out, and what is not shown there
 import { t } from '../i18n/index.js';
 import { isHidden, pageLookOf, shelfLookOf, withHidden } from '../theme.js';

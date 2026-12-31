@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the look of Android itself: its colors come from the wallpaper, its shapes are in material.css
 import { HEX } from './utils/colors.js';
 

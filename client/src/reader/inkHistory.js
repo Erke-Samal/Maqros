@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // steps of a pen back and forward. an action = { added: [stroke], gone: [stroke] }
 // a deleted line can not come back under its old id (the sync remembers it as deleted), so it gets a new one
 export function createHistory(newId = () => crypto.randomUUID()) {

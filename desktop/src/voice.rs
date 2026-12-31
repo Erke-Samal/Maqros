@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // reading aloud. the window of Linux has no voice of its own, so the programs of the system speak: they are not
 // a part of Maqros and need no internet. Windows and the browsers speak by themselves, Android has SystemPlugin.kt
 use maqros_core::{Error, Result};

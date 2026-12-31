@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // motion that css cannot do alone. only transform and opacity are moved, the graphics card does it without the page.
 // all of it is off on electronic ink, when the reader switched it off, and when the system asks for less motion
 import { isSheet } from './sheets.js';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/catalogs.mjs, a catalog on this computer. another port is another site for the app
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

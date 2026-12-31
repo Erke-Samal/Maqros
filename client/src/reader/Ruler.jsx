@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
 import { onAction } from './actions.js';

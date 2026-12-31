@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 use crate::db::{Library, now};
 use crate::{Error, Result};
 use rusqlite::{ErrorCode, OptionalExtension, Row, params};

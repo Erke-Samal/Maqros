@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // notes -> markdown -> Obsidian. no plugin needed: Obsidian opens links like obsidian://new?file=...&content=...
 // docs: https://help.obsidian.md/Extending+Obsidian/Obsidian+URI
 import { bookLink, copyText, openUrl, saveFile } from '#api/platform.js';

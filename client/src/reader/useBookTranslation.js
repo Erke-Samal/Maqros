@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // translates many chapters while the book is read. every finished paragraph is kept, so it goes on after a break
 import { useEffect, useRef, useState } from 'react';
 import { keepTranslations, keptTranslations, translateMany } from '#api/translatorApi.js';

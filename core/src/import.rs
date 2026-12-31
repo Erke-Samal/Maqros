@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! The books from the old Maqros with a server. server/scripts/export.js makes the folder.
 use crate::anki::QUOTE_MODEL;
 use crate::books::{BOOK_IDS, FORMATS, detect_format, hex};

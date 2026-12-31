@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // takes pictures out of .cbr, .cb7 and .cbt away from the page, so the reader doesn't freeze
 import libarchive from './libarchive.js';
 

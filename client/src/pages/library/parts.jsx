@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import Icon from '../../components/Icon.jsx';
 import { t } from '../../i18n/index.js';
 import { formatTime } from '../../utils/format.js';

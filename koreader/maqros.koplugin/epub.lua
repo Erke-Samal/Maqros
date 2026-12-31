@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Additional terms under section 7: see NOTICE
 -- Places in an EPUB. Maqros keeps them as EPUB CFI (numbers of nodes in the file), KOReader as xpointers (names of nodes
 -- in its own tree), which do not always agree about spaces. So a place here is a section and a number of letters
 -- before it, where spaces are not letters. It is counted in the file itself, KOReader is not needed for it.

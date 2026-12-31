@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the sheet that can be written on. React draws the buttons around it, everything inside belongs to ProseMirror
 import mathFontUrl from '@fontsource/stix-two-math/files/stix-two-math-math-400-normal.woff2?url';
 import { baseKeymap, chainCommands, exitCode, lift, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands';

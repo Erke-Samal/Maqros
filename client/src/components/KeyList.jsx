@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the keys of the program: only to look at (a window, the menu of a book) or to change (the settings)
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useApp } from '../context/AppContext.js';

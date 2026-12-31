@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
 .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; max-width: 620px; }
 .settings > section { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .settings > section > * + * { margin-top: 16px; }

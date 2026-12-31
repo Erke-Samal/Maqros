@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useLayoutEffect } from 'react';
 import { fadeOut, isStill } from './moves.js';
 import { unfold } from './unfold.js';

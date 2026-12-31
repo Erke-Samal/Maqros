@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a deleted note leaves the screen at once and is really deleted a little later, until then it can come back
 const hidden = new Set(); // ids that no page shows, also when the list is loaded again
 const waiting = new Map(); // id -> { remove, onError }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { addStroke, canDraw, deleteStroke, getInk } from '#api/libraryApi.js';
 import { createHistory } from './inkHistory.js';

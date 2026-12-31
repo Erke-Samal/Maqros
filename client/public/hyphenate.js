@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // divides long words at the end of a line. browsers do it only for some languages, and WebKitGTK for none
 // without extra packages. the rules are from TeX (Frank Liang), one file for a language in hyphen/
 

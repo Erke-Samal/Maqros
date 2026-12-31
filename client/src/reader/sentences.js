@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the sentences of a chapter or of a page, in the order of reading. for reading aloud
 import { withoutHyphens } from './context.js';
 

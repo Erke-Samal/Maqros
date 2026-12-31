@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // figures made of the points of a stroke, see ink.js. a point that comes twice is a sharp corner
 import { far, flatten, middle, PAGE, resample, simplify, toPoints, toText } from './ink.js';
 

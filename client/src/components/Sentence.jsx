@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // the sentence with my word in bold
 export default function Sentence({ text, word }) {
   const at = text.toLowerCase().indexOf(word.toLowerCase());

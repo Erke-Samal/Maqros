@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 //! DeepL with the key of the reader. Only the paragraphs that the reader wants to see in another language go there.
 use maqros_core::{Error, Result, Translation};
 use serde::{Deserialize, Serialize};

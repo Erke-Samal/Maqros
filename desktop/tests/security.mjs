@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // node --test desktop/tests/security.mjs
 // fixtures/evil.epub tries to reach the commands of the app in every way a book can: scripts, onload, onerror, svg,
 // iframes, a form and links. each attack adds a thought and writes its name to window.hacked

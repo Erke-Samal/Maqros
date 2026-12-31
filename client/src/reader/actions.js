@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 const ACTIONS = ['keydown', 'pointerdown', 'pointerup', 'pointermove', 'wheel', 'touchmove'];
 
 // listener is called when the reader does anything with the open book, or its page is turned. gives a function that ends it

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // liquid glass: the bent edge of every window, a shine that follows the pointer, and a simple glass for a computer that is
 // too slow for the real one
 import { lightFrom, RIM, rimFile } from './lens.js';

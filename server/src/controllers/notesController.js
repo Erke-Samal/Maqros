@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 import { HttpError } from "../HttpError.js";
 import * as notes from "../models/notes.js";
 import * as ebooks from "../models/ebooks.js";

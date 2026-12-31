@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // files that were dropped on the page. a folder is opened too, and only the books in it are taken
 import { isBookFile } from './bookFiles.js';
 

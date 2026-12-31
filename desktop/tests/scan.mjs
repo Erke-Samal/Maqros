@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // a book of pictures gets its words: a page in Russian, one in Kazakh and one in English
 import assert from 'node:assert/strict';
 import path from 'node:path';

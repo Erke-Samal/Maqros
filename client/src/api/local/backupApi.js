@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // one file with the whole library. page = what this page keeps by itself, a Blob from utils/pageSettings.js
 import { ask, sendBytes } from './client.js';
 

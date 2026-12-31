@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional terms under section 7: see NOTICE
 // is this picture a cover? files from everywhere call a contents page, a blank sheet or a tiny logo a cover
 const INK = 48; // how far from the paper a dot has to be, of 255
 const CONTENTS = /^[\s\d.–—-]*(table of contents|contents|оглавление|содержание|зміст|мазмұны|inhalt(sverzeichnis)?|table des matières|índice|spis treści|目录|目次)(?=[\s\d.…:]|$)/iu;
