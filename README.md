@@ -37,10 +37,11 @@ has to be hosted.
 | Two books | side by side in one window, also the same book twice, to look at the notes at its end without losing the place. More (the three dots), “Another book beside” |
 | Electronic ink | black on white, bigger buttons, nothing moves, one switch in the settings |
 | Page | eight papers from white to black, or your own two colors. Five text styles, five fonts that also have the Kazakh letters, your own TTF and OTF fonts. Own settings for a book, text size, line spacing, one or two pages, zoom for scans |
-| Look | two styles: warm, like paper and ink, or strict, like the system. Each one is light or dark |
-| Settings | all in one place: language, light or dark, a color, a warm background or your own picture, the font and the size of the program |
+| Look | eight themes, from plain paper to glass over a moving sky, each one light and dark, or your own colors. The library can be a shelf, a showcase or a table |
+| First start | a short setup: language, theme, which hand holds the phone. Then a lesson with small moving pictures, it can be skipped and seen again in the settings |
+| Settings | all in one place: language, theme, background or your own picture, the font and the size of the program, and what to hide |
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
-| Marks | bookmarks, highlights in four colors, comments |
+| Marks | bookmarks, comments, highlights in ten colors, also as a line, a wave or struck through. On the site only a marker in four colors |
 | Footnotes | in a small window next to the number, the page stays |
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence. In the app a whole chapter can be read next to its translation: without internet between English and Russian, or with your own key of DeepL |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
@@ -64,12 +65,12 @@ Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` siz
 | Notes next to the text | Only the book |
 | --- | --- |
 | ![Reader](docs/screenshots/reader-epub.png) | ![Focus mode](docs/screenshots/focus.png) |
-| **PDF with formulas** | **Search in a DjVu scan** |
+| **PDF with formulas** | **A DjVu scan** |
 | ![PDF](docs/screenshots/reader-pdf.png) | ![DjVu](docs/screenshots/reader-djvu.png) |
-| **Dark paper** | **Reading time** |
-| ![Dark](docs/screenshots/reader-dark.png) | ![Reading time](docs/screenshots/stats.png) |
-| **Export** | **All notes in one place** |
-| ![Export](docs/screenshots/export.png) | ![Notes](docs/screenshots/notes.png) |
+| **Showcase in a dark theme** | **Reading time** |
+| ![Dark](docs/screenshots/library-dark.png) | ![Reading time](docs/screenshots/stats.png) |
+| **A book** | **All notes in one place** |
+| ![Book](docs/screenshots/book.png) | ![Notes](docs/screenshots/notes.png) |
 
 ## App
 
@@ -241,7 +242,7 @@ then in Render choose New, Blueprint and this repository, and paste the database
 - highlights in PDF and DjVu are found again by their text, so a repeated phrase is marked in its first place
 - a PDF as text has no links inside the text, and complex tables and pages full of formulas can lose their order. The usual view is one click away
 - books with DRM don't open
-- the Android version was tested only on a virtual phone
+- the Android version was tested only on one real phone (Android 10) and on a virtual one
 - there is no email confirmation and no limit of login attempts yet
 
 ## AI help
