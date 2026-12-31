@@ -106,7 +106,7 @@ export default function FindBook({ title, author, onFound, onCover }) {
       {rows.length > 0 && (
         <ul className="found-books">
           {rows.map((book) => (
-            <li key={book.parts[0].id}>
+            <li key={book.id}>
               <button type="button" onClick={() => choose(book)}>
                 <FoundCover ids={coversOf(book)} known={known} />
                 <span>

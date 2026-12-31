@@ -76,6 +76,26 @@ test('the row has the name as the reader writes it', async () => {
   assert.equal(books[0].parts.length, 3);
 });
 
+test('the author stays in the letters of the reader', async () => {
+  const answers = { fantlab: [0, [part('fantlab', 1, { author: 'Фрэнк Герберт', like: 93 })]], google: [100, [part('google', 1, { author: 'Frank Herbert', like: 100 })]] };
+  const ask = async (source) => {
+    const [ms, books] = answers[source] ?? [0, []];
+    await sleep(ms);
+    return books;
+  };
+  const namesFor = async (author) => {
+    const seen = [];
+    await findEverywhere(ask, 'Dune', author, { onBooks: (list) => seen.push(list.map((book) => [book.id, book.author])), soon: 30 });
+    return seen;
+  };
+  // the first site knows only the other letters
+  assert.deepEqual((await namesFor('Frank Herbert'))[0], [['fantlab:1', 'Frank Herbert']]);
+  assert.deepEqual((await namesFor('Герберт'))[0], [['fantlab:1', 'Фрэнк Герберт']]);
+  // a later answer can write it better, but the row stays the same
+  assert.deepEqual((await namesFor('Herbert')).at(-1), [['fantlab:1', 'Frank Herbert']]);
+  assert.deepEqual((await namesFor('Someone Else'))[0], [['fantlab:1', 'Фрэнк Герберт']]);
+});
+
 test('a slow site is left out, and no connection is an error', async () => {
   const slow = await findEverywhere((source) => (source === 'google' ? Promise.resolve([part('google', 1)]) : new Promise(() => {})), 'Dune', '', { most: 40 });
   assert.equal(slow.length, 1);

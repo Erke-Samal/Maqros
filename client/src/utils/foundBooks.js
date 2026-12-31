@@ -16,12 +16,12 @@ const inOrder = (parts, order) => order.flatMap((source) => parts.filter((part) 
 // a book without an author joins by its title, but it does not bring books of different authors together
 const belongs = (part, { title, author, parts }) => (part.author && author ? parts.some((other) => isSameBook(other, part)) : isSameTitle({ title }, part));
 
-// books = [{ title, author, like, parts }], a part = one book of one site
+// books = [{ id, title, author, like, parts }], a part = one book of one site
 export function addFound(books, found) {
   const all = books.map((book) => ({ ...book, parts: [...book.parts] }));
   for (const part of found) {
     const same = all.find((book) => belongs(part, book));
-    if (!same) all.push({ title: part.title, author: part.author, like: part.like, parts: [part] });
+    if (!same) all.push({ id: part.id, title: part.title, author: part.author, like: part.like, parts: [part] });
     else {
       same.parts.push(part);
       same.author ??= part.author;
@@ -46,11 +46,18 @@ export const otherCovers = (books, book) => books.filter((other) => other !== bo
 
 const rank = ({ like, parts }) => like + (parts.some((part) => part.hasCover) ? 8 : 0) + Math.min(new Set(parts.map((part) => part.source)).size, 4) * 2;
 
+const count = (text, letters) => (text.match(letters) ?? []).length;
+const isCyrillic = (text) => count(text, /\p{Script=Cyrillic}/gu) > count(text, /\p{Script=Latin}/gu);
+
 // the sites write a name in different ways and in different letters, the row has the one that is closest to the question
 function named(book, title, author) {
   const close = (part) => (nameWords(part.title) === nameWords(title) ? 2 : 0) + (nameWords(part.author) === nameWords(author) ? 1 : 0);
   const parts = book.parts.toSorted((a, b) => close(b) - close(a) || b.like - a.like);
-  return { ...book, parts, title: parts[0].title, author: parts.find((part) => part.author)?.author ?? null };
+  const { title: name } = parts[0];
+  const found = parts.find((part) => part.author)?.author ?? null;
+  // "Lewis Carroll" does not become "Льюис Кэрролл", it is the same person
+  const isOther = found && isCyrillic(found) !== isCyrillic(author) && isSameBook({ title: name, author }, { title: name, author: found });
+  return { ...book, parts, title: name, author: isOther ? author : found };
 }
 
 // asks all the sites at once. the first list comes when it is worth looking at, later answers do not move its rows.
@@ -63,7 +70,8 @@ export async function findEverywhere(ask, title, author, { onBooks = () => {}, s
   let over = false;
   let isSoon = false;
   const show = () => {
-    if (!shown) books = books.map((book) => named(book, title, author)).toSorted((a, b) => rank(b) - rank(a));
+    books = books.map((book) => named(book, title, author));
+    if (!shown) books.sort((a, b) => rank(b) - rank(a));
     shown = true;
     onBooks(books, [...waiting].map((source) => SOURCES[source]));
   };
@@ -112,9 +120,6 @@ export function languageOf({ parts }) {
   const languages = new Set(parts.map((part) => part.language).filter(Boolean));
   return languages.size === 1 ? [...languages][0] : null;
 }
-
-const count = (text, letters) => (text.match(letters) ?? []).length;
-const isCyrillic = (text) => count(text, /\p{Script=Cyrillic}/gu) > count(text, /\p{Script=Latin}/gu);
 
 // the longest description in the letters of the title. askAbout(id) = a promise of a text or null
 export async function aboutOf({ title, parts }, askAbout, most = 8000) {
