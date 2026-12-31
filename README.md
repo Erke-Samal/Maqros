@@ -267,6 +267,9 @@ A version of yours must also say where it comes from, with a link to the origina
 
 It needs its own name and logo: the license gives no right to the name Maqros or its logo. The exact terms are in [NOTICE](NOTICE).
 
+Improvements go both ways. Your version is under the same license, so what you change in Maqros and share may be taken back into
+Maqros, with your name kept. Code that you send here, for example in a pull request, comes under the license of Maqros too.
+
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT,
 Tesseract with its language files is Apache 2.0,
 libarchive (with zlib, bzip2 and liblzma, all of them free to use) and mammoth are BSD (folders `ocr`, `foliate-js`, `pdfium`, `djvu`, `marked`, `archive` and `mammoth` in `client/public`). The rules for hyphens are from [hyph-utf8](https://github.com/hyphenation/tex-hyphen),
