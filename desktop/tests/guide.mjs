@@ -60,7 +60,12 @@ for (const phone of [false, true]) {
     assert.equal(await run(`return $('.guide .btn-primary').disabled`), true);
     await run(`await sleep(3000); $('.guide').dispatchEvent(new Event('cancel', { cancelable: true })); await sleep(100); if (!$('.guide .btn-primary').disabled) throw new Error('too early');`);
     await shot('last');
-    await run(`await until(() => !$('.guide .btn-primary').disabled); press('To the books'); await until(() => !$('.guide'));`);
+    // no other button comes under the finger that waits
+    const place = `return $('.guide .btn-primary').getBoundingClientRect().left`;
+    const waited = await run(place);
+    await run(`await until(() => !$('.guide .btn-primary').disabled)`);
+    if (phone) assert.equal(await run(place), waited);
+    await run(`press('To the books'); await until(() => !$('.guide'));`);
     assert.equal(await run(`return localStorage.getItem('first-steps')`), 'done');
   });
 }

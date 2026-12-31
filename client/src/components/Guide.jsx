@@ -141,7 +141,7 @@ export default function Guide({ part, again, onEnd, ...forLook }) {
       </div>
       <div className="guide-foot">
         {step.ask ? <button type="button" className="btn btn-big" onClick={skip}>{again ? t('Close') : t('I know it already')}</button>
-          : at > 0 && !locked && <button type="button" className="btn btn-big" onClick={back}>{t('Back')}</button>}
+          : at > 0 && <button type="button" className="btn btn-big" disabled={locked} onClick={back}>{t('Back')}</button>}
         <button type="button" className="btn btn-primary btn-big" disabled={locked} onClick={next}>
           {locked ? t('Close in {seconds} s', { seconds: left }) : step.ask ? t('Show me') : step.last ? t('To the books') : at === steps.length - 1 ? t('Done') : t('Next')}
         </button>
