@@ -156,3 +156,28 @@ for (const [size, layouts] of [['wide', ['empty', 'floating', 'desk']], ['phone'
     }
   });
 }
+
+// the letters lie on soft light, and what comes over them has the same light in it
+test('an open book of glass', { timeout: 90000 }, async (t) => {
+  const app = await library(t);
+  await app.resize(...PHONE);
+  for (const [theme, title, reader] of [['glass', 'Alice', {}], ['paper', 'Alice', { glass: true }], ['glass', 'Calculus', {}], ['paper', 'Calculus', { glass: true }]]) {
+    await app.run(`localStorage.setItem('reader', JSON.stringify({ v: 3, ...arguments[0] }))`, reader);
+    await look(app, { theme });
+    await app.run(`const { id } = (await core('books')).find((book) => book.title.includes(arguments[0]) && !book.title.includes('llustr'));
+      history.pushState(null, '', '/read/' + id); dispatchEvent(new PopStateEvent('popstate')); await until(() => view()?.lastLocation, 20000);
+      await until(() => $('.reader').style.getPropertyValue('--light')); view().goToFraction(0.3); await sleep(700);`, title);
+    assert.equal(await app.run(`return getComputedStyle($('foliate-view')).colorScheme`), 'light', 'a frame with another color scheme is white');
+    if (title === 'Alice') assert.equal(await app.run(`const { doc } = view().renderer.getContents()[0]; return doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor`), 'rgba(0, 0, 0, 0)');
+    await shot(app, `glass-${theme}-${title}`);
+    await app.run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await until(() => ${shown} === 1);
+      await click('[aria-label="Text and page settings"]'); const box = await until(() => $('.popover'));
+      if (!getComputedStyle(box).backgroundImage.includes('blob:')) throw new Error('the window is not of glass');`);
+    await shot(app, `glass-${theme}-${title}-aa`);
+    if (theme === 'glass' && title === 'Alice') {
+      // the reader wants plain paper, although the theme is of glass
+      await app.run(`(await until(() => $$('.popover label').find((one) => one.textContent.includes('Glass: soft light')))).querySelector('input').click();
+        await until(() => !$('.reader[data-light]')); const { doc } = view().renderer.getContents()[0]; await until(() => doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor !== 'rgba(0, 0, 0, 0)');`);
+    }
+  }
+});

@@ -94,3 +94,25 @@
 }
 [data-eink] .reader-desk .reader-stage { background: none !important; }
 [data-eink] .reader-fold .reader-host::after { display: none; }
+
+/* ---------- glass ---------- */
+/* the light lies still behind the pages, only the letters move over it. what lies over the text has the same light painted into it */
+.reader[data-light] { background: var(--light, none) center / cover, var(--paper); --float: color-mix(in srgb, var(--solid) 66%, transparent); --edge: inset 0 1px #ffffff40, 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
+.reader[data-light] .reader-bar { background: color-mix(in srgb, var(--sidebar) 58%, transparent); }
+.reader[data-light]:is(.reader-empty) .reader-bar { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
+.reader-floating[data-light] .reader-bar { background: none; }
+.reader[data-light] :is(.popover, .dialog, .reader-panel, .lookup) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--light, none); background: var(--fill), var(--behind) center / cover, var(--paper); box-shadow: var(--edge), var(--lift); }
+.reader[data-light] .auto-bar { background: var(--bubble, var(--button)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); }
+.reader[data-light] .page-foot-over { background: color-mix(in srgb, var(--paper) 70%, transparent); }
+.reader[data-light] .rest-note { background: none; }
+/* a frame is clear only when its page has the same color scheme, and books are light. so the scrollbar gets its color here */
+.reader[data-light] foliate-view { color-scheme: light; scrollbar-color: color-mix(in srgb, var(--ink) 40%, transparent) transparent; }
+/* a page of a file is a picture: its white becomes the light. the page has the light with it, because a moving page is mixed only with its own box */
+.reader-print[data-light] .reader-stage { background: none; }
+.reader-print[data-light] foliate-view::part(page) { background: var(--light, none) center / 100vw 100vh, var(--paper); }
+.reader-print[data-light]:not(.paper-dark) foliate-view::part(filter) { filter: none; mix-blend-mode: multiply; }
+.reader-print.paper-dark[data-light] foliate-view::part(filter) { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+@media (min-width: 801px) {
+  .reader-desk[data-light]:not(.reader-fixed, .reader-focus) .reader-stage { background: none; }
+  .reader-desk[data-light]:not(.reader-fixed, .reader-focus) .reader-host { border-radius: var(--r-l); background: color-mix(in srgb, var(--paper) 45%, transparent); box-shadow: var(--edge), 0 10px 30px #0000001a; }
+}

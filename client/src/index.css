@@ -555,8 +555,8 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .reader-print.paper-tint.paper-dark .reader-stage { background: none; }
 .reader-print.paper-tint.paper-dark foliate-view::part(filter) { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
 /* a page that moves is mixed only with what is inside of its own box. so the paper is there too, or it would turn white */
-:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark) .reader-host,
-:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark) foliate-view::part(page) { background: var(--paper); }
+:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark):not([data-light]) .reader-host,
+:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark):not([data-light]) foliate-view::part(page) { background: var(--paper); }
 .reader-panel { display: flex; flex-direction: column; width: 392px; background: var(--window); border-left: 1px solid var(--line); }
 .panel-top .segmented { min-width: 0; }
 .panel-top .segmented button { padding-inline: 9px; }

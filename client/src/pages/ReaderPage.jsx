@@ -31,6 +31,8 @@ import NotePeek from '../reader/NotePeek.jsx';
 import Ribbon from '../reader/Ribbon.jsx';
 import Ruler from '../reader/Ruler.jsx';
 import SelectionMenu from '../reader/SelectionMenu.jsx';
+import { hasLight } from '../reader/pageLight.js';
+import { usePageLight } from '../reader/usePageLight.js';
 import { LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
@@ -145,7 +147,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   // nobody knows if the serif font of this computer has the Kazakh letters, Literata has them
   const freeFont = useFontCss(settings.font === 'serif' && isKazakh ? 'literata' : settings.font, OWN_FONT);
   const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
-  const look = useMemo(() => ({ ...settings, paper: paperName, theme: paperName === 'theme' ? theme : undefined, fontCss }), [settings, paperName, theme, fontCss]); // "auto" is already a real paper here
+  const clear = !eink && hasLight(settings, theme);
+  const look = useMemo(() => ({ ...settings, paper: paperName, theme: paperName === 'theme' ? theme : undefined, fontCss, clear }), [settings, paperName, theme, fontCss, clear]); // "auto" is already a real paper here
   const [small, setSmall] = useState(null); // the open window of the bar: 'look' or 'more'
   const [tab, setTab] = useState(isDesk ? 'contents' : null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
@@ -642,6 +645,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   }
 
   const paper = useMemo(() => paperOf(look), [look]);
+  const light = usePageLight(clear, paper, theme);
   useEffect(() => { // a message lies on the page, so it takes its colors and not the ones of the program
     if (!active) return;
     const { style } = document.documentElement;
@@ -653,10 +657,11 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => {
     if (!active) return;
     const bar = getComputedStyle(readerRef.current).getPropertyValue('--sidebar');
-    const gray = fixed && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !book.comic?.on); // the same as .reader-stage in the css
+    const gray = fixed && !clear && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !book.comic?.on); // the same as .reader-stage in the css
     const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
-    paintBars(quiet ? page : bar, paper.kind === 'dark');
-  }, [active, quiet, paper, paperName, fixed, book.comic]);
+    if (light && quiet) paintBars(light.top, paper.kind === 'dark', light.foot);
+    else paintBars(quiet ? page : bar, paper.kind === 'dark');
+  }, [active, quiet, paper, paperName, fixed, book.comic, light]);
 
   // the small windows of this book close when I go to the other one
   const leave = useRef();
@@ -744,7 +749,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   );
 
   return (
-    <div ref={readerRef} onPointerMove={callBars} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''} reader-${layout}${barsShown ? '' : ' bars-off'}${quiet ? ' reader-quiet' : ''}${isDesk && !fixed && settings.flow === 'paginated' && settings.columns !== 1 ? ' reader-fold' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !book.comic?.on ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} style={{ ...(!eink && readerTheme(theme, paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
+    <div ref={readerRef} onPointerMove={callBars} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''} reader-${layout}${barsShown ? '' : ' bars-off'}${quiet ? ' reader-quiet' : ''}${isDesk && !fixed && settings.flow === 'paginated' && settings.columns !== 1 ? ' reader-fold' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !book.comic?.on ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} data-light={clear || undefined} style={{ ...(!eink && readerTheme(clear && !theme.buttons ? { ...theme, buttons: 'glass' } : theme, paper).vars), ...(light && { '--light': `url(${light.url})` }), '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {isAndroid ? t('Show the menu') : t('Show the menu (Esc)')}</span>

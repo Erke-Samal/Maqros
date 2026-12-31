@@ -111,7 +111,7 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
         val bars = invoke.parseArgs(Bars::class.java)
         activity.runOnUiThread {
             // the page covers the middle, so only the ends of it are seen
-            activity.window.decorView.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(bars.color, bars.color, bars.foot, bars.foot).map(Color::parseColor).toIntArray())
+            activity.window.decorView.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, listOf(bars.color, bars.color, bars.foot, bars.foot).map { Color.parseColor(it) }.toIntArray())
             WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
                 isAppearanceLightStatusBars = !bars.dark
                 isAppearanceLightNavigationBars = !bars.dark

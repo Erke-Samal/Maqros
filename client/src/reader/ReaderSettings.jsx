@@ -13,6 +13,7 @@ import { usePhone } from '../utils/useWide.js';
 import useLeave from '../utils/useLeave.js';
 import Recognizer from './Recognizer.jsx';
 import Sample from './Sample.jsx';
+import { hasLight } from './pageLight.js';
 import { hasStyle, PAPERS, STYLES } from './settings.js';
 
 // where a drawing says more than a word, it stands over the word, see Drawn.jsx
@@ -120,7 +121,8 @@ function Hour({ label, value, hours, onChange }) {
 }
 
 export function Papers({ settings, onChange }) {
-  const ofTheme = paperOfTheme(useApp().theme);
+  const { theme, look } = useApp();
+  const ofTheme = paperOfTheme(theme);
   const set = (paper) => onChange({ ...settings, paper });
   return (
     <>
@@ -141,6 +143,12 @@ export function Papers({ settings, onChange }) {
         </button>
       </div>
       {settings.paper === 'own' && <Colors value={settings.colors} onChange={(colors) => onChange({ ...settings, colors })} />}
+      {!look.eink && (
+        <label className="switch">
+          <input type="checkbox" checked={hasLight(settings, theme)} onChange={(e) => onChange({ ...settings, glass: e.target.checked })} />
+          {t('Glass: soft light behind the text')}
+        </label>
+      )}
     </>
   );
 }

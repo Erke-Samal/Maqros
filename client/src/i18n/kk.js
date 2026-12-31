@@ -1131,4 +1131,5 @@ export default {
   'This picture can not be opened': 'Бұл суретті ашу мүмкін болмады',
   'Picture {number}': 'Сурет {number}',
   'Covers of other editions': 'Басқа басылымдардың мұқабалары',
+  'Glass: soft light behind the text': 'Шыны: мәтіннің артындағы жұмсақ жарық',
 };

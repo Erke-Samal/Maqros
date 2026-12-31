@@ -1131,4 +1131,5 @@ export default {
   'This picture can not be opened': 'Эту картинку не удалось открыть',
   'Picture {number}': 'Картинка {number}',
   'Covers of other editions': 'Обложки других изданий',
+  'Glass: soft light behind the text': 'Стекло: мягкий свет за текстом',
 };
