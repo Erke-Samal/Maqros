@@ -17,7 +17,7 @@ export function safeName(title) {
 
 const quoteLines = (text) => text.split('\n').map((line) => `> ${line}`).join('\n');
 
-const DOTS = { yellow: '🟡', green: '🟢', blue: '🔵', pink: '🌸' }; // Obsidian has no colored quotes
+const DOTS = { yellow: '🟡', green: '🟢', blue: '🔵', pink: '🌸', orange: '🟠', purple: '🟣' }; // Obsidian has no colored quotes
 
 export function noteToMarkdown(note) {
   const parts = [];

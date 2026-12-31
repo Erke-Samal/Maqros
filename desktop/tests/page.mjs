@@ -108,6 +108,7 @@ export async function open(dataDir, ...args) {
             const word = /[\\p{L}\\u00AD]{7,}/u.exec(node.data);
             if (!word || node.parentElement.closest('script, style, title')) continue;
             if (visible?.startContainer.ownerDocument === doc && !visible.intersectsNode(node)) continue;
+            if (node === visible?.startContainer && word.index < visible.startOffset) continue; // it is on the page before
             const range = doc.createRange();
             range.setStart(node, word.index);
             range.setEnd(node, word.index + word[0].length);

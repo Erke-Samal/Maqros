@@ -127,7 +127,7 @@ export default function ReaderPage() {
 const JUMPED = 10000; // ms
 
 function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, onBeside, onClose, news, onNews, focus, setFocus, habits, setHabits }) {
-  const { toast, theme, look: appLook } = useApp();
+  const { toast, hideToast, theme, look: appLook } = useApp();
   const phone = usePhone();
   // two books have little room, there the bars simply stand
   const layout = two ? 'plain' : pageLookOf(appLook, phone);
@@ -211,7 +211,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
 
   // click on a colored place in the book -> show its comment
   function openNote(note, at) {
-    if (note) setPeek({ id: note.id, ...at });
+    if (!note) return;
+    hideToast(); // the message "Highlighted" would lie over the buttons
+    setPeek({ id: note.id, ...at });
   }
 
   const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onPicture: setPicture, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, slides: habits.shift, onActive: () => onActive(side) });

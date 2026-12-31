@@ -382,7 +382,7 @@ export default function App({ firstLanguage }) {
     }
   }
 
-  const shared = useMemo(() => ({ user, toast, confirm: setQuestion, onBooks, look, theme }), [user, toast, onBooks, look, theme]);
+  const shared = useMemo(() => ({ user, toast, hideToast, confirm: setQuestion, onBooks, look, theme }), [user, toast, hideToast, onBooks, look, theme]);
 
   const forLook = { look, onLook: changeLook, language, onLanguage: changeLanguage };
 
