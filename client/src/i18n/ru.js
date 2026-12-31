@@ -1269,4 +1269,6 @@ export default {
   'Still searching: {sites}': 'Ещё ищут: {sites}',
   'The cover is coming…': 'Обложка загружается…',
   '{done} of {count}': '{done} из {count}',
+  'Code on GitHub': 'Код на GitHub',
+  'Author': 'Автор',
 };

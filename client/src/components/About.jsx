@@ -1,9 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { isApp, openUrl } from '#api/platform.js';
 import { t } from '../i18n/index.js';
+
+const AUTHOR = 'Erke-Samal';
+const SOURCE = `https://github.com/${AUTHOR}/Maqros`;
+
+// the app has no tabs, its links open in the browser of the system
+const openOutside = (event) => {
+  if (!isApp) return;
+  event.preventDefault();
+  openUrl(event.currentTarget.href).catch(() => {});
+};
+
+const Outside = ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" onClick={openOutside}>{children}</a>;
 
 export default function About() {
   return (
     <>
+      <p className="about-author">
+        <span>{t('Author')}: <Outside href={`https://github.com/${AUTHOR}`}>{AUTHOR}</Outside></span>
+        <Outside href={SOURCE}>{t('Code on GitHub')}</Outside>
+      </p>
       <p>
         {t('I like how the Foliate app looks, but many of my books are PDF scans and DjVu files. Maqros opens EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB, TXT, Markdown, HTML and comics in one place, with the same bookmarks, search and notes.')}
       </p>

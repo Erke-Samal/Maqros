@@ -1125,6 +1125,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .login .muted { text-align: center; overflow-wrap: anywhere; }
 .login-lead { text-align: center; color: var(--muted); }
 .about { display: grid; justify-items: center; gap: 14px; max-width: 580px; margin: 8vh auto 0; text-align: center; }
+.about-author { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
 
 [data-eink] *, [data-eink] *::before, [data-eink] *::after { transition: none !important; animation: none !important; box-shadow: none !important; }
 [data-eink] :is(.btn, .segmented, input, textarea, select) { border: 1px solid #000; }

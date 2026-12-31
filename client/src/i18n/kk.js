@@ -1269,4 +1269,6 @@ export default {
   'Still searching: {sites}': 'Әлі іздеп жатыр: {sites}',
   'The cover is coming…': 'Мұқаба жүктеліп жатыр…',
   '{done} of {count}': '{count} ішінен {done}',
+  'Code on GitHub': 'GitHub-тағы код',
+  'Author': 'Автор',
 };
