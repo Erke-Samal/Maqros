@@ -5,9 +5,10 @@ import { t } from '../i18n/index.js';
 import { COLORS, kindOf, SEARCH_COLOR } from './colors.js';
 
 // a comment has a line under it, a card a dashed one. the same signs as in public/foliate.js
+// the letters of a page can be huge and scaled down, so a line is measured in letters, not in pixels
 const LINES = { comment: 'underline solid', card: 'underline dashed', line: 'underline solid', wave: 'underline wavy', strike: 'line-through solid' };
 const MARKS_CSS = `${Object.entries(COLORS).map(([name, color]) => `::highlight(note-${name}) { background: ${color}66; }
-${Object.entries(LINES).map(([kind, line]) => `::highlight(${kind}-${name}) { text-decoration: ${line} ${color} 2px; }`).join('\n')}`).join('\n')}
+${Object.entries(LINES).map(([kind, line]) => `::highlight(${kind}-${name}) { text-decoration: ${line} ${color} 0.1em; }`).join('\n')}`).join('\n')}
 ::highlight(search) { background: ${SEARCH_COLOR}80; }`;
 
 const noSpaces = (text) => text.toLowerCase().replace(/\s+/g, '');

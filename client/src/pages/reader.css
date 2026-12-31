@@ -97,7 +97,7 @@
 
 /* ---------- glass ---------- */
 /* the light lies still behind the pages, only the letters move over it. what lies over the text has the same light painted into it */
-.reader[data-light] { background: var(--light, none) center / cover, var(--paper); --float: color-mix(in srgb, var(--solid) 66%, transparent); --edge: inset 0 1px #ffffff40, 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
+.reader[data-light] { background: var(--light, none) center / 100vw 100vh, var(--paper); --float: color-mix(in srgb, var(--solid) 66%, transparent); --edge: inset 0 1px #ffffff40, 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
 .reader[data-light] .reader-bar { background: color-mix(in srgb, var(--sidebar) 58%, transparent); }
 .reader[data-light]:is(.reader-empty) .reader-bar { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
 .reader-floating[data-light] .reader-bar { background: none; }
@@ -107,9 +107,10 @@
 .reader[data-light] .rest-note { background: none; }
 /* a frame is clear only when its page has the same color scheme, and books are light. so the scrollbar gets its color here */
 .reader[data-light] foliate-view { color-scheme: light; scrollbar-color: color-mix(in srgb, var(--ink) 40%, transparent) transparent; }
-/* a page of a file is a picture: its white becomes the light. the page has the light with it, because a moving page is mixed only with its own box */
+/* a page of a file is a picture: its white becomes the light. the page has the light with it, because a moving page is mixed only with its own box.
+   the same size as behind it, so no edge is seen, also after the phone is turned. a page bigger than the screen has one light, not tiles of it */
 .reader-print[data-light] .reader-stage { background: none; }
-.reader-print[data-light] foliate-view::part(page) { background: var(--light, none) center / 100vw 100vh, var(--paper); }
+.reader-print[data-light] foliate-view::part(page) { background: var(--light, none) center / max(100%, 100vw) max(100%, 100vh), var(--paper); }
 .reader-print[data-light]:not(.paper-dark) foliate-view::part(filter) { filter: none; mix-blend-mode: multiply; }
 .reader-print.paper-dark[data-light] foliate-view::part(filter) { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
 @media (min-width: 801px) {

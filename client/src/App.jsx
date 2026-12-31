@@ -45,6 +45,7 @@ import { actionOf } from './utils/keys.js';
 import { isPlainClick, melt, watchMarks } from './utils/moves.js';
 import { closeBook, openBook } from './utils/openBook.js';
 import { takeOpened } from './utils/openedBooks.js';
+import { hasMissed, rememberTouch } from './utils/trueTouch.js';
 import { watchUpdates } from './utils/updates.js';
 import useBack from './utils/useBack.js';
 import { usePhone } from './utils/useWide.js';
@@ -346,6 +347,11 @@ export default function App({ firstLanguage }) {
   // a link to a book: it opens from its cover. a link from the book to the library: it goes back to its place
   function onLinkClick(e) {
     const link = e.target.closest('a[href]');
+    if (link?.matches('.book-link') && hasMissed(link)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (!link || !isPlainClick(e) || link.closest('[role="checkbox"]')) return;
     const id = link.pathname.match(/^\/read\/([^/]+)$/)?.[1];
     if (id && !reading) {
@@ -411,7 +417,7 @@ export default function App({ firstLanguage }) {
           </>
         )}
 
-        <main inert={menuOpen} onClickCapture={onLinkClick}>
+        <main inert={menuOpen} onPointerDownCapture={rememberTouch} onClickCapture={onLinkClick}>
           <PageGuard place={location.pathname}>
           <Suspense fallback={<FetchState status="loading" what="the page" />}>
             <Routes>
