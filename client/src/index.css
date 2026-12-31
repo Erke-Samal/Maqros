@@ -980,7 +980,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .shelf-names input { flex: 1 1 130px; min-width: 0; }
 
 /* the screen goes out soon */
-.awake-note { position: fixed; left: 50%; bottom: 28px; z-index: 60; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; width: min(380px, calc(100vw - 24px)); padding: 14px; border-radius: var(--r-l); background: var(--page-solid, var(--solid)); color: var(--page-text, var(--text)); box-shadow: 0 0 0 1px var(--line), 0 10px 34px #00000038; translate: -50% 0; animation: rise calc(var(--time) * 1.1) var(--ease); }
+.awake-note { position: fixed; left: 50%; bottom: calc(var(--tabs, 18px) + 10px); z-index: 60; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; width: min(380px, calc(100vw - 24px)); padding: 14px; border-radius: var(--r-l); background: var(--page-solid, var(--solid)); color: var(--page-text, var(--text)); box-shadow: 0 0 0 1px var(--line), 0 10px 34px #00000038; translate: -50% 0; animation: rise calc(var(--time) * 1.1) var(--ease); }
 .awake-note > i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, currentColor 10%, transparent); }
 .awake-note p { display: grid; align-content: center; line-height: 1.35; }
 .awake-note span { font-size: var(--fs-s); opacity: 0.78; font-variant-numeric: tabular-nums; }
@@ -1071,6 +1071,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   html { scroll-padding-bottom: 70px; }
   .app:not(.app-plain) { --tabs: 72px; padding-bottom: calc(var(--tabs) + 6px); }
   .bottom-tabs { position: fixed; inset: auto 12px 10px; z-index: 15; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 60px; padding: 0 6px; border-radius: min(30px, var(--r-bubble)); background: var(--solid); box-shadow: 0 0 0 1px var(--line), 0 6px 22px #00000024; }
+  /* the page melts away under the tabs, otherwise pieces of letters look out below them */
+  .app:not(.app-plain)::after { content: ''; position: fixed; inset: auto 0 0; z-index: 13; height: var(--tabs); background: linear-gradient(transparent, color-mix(in srgb, var(--window) 97%, transparent) 62%); pointer-events: none; }
   [data-left] .bottom-tab:last-child { order: -1; }
   .bottom-tab { display: grid; place-content: center; justify-items: center; gap: 3px; min-width: 0; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; text-decoration: none; cursor: pointer; }
   .bottom-tab { position: relative; }

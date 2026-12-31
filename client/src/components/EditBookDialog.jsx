@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext.js';
 import { locale, t } from '../i18n/index.js';
 import { shrinkCover } from '../reader/engine.js';
 import { LANGUAGE_CODES, languageCode, languageName } from '../utils/categories.js';
+import { isAndroid } from '../utils/device.js';
 import { seriesOf, shelvesOf } from '../utils/shelves.js';
 import CoverChoice from './CoverChoice.jsx';
 import Dialog from './Dialog.jsx';
@@ -108,7 +109,7 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
   return (
     <Dialog title={t('Edit book')} onClose={onClose}>
       <form onSubmit={save}>
-        <label>{t('Title')}<input autoFocus required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label>{t('Title')}<input autoFocus={!isAndroid} required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label>{t('Author')}<input maxLength={300} value={author} onChange={(e) => setAuthor(e.target.value)} /></label>
         {canFind && <FindBook title={title} author={author} onFound={take} onCover={takeCover} />}
         <CoverChoice book={book} title={title} author={author} onPick={pickCover} />

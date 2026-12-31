@@ -22,7 +22,7 @@
 .draft-kinds.as-cards a { height: 100%; padding: 16px 18px; border-radius: var(--r-l); background: var(--card); box-shadow: var(--edge, none), var(--shadow, none); }
 @media (hover: hover) { .draft-kinds a:hover { background: var(--hover); } }
 .drafts-empty { max-width: 860px; margin: 4vh auto 0; text-align: center; }
-.drafts-empty h2 { font: 600 1.6rem/1.25 'Literata Variable', Georgia, serif; }
+.drafts-empty h2 { font-size: 1.6rem; line-height: 1.25; }
 .drafts-empty p { margin-top: 8px; color: var(--muted); }
 
 /* one text */
