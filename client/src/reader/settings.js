@@ -57,7 +57,6 @@ export const hasStyle = (settings, id) => Object.entries(STYLES[id]).every(([key
 // paragraphs: 'book', 'indent' (the first line goes in) or 'space' (an empty line between them)
 // align: 'book' = as in the book, 'left' or 'justify'. even edges without hyphens leave big holes between words
 // paper: a name from PAPERS, 'theme' (as the program), 'own' (colors) or 'auto' (by the clock)
-// glass: soft light behind the text, see reader/pageLight.js. not there = as the theme of the program
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
 // crop: pdf, djvu and cbz without their empty margins, on a phone the letters are too small with them. asText: a pdf as text that fits the screen
 const isNarrow = () => globalThis.innerWidth <= 600;
@@ -107,12 +106,12 @@ export const PARAGRAPHS = { indent: 'margin-block: 0 !important; text-indent: 1.
 
 // css that goes inside the book. !important, because the book has its own styles
 // fontCss = the files of the reader's own font, empty when it is not on this device
-export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, align, paragraphs, bolder, hyphens, clear }) {
+export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, align, paragraphs, bolder, hyphens }) {
   const { kind, bg, fg, link, code, selection = 'hsl(206 90% 60% / 0.35)' } = paperOf({ paper, colors, theme });
   const family = familyOf(font, fontCss);
   return `
     ${fontCss ?? ''}
-    html { font-size: ${size}% !important; background: ${clear ? 'transparent' : bg} !important; color: ${fg} !important; }
+    html { font-size: ${size}% !important; background: ${bg} !important; color: ${fg} !important; }
     body { background: transparent !important; color: inherit !important; }
     ${kind === 'light' ? '' : 'body * { color: inherit !important; background-color: transparent !important; border-color: currentColor; }'}
     ${kind === 'dark' ? 'img { background-color: #fff !important; }' : ''}

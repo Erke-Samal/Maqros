@@ -31,8 +31,6 @@ import NotePeek from '../reader/NotePeek.jsx';
 import Ribbon from '../reader/Ribbon.jsx';
 import Ruler from '../reader/Ruler.jsx';
 import SelectionMenu from '../reader/SelectionMenu.jsx';
-import { hasLight } from '../reader/pageLight.js';
-import { usePageLight } from '../reader/usePageLight.js';
 import { LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
@@ -147,8 +145,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   // nobody knows if the serif font of this computer has the Kazakh letters, Literata has them
   const freeFont = useFontCss(settings.font === 'serif' && isKazakh ? 'literata' : settings.font, OWN_FONT);
   const fontCss = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : freeFont;
-  const clear = !eink && hasLight(settings, theme);
-  const look = useMemo(() => ({ ...settings, paper: paperName, theme: paperName === 'theme' ? theme : undefined, fontCss, clear }), [settings, paperName, theme, fontCss, clear]); // "auto" is already a real paper here
+  const look = useMemo(() => ({ ...settings, paper: paperName, theme: paperName === 'theme' ? theme : undefined, fontCss }), [settings, paperName, theme, fontCss]); // "auto" is already a real paper here
+  const isGlass = !eink && (theme.buttons ?? 'glass') === 'glass'; // the buttons over a page are glass, if the reader did not choose others
   const [small, setSmall] = useState(null); // the open window of the bar: 'look' or 'more'
   const [tab, setTab] = useState(isDesk ? 'contents' : null); // null = the panel is closed
   const [focusedId, setFocusedId] = useState(null);
@@ -253,7 +251,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       clearTimeout(timer);
       timer = setTimeout(() => {
         // a finger leaves its hover on the last button, a mouse really stands there
-        if (window.matchMedia('(hover: hover)').matches && box.querySelector(':is(.reader-bar > *, .float-menu, .auto-bar):hover')) wait();
+        if (window.matchMedia('(hover: hover)').matches && box.querySelector(':is(.reader-bar > *, .bar-tools > *, .float-menu, .auto-bar):hover')) wait();
         else setBars(false);
       }, REST);
     };
@@ -647,7 +645,6 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   }
 
   const paper = useMemo(() => paperOf(look), [look]);
-  const light = usePageLight(clear, paper, theme);
   useEffect(() => { // a message lies on the page, so it takes its colors and not the ones of the program
     if (!active) return;
     const { style } = document.documentElement;
@@ -659,11 +656,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => {
     if (!active) return;
     const bar = getComputedStyle(readerRef.current).getPropertyValue('--sidebar');
-    const gray = fixed && !clear && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !book.comic?.on); // the same as .reader-stage in the css
+    const gray = fixed && !((paper.kind === 'sepia' || (paperName === 'theme' && paper.kind === 'dark')) && !book.comic?.on); // the same as .reader-stage in the css
     const page = gray ? paper.bg.replace(/[\da-f]{2}/gi, (part) => Math.round(Number.parseInt(part, 16) * 0.878).toString(16).padStart(2, '0')) : paper.bg;
-    if (light && quiet) paintBars(light.top, paper.kind === 'dark', light.foot);
-    else paintBars(quiet ? page : bar, paper.kind === 'dark');
-  }, [active, quiet, paper, paperName, fixed, book.comic, light]);
+    paintBars(quiet ? page : bar, paper.kind === 'dark');
+  }, [active, quiet, paper, paperName, fixed, book.comic]);
 
   // the small windows of this book close when I go to the other one
   const leave = useRef();
@@ -751,7 +747,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   );
 
   return (
-    <div ref={readerRef} onPointerMove={callBars} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''} reader-${layout}${barsShown ? '' : ' bars-off'}${quiet ? ' reader-quiet' : ''}${isDesk && !fixed && settings.flow === 'paginated' && settings.columns !== 1 ? ' reader-fold' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !book.comic?.on ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} data-light={clear || undefined} style={{ ...(!eink && readerTheme(clear && !theme.buttons ? { ...theme, buttons: 'glass' } : theme, paper).vars), ...(light && { '--light': `url(${light.url})` }), '--paper': paper.bg, '--ink': paper.fg }}>
+    <div ref={readerRef} onPointerMove={callBars} onPointerDownCapture={() => onActive(side)} onFocusCapture={() => onActive(side)} className={`reader${two && active ? ' reader-active' : ''}${focus ? ' reader-focus' : ''}${idle ? ' reader-idle' : ''} paper-${paper.kind}${paperName === 'theme' ? ' paper-tint' : ''}${rest.due ? ' reader-rest' : ''} reader-${layout}${barsShown ? '' : ' bars-off'}${quiet ? ' reader-quiet' : ''}${isDesk && !fixed && settings.flow === 'paginated' && settings.columns !== 1 ? ' reader-fold' : ''}${fixed ? ' reader-fixed' : ''}${fixed && !book.comic?.on ? ' reader-print' : ''}`} data-mode={paper.kind === 'dark' ? 'dark' : 'light'} data-lit={isGlass || undefined} style={{ ...(!eink && readerTheme(isGlass ? { ...theme, buttons: 'glass' } : theme, paper).vars), '--paper': paper.bg, '--ink': paper.fg }}>
       {focus && (
         <button type="button" className="focus-exit" onClick={leaveFocus}>
           <span><Icon name="close" size={14} /> {isAndroid ? t('Show the menu') : t('Show the menu (Esc)')}</span>
@@ -771,31 +767,33 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           <strong>{book.ebook?.title}</strong>
           <span>{paged && tocLabel ? tocLabel : chapter}</span>
         </div>
-        <button
-          type="button"
-          className={`btn btn-flat btn-icon${bookmark ? ' on' : ''}`}
-          disabled={!place}
-          onClick={toggleBookmark}
-          aria-pressed={Boolean(bookmark)}
-          aria-label={t('Bookmark this page')}
-          title={withKey(t('Bookmark this page'), 'bookmark')}
-        >
-          <Icon name="bookmark" filled={Boolean(bookmark)} />
-        </button>
-        <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-label={t('Find in the book')} title={withKey(t('Find in the book'), 'find')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
-          <Icon name="search" />
-        </button>
-        <button type="button" className="btn btn-flat btn-icon" aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
-          Aa
-        </button>
-        {!isFloating && <>
-          <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
-            <Icon name="list" />
+        <div className="bar-tools">
+          <button
+            type="button"
+            className={`btn btn-flat btn-icon${bookmark ? ' on' : ''}`}
+            disabled={!place}
+            onClick={toggleBookmark}
+            aria-pressed={Boolean(bookmark)}
+            aria-label={t('Bookmark this page')}
+            title={withKey(t('Bookmark this page'), 'bookmark')}
+          >
+            <Icon name="bookmark" filled={Boolean(bookmark)} />
           </button>
-          <button type="button" className={`btn btn-flat btn-icon${cutting || drawing ? ' on' : ''}`} aria-expanded={small === 'more'} aria-label={t('More')} title={t('More')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
-            <Icon name="more" />
+          <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-label={t('Find in the book')} title={withKey(t('Find in the book'), 'find')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
+            <Icon name="search" />
           </button>
-        </>}
+          <button type="button" className="btn btn-flat btn-icon" aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
+            Aa
+          </button>
+          {!isFloating && <>
+            <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
+              <Icon name="list" />
+            </button>
+            <button type="button" className={`btn btn-flat btn-icon${cutting || drawing ? ' on' : ''}`} aria-expanded={small === 'more'} aria-label={t('More')} title={t('More')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
+              <Icon name="more" />
+            </button>
+          </>}
+        </div>
         {small === 'look' && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} onZoom={zoom} fixed={fixed} comic={book.comic} onComic={book.changeComic} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} habits={habits} onHabits={changeHabits} />}
         {!isFloating && more}
       </header>

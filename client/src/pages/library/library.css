@@ -11,22 +11,22 @@
 .shown-parts .switch { font-weight: 400; }
 
 /* ---------- calm ---------- */
-.library-top .page-header { position: static; }
-.library-top .page-header::before { display: none; }
 .now-title { color: inherit; font-family: var(--title-font); font-weight: var(--title-weight); line-height: 1.25; overflow-wrap: anywhere; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 @media (hover: hover) { .now-title:hover { text-decoration: underline; text-underline-offset: 4px; } }
 .now-cover { flex: none; color: inherit; text-decoration: none; }
+/* the whole card opens the book, only the title leads to its page */
+.now-book:not(.book-panel) { position: relative; }
+.now-book:not(.book-panel) .now-cover::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.now-book .now-title { position: relative; z-index: 2; }
 .now-info { display: grid; flex: 1; align-content: center; justify-items: start; gap: 5px; min-width: 0; }
 .now-info .progress { width: 100%; }
-.now-info .btn { margin-top: 12px; }
 .now { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 36px; margin: 6px 0 44px; }
 .now-book { display: flex; align-items: center; gap: 20px; min-width: 0; }
 .now .now-cover { width: 86px; }
 .now-first { gap: 26px; }
 .now .now-first .now-cover { width: 138px; }
 .now-first .now-title { font-size: var(--fs-xl); }
-.all-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; margin: 0 -36px 12px; padding: 12px 36px; background: var(--window); }
-.app-with-menu .all-head { margin-inline: -66px; padding-inline: 66px; }
+.all-head { margin-bottom: 16px; }
 
 /* ---------- showcase ---------- */
 .showcase { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
@@ -117,9 +117,6 @@
   .now .now-first .now-cover { width: 104px; }
   .now .now-cover { width: 56px; }
   .now-first .now-title { font-size: var(--fs-l); }
-  .all-head { position: relative; margin-inline: -16px; padding: 6px 16px; }
-  .all-head:has([aria-expanded='true']) { z-index: 20; }
-  .all-head .page-icons { margin-right: -12px; }
   .shelf-grid.without-names { gap: 18px 16px; }
   .shelf-grid.without-names.covers-medium { --cover: 96px; }
   .showcase { gap: 26px; }
@@ -127,7 +124,6 @@
   .case-card { width: min(320px, 88vw); height: auto; min-height: 220px; gap: 18px; padding: 18px; border-radius: 20px; }
   .case-card .now-cover { width: 112px; }
   .case-card .now-title { font-size: var(--fs-l); }
-  .case-card .now-info .btn { margin-top: 8px; }
   .case-row ul { gap: 16px; margin-inline: -16px; padding: 4px 16px 10px; }
   .case-row li { width: 108px; }
   :is(.case-cards, .case-row ul) { scrollbar-width: none; }

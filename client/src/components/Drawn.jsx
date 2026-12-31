@@ -43,14 +43,14 @@ function Layout({ kind, name, phone }) {
 }
 
 // auto = the layout that the program takes by itself on this device
-export function LayoutCards({ label, kind, value, auto, phone, options, hints, onChange }) {
+export function LayoutCards({ label, kind, value, phone, options, hints, onChange }) {
   return (
     <div className="field layout-field">
       {t(label)}
       <div className={`layout-cards${phone ? ' phone' : ''}`} role="group" aria-label={t(label)}>
         {options.map(([id, text]) => (
           <button key={id} type="button" className="layout-card" aria-pressed={value === id} onClick={() => onChange(id)}>
-            <Layout kind={kind} name={id === 'auto' ? auto : id} phone={phone} />
+            <Layout kind={kind} name={id} phone={phone} />
             <span>{t(text)}</span>
           </button>
         ))}

@@ -157,27 +157,33 @@ for (const [size, layouts] of [['wide', ['empty', 'floating', 'desk']], ['phone'
   });
 }
 
-// the letters lie on soft light, and what comes over them has the same light in it
-test('an open book of glass', { timeout: 90000 }, async (t) => {
+// the menu of the library stays open while its looks are tried, and every press really changes the library
+test('the looks of the library change from its own menu', { timeout: 90000 }, async (t) => {
+  const app = await library(t);
+  await look(app, {});
+  await app.resize(...PHONE);
+  await app.run(`await until(() => Math.abs(innerWidth - arguments[0]) < 60); await click('[aria-label=View]'); await until(() => $('.layout-card'));`, PHONE[0]);
+  for (const [name, id] of [['Calm', 'calm'], ['Catalog', 'catalog'], ['Showcase', 'showcase'], ['Calm', 'calm']]) {
+    await app.run(`const card = $$('.layout-card').find((one) => one.textContent.trim() === arguments[0]); card.click();
+      await until(() => $('.library-' + arguments[1]) && card.isConnected && card.checkVisibility() && card.getAttribute('aria-pressed') === 'true');`, name, id);
+  }
+  assert.equal(await app.run(`return $$('.layout-card').some((one) => one.textContent.includes('Automatic'))`), false);
+});
+
+// the page is plain paper in every theme, only the buttons over it are of glass
+test('glass buttons over a plain page', { timeout: 90000 }, async (t) => {
   const app = await library(t);
   await app.resize(...PHONE);
-  for (const [theme, title, reader] of [['glass', 'Alice', {}], ['paper', 'Alice', { glass: true }], ['glass', 'Calculus', {}], ['paper', 'Calculus', { glass: true }]]) {
-    await app.run(`localStorage.setItem('reader', JSON.stringify({ v: 3, ...arguments[0] }))`, reader);
-    await look(app, { theme });
-    await app.run(`const { id } = (await core('books')).find((book) => book.title.includes(arguments[0]) && !book.title.includes('llustr'));
-      history.pushState(null, '', '/read/' + id); dispatchEvent(new PopStateEvent('popstate')); await until(() => view()?.lastLocation, 20000);
-      await until(() => $('.reader').style.getPropertyValue('--light')); view().goToFraction(0.3); await sleep(700);`, title);
-    assert.equal(await app.run(`return getComputedStyle($('foliate-view')).colorScheme`), 'light', 'a frame with another color scheme is white');
-    if (title === 'Alice') assert.equal(await app.run(`const { doc } = view().renderer.getContents()[0]; return doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor`), 'rgba(0, 0, 0, 0)');
-    await shot(app, `glass-${theme}-${title}`);
-    await app.run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await until(() => ${shown} === 1);
-      await click('[aria-label="Text and page settings"]'); const box = await until(() => $('.popover'));
-      if (!getComputedStyle(box).backgroundImage.includes('blob:')) throw new Error('the window is not of glass');`);
-    await shot(app, `glass-${theme}-${title}-aa`);
-    if (theme === 'glass' && title === 'Alice') {
-      // the reader wants plain paper, although the theme is of glass
-      await app.run(`(await until(() => $$('.popover label').find((one) => one.textContent.includes('Glass: soft light')))).querySelector('input').click();
-        await until(() => !$('.reader[data-light]')); const { doc } = view().renderer.getContents()[0]; await until(() => doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor !== 'rgba(0, 0, 0, 0)');`);
-    }
+  for (const [theme, buttons] of [['glass', 'auto'], ['paper', 'auto'], ['paper', 'solid']]) {
+    await look(app, { theme, buttons });
+    const [page, blur, box] = await app.run(`const { id } = (await core('books')).find((book) => book.title.includes('Alice') && !book.title.includes('llustr'));
+      history.pushState(null, '', '/read/' + id); dispatchEvent(new PopStateEvent('popstate')); await until(() => view()?.lastLocation, 20000); view().goToFraction(0.3); await sleep(700);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await until(() => ${shown} === 1);
+      const { doc } = view().renderer.getContents()[0]; const style = getComputedStyle($('.bar-tools'));
+      return [doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor, style.backdropFilter || style.webkitBackdropFilter || 'none', $('.bar-tools').getBoundingClientRect().width];`);
+    assert.match(page, /^rgb\(/);
+    assert.equal(blur !== 'none', buttons === 'auto', `${theme} ${buttons}: ${blur}`);
+    assert.ok(box > 120);
+    await shot(app, `glass-${theme}-${buttons}`);
   }
 });

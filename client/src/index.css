@@ -555,8 +555,8 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .reader-print.paper-tint.paper-dark .reader-stage { background: none; }
 .reader-print.paper-tint.paper-dark foliate-view::part(filter) { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
 /* a page that moves is mixed only with what is inside of its own box. so the paper is there too, or it would turn white */
-:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark):not([data-light]) .reader-host,
-:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark):not([data-light]) foliate-view::part(page) { background: var(--paper); }
+:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark) .reader-host,
+:is(.reader-print.paper-sepia, .reader-print.paper-tint.paper-dark) foliate-view::part(page) { background: var(--paper); }
 .reader-panel { display: flex; flex-direction: column; width: 392px; background: var(--window); border-left: 1px solid var(--line); }
 .panel-top .segmented { min-width: 0; }
 .panel-top .segmented button { padding-inline: 9px; }
@@ -744,13 +744,12 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 /* nothing moves behind the side panel, so it needs no blur at all: clear paint and a bright edge are enough */
 [data-glass] .sidebar { top: 10px; height: calc(100vh / var(--zoom, 1) - 20px); margin: 10px 0 10px 10px; border-radius: calc(var(--r-l) + 2px); box-shadow: var(--edge), var(--shadow); }
 [data-glass] .app { grid-template-columns: 258px 1fr; }
-[data-glass] :is(.page-header, .all-head) { background: none; }
+[data-glass] .page-header { background: none; }
 /* the page melts away under the header */
-[data-glass] :is(.page-header, .all-head)::before { content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; background: linear-gradient(color-mix(in srgb, var(--window) 62%, transparent) 55%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); mask: linear-gradient(#000 62%, transparent); }
+[data-glass] .page-header::before { content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; background: linear-gradient(color-mix(in srgb, var(--window) 62%, transparent) 55%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); mask: linear-gradient(#000 62%, transparent); }
 /* nothing is under the title until the page is scrolled: then there is nothing to blur */
 @supports (animation-timeline: scroll()) {
   [data-glass]:not([data-still]) .page-header::before { opacity: 0; animation: veil linear both; animation-timeline: scroll(); animation-range: 0 48px; }
-  [data-glass]:not([data-still]) .all-head::before { opacity: 0; animation: veil linear both; animation-timeline: scroll(); animation-range: 260px 330px; }
   @keyframes veil { to { opacity: 1; } }
 }
 [data-glass] .note { box-shadow: var(--edge); }
@@ -767,10 +766,10 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 [data-frosted] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--aurora, none); background: var(--rim, none) 0 0 / 100% 100%, var(--fill), var(--over, none), var(--behind) center / cover, var(--window); }
 [data-frosted][data-back='picture'] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --over: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%); --behind: var(--picture, none); }
 [data-frosted] .reader :is(.popover, .dialog) { --over: none; --behind: none; }
-[data-frosted] :is(.page-header, .all-head)::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(color-mix(in srgb, var(--window) 94%, transparent) 60%, transparent); }
+[data-frosted] .page-header::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(color-mix(in srgb, var(--window) 94%, transparent) 60%, transparent); }
 /* a slow computer, see utils/glass.js */
 :root[data-simple] { --blur: none !important; --float: var(--solid) !important; --panel: var(--sidebar) !important; }
-[data-simple] :is(.page-header, .all-head)::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(var(--window) 55%, transparent); }
+[data-simple] .page-header::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(var(--window) 55%, transparent); }
 @media (prefers-reduced-transparency: reduce) {
   .glass-light { display: none; }
   :root { --blur: none !important; --float: var(--solid) !important; --panel: var(--sidebar) !important; }
@@ -814,7 +813,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .layout-card span { max-width: 100%; overflow-wrap: anywhere; }
 .layout-card[aria-pressed='true'] span { font-weight: 600; }
 .drawn-layout { display: block; width: 100%; max-width: 132px; border-radius: 8px; background: var(--window); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); transition: box-shadow var(--move); }
-.layout-cards.phone { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.layout-cards.phone { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .layout-cards.phone .drawn-layout { width: min(100%, 62px); }
 .layout-card[aria-pressed='true'] .drawn-layout { box-shadow: 0 0 0 2px var(--accent-text); }
 .d-line { fill: var(--text); opacity: 0.42; }
@@ -1204,6 +1203,10 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 [data-mode='dark'] :is(.shelf-grid, .now, .case-card, .case-row, .book-cover) { --leaf: #bdb7a9; --leaf-line: #87816f; }
 /* the pages at the edge and the back cover behind them */
 :is(.shelf-grid .cover-place, .now-cover, .case-row .cover-place, .book-cover) > .cover { border-radius: 2px 5px 5px 2px; box-shadow: 1px 0 0 var(--leaf-line), 2px 0 0 var(--leaf), 3px 0 0 var(--leaf-line), 4px 0 0 var(--leaf), 5px 0 0 #00000052, 7px 4px 12px -3px #0000004a; }
+/* a book on its own page: the sign says that a press opens it */
+.opens-book { position: relative; }
+.opens-book > span { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #ffffffd9; color: #1d1d1f; box-shadow: inset 0 0 0 1px #fff, 0 3px 12px #00000059; transition: scale 0.18s var(--ease); }
+.opens-book:hover > span { scale: 1.1; }
 [data-eink] :is(.cover-place, .now-cover, .book-cover) > .cover { box-shadow: 0 0 0 1px #000; }
 
 /* a board is seen a little from above: its upper side, far from the light at the wall, and its front edge. no lines go

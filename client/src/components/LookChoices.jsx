@@ -14,16 +14,16 @@ const PARTS = [
   { id: 'info', label: 'About the chosen book, beside the list', only: ['catalog'], wide: true },
 ];
 
-const SHELF_HINTS = { auto: 'Maqros takes what fits this screen', calm: 'The books you read stand on top, all covers under them', showcase: 'Big cards of the books you read and rows of covers', catalog: 'A list with columns, for a big library' };
-const PAGE_HINTS = { auto: 'Maqros takes what fits this screen', empty: 'Only the text. The buttons come when you touch the page', floating: 'Round buttons over the text, they go away while you read', desk: 'All tools stand on bars around the page' };
+const SHELF_HINTS = { calm: 'The books you read stand on top, all covers under them', showcase: 'Big cards of the books you read and rows of covers', catalog: 'A list with columns, for a big library' };
+const PAGE_HINTS = { empty: 'Only the text. The buttons come when you touch the page', floating: 'Round buttons over the text, they go away while you read', desk: 'All tools stand on bars around the page' };
 
 export function ShelfLook({ look, onLook }) {
   const phone = usePhone();
   const shape = shelfLookOf(look, phone);
   return (
     <>
-      <LayoutCards label="Library" kind="shelf" phone={phone} value={look.shelfLook} auto={shelfLookOf({ shelfLook: 'auto' }, phone)} hints={SHELF_HINTS} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
-        options={[['auto', 'Automatic'], ['calm', 'Calm'], ['showcase', 'Showcase'], ['catalog', 'Catalog']]} />
+      <LayoutCards label="Library" kind="shelf" phone={phone} value={shape} hints={SHELF_HINTS} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
+        options={[['calm', 'Calm'], ['showcase', 'Showcase'], ['catalog', 'Catalog']]} />
       <div className="field">
         {t('What the books stand on')}
         <div className="board-cards" role="group" aria-label={t('What the books stand on')}>
@@ -50,7 +50,7 @@ export function ShelfLook({ look, onLook }) {
 export function PageLook({ look, onLook }) {
   const phone = usePhone();
   return (
-    <LayoutCards label="Open book" kind="page" phone={phone} value={look.pageLook} auto={pageLookOf({ pageLook: 'auto' }, phone)} hints={PAGE_HINTS} onChange={(pageLook) => onLook({ ...look, pageLook })}
-      options={[['auto', 'Automatic'], ['empty', 'Empty page'], ['floating', 'Round buttons'], ['desk', 'Desk']]} />
+    <LayoutCards label="Open book" kind="page" phone={phone} value={pageLookOf(look, phone)} hints={PAGE_HINTS} onChange={(pageLook) => onLook({ ...look, pageLook })}
+      options={[['empty', 'Empty page'], ['floating', 'Round buttons'], ['desk', 'Desk']]} />
   );
 }

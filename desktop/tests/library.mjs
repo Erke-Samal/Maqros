@@ -410,8 +410,7 @@ test('the words come again', { timeout: 60000 }, async (t) => {
   assert.equal(await title(), 'dormouse'); // "Again" = once more today
   await app.run(`press('Enter'); await until(() => $('.review-answer')); press('4'); await until(() => $('.empty'));`);
   assert.equal(await app.run(`return $('.empty h2').textContent`), 'Done for today');
-  await app.run(`byText('a', 'All words').click(); await until(() => $$('.word').length === 2);`);
-  assert.equal(await app.run(`return byText('a', 'Review 2') ?? null`), null);
+  await app.run(`byText('a', 'All words').click(); await until(() => $$('.word').length === 2 && !byText('a', 'Review 2'));`);
 });
 
 test('the window speaks the language of the system, then the one I pick', { timeout: 60000 }, async (t) => {

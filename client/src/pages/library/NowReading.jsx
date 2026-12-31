@@ -21,7 +21,6 @@ export default function NowReading({ books, onOpen }) {
               {chapter && <span className="now-chapter">{chapter}</span>}
               <span className="muted">{i ? percentOf(book) : placeText(book)}</span>
               <Bar book={book} />
-              {!i && <Link to={`/read/${book.id}`} className="btn btn-primary">{t('Read on')}</Link>}
             </div>
           </article>
         );

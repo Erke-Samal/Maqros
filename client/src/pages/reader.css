@@ -10,6 +10,9 @@
 }
 .reader-quiet .rest-note { height: 30px; background: var(--paper); color: var(--ink); font-size: var(--fs-xs); }
 
+/* only the round buttons need a box around the ones on the right */
+.bar-tools { display: contents; }
+
 /* ---------- empty ---------- */
 /* the bars lie over the page, so the text does not move when they come */
 :is(.reader-empty, .reader-floating) .reader-bar { position: absolute; inset: 0 0 auto; z-index: 8; transition: opacity 0.18s, translate 0.18s; }
@@ -28,15 +31,16 @@
 .reader-floating .reader-bar > * { pointer-events: auto; }
 .reader-floating.bars-off .reader-bar:not(:has(:focus-visible)) > * { pointer-events: none; }
 .reader-floating .reader-title { visibility: hidden; pointer-events: none; }
-.reader-floating .reader-bar > .btn { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 0; background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: 0 2px 10px #00000024; clip-path: inset(-12px 0); }
-.reader-floating .reader-bar > .btn.on { color: var(--bubble-text, var(--accent-text)); }
-.reader-floating .reader-bar > .btn .only-wide { display: none; }
+/* alone: round. the three on the right lie on one pill */
+.reader-floating .reader-bar :is(.btn, .bar-tools) { height: 44px; border-radius: var(--r-bubble); color: var(--bubble-text, var(--text)); }
+.reader-floating .reader-bar > :is(.btn, .bar-tools) { background: var(--bubble, var(--button)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: var(--glint, 0 2px 10px #00000024); }
+.reader-floating .reader-bar > .btn { margin-right: 8px; }
+.reader-floating .reader-bar .btn { width: 44px; padding: 0; justify-content: center; }
+.reader-floating .bar-tools { display: flex; }
+.reader-floating .reader-bar .btn.on { color: var(--bubble-text, var(--accent-text)); }
+.reader-floating .reader-bar .btn .only-wide { display: none; }
 .reader-floating .reader-bar .on-wide-bar { display: inline-flex; }
-/* alone: round. the three on the right are one pill */
-.reader-floating .reader-bar > .btn:has(~ .reader-title) { border-radius: var(--r-bubble); margin-right: 8px; clip-path: none; }
-.reader-floating .reader-title + .btn { border-radius: var(--r-bubble) 0 0 var(--r-bubble); clip-path: inset(-12px 0 -12px -12px); }
-.reader-floating .reader-bar > .btn[aria-expanded] { border-radius: 0 var(--r-bubble) var(--r-bubble) 0; clip-path: inset(-12px -12px -12px 0); }
-:is(.float-menu, .float-return) { position: absolute; bottom: 16px; z-index: 9; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--r-bubble); background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: 0 2px 12px #0000002e; cursor: pointer; }
+:is(.float-menu, .float-return) { position: absolute; bottom: 16px; z-index: 9; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--r-bubble); background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: var(--glint, 0 2px 12px #0000002e); cursor: pointer; }
 .float-menu { right: 16px; }
 [data-left] .float-menu { right: auto; left: 16px; }
 [data-left] .float-return { left: auto; right: 16px; }
@@ -63,7 +67,7 @@
 /* in the middle. when the round button comes, the bar goes a little aside */
 .reader-floating .auto-bar:not(.pen-bar) { right: auto; left: 50%; bottom: 21px; max-width: calc(100% - 96px); translate: calc(-50% - 31px) 0; }
 .reader-floating.bars-off .auto-bar:not(.pen-bar) { translate: -50% 0; }
-[data-eink] :is(.reader-floating .reader-bar > .btn, .float-menu, .float-return) { box-shadow: 0 0 0 1px #000; }
+[data-eink] :is(.reader-floating .reader-bar > :is(.btn, .bar-tools), .float-menu, .float-return) { box-shadow: 0 0 0 1px #000; }
 
 /* the text keeps some place free over and under it, on a wider screen the buttons stay there */
 @media (max-width: 800px) {
@@ -96,24 +100,10 @@
 [data-eink] .reader-fold .reader-host::after { display: none; }
 
 /* ---------- glass ---------- */
-/* the light lies still behind the pages, only the letters move over it. what lies over the text has the same light painted into it */
-.reader[data-light] { background: var(--light, none) center / 100vw 100vh, var(--paper); --float: color-mix(in srgb, var(--solid) 66%, transparent); --edge: inset 0 1px #ffffff40, 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
-.reader[data-light] .reader-bar { background: color-mix(in srgb, var(--sidebar) 58%, transparent); }
-.reader[data-light]:is(.reader-empty) .reader-bar { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
-.reader-floating[data-light] .reader-bar { background: none; }
-.reader[data-light] :is(.popover, .dialog, .reader-panel, .lookup, .selection-menu) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--light, none); background: var(--fill), var(--behind) center / cover, var(--paper); box-shadow: var(--edge), var(--lift); }
-.reader[data-light] .auto-bar { background: var(--bubble, var(--button)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); }
-.reader[data-light] .page-foot-over { background: color-mix(in srgb, var(--paper) 70%, transparent); }
-.reader[data-light] .rest-note { background: none; }
-/* a frame is clear only when its page has the same color scheme, and books are light. so the scrollbar gets its color here */
-.reader[data-light] foliate-view { color-scheme: light; scrollbar-color: color-mix(in srgb, var(--ink) 40%, transparent) transparent; }
-/* a page of a file is a picture: its white becomes the light. the page has the light with it, because a moving page is mixed only with its own box.
-   the same size as behind it, so no edge is seen, also after the phone is turned. a page bigger than the screen has one light, not tiles of it */
-.reader-print[data-light] .reader-stage { background: none; }
-.reader-print[data-light] foliate-view::part(page) { background: var(--light, none) center / max(100%, 100vw) max(100%, 100vh), var(--paper); }
-.reader-print[data-light]:not(.paper-dark) foliate-view::part(filter) { filter: none; mix-blend-mode: multiply; }
-.reader-print.paper-dark[data-light] foliate-view::part(filter) { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
-@media (min-width: 801px) {
-  .reader-desk[data-light]:not(.reader-fixed, .reader-focus) .reader-stage { background: none; }
-  .reader-desk[data-light]:not(.reader-fixed, .reader-focus) .reader-host { border-radius: var(--r-l); background: color-mix(in srgb, var(--paper) 45%, transparent); box-shadow: var(--edge), 0 10px 30px #0000001a; }
+/* the page shines through the buttons, and light runs along their edge as on a drop */
+.reader[data-lit] {
+  --glint: inset 0 0 0 1px #ffffffb3, inset 1.5px 1.5px 2px -1px #fff, inset -1.5px -1.5px 2px -1px #ffffffcc, inset 0 -6px 12px -8px #00000026, 0 0 0 0.5px #0000001f, 0 4px 16px #0000001f;
 }
+.reader[data-lit][data-mode='dark'] { --glint: inset 0 0 0 1px #ffffff14, inset 1.5px 1.5px 1.5px -1px #ffffff73, inset -1.5px -1.5px 1.5px -1px #ffffff40, 0 4px 18px #00000066; }
+.reader[data-lit] :is(.auto-bar, .further) { background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: var(--glint); }
+.reader-empty[data-lit] .reader-bar { background: color-mix(in srgb, var(--sidebar) 66%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }

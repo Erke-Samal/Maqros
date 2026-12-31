@@ -132,7 +132,7 @@ export default function BookPage() {
       <Link to={lastLibrary()} data-back className="btn btn-flat btn-small book-back"><Icon name="back" size={16} /> {t('Back')}</Link>
       <div className="book-top">
         <CoverTint book={book} />
-        <Link to={`/read/${book.id}`} className="book-cover" tabIndex={-1} aria-hidden="true"><EbookCover book={book} /></Link>
+        <Link to={`/read/${book.id}`} className="book-cover opens-book" aria-label={t('Read “{title}”', book)} title={t('Read')}><EbookCover book={book} /><span><Icon name="play" size={20} filled /></span></Link>
         <div className="book-main">
           <h1>{book.title}</h1>
           {book.author && <p className="book-by">{book.author}</p>}
@@ -148,7 +148,6 @@ export default function BookPage() {
             </div>
           )}
           <div className="book-actions">
-            <Link to={`/read/${book.id}`} className="btn btn-primary btn-big">{book.position ? t('Read on') : t('Start reading')}</Link>
             <button type="button" className="btn btn-icon" aria-pressed={book.favorite} aria-label={t('Favorite')} title={t('Favorite')} onClick={toggleFavorite}><Icon name="star" filled={book.favorite} /></button>
             <button type="button" className="btn btn-icon" aria-label={t('Edit')} title={t('Edit')} onClick={() => setEditing(true)}><Icon name="edit" /></button>
             <button type="button" className="btn btn-icon" aria-label={t('Delete')} title={t('Delete')} onClick={askToDelete}><Icon name="trash" /></button>

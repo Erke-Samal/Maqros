@@ -372,7 +372,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const isFront = !shelfParam && !inGroup && !picked && !text && format === 'all' && status === 'ready';
   const now = isFront ? ebooks.filter(isReading) : [];
   const calmTop = shape === 'calm' && now.length > 0 && !isHidden(look, 'now');
-  const isShowcase = shape === 'showcase' && isFront && ebooks.some((b) => b.position);
+  const isShowcase = shape === 'showcase' && isFront && ebooks.length > 0;
   const hasPanel = useMedia('(min-width: 1080px)') && isTable && !picked && !isHidden(look, 'info');
   const [chosenId, setChosenId] = useState(null); // the book beside the table
   const told = hasPanel && (shown.find(({ id }) => id === chosenId) ?? shown[0]);
@@ -418,7 +418,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
     canChooseFolder && { icon: 'folder', name: t('Books folder'), run: () => setChoosing(true) },
     trashed.length > 0 && { icon: 'trash', name: t('Trash'), run: () => setInTrash(true) },
   ].filter(Boolean);
-  const tools = (
+  const tools = ( // always in the header: in another place React would build the windows anew and close the open one
     <div className="page-icons">
       {many && (
         <Popover quiet mark={filtersOn > 0} icon="filter" label={filtersOn ? `${t('Filter')} · ${filtersOn}` : t('Filter')}>
@@ -478,7 +478,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
 
   return (
     <section
-      className={`library library-${shape}${calmTop ? ' library-top' : ''}${told ? ' library-panel' : ''}`}
+      className={`library library-${shape}${told ? ' library-panel' : ''}`}
       onDragStart={(e) => e.preventDefault()} // a long press on a cover drags its picture, that is not a new book
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes('Files')) return;
@@ -495,7 +495,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
     >
       <PageHeader title={(calmTop || isShowcase) && now.length ? t('Reading now') : isShowcase ? t('Library') : t(shelf.title)} count={status === 'ready' && !calmTop && !isShowcase ? shown.length : undefined}>
         {(!isShowcase || phone) && <SearchField value={search} onChange={setSearch} placeholder={t('Search my books')} small={!isTable && !phone} />}
-        {!calmTop && tools}
+        {tools}
         <button type="button" className="btn btn-flat btn-icon add-books" disabled={Boolean(uploading)} aria-label={uploading ? t('Uploading…') : t('Add books')} title={t('Add books')} onClick={choose}>
           <Icon name="plus" size={20} />
         </button>
@@ -536,7 +536,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
       )}
 
       {calmTop && <NowReading books={now} onOpen={open} />}
-      {calmTop && <div className="all-head"><h2>{t('All books')}<span className="count">{shown.length}</span></h2>{tools}</div>}
+      {calmTop && <div className="all-head"><h2>{t('All books')}<span className="count">{shown.length}</span></h2></div>}
 
       {text && ebooks.length > 0 && (
         <p className="search-hint muted">

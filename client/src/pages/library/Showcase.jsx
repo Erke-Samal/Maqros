@@ -43,14 +43,13 @@ export default function Showcase({ books, onOpen }) {
             return (
               <article key={book.id} className="now-book case-card">
                 <CoverTint book={book} />
-                <Link to={`/read/${book.id}`} className="now-cover" tabIndex={-1} aria-hidden="true"><EbookCover book={book} /></Link>
+                <Link to={`/read/${book.id}`} className="now-cover" aria-label={t('Read “{title}”', book)}><EbookCover book={book} /></Link>
                 <div className="now-info">
                   <Link to={about} className="now-title" onClick={(e) => onOpen(e, about)}>{book.title}</Link>
                   <span className="case-author">{book.author}</span>
                   {chapter && <span className="now-chapter">{chapter}</span>}
                   <span className="case-place">{placeText(book)}</span>
                   <Bar book={book} />
-                  <Link to={`/read/${book.id}`} className="btn btn-primary case-read">{t('Read on')}</Link>
                 </div>
               </article>
             );
