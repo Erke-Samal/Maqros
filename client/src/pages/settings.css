@@ -45,7 +45,6 @@
 .settings-list { max-width: 620px; margin: 0; padding: 0; gap: 0; border-radius: var(--r-l); background: var(--card); box-shadow: 0 0 0 1px var(--line); list-style: none; overflow: hidden; }
 .settings-list li + li { border-top: 1px solid var(--line); }
 .settings-list a { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 10px 16px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-.settings-list a:active { background: var(--pressed); }
 @media (hover: hover) { .settings-list a:hover { background: var(--hover); } }
 .settings-list a > .icon:first-child { flex: none; color: var(--accent-text); }
 .settings-list a > .icon:last-child { flex: none; color: var(--muted); }

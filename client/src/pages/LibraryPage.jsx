@@ -555,7 +555,7 @@ export default function LibraryPage({ look, onLook }) {
         <EmptyState drawing={onShelf.length ? 'nothing' : 'shelf'} title={onShelf.length ? t('Nothing found') : t('This shelf is empty')} text={onShelf.length ? t('Try another word or format.') : t(shelf.empty ?? '')} />
       )}
 
-      {isShowcase && <Showcase books={ebooks} onOpen={open} />}
+      {isShowcase && <Showcase books={ebooks} sorted={shown} onOpen={open} />}
 
       {!isShowcase && <div className="shelf-body">
       {isTable && shown.length > 0 && (

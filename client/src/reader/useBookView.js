@@ -9,6 +9,7 @@ import { ACTIONS, actionOf } from '../utils/keys.js';
 import { openUrl } from '#api/platform.js';
 import { isAndroid } from '../utils/device.js';
 import { isStill } from '../utils/moves.js';
+import { holdLinks } from '../utils/press.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { isComic } from '../utils/bookFiles.js';
 import { COLORS, SEARCH_COLOR, kindOf } from './colors.js';
@@ -215,6 +216,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
           if (picture) picture.style.cursor = 'zoom-in';
         });
       }
+      holdLinks(doc);
       doc.addEventListener('keydown', handleKey);
       doc.addEventListener('wheel', handleWheel, { passive: true });
       doc.addEventListener('pointermove', (e) => latest.current.onMove(e));
