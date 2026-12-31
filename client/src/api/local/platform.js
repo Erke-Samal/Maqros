@@ -38,6 +38,10 @@ const keepWindowLit = createSwitch((on) => ask('keep_screen', { on }));
 export const canKeepAwake = isAndroid || Boolean(globalThis.navigator?.wakeLock);
 export const keepAwake = isAndroid ? keepWindowLit : keepPageLit;
 
+// how = 'up', 'side' or 'free'
+export const canTurnScreen = isAndroid;
+export const turnScreen = (how) => isAndroid && ask('turn_screen', { how }).catch(() => {});
+
 export const hasVolumeKeys = isAndroid; // a computer has them too, but there they belong to the system
 const takeVolume = createSwitch((on) => ask('take_volume_keys', { on }));
 

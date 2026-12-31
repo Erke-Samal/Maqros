@@ -63,6 +63,11 @@ struct Switch {
     on: bool,
 }
 
+#[derive(Serialize)]
+struct Turn<'a> {
+    how: &'a str,
+}
+
 #[derive(Deserialize)]
 struct Colors {
     colors: Option<serde_json::Value>,
@@ -176,6 +181,10 @@ impl System {
 
     pub fn keep_screen(&self, on: bool) -> Result<()> {
         self.ask::<serde_json::Value>("keepScreen", Switch { on }).map(drop)
+    }
+
+    pub fn turn_screen(&self, how: &str) -> Result<()> {
+        self.ask::<serde_json::Value>("turnScreen", Turn { how }).map(drop)
     }
 
     /// The page hears maqros-volume instead of a change of the sound.

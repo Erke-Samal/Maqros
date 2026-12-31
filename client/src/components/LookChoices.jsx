@@ -14,13 +14,26 @@ const PARTS = [
   { id: 'info', label: 'About the chosen book, beside the list', only: ['catalog'], wide: true },
 ];
 
+const SHELF_HINTS = { auto: 'Maqros takes what fits this screen', calm: 'The books you read stand on top, all covers under them', showcase: 'Big cards of the books you read and rows of covers', catalog: 'A list with columns, for a big library' };
+const PAGE_HINTS = { auto: 'Maqros takes what fits this screen', empty: 'Only the text. The buttons come when you touch the page', floating: 'Round buttons over the text, they go away while you read', desk: 'All tools stand on bars around the page' };
+
 export function ShelfLook({ look, onLook }) {
   const phone = usePhone();
   const shape = shelfLookOf(look, phone);
   return (
     <>
-      <LayoutCards label="Library" kind="shelf" phone={phone} value={look.shelfLook} auto={shelfLookOf({ shelfLook: 'auto' }, phone)} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
+      <LayoutCards label="Library" kind="shelf" phone={phone} value={look.shelfLook} auto={shelfLookOf({ shelfLook: 'auto' }, phone)} hints={SHELF_HINTS} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
         options={[['auto', 'Automatic'], ['calm', 'Calm'], ['showcase', 'Showcase'], ['catalog', 'Catalog']]} />
+      <div className="field">
+        {t('What the books stand on')}
+        <div className="board-cards" role="group" aria-label={t('What the books stand on')}>
+          {[['none', 'Nothing'], ['quiet', 'Quiet shelf'], ['wood', 'Wooden shelf']].map(([id, name]) => (
+            <button key={id} type="button" data-board-of={id} aria-pressed={look.board === id} onClick={() => onLook({ ...look, board: id })}>
+              <span aria-hidden="true"><i /><i /><i /></span>{t(name)}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="field shown-parts" role="group" aria-label={t('Show in the library')}>
         {t('Show in the library')}
         {PARTS.filter(({ only, wide }) => only.includes(shape) && !(wide && phone)).map(({ id, label }) => (
@@ -37,7 +50,7 @@ export function ShelfLook({ look, onLook }) {
 export function PageLook({ look, onLook }) {
   const phone = usePhone();
   return (
-    <LayoutCards label="Open book" kind="page" phone={phone} value={look.pageLook} auto={pageLookOf({ pageLook: 'auto' }, phone)} onChange={(pageLook) => onLook({ ...look, pageLook })}
+    <LayoutCards label="Open book" kind="page" phone={phone} value={look.pageLook} auto={pageLookOf({ pageLook: 'auto' }, phone)} hints={PAGE_HINTS} onChange={(pageLook) => onLook({ ...look, pageLook })}
       options={[['auto', 'Automatic'], ['empty', 'Empty page'], ['floating', 'Round buttons'], ['desk', 'Desk']]} />
   );
 }

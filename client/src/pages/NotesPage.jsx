@@ -18,6 +18,7 @@ import ColorDots from '../reader/ColorDots.jsx';
 import { formatDate } from '../utils/format.js';
 import { booksOf, firstOf, groupsOf, loadList, NOTE_GROUPS, NOTE_SORTS, saveList } from '../utils/noteList.js';
 import { onRestored, withoutTrash } from '../utils/noteTrash.js';
+import { useKept } from '../utils/kept.js';
 
 const KINDS = [
   ['all', 'All'],
@@ -31,14 +32,14 @@ const PART = 40; // so many notes are drawn at once, a phone cannot draw a thous
 
 export default function NotesPage() {
   const navigate = useNavigate();
-  const [notes, setNotes] = useState([]);
-  const [status, setStatus] = useState('loading');
+  const [notes, setNotes] = useKept('notes', []);
+  const [status, setStatus] = useKept('notes-status', 'loading');
   const [error, setError] = useState('');
   const [kind, setKind] = useState('all');
   const [asMap, setAsMap] = useState(false);
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
-  const [toReview, setToReview] = useState(0);
+  const [toReview, setToReview] = useKept('notes-due', 0);
   const [list, setList] = useState(loadList); // the order and the groups
   const [book, setBook] = useState('');
   const [color, setColor] = useState('');
@@ -57,7 +58,7 @@ export default function NotesPage() {
       setError(err.message);
       setStatus('error');
     }
-  }, []);
+  }, [setNotes, setStatus, setToReview]);
   useEffect(() => {
     load();
     return onSync(load);

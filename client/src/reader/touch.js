@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // fingers on the pages of a book. a tap at the side turns the page, a tap in the middle hides the bars.
 // pages of a file (pdf, djvu, comics) also follow the finger, normal text does it in the engine itself
+import { speedOf, SURE, swiped } from './swipe.js';
+
 const SIDE = 0.28; // part of the screen
-const SWIPE = 45; // px, a shorter move is not a swipe
 
 const middle = ([a, b]) => ({ x: (a.screenX + b.screenX) / 2, y: (a.screenY + b.screenY) / 2 });
 const distance = ([a, b]) => Math.hypot(a.screenX - b.screenX, a.screenY - b.screenY);
@@ -37,7 +38,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
       start = { fingers: distance(e.touches), at: middle(e.touches), ratio: 1 };
     } else if (e.touches.length === 1) {
       const right = box.scrollWidth - box.clientWidth - box.scrollLeft;
-      start = { x: touch.screenX, y: touch.screenY, dx: 0, left: box.scrollLeft < 4, right: right < 4 };
+      start = { x: touch.screenX, y: touch.screenY, dx: 0, moves: [{ at: 0, t: e.timeStamp ?? 0 }], left: box.scrollLeft < 4, right: right < 4 };
     } else start = null;
   }
 
@@ -60,7 +61,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
     const dy = e.touches[0].screenY - start.y;
     // the first centimetre decides: this is a swipe or the page is being moved up and down
     if (!start.sure) {
-      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.hypot(dx, dy) < SURE) return;
       if (Math.abs(dx) < Math.abs(dy) * 1.3 || !(dx > 0 ? start.left : start.right)) {
         start = null;
         return;
@@ -69,6 +70,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
     }
     if (e.cancelable) e.preventDefault();
     start.dx = dx;
+    start.moves.push({ at: dx, t: e.timeStamp ?? 0 });
     if (!leaving) box.drag(dx); // a new swipe can start before the old page is away
   }
 
@@ -90,7 +92,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
     start = null;
     if ((was.dx || leaving) && e.cancelable) e.preventDefault(); // the browser can take a very fast swipe for a tap
     if (!was.dx) return;
-    if (e.type === 'touchcancel' || Math.abs(was.dx) < SWIPE) {
+    if (e.type === 'touchcancel' || !swiped(was.dx, speedOf(was.moves, e.timeStamp), box.clientWidth)) {
       if (!leaving) box.drag(0, true);
       return;
     }

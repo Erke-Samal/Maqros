@@ -57,7 +57,7 @@ export function melt(change) {
 export function fadeOut(element) {
   if (!element?.isConnected || isStill()) return;
   const box = element.getBoundingClientRect();
-  if (!box.width) return;
+  if (!box.width || box.top >= window.innerHeight) return; // a finger has already moved it away
   const copy = element.cloneNode(true);
   copy.inert = true;
   copy.classList.add('ghost');

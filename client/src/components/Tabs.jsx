@@ -23,7 +23,7 @@ export default function Tabs({ open, onMore, moreRef }) {
           <span>{t(label)}</span>
         </Link>
       ))}
-      <button type="button" className={`bottom-tab${here < 0 ? ' active' : ''}`} ref={moreRef} aria-haspopup="true" aria-expanded={open} onClick={onMore}>
+      <button type="button" data-about={t('The library, notes, words and settings')} className={`bottom-tab${here < 0 ? ' active' : ''}`} ref={moreRef} aria-haspopup="true" aria-expanded={open} onClick={onMore}>
         <Icon name="more" />
         <span>{t('More')}</span>
         {news && <i className="news-dot" role="img" aria-label={t('A new version is out')} />}

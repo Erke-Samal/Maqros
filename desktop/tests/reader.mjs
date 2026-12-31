@@ -309,8 +309,8 @@ test('a bookmark and a color are on the screen before they are saved', { timeout
   const time = await app.run(`await until(() => !${button}.disabled); const start = performance.now(); ${button}.click(); await until(() => ${marked}); return performance.now() - start;`);
   assert.ok(time < 300, `the bookmark waited ${time} ms`);
   assert.equal((await app.run(`return core('notes', { bookId: null })`)).length, 0);
-  // taken away before it was saved
-  await app.run(`${button}.click(); await until(() => !(${marked})); await sleep(4000);`);
+  // taken away before it was saved. it can be returned while the message is there, then it is gone
+  await app.run(`${button}.click(); await until(() => !(${marked})); await until(() => /removed/.test($('.toast.show')?.textContent)); await until(() => !$('.toast.show'), 12000); await sleep(2000);`);
   assert.equal((await app.run(`return core('notes', { bookId: null })`)).length, 0);
 
   assert.ok(await app.select());

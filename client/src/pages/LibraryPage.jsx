@@ -25,6 +25,7 @@ import BookPanel from './library/BookPanel.jsx';
 import NowReading from './library/NowReading.jsx';
 import Showcase from './library/Showcase.jsx';
 import { Bar, isReading, MoreButton, percentOf } from './library/parts.jsx';
+import { useKept } from '../utils/kept.js';
 import './library/library.css';
 import { locale, message, t } from '../i18n/index.js';
 import { Choice } from '../reader/ReaderSettings.jsx';
@@ -96,8 +97,8 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const { shelf: shelfParam } = useParams();
   const shelfId = shelfParam ?? 'all';
   const shelf = SHELVES[shelfId] ?? SHELVES.all;
-  const [ebooks, setEbooks] = useState([]);
-  const [status, setStatus] = useState('loading');
+  const [ebooks, setEbooks] = useKept('ebooks', []);
+  const [status, setStatus] = useKept('ebooks-status', 'loading');
   const [error, setError] = useState('');
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? ''); // after a found place the search is here again
@@ -132,7 +133,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
   const [waiting, setWaiting] = useState(0); // books without an index for the search
   const [inText, setInText] = useState(false); // the search found something inside the books
   const [choosing, setChoosing] = useState(canChooseFolder && Boolean(useLocation().state?.folder)); // the dialog about the folder, the settings can open it
-  const [trashed, setTrashed] = useState([]); // deleted books that can come back
+  const [trashed, setTrashed] = useKept('trashed', []); // deleted books that can come back
   const [inTrash, setInTrash] = useState(false); // the dialog with them
   const inputRef = useRef(null);
 
@@ -146,7 +147,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
       setError(err.message);
       setStatus('error');
     }
-  }, []);
+  }, [setEbooks, setStatus, setTrashed]);
   useEffect(() => {
     load();
     return onSync(load);
@@ -668,7 +669,7 @@ export default function LibraryPage({ look, onLook, language, onLanguage }) {
           onChoose={async (action) => {
             setArranging(false);
             const number = await forPicked(action);
-            if (number) toast(t('Books changed: {number}', { number }));
+            if (number) toast(t('Books changed: {number}', { number }), { icon: 'check' });
           }}
           onClose={() => setArranging(false)}
         />

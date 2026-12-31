@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.maqros.reader
 
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -22,6 +23,10 @@ class MainActivity : TauriActivity() {
             field = on
             ViewCompat.requestApplyInsets(findViewById(android.R.id.content))
         }
+
+    /** A phone is held upright, a tablet on any side. */
+    val upright
+        get() = if (resources.configuration.smallestScreenWidthDp < 600) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER
 
     private var page: WebView? = null
     private var inFront = false
@@ -76,6 +81,7 @@ class MainActivity : TauriActivity() {
         // no pale strip of the system over the color of the page
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
+        requestedOrientation = upright // the page asks for another one, see turnScreen in SystemPlugin.kt
         // the page never goes under the clock, the camera or the keyboard
         ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(android.R.id.content)) { view, insets ->
             // an old Android still counts the hidden bars

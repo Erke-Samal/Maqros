@@ -77,7 +77,7 @@ export function ThemeEditor({ look, onLook }) {
   const paleAccent = contrast(theme.accent, theme.bg) < 3;
   function remove() {
     onLook(removeOwn(look, id));
-    toast(t('The theme is deleted'), { label: t('Undo'), onClick: () => onLook(returnOwn(loadLook(), look, id)) });
+    toast(t('The theme is deleted'), { icon: 'trash', label: t('Undo'), onClick: () => onLook(returnOwn(loadLook(), look, id)) });
   }
   return (
     <div className="theme-editor">

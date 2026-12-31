@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { hasBackups } from '#api/backupApi.js';
 import { hasDictionaries } from '#api/dictionaryApi.js';
-import { isApp } from '#api/platform.js';
+import ButtonChoice from '../components/ButtonChoice.jsx';
+import { isApp, turnScreen } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
 import BackPicture from '../components/BackPicture.jsx';
 import Icon from '../components/Icon.jsx';
@@ -20,9 +21,10 @@ import { KeyEditor } from '../components/KeyList.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, t } from '../i18n/index.js';
-import { loadHabits, paperNow, saveHabits } from '../reader/habits.js';
-import { Choice, FontChoice, Papers, Rest, TextLook } from '../reader/ReaderSettings.jsx';
-import { DEFAULTS, familyOf, LINES, loadSettings, OWN_FONT, paperOf, PARAGRAPHS, saveSettings } from '../reader/settings.js';
+import { loadHabits, saveHabits, turnOutside } from '../reader/habits.js';
+import { Choice, FontChoice, Papers, Rest, TextLook, Turning } from '../reader/ReaderSettings.jsx';
+import Sample from '../reader/Sample.jsx';
+import { DEFAULTS, loadSettings, saveSettings } from '../reader/settings.js';
 import { getTarget, languageOptions, saveTarget } from '../reader/translator.js';
 import { useFonts } from '../reader/useFonts.js';
 import { LOOK, SIZES, themeOf } from '../theme.js';
@@ -53,6 +55,9 @@ function Look({ look, onLook, children }) {
       <Group title={t('Theme')}>
         <ThemeChoice look={look} onLook={onLook} />
         <ThemeEditor look={look} onLook={onLook} />
+      </Group>
+      <Group title={t('Buttons and messages')}>
+        <ButtonChoice look={look} onLook={onLook} />
       </Group>
       <Group title={t('Library and an open book')}>
         <ShelfLook look={look} onLook={onLook} />
@@ -106,24 +111,6 @@ function Sections({ values, news }) {
   );
 }
 
-// a piece of a book with the settings of now
-function Sample({ settings, habits, fonts, eink }) {
-  const { theme } = useApp();
-  const free = useFontCss(settings.font, OWN_FONT);
-  const css = settings.font.startsWith('own:') ? fonts.get(settings.font.slice(4)) : free;
-  const { bg, fg } = paperOf({ ...settings, theme, paper: eink ? 'eink' : settings.paper === 'auto' ? paperNow(habits) : settings.paper });
-  const paragraph = PARAGRAPHS[settings.paragraphs]?.replaceAll(' !important', '') ?? 'margin-block: 0 0.4em;';
-  return (
-    <div className="sample" lang="ru" style={{ background: bg, color: fg, fontFamily: familyOf(settings.font, css) || 'serif', fontSize: `${settings.size * 0.16}px`, lineHeight: LINES[settings.spacing], textAlign: settings.align === 'justify' ? 'justify' : 'start', WebkitTextStroke: settings.bolder ? '0.022em' : undefined }}>
-      <style>{`${css ?? ''}\n.sample p { ${paragraph} }`}</style>
-      {/* three alphabets, so it is seen at once that a font has the letters */}
-      <p lang="en">Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do.</p>
-      <p>Алисе наскучило сидеть с сестрой без дела на берегу реки: разок-другой она заглянула в книжку.</p>
-      <p lang="kk">Әліс өзен жағасында әпкесінің қасында бос отырудан қатты жалыға бастады, ұйқысы да келіп тұрған.</p>
-    </div>
-  );
-}
-
 export default function SettingsPage({ look, onLook, language, onLanguage }) {
   const { confirm } = useApp();
   const { news } = useUpdates();
@@ -144,6 +131,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
 
   const change = (next) => setSettings(saveSettings(next));
   const changeHabits = (next) => {
+    if (next.turn !== habits.turn) turnScreen(turnOutside(next));
     saveHabits(next);
     setHabits(next);
   };
@@ -208,6 +196,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
                 <input type="checkbox" checked={settings.crop} onChange={(e) => change({ ...settings, crop: e.target.checked })} />
                 {t('Cut empty margins of PDF, DjVu and comics')}
               </label>
+              <Turning habits={habits} onHabits={changeHabits} />
               <Rest settings={settings} habits={habits} onHabits={changeHabits} />
             </Group>
             {isComputer && <section>

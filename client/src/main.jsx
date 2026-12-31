@@ -4,11 +4,15 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { getLanguage, loadTexts, setTexts } from './i18n/index.js';
+import { isAndroid } from './utils/device.js';
+import { isApp } from '#api/platform.js';
 import { applyLook, loadLook } from './theme.js';
 import './index.css';
 import './material.css';
 import './fluent.css';
 
+// a page of a site can be pulled apart by two fingers, a program can not. books and pictures have their own zoom
+if (isAndroid && isApp) document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1, user-scalable=no';
 applyLook(loadLook()); // before the first render, so a dark page doesn't blink white
 const language = await loadTexts(getLanguage()).then(getLanguage, () => 'en'); // without the texts everything is English
 setTexts(language);

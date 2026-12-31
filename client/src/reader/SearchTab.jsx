@@ -7,6 +7,9 @@ import Recognizer from './Recognizer.jsx';
 const MAX_RESULTS = 300;
 
 // search inside the open book. results appear while the rest of the book is still being read
+const MARKED = 8000; // ms, on a phone the panel closes after a press, but the words are still marked on the page
+let later;
+
 export default function SearchTab({ ready, search, stopSearch, recognizer, onGo }) {
   const [query, setQuery] = useState('');
   const [groups, setGroups] = useState([]);
@@ -14,13 +17,17 @@ export default function SearchTab({ ready, search, stopSearch, recognizer, onGo 
   const [done, setDone] = useState(false);
   const run = useRef(0); // a new search makes the old one stop
 
+  const chosen = useRef(false);
+
   // the panel is closed -> remove the marks from the book
   const stop = useRef(stopSearch);
   stop.current = stopSearch;
   useEffect(
     () => () => {
       run.current += 1;
-      stop.current();
+      clearTimeout(later);
+      if (chosen.current) later = setTimeout(() => stop.current(), MARKED);
+      else stop.current();
     },
     [],
   );
@@ -30,6 +37,8 @@ export default function SearchTab({ ready, search, stopSearch, recognizer, onGo 
     const text = query.trim();
     if (text.length < 2) return;
     const id = ++run.current;
+    clearTimeout(later);
+    chosen.current = false;
     stopSearch();
     setGroups([]);
     setDone(false);
@@ -70,7 +79,7 @@ export default function SearchTab({ ready, search, stopSearch, recognizer, onGo 
         <section key={i} className="found">
           <h3>{group.label}</h3>
           {group.items.map(({ target, excerpt }, k) => (
-            <button key={k} type="button" onClick={() => onGo(target)}>
+            <button key={k} type="button" onClick={() => { chosen.current = true; onGo(target); }}>
               {excerpt.pre}<mark>{excerpt.match}</mark>{excerpt.post}
             </button>
           ))}

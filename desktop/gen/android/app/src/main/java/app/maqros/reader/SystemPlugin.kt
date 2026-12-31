@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -49,6 +50,11 @@ class Bars {
 @InvokeArg
 class Switch {
     var on = false
+}
+
+@InvokeArg
+class Turn {
+    lateinit var how: String
 }
 
 @InvokeArg
@@ -177,6 +183,20 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
         val on = invoke.parseArgs(Switch::class.java).on
         activity.runOnUiThread {
             activity.window.run { if (on) addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON) else clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            invoke.resolve()
+        }
+    }
+
+    /** The lock of turning in the quick settings of the phone is obeyed, except when the reader asks for the side. */
+    @Command
+    fun turnScreen(invoke: Invoke) {
+        val how = invoke.parseArgs(Turn::class.java).how
+        activity.runOnUiThread {
+            activity.requestedOrientation = when (how) {
+                "side" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                "free" -> ActivityInfo.SCREEN_ORIENTATION_USER
+                else -> (activity as MainActivity).upright
+            }
             invoke.resolve()
         }
     }

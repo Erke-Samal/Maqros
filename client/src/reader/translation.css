@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-.translation-bar { right: auto; left: 16px; flex-direction: column; align-items: stretch; max-width: min(360px, calc(100% - 32px)); border-radius: 22px; }
+.translation-bar { right: auto; left: 50%; translate: -50% 0; flex-direction: column; align-items: stretch; max-width: min(360px, calc(100% - 32px)); }
 .translation-row { display: flex; align-items: center; min-width: 0; padding-left: 14px; }
 .translation-row select { flex: 0 1 auto; min-width: 0; padding: 9px 8px; border: 0; background: transparent; color: inherit; font-weight: 600; text-overflow: ellipsis; }
 .translation-row option { background: var(--card); color: var(--text); }
@@ -14,3 +14,13 @@
 /* the page is not ready, or something went wrong: this is seen without the other buttons too */
 .reader.bars-off:not(.reader-focus) .auto-bar.translation-bar.stays { opacity: 1; pointer-events: auto; }
 .reader-stage:has(.translation-bar) .auto-bar:not(.translation-bar) { bottom: 72px; }
+.translation-extent { display: grid; gap: 2px; min-width: min(300px, 74vw); padding: 14px 8px 6px; animation: appear 0.18s; }
+.translation-extent > strong { padding: 0 10px 6px; font-size: var(--fs-m); }
+.translation-extent label { display: flex; gap: 12px; padding: 8px 10px; border-radius: var(--r-m); font-weight: 600; cursor: pointer; }
+.translation-extent label:active { background: var(--pressed); }
+.translation-extent input[type='radio'] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+.translation-extent small { display: block; font-size: var(--fs-xs); font-weight: 400; opacity: 0.75; }
+.translation-until { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 400; }
+.translation-until input { width: 84px; color: var(--text); }
+.translation-whole { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 16px 0; font-size: var(--fs-xs); }
+.translation-whole .progress { flex: 1 1 100%; margin: 0; }

@@ -37,7 +37,7 @@ async function takeAll(files, { toast, navigate }) {
   if (added) window.dispatchEvent(new Event('maqros-sync')); // the open library shows them
   if (ids.size) navigate(ids.size === 1 ? `/read/${[...ids][0]}` : '/library');
   if (failed.length) toast(failed.join('. '));
-  else if (added) toast(t('{count} books added', { count: added }));
+  else if (added) toast(t('{count} books added', { count: added }), { icon: 'check' });
 }
 
 // the reader can open the next book while the first one is still being added

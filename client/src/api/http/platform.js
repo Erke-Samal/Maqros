@@ -38,6 +38,9 @@ export const systemColors = async () => null;
 export const canKeepAwake = Boolean(globalThis.navigator?.wakeLock);
 export const keepAwake = keepPageLit;
 
+export const canTurnScreen = false; // a browser turns with its window
+export const turnScreen = () => {};
+
 export const hasVolumeKeys = false; // a browser does not give them to a page
 export const onVolume = () => () => {};
 

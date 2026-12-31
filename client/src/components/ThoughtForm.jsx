@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { createNote } from '#api/libraryApi.js';
+import Icon from './Icon.jsx';
 import { t } from '../i18n/index.js';
 import { isComputer } from '../utils/device.js';
 
@@ -27,6 +28,7 @@ export default function ThoughtForm({ ebookId, onSaved }) {
 
   return (
     <form className={`thought-form${open ? ' open' : ''}`} onSubmit={save}>
+      <Icon name="edit" size={18} />
       <textarea
         rows={open ? 4 : 1}
         onFocus={() => setOpen(true)}

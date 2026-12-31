@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { speedOf, swiped } from './swipe.js';
 import { useEffect, useRef, useState } from 'react';
 import { openBookFile } from '#api/bookFile.js';
 import { getEbook, saveProgress } from '#api/libraryApi.js';
@@ -65,6 +66,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   const viewRef = useRef(null);
   const turnRef = useRef(null); // for the buttons of the lower bar and of a phone
   const pagesRef = useRef(new Map()); // pages on the screen now (only fixed): doc -> { index, marks }
+  const highlightRef = useRef(); // draws a mark, it comes with the book
   const queryRef = useRef('');
   const hitRef = useRef(null); // { index, places, words } while the found words are on the screen
   const lastCfi = useRef(null);
@@ -458,6 +460,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         for (const note of latest.current.highlights) view.addAnnotation({ value: markOf(note), color: note.color, kind: kindOf(note) });
         for (const value of [...(hitRef.current?.places ?? []), ...foundRef.current]) view.addAnnotation({ value, color: 'search' });
       });
+      highlightRef.current = highlight;
       view.addEventListener('draw-annotation', ({ detail }) => detail.draw(highlight, { color: COLORS[detail.annotation.color] ?? SEARCH_COLOR, kind: detail.annotation.kind }));
       view.addEventListener('show-annotation', ({ detail }) => {
         if (hasSelection(detail.range.startContainer.ownerDocument)) return;
@@ -471,6 +474,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       await view.open(book);
       if (cancelled) return close();
       if (!view.isFixedLayout && !textBook) count.current = createPageCount(ebookId, book.sections.map(({ linear, size }) => (linear !== 'no' && size > 0 ? size : 0)));
+      Object.assign(view.renderer, { swiped, speedOf });
       view.renderer.canMove = (byFinger) => !isStill() && (byFinger || latest.current.slides);
       applySettings(view, latest.current.settings);
       applied.current = latest.current.settings;
@@ -710,6 +714,8 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   }
 
   // the page with this number, see pageCount.js
+  const findPage = (number) => count.current?.find(number) ?? null;
+
   function goToPage(number) {
     const { index, part } = count.current.find(number);
     if (index >= 0) viewRef.current?.goTo({ index, anchor: part });
@@ -781,7 +787,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       }
       return;
     }
-    for await (const part of view.search({ query })) {
+    for await (const part of view.search({ query, draw: highlightRef.current, drawOptions: { color: SEARCH_COLOR } })) {
       if (part === 'done') return;
       yield {
         progress: part.progress,
@@ -799,5 +805,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, putTranslations, dropTranslations, widen, goToPage, isHere, currentZoom, canGoBack, loaded, goTo, cut, cutsFreely, findToCut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
+  return { ...state, place, selection, clearSelection, putTranslations, dropTranslations, widen, goToPage, findPage, isHere, currentZoom, canGoBack, loaded, goTo, cut, cutsFreely, findToCut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
 }

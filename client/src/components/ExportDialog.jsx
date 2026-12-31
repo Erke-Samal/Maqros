@@ -33,7 +33,7 @@ export default function ExportDialog({ note, book, notes, onClose }) {
   const toFile = () => (note ? downloadNote(note) : book ? downloadBook(book, notes) : downloadAll(notes));
   const toClipboard = async () => {
     await copyText(quoteWithSource(note, await getEbook(note.ebookId)));
-    toast(t('Copied'));
+    toast(t('Copied'), { icon: 'copy' });
   };
   const toAnki = async () => saveDeck(`${safeName(book?.title ?? 'Maqros')}.apkg`, await getAnkiDeck(book?.id));
 

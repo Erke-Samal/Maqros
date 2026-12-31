@@ -107,5 +107,5 @@ test('a flowing book has no pen', { timeout: 60000 }, async (t) => {
   await app.add(path.join(samples, BOOKS[0]));
   await app.read((await app.run(`return await core('books')`))[0].title);
   assert.equal(await app.run(`await click('.reader-bar [aria-label="More"]');
-    const rows = () => $$('.popover-menu button span').map((row) => row.textContent); await until(() => rows().includes('Cut out a picture')); return rows().includes('Draw on the page')`), false);
+    const rows = () => $$('.popover-menu button span').map((row) => row.firstChild.textContent); await until(() => rows().includes('Cut out a picture')); return rows().includes('Draw on the page')`), false);
 });

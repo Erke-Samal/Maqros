@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import { locale, t } from '../i18n/index.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
 import { formatTime } from '../utils/format.js';
+import { useKept } from '../utils/kept.js';
 import './stats.css';
 
 // 'T00:00' = local midnight, without it the date would be read as London time
@@ -63,13 +64,13 @@ function Goal({ seconds }) {
 }
 
 export default function StatsPage() {
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useKept('stats', null);
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
     setError('');
     getStats().then(setStats).catch((err) => setError(err.message));
-  }, []);
+  }, [setStats]);
   useEffect(() => {
     load();
     return onSync(load);

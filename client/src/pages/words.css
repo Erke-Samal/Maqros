@@ -5,7 +5,7 @@
 .word strong { flex: 0 1 200px; font-size: var(--fs-l); }
 .word input { flex: 1; min-width: 0; padding: 6px 10px; }
 .word p { margin-top: 6px; font-family: var(--book-font); }
-.word small { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--muted); }
+.word small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; color: var(--muted); }
 .word a { color: var(--accent-text); }
 .review { display: grid; gap: 18px; max-width: 620px; margin: 6vh auto 0; padding: 32px 28px 24px; border-radius: var(--r-l); background: var(--card); box-shadow: 0 0 0 1px var(--line); text-align: center; overflow-wrap: anywhere; }
 .review h2 { font-size: var(--fs-xxl); }

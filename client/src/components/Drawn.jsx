@@ -43,7 +43,7 @@ function Layout({ kind, name, phone }) {
 }
 
 // auto = the layout that the program takes by itself on this device
-export function LayoutCards({ label, kind, value, auto, phone, options, onChange }) {
+export function LayoutCards({ label, kind, value, auto, phone, options, hints, onChange }) {
   return (
     <div className="field layout-field">
       {t(label)}
@@ -55,6 +55,7 @@ export function LayoutCards({ label, kind, value, auto, phone, options, onChange
           </button>
         ))}
       </div>
+      {hints && <small className="explained">{t(hints[value])}</small>}
     </div>
   );
 }

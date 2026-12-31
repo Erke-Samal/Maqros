@@ -129,7 +129,7 @@ export default function CatalogsPage() {
       const book = await addDownload(file, { title: entry.title, author: entry.author ?? info.author });
       if (info.cover) await uploadCover(book.id, info.cover).catch(() => {}); // the book is already saved
       taken.set(link, book.id);
-      toast(t('{count} books added', { count: 1 }));
+      toast(t('{count} books added', { count: 1 }), { icon: 'check' });
     } catch (err) {
       if (err.status !== 409) throw err;
       taken.set(link, '');

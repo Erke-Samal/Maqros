@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { canKeepAwake, hasVolumeKeys } from '#api/platform.js';
+import { canKeepAwake, canTurnScreen, hasVolumeKeys } from '#api/platform.js';
 import { Drawn } from '../components/Drawn.jsx';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.js';
@@ -9,12 +9,26 @@ import { message, t } from '../i18n/index.js';
 import { paperOfTheme } from '../themes.js';
 import { FONTS, showFonts, shownFont } from '../utils/fonts.js';
 import { isAndroid } from '../utils/device.js';
+import { usePhone } from '../utils/useWide.js';
 import useLeave from '../utils/useLeave.js';
 import Recognizer from './Recognizer.jsx';
+import Sample from './Sample.jsx';
 import { hasStyle, PAPERS, STYLES } from './settings.js';
 
 // where a drawing says more than a word, it stands over the word, see Drawn.jsx
+const EXPLAINED = {
+  'Line spacing': { small: 'More text on the screen', normal: 'As in most books', big: 'The eyes find the next line easier' },
+  Margins: { small: 'The lines are longer', normal: 'As in most books', big: 'Narrow lines, more air' },
+  Paragraphs: { book: 'As the publisher has made it', indent: 'As in a printed book', space: 'As on a web page' },
+  'Text edges': { book: 'As the publisher has made it', left: 'The spaces between words are the same', justify: 'Both edges are straight' },
+  Layout: { paginated: 'Pages are turned to the side', scrolled: 'The text goes down without a break', false: 'Pages are turned to the side', true: 'All pages one under another, for webtoons' },
+  'Turning of the screen': { up: 'The book stands even when the phone lies on its side', side: 'The book lies on its side, for wide pages', free: 'The book turns together with the phone' },
+  'Remind me to rest': { 0: 'No reminders', 25: 'A quiet message after 25 minutes of reading', 45: 'A quiet message after 45 minutes of reading' },
+  'Reading direction': { ltr: 'Comics of Europe and America', rtl: 'Manga: the next page is on the left' },
+};
+
 export function Choice({ label, value, options, onChange }) {
+  const explained = EXPLAINED[label]?.[value];
   return (
     <div className="field">
       {t(label)}
@@ -23,6 +37,7 @@ export function Choice({ label, value, options, onChange }) {
           <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}><Drawn of={label} name={id} />{t(text)}</button>
         ))}
       </div>
+      {explained && <small className="explained">{t(explained)}</small>}
     </div>
   );
 }
@@ -155,7 +170,7 @@ export function TextLook({ settings, onChange, fonts, onAddFonts, onDeleteFont }
       <fieldset className="shelf-names">
         <legend>{t('Text style')}</legend>
         {Object.entries(STYLES).map(([id, { label, ...style }]) => (
-          <button key={id} type="button" aria-pressed={hasStyle(settings, id)} onClick={() => onChange({ ...settings, ...style })}>{t(label)}</button>
+          <button key={id} type="button" aria-pressed={hasStyle(settings, id)} style={{ fontFamily: shownFont(style.font) }} onClick={() => onChange({ ...settings, ...style })}>{t(label)}</button>
         ))}
       </fieldset>
       <label className="switch">
@@ -177,6 +192,12 @@ export function TextLook({ settings, onChange, fonts, onAddFonts, onDeleteFont }
   );
 }
 
+// only a phone: the program stands still in the hand, the reader decides when it turns
+export function Turning({ habits, onHabits }) {
+  if (!canTurnScreen) return null;
+  return <Choice label="Turning of the screen" value={habits.turn} onChange={(turn) => onHabits({ ...habits, turn })} options={[['up', 'Upright'], ['side', 'On its side'], ['free', 'As I hold it']]} />;
+}
+
 export function Rest({ settings, habits, onHabits }) {
   return (
     <>
@@ -189,9 +210,9 @@ export function Rest({ settings, habits, onHabits }) {
         {t('Pages slide when they are turned')}
       </label>
       {canKeepAwake && (
-        <label className="switch" title={t('After 10 minutes without a turned page it may go out again')}>
+        <label className="switch" title={t('After 10 minutes without a touch it may go out again')}>
           <input type="checkbox" checked={habits.awake} onChange={(e) => onHabits({ ...habits, awake: e.target.checked })} />
-          {t('The screen does not go out while I read')}
+          {isAndroid ? t('The screen does not go out while Maqros is open') : t('The screen does not go out while I read')}
         </label>
       )}
       {hasVolumeKeys && (
@@ -214,13 +235,15 @@ export function Rest({ settings, habits, onHabits }) {
 let wasOpen = false; // the rest of the settings stays open until the program is closed
 
 // fixed = pdf, djvu, cbz: a picture of a page has no font or text size, only zoom
-export default function ReaderSettings({ settings, onChange, onZoom, fixed, comic, onComic, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont }) {
+export default function ReaderSettings({ settings, onChange, onZoom, fixed, comic, onComic, isPdf, noText, recognizer, fonts, onAddFonts, onDeleteFont, habits, onHabits }) {
   const set = (key) => (value) => onChange({ ...settings, [key]: value });
   const box = useRef(null);
+  const isPhone = usePhone(); // there the window lies over the text
   useLeave(box);
   const percent = fixed ? settings.zoom * 100 : settings.size;
   return (
     <div className="popover" ref={box}>
+      {!fixed && isPhone && <Sample settings={settings} habits={habits} short />}
       <div className="field">
         {fixed ? t('Zoom') : t('Text size')}
         <div className="stepper">
@@ -268,9 +291,10 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, comi
         {(fixed ? !comic?.strip : settings.flow === 'paginated') && (
           <>
             <Choice label={isAndroid ? 'When the screen is on its side' : 'On a wide screen'} value={settings.columns} onChange={set('columns')} options={[[1, 'One page'], [2, 'Two pages']]} />
-            {window.innerWidth < window.innerHeight && <p className="muted small-hint">{isAndroid ? t('Two pages need a wide screen: turn the phone') : t('Two pages need a wide window')}</p>}
+            {window.innerWidth < window.innerHeight && <p className="muted small-hint">{canTurnScreen ? t('Two pages need a wide screen: choose “On its side” below') : t('Two pages need a wide window')}</p>}
           </>
         )}
+        <Turning habits={habits} onHabits={onHabits} />
         <label className="switch">
           <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />
           {t('Only for this book')}

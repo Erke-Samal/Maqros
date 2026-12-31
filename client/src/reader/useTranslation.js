@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // translates the chapter a little ahead of the reader: a page that nobody opens costs nothing
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { hasTranslator, translateMany } from '#api/translatorApi.js';
+import { hasTranslator, keepTranslations, keptTranslations, translateMany } from '#api/translatorApi.js';
 import { translateHere, wayFor } from './ownTranslator.js';
 import { languageOfText, readParagraphs } from './sentences.js';
 
@@ -30,9 +30,10 @@ export function wantedNow(paragraphs, [first, end], ahead = AHEAD) {
   return paragraphs.slice(first, last + 1);
 }
 
+// extent = 'only': the page where it was chosen, 'chapter': to its end, otherwise a little after the page. since = when it was chosen
 // place = where the book is open, lang = what the book says about itself.
 // gives { status, error, doc, from, way: the models that are missing, paragraphs, seen, done: Map(text -> translation), again }
-export function useTranslation({ place, lang, to }) {
+export function useTranslation({ place, lang, to, extent, since }) {
   const [found, setFound] = useState(null); // who translates: { real, to, own: the downloaded models, way: all models, hasKey }
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -55,6 +56,9 @@ export function useTranslation({ place, lang, to }) {
     const letters = languageOfText(paragraphs.map((one) => one.text).join(' ').slice(0, 5000), own);
     return [letters === own ? own : '', letters]; // a book can be wrong about its language, then DeepL looks itself
   }, [paragraphs, lang]);
+  const only = useRef({}); // the texts of the one page
+  if (extent === 'only' && seen && only.current.since !== since) only.current = { since, texts: new Set(paragraphs.slice(seen[0], seen[1] + 1).map((one) => one.text)) };
+  const isWanted = (text) => extent !== 'only' || Boolean(only.current.texts?.has(text));
   const same = real === to && paragraphs.length > 0;
 
   useEffect(() => {
@@ -72,17 +76,24 @@ export function useTranslation({ place, lang, to }) {
     const waiting = new Set(); // for the model of this device, it does one after another
     const timer = setTimeout(async () => {
       const key = (text) => `${to} ${text}`;
-      const texts = [...new Set(wantedNow(paragraphs, seen).map((one) => one.text))].filter((text) => !asked.current.has(key(text)));
+      const ahead = extent === 'chapter' ? Infinity : AHEAD;
+      let texts = [...new Set(wantedNow(paragraphs, seen, ahead).map((one) => one.text))].filter((text) => isWanted(text) && !asked.current.has(key(text)));
       if (!texts.length) return;
       for (const text of texts) asked.current.add(key(text));
       const show = (pairs) => latest.current === to && setReady((now) => ({ to, done: new Map([...(now.to === to ? now.done : []), ...pairs]) }));
       if (who.own) {
+        const kept = await keptTranslations(texts, to).catch(() => []); // without them it is only slower
+        show(texts.map((text, i) => [text, kept[i]]).filter(([, answer]) => answer));
+        texts = texts.filter((_, i) => !kept[i]);
         for (const text of texts) waiting.add(text);
+        if (old) for (const text of texts) asked.current.delete(key(text));
         for (const text of texts) {
           if (old) return;
           waiting.delete(text);
           try {
-            show([[text, await translateHere(who.own, text)]]);
+            const answer = await translateHere(who.own, text);
+            show([[text, answer]]);
+            keepTranslations([[text, answer]], real, to).catch(() => {});
             if (!old) setError('');
           } catch (err) {
             for (const one of [text, ...waiting]) asked.current.delete(key(one));
@@ -107,11 +118,11 @@ export function useTranslation({ place, lang, to }) {
       clearTimeout(timer);
       for (const text of waiting) asked.current.delete(`${to} ${text}`); // the next page is more important
     };
-  }, [canStart, who, paragraphs, seen, same, from, to, attempt]);
+  }, [canStart, who, paragraphs, seen, same, from, to, attempt, extent, since]);
 
   // another language and back: what was translated for it is asked again, the app remembers it
   useEffect(() => () => asked.current.clear(), [to]);
 
   const status = same ? 'same' : !who ? 'loading' : !canStart ? 'none' : 'ready';
-  return { status, error, doc, from: real, way: who?.way ?? null, paragraphs, seen, done: done ?? new Map(), again: () => { setError(''); setAttempt((n) => n + 1); } };
+  return { status, error, isWanted, own: who?.own ?? null, book: from, doc, from: real, way: who?.way ?? null, paragraphs, seen, done: done ?? new Map(), again: () => { setError(''); setAttempt((n) => n + 1); } };
 }

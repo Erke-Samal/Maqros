@@ -28,6 +28,4 @@
   .book-main h1 { font-size: var(--fs-xl); }
   .book-actions { justify-content: center; }
 }
-
-/* the parts that are read later come softly */
-@media (prefers-reduced-motion: no-preference) { .book-page > * { animation: appear 0.24s ease-out; } }
+.show-all { display: flex; margin: 18px auto 0; }

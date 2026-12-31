@@ -15,11 +15,13 @@ import ThoughtForm from '../components/ThoughtForm.jsx';
 import { useApp } from '../context/AppContext.js';
 import { locale, message, t } from '../i18n/index.js';
 import { FORMATS, formatSize } from '../utils/bookFiles.js';
+import { secondsOf } from '../utils/bookFacts.js';
 import { CATEGORIES, categoriesOf, languageCode, languageName } from '../utils/categories.js';
 import { formatDate, formatTime } from '../utils/format.js';
 import { placeOf } from '../utils/lastPlace.js';
 import { onRestored, withoutTrash } from '../utils/noteTrash.js';
 import { seriesLabel } from '../utils/shelves.js';
+import { useKept } from '../utils/kept.js';
 import './book.css';
 
 const FEW = 6; // notes at first
@@ -43,11 +45,12 @@ export default function BookPage() {
   const { ebookId } = useParams();
   const navigate = useNavigate();
   const { toast, confirm, onBooks } = useApp();
-  const [books, setBooks] = useState([]);
-  const [about, setAbout] = useState('');
-  const [notes, setNotes] = useState([]);
-  const [seconds, setSeconds] = useState(0);
-  const [status, setStatus] = useState('loading');
+  const [books, setBooks] = useKept('ebooks', []);
+  const [about, setAbout] = useKept(`about ${ebookId}`, '');
+  const [notes, setNotes] = useKept(`notes ${ebookId}`, []);
+  const [seconds, setSeconds] = useKept(`seconds ${ebookId}`, 0);
+  const [status, setStatus] = useKept('ebooks-status', 'loading');
+  const [drawn, setDrawn] = useKept(`drawn ${ebookId}`, false); // everything is here: the page comes whole, not in pieces
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [all, setAll] = useState(false);
@@ -59,14 +62,19 @@ export default function BookPage() {
       onBooks(list);
       setStatus('ready');
       // the rest can come later or not at all, the book is already here
-      getAbout(ebookId).then((text) => setAbout(text ?? ''), () => {});
-      getNotes(ebookId).then((found) => setNotes(withoutTrash(found)), (err) => toast(err.message));
-      getStats().then((stats) => setSeconds(stats.books.find((one) => String(one.id) === ebookId)?.seconds ?? 0), () => {});
+      const slow = setTimeout(() => setDrawn(true), 250);
+      await Promise.all([
+        getAbout(ebookId).then((text) => setAbout(text ?? ''), () => {}),
+        getNotes(ebookId).then((found) => setNotes(withoutTrash(found)), (err) => toast(err.message)),
+        getStats().then((stats) => setSeconds(secondsOf(stats, ebookId)), () => {}),
+      ]);
+      clearTimeout(slow);
+      setDrawn(true);
     } catch (err) {
       setError(err.message);
       setStatus('error');
     }
-  }, [ebookId, onBooks, toast]);
+  }, [ebookId, onBooks, toast, setBooks, setAbout, setNotes, setSeconds, setStatus, setDrawn]);
   useEffect(() => {
     load();
     return onSync(load);
@@ -75,6 +83,7 @@ export default function BookPage() {
 
   const book = books.find((one) => String(one.id) === ebookId);
   if (status !== 'ready') return <section><FetchState status={status} error={error} onRetry={load} what="your library" /></section>;
+  if (book && !drawn) return <section className="book-page" aria-busy="true" />;
   if (!book) {
     return (
       <section className="empty">
@@ -175,7 +184,7 @@ export default function BookPage() {
             />
           ))}
         </ul>
-        {!all && notes.length > FEW && <button type="button" className="btn" onClick={() => setAll(true)}>{t('Show all notes')}</button>}
+        {!all && notes.length > FEW && <button type="button" className="btn show-all" onClick={() => setAll(true)}>{t('Show all notes')} <span className="muted">{notes.length}</span></button>}
       </section>
 
       {editing && (

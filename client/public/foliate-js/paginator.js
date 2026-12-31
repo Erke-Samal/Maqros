@@ -15,7 +15,8 @@ const debounce = (f, wait, immediate) => {
 }
 
 const lerp = (min, max, x) => x * (max - min) + min
-const easeOutQuad = x => 1 - (1 - x) * (1 - x)
+// Maqros: the move begins with the speed `m` of the finger (1 = even) and comes softly to its place
+const glide = m => x => m * x * (1 - x) ** 2 + x * x * (3 - 2 * x)
 // Maqros: `stop` ends the move at once at its last place, a finger or the next key does not wait for it
 const animate = (a, b, duration, ease, render) => {
     let stop
@@ -516,6 +517,8 @@ export class Paginator extends HTMLElement {
     #layout
     #slide // the running move of the page
     #turning // the running turn of the page
+    swiped // Maqros: (moved, speed, width) => -1, 0 or 1, see reader/swipe.js
+    speedOf
     canMove // (byFinger) => may the page move by itself
     #mediaQuery = matchMedia('(prefers-color-scheme: dark)')
     #mediaQueryListener
@@ -528,6 +531,7 @@ export class Paginator extends HTMLElement {
     #touchState
     #from // where the finger went down
     #touchScrolled
+    #pushed = 0 // Maqros: how fast the finger has left the page, px in a millisecond
     #lastVisibleRange
     constructor() {
         super()
@@ -669,10 +673,12 @@ export class Paginator extends HTMLElement {
         this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
         this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
         this.addEventListener('touchend', this.#onTouchEnd.bind(this))
+        this.addEventListener('touchcancel', this.#onTouchEnd.bind(this)) // Maqros
         this.addEventListener('load', ({ detail: { doc } }) => {
             doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
             doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
             doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
+            doc.addEventListener('touchcancel', this.#onTouchEnd.bind(this)) // Maqros
         })
 
         this.addEventListener('relocate', ({ detail }) => {
@@ -806,6 +812,8 @@ export class Paginator extends HTMLElement {
                 return this.#fits(chapter) ? this.#layout : null
             })
             chapter.ready = true
+            // it was laid out before it was ready. without this its first page comes empty and the text jumps in later
+            if (!this.#joined) this.#placeChapters()
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: {
                     doc: view.document, index,
@@ -848,7 +856,9 @@ export class Paginator extends HTMLElement {
             if (view === this.#view) continue
             const dir = index === this.#adjacentIndex(1) ? 1 : index === this.#adjacentIndex(-1) ? -1 : 0
             const seen = ready && dir && view.pages > 0 && !this.scrolled && this.#fits(chapter)
-            Object.assign(view.element.style, { top: '', left: '', right: '' })
+            // the other side is 0 and not empty: without it the chapter stands under the open one, out of the screen,
+            // and a blank page is turned
+            Object.assign(view.element.style, this.#vertical ? { top: '', left: '0', right: '' } : { top: '0', left: '', right: '' })
             view.element.style.visibility = seen ? 'visible' : 'hidden'
             view.element.style[side] = seen ? `${(dir > 0 ? pages - 2 : -view.pages) * size}px` : '0'
         }
@@ -973,11 +983,11 @@ export class Paginator extends HTMLElement {
             const { page, pages } = this
             for (const [dir, rest] of [[1, pages - 2 - page], [-1, page - 1]]) {
                 const index = this.#adjacentIndex(dir)
-                if (rest > 2 || index == null || this.#chapters.has(index)) continue
+                if (rest > (dir > 0 ? 40 : 6) || index == null || this.#chapters.has(index)) continue
                 this.#openChapter(index).loaded.then(() => this.#prepare())
                 return // one after another
             }
-        }, 300)
+        }, 90)
     }
     #beforeRender({ vertical, rtl, background }) {
         this.#vertical = vertical
@@ -1142,16 +1152,13 @@ export class Paginator extends HTMLElement {
         }
         return true
     }
-    snap(vx, vy) {
-        const velocity = this.#vertical ? vy : vx
+    // Maqros: way = -1, 0 or 1: the page before, the same one or the next one. never two at once
+    snap(way = 0, speed = 0) {
         const [offset, a, b] = this.#scrollBounds
-        const { start, end, pages, size } = this
-        const min = Math.abs(offset) - a
-        const max = Math.abs(offset) + b
-        const d = velocity * (this.#rtl ? -size : size)
-        const page = Math.floor(
-            Math.max(min, Math.min(max, (start + end) / 2
-                + (isNaN(d) ? 0 : d))) / size)
+        const { pages, size } = this
+        const place = Math.abs(offset)
+        const page = Math.round(Math.max(place - a, Math.min(place + b, place + way * size)) / size)
+        this.#pushed = Math.abs(speed)
 
         // Maqros: a key that is pressed meanwhile waits for the new chapter
         const turning = this.#turning = this.#scrollToPage(page, 'snap').then(() => {
@@ -1165,19 +1172,18 @@ export class Paginator extends HTMLElement {
         })
     }
     #onTouchStart(e) {
-        this.#slide?.stop()
         const touch = e.changedTouches[0]
         this.#edge = !this.scrolled || !this.#view ? 0 : this.#below <= 2 ? 1 : this.start + this.#above <= 2 ? -1 : 0
         this.#from = { x: touch?.screenX, y: touch?.screenY }
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
-            t: e.timeStamp,
-            vx: 0, xy: 0,
+            // Maqros: the last places of the finger along the pages. a light push may have only one move, so the start is here too
+            moves: touch ? [{ at: -(this.#vertical ? touch.screenY : touch.screenX), t: e.timeStamp }] : [],
         }
     }
     #onTouchMove(e) {
         const state = this.#touchState
-        if (state.pinched) return
+        if (!state || state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
         if (this.scrolled || state.pinched) return
         if (e.touches.length > 1) {
@@ -1185,19 +1191,30 @@ export class Paginator extends HTMLElement {
             return
         }
         e.preventDefault()
+        if (state.other) return
         const touch = e.changedTouches[0]
         const x = touch.screenX, y = touch.screenY
+        // Maqros: the first centimetre says where the finger goes. a move across the pages turns nothing
+        if (!this.#touchScrolled) {
+            const along = this.#vertical ? y - this.#from.y : x - this.#from.x
+            const across = this.#vertical ? x - this.#from.x : y - this.#from.y
+            state.moves.push({ at: -(this.#vertical ? y : x), t: e.timeStamp })
+            if (Math.hypot(along, across) < 10) return
+            if (Math.abs(along) < Math.abs(across) * 1.2) return state.other = true
+            this.#slide?.stop()
+            this.#touchScrolled = true
+            state.x = x
+            state.y = y
+            return
+        }
         const dx = state.x - x, dy = state.y - y
-        const dt = e.timeStamp - state.t
         state.x = x
         state.y = y
-        state.t = e.timeStamp
-        state.vx = dx / dt
-        state.vy = dy / dt
-        this.#touchScrolled = true
+        state.moves.push({ at: -(this.#vertical ? y : x), t: e.timeStamp })
         this.scrollBy(dx, dy)
     }
     #onTouchEnd(e) {
+        const turned = this.#touchScrolled
         this.#touchScrolled = false
         if (this.scrolled) {
             // Maqros: a chapter that is not joined to its neighbour: a pull over its edge opens the next one
@@ -1208,13 +1225,13 @@ export class Paginator extends HTMLElement {
             return
         }
 
-        // XXX: Firefox seems to report scale as 1... sometimes...?
-        // at this point I'm basically throwing `requestAnimationFrame` at
-        // anything that doesn't work
-        requestAnimationFrame(() => {
-            if (globalThis.visualViewport.scale === 1)
-                this.snap(this.#touchState.vx, this.#touchState.vy)
-        })
+        if (!turned) return // Maqros: a tap, or a move across
+        const { moves } = this.#touchState
+        const touch = e.changedTouches[0]
+        const moved = this.#vertical ? this.#from.y - touch.screenY : this.#from.x - touch.screenX
+        const speed = e.type === 'touchcancel' ? 0 : this.speedOf?.(moves, e.timeStamp) ?? 0
+        const way = e.type === 'touchcancel' ? 0 : this.swiped?.(moved, speed, this.size) ?? 0
+        this.snap(this.#rtl ? -way : way, way ? speed : 0)
     }
     // allows one to process rects as if they were LTR and horizontal
     #getRectMapper() {
@@ -1259,7 +1276,10 @@ export class Paginator extends HTMLElement {
         if ((byFinger || smooth && !this.scrolled) && this.canMove?.(byFinger)) {
             const from = element[scrollProp]
             const way = Math.min(1, Math.abs(offset - from) / size)
-            const slide = this.#slide = animate(from, offset, 110 + 150 * way, easeOutQuad,
+            // a quick push ends sooner. more than 3 would throw the page over its place
+            const time = byFinger ? Math.max(150, 170 + 150 * way - 60 * Math.min(1, this.#pushed)) : 300
+            const push = byFinger ? Math.min(3, Math.max(1.2, this.#pushed * time / Math.max(1, way * size))) : 2.4
+            const slide = this.#slide = animate(from, offset, time, glide(push),
                 x => element[scrollProp] = x)
             return slide.done.then(() => {
                 if (this.#slide === slide) this.#slide = null

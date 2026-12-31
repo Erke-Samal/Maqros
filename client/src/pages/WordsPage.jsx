@@ -18,6 +18,7 @@ import { t } from '../i18n/index.js';
 import { languageName } from '../reader/translator.js';
 import { finishTrash, onRestored, restoreNote, trashNote, withoutTrash } from '../utils/noteTrash.js';
 import { compareTitles } from '../utils/titles.js';
+import { useKept } from '../utils/kept.js';
 import './words.css';
 
 const SORTS = {
@@ -60,14 +61,14 @@ function WordRow({ word, onSaved, onDelete }) {
 
 export default function WordsPage() {
   const { toast } = useApp();
-  const [words, setWords] = useState([]);
-  const [status, setStatus] = useState('loading');
+  const [words, setWords] = useKept('words', []);
+  const [status, setStatus] = useKept('words-status', 'loading');
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [book, setBook] = useState('');
   const [sort, setSort] = useState('new');
   const [count, setCount] = useState(PART);
-  const [toReview, setToReview] = useState(0);
+  const [toReview, setToReview] = useKept('words-due', 0);
   const [choosing, setChoosing] = useState(false); // the dialog with the dictionaries
 
   const load = useCallback(async () => {
@@ -79,7 +80,7 @@ export default function WordsPage() {
       setError(err.message);
       setStatus('error');
     }
-  }, []);
+  }, [setWords, setStatus, setToReview]);
   useEffect(() => {
     load();
     return onSync(load);
@@ -90,7 +91,7 @@ export default function WordsPage() {
   function remove({ id, word }) {
     trashNote(id, () => deleteWord(id), (err) => toast(err.message));
     setWords((prev) => prev.filter((w) => w.id !== id));
-    toast(t('Deleted: {title}', { title: word }), { label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id).then(() => getReview()).then((due) => setToReview(due.length), () => {}) });
+    toast(t('Deleted: {title}', { title: word }), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id).then(() => getReview()).then((due) => setToReview(due.length), () => {}) });
   }
 
   const books = [...new Set(words.map((w) => w.bookTitle).filter(Boolean))].sort();

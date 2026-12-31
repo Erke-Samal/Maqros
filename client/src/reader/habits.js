@@ -5,8 +5,9 @@
 // voice = the speed of reading aloud, 1 is the usual one
 // shift = a page moves a little to the side when it is turned
 // awake = the screen does not go out during the reading. volume = the volume buttons of a phone turn pages
+// turn = 'up' a phone stays upright, 'side' the open book lies on its side, 'free' = as the phone is held
 // evening and night = hours when the "Auto" paper changes
-const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22, ruler: false, pace: 40, voice: 1, shift: true, awake: true, volume: false };
+const DEFAULTS = { break: 25, goal: 0, evening: 19, night: 22, ruler: false, pace: 40, voice: 1, shift: true, awake: true, volume: false, turn: 'up' };
 const MORNING = 7;
 
 export function loadHabits() {
@@ -16,6 +17,9 @@ export function loadHabits() {
     return DEFAULTS;
   }
 }
+
+// only an open book lies on its side, the shelf stays as it was
+export const turnOutside = ({ turn }) => (turn === 'side' ? 'up' : turn);
 
 export function saveHabits(habits) {
   localStorage.setItem('reader-habits', JSON.stringify(habits));

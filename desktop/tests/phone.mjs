@@ -56,7 +56,7 @@ test('from the notes to a book, to its settings and back', { timeout: 90000 }, a
     $('.book-info').click(); await until(() => $('.book-top')); $('a[data-back]').click(); await until(() => $('input[type=search]')?.value === 'alice' && titles().length === 1);
     type($('input[type=search]'), ''); await until(() => titles().length === 2 && !location.search);`);
   await app.run(`for (const [i, { id }] of arguments[0].entries()) for (let n = 0; n < 60; n += 1) await core('add_note', { note: { ebookId: id, kind: 'highlight', quote: 'Quote ' + i + ' ' + n + ' word'.repeat(n === 59 ? 100 : 1), chapter: 'Chapter ' + (n % 3), position: 'epubcfi(/6/' + (8 + (n % 3) * 2) + '!/4/2)', color: n % 2 ? 'green' : 'yellow' } });`, books);
-  await app.run(`go('/notes'); await until(() => $$('.note').length);`);
+  await app.run(`go('/notes'); await until(() => $$('.note').length && $('.quote-cut'));`); // the list from before comes first, then the new one
   const list = await app.run(`return { drawn: $$('.note').length, groups: $$('.note-group').length, cut: $$('.quote-cut').length }`);
   assert.ok(list.drawn < 120, `${list.drawn} notes are drawn at once`);
   assert.equal(list.cut, 1);
@@ -119,4 +119,21 @@ test('a deleted word comes back, a picture that is dragged inside of the page is
     over((data) => data.setData('text/uri-list', 'http://a')); await sleep(200); const inside = Boolean($('.drop-hint'));
     over((data) => data.items.add(new File(['a'], 'a.epub'))); await sleep(200); return [inside, Boolean($('.drop-hint'))];`);
   assert.deepEqual(seen, [false, true]);
+});
+
+test('a held button tells what it does and is not pressed, a bookmark is taken back', { timeout: 90000 }, async (t) => {
+  const app = await narrow(t);
+  await app.add(path.join(samples, BOOKS[0]));
+  const id = await app.run(`return (await core('books'))[0].id`);
+  await app.run(`go('/read/' + arguments[0]); await until(() => view()?.lastLocation); await sleep(500);
+    window.touch = (button, kind) => { const { left, top, width, height } = button.getBoundingClientRect(); button.dispatchEvent(new PointerEvent(kind, { bubbles: true, isPrimary: true, pointerType: 'touch', clientX: left + width / 2, clientY: top + height / 2 })); };`, id);
+  const hint = await app.run(`const button = $('.reader [aria-label="Text and page settings"]'); touch(button, 'pointerdown'); const shown = await until(() => $('.hint')); const text = shown.textContent;
+    const { left, right } = shown.getBoundingClientRect(); touch(button, 'pointerup'); button.click(); await sleep(300); return { text, inside: left >= 0 && right <= innerWidth, opened: Boolean($('.reader .popover')) }`);
+  assert.match(hint.text, /Text and page settings.+letters/);
+  assert.deepEqual([hint.inside, hint.opened], [true, false]);
+  // the next short press works again
+  await app.run(`const button = $('.reader [aria-label="Text and page settings"]'); touch(button, 'pointerdown'); touch(button, 'pointerup'); button.click(); await until(() => $('.reader .popover')); button.click(); await until(() => !$('.reader .popover'));`);
+
+  await app.run(`const mark = () => $$('.reader button').find((one) => /bookmark/i.test(one.getAttribute('aria-label') ?? '')); mark().click(); await until(() => $('.ribbon')); await until(() => byText('.toast button', 'Undo')).then((undo) => undo.click()); await until(() => !$('.ribbon'));`);
+  assert.deepEqual(await app.run(`await sleep(500); return await core('notes', { bookId: null })`), []);
 });

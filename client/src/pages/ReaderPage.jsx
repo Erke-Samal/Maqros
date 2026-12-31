@@ -9,7 +9,7 @@ import { lastLibrary } from '../utils/goBack.js';
 import { bookIsReady } from '../utils/openBook.js';
 import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId, setNoteColor } from '#api/libraryApi.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
-import { copyPicture, copyText, fullScreen, isApp, openInAnki, paintBars, quit, saveFile, sharePicture } from '#api/platform.js';
+import { copyPicture, copyText, fullScreen, isApp, openInAnki, paintBars, quit, saveFile, sharePicture, turnScreen } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -121,6 +121,8 @@ export default function ReaderPage() {
 }
 
 // isCopy = the same book is open on the other side, and the place of that one is remembered
+const JUMPED = 10000; // ms
+
 function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, onBeside, onClose, news, onNews, focus, setFocus, habits, setHabits }) {
   const { toast, theme, look: appLook } = useApp();
   const phone = usePhone();
@@ -213,7 +215,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const recognizer = useRecognizer({
     book, ebookId, isCopy, page: place?.page ?? place?.section.current,
     onReady: () => {
-      toast(t('The words of this book are ready'));
+      toast(t('The words of this book are ready'), { icon: 'check' });
       if (settings.asText) book.reopen();
     },
     onError: (err) => toast(message(err.message)),
@@ -297,7 +299,16 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   useEffect(() => { // the library shows it
     if (place && !isCopy) savePlace(ebookId, { chapter: tocLabel, minutes: left, progress: place.fraction });
   }, [ebookId, isCopy, place, tocLabel, left]);
+  // after a jump the button stays for a while also when the other ones are hidden
+  const [jumped, setJumped] = useState(false);
+  useEffect(() => {
+    if (!book.canGoBack) return;
+    setJumped(true);
+    const timer = setTimeout(setJumped, JUMPED, false);
+    return () => clearTimeout(timer);
+  }, [book.canGoBack]);
   const peeked = peek && notes.find((n) => n.id === peek.id);
+  const marked = useRef(false);
   const bookmark = place && notes.find((n) => n.kind === 'bookmark' && book.isHere(n.position));
 
   const putNote = (saved) =>
@@ -319,23 +330,37 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         toast(err.message);
       },
     );
+    return note;
   }
+
+  // what was added by mistake goes away with one press. note = from the page or from the server
+  const offerUndo = (text, icon, note) => toast(text, {
+    icon,
+    label: t('Undo'),
+    onClick: async () => {
+      dropNote(note.id);
+      try {
+        const saved = await (note.saving ?? note);
+        dropNote(saved.id);
+        await deleteNote(saved.id);
+        tell();
+      } catch (err) {
+        loadNotes();
+        toast(err.message);
+      }
+    },
+  });
 
   async function toggleBookmark() {
     if (!bookmark) {
-      addAtOnce({ kind: 'bookmark', position: place.cfi });
+      marked.current = true;
+      offerUndo(t('Bookmark added'), 'bookmark', addAtOnce({ kind: 'bookmark', position: place.cfi }));
       return;
     }
     dropNote(bookmark.id);
-    let saved = bookmark;
     try {
-      saved = await (bookmark.saving ?? bookmark);
-      await deleteNote(saved.id);
-      tell();
-    } catch (err) {
-      if (!saved.saving) putNote(saved); // it is still there
-      toast(err.message);
-    }
+      dropWithUndo(await (bookmark.saving ?? bookmark), t('Bookmark removed'), 'bookmark');
+    } catch { /* it was not saved, addAtOnce has said so */ }
   }
 
   async function recolor(note, color) {
@@ -349,16 +374,16 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     }
   }
 
-  function dropWithUndo(note) {
-    trashNote(note.id, () => deleteNote(note.id), (err) => toast(err.message));
+  function dropWithUndo(note, text = t('Note deleted'), icon = 'trash') {
+    trashNote(note.id, () => deleteNote(note.id).then(tell), (err) => toast(err.message));
     dropNote(note.id);
-    toast(t('Note deleted'), { label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
+    toast(text, { icon, label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
   }
 
   function highlight(color) {
     const { quote, position } = selection;
     rememberColor(color);
-    addAtOnce({ kind: 'highlight', quote, position, color });
+    offerUndo(t('Highlighted'), 'marker', addAtOnce({ kind: 'highlight', quote, position, color }));
   }
 
   // a comment waits for the answer: with an error the dialog stays open and the text is not lost
@@ -370,9 +395,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       tell();
       setComment(null);
       if (anki) await openInAnki(note.id);
-      else if (card && text.trim()) toast(t('The card comes in the review'));
-      else if (picture) toast(t('The picture is in the notes'));
-      else toast(text ? t('Comment saved') : t('Highlighted'));
+      else if (card && text.trim()) offerUndo(t('The card comes in the review'), 'review', note);
+      else if (picture) offerUndo(t('The picture is in the notes'), 'cut', note);
+      else offerUndo(text ? t('Comment saved') : t('Highlighted'), text ? 'comment' : 'marker', note);
     } catch (err) {
       toast(err.message);
     }
@@ -386,7 +411,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         const name = `${safeName(book.ebook?.title ?? 'Maqros')}.jpg`;
         if (action === 'copy') await copyPicture(await toCanvas(piece.jpeg));
         else if ((await (action === 'share' ? sharePicture : saveFile)(name, piece.jpeg)) === false) return; // no place was chosen
-        if (action !== 'share') toast(action === 'copy' ? t('Copied') : t('The picture is saved'));
+        if (action !== 'share') toast(action === 'copy' ? t('Copied') : t('The picture is saved'), { icon: 'check' });
         return setCutting(false);
       }
       setCutting(false);
@@ -411,6 +436,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   }, [auto, aloud.on]);
   usePlayer({ on: aloud.on, playing: aloud.speaks, book: book.ebook, act: aloud.act });
   // who falls asleep with the voice does not need the light
+  useEffect(() => {
+    turnScreen(habits.turn);
+  }, [habits.turn]);
   useAwake(habits.awake && active && book.status === 'ready' && !aloud.sleep && !aloud.asleep);
   // who listens needs the sound of these buttons
   useVolumeKeys(habits.volume && active && book.status === 'ready' && !waits && !exporting && !choosing && !aloud.on, book.turnPage);
@@ -593,7 +621,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     saveHabits(next);
   }
 
-  const goBack = () => book.view.current?.history.back();
+  const goBack = () => {
+    setJumped(false);
+    book.view.current?.history.back();
+  };
 
   function goTo(target, note) {
     book.goTo(target, note);
@@ -601,6 +632,14 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   }
 
   const paper = useMemo(() => paperOf(look), [look]);
+  useEffect(() => { // a message lies on the page, so it takes its colors and not the ones of the program
+    if (!active) return;
+    const { style } = document.documentElement;
+    const from = getComputedStyle(readerRef.current);
+    const names = ['solid', 'text', 'accent', 'accent-text'];
+    names.forEach((name) => style.setProperty(`--page-${name}`, from.getPropertyValue(`--${name}`)));
+    return () => names.forEach((name) => style.removeProperty(`--page-${name}`));
+  }, [active, paper, theme]);
   useEffect(() => {
     if (!active) return;
     const bar = getComputedStyle(readerRef.current).getPropertyValue('--sidebar');
@@ -638,7 +677,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     icon: 'copy',
     label: t('Copy'),
     onClick: () => {
-      copyText(selection.quote).then(() => toast(t('Copied')), () => toast(t('Could not copy')));
+      copyText(selection.quote).then(() => toast(t('Copied'), { icon: 'copy' }), () => toast(t('Could not copy')));
       book.clearSelection();
     },
   };
@@ -706,8 +745,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         {onClose ? (
           <button type="button" className="btn btn-flat btn-icon" onClick={onClose} aria-label={t('Close this book')} title={t('Close this book')}><Icon name="close" /></button>
         ) : <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : lastLibrary()} data-back className="btn btn-flat btn-icon" aria-label={t('Back')}><Icon name="back" /></Link>}
-        {book.canGoBack && (
-          <button type="button" className="btn btn-flat btn-small on-wide-bar" onClick={goBack} aria-label={t('Return')} title={withKey(t('Back to the place before the jump'), 'back')}>
+        {book.canGoBack && !isFloating && (
+          <button type="button" className="btn btn-flat btn-small" onClick={goBack} aria-label={t('Return')} title={withKey(t('Back to the place before the jump'), 'back')}>
             <Icon name="undo" size={16} /> <span className="only-wide">{t('Return')}</span>
           </button>
         )}
@@ -740,7 +779,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
             <Icon name="more" />
           </button>
         </>}
-        {small === 'look' && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} onZoom={zoom} fixed={fixed} comic={book.comic} onComic={book.changeComic} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} />}
+        {small === 'look' && <ReaderSettings settings={settings} onChange={changeSettings} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} onZoom={zoom} fixed={fixed} comic={book.comic} onComic={book.changeComic} isPdf={book.ebook?.format === 'pdf'} noText={book.noText} recognizer={recognizer} habits={habits} onHabits={changeHabits} />}
         {!isFloating && more}
       </header>
 
@@ -753,13 +792,13 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
             </>
           )}
           <div ref={hostRef} className="reader-host" />
-          {bookmark && <Ribbon />}
+          {bookmark && <Ribbon added={marked} />}
           {habits.ruler && <Ruler ref={rulerRef} lines={lines} />}
           {auto && (
             <div className="auto-bar" role="group" aria-label={t('The book moves by itself')}>
-              <button type="button" aria-label={t('Slower')} title={t('Slower')} onClick={() => setPace(PACE.step)}>−</button>
+              <button type="button" aria-label={t('Less time')} title={t('Less time for one screen, the book goes faster')} onClick={() => setPace(-PACE.step)}>−</button>
               <output title={t('Time for one screen')}>{t('{seconds} s', { seconds: habits.pace })}</output>
-              <button type="button" aria-label={t('Faster')} title={t('Faster')} onClick={() => setPace(-PACE.step)}>+</button>
+              <button type="button" aria-label={t('More time')} title={t('More time for one screen, the book goes slower')} onClick={() => setPace(PACE.step)}>+</button>
               <button type="button" aria-label={t('Stop')} title={withKey(t('Stop'), 'auto')} onClick={() => setAuto(false)}><Icon name="close" size={16} /></button>
             </div>
           )}
@@ -808,6 +847,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           <button type="button" className="float-menu" aria-expanded={small === 'more'} aria-label={t('Menu')} title={t('Menu')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
             <Icon name={small === 'more' ? 'close' : 'list'} />
           </button>
+          {book.canGoBack && (
+            <button type="button" className={`float-return${jumped ? ' stays' : ''}`} onClick={goBack} aria-label={t('Return')} title={t('Back to the place before the jump')}><Icon name="undo" /></button>
+          )}
           {more}
         </>
       ) : <footer className="reader-bar" onPointerDownCapture={held} onKeyDownCapture={held}>{line}</footer>}
@@ -835,7 +877,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           selection={selection}
           onColor={selection.original ? undefined : (color) => { highlight(color); book.clearSelection(); }}
           actions={selection.original ? [ // notes belong to the words of the book
-            { icon: 'contents', label: t('Original'), onClick: () => { setFootnote({ ...selection, mark: t('Original'), text: selection.original }); book.clearSelection(); } },
+            { icon: 'library', label: t('Original'), onClick: () => { setFootnote({ ...selection, mark: t('Original'), text: selection.original }); book.clearSelection(); } },
             !selection.finger && copyAction,
           ] : [
             { icon: 'comment', label: t('Comment'), onClick: () => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); } },

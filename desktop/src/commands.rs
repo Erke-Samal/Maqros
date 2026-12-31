@@ -646,6 +646,20 @@ async fn translator_usage(app: AppHandle) -> Result<Option<Usage>> {
     .await
 }
 
+/// What this device has translated itself, it is slow and is not done twice. None = not translated yet.
+#[command]
+fn kept_translations(shelf: State<Shelf>, texts: Vec<String>, to: String) -> Result<Vec<Option<String>>> {
+    let found = shelf.lock().translations(&texts, &format!("own {to}"))?;
+    Ok(found.into_iter().map(|one| one.map(|done| done.text)).collect())
+}
+
+#[command]
+fn keep_translations(shelf: State<Shelf>, pairs: Vec<(String, String)>, from: String, to: String) -> Result<()> {
+    let done: Vec<_> =
+        pairs.into_iter().map(|(text, answer)| (text, Translation { text: answer, lang: from.clone() })).collect();
+    shelf.lock().keep_translations(&done, &format!("own {to}"))
+}
+
 /// A text that was translated before does not go to the translator again. 503 = there is no key.
 #[command]
 async fn translate(app: AppHandle, texts: Vec<String>, from: String, to: String) -> Result<Vec<Translation>> {
@@ -1126,6 +1140,15 @@ fn keep_screen(app: AppHandle, on: bool) -> Result<()> {
     Ok(())
 }
 
+/// "up", "side" or "free": how the screen of a phone turns. The window of a computer has no sides.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn turn_screen(app: AppHandle, how: &str) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().turn_screen(how)?;
+    Ok(())
+}
+
 /// The volume buttons of a phone turn pages. On a computer they always belong to the system.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables))]
@@ -1438,6 +1461,8 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         has_translator,
         set_translator_key,
         translator_usage,
+        kept_translations,
+        keep_translations,
         translate,
         recognized_pages,
         keep_recognized,
@@ -1486,6 +1511,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         translate_text,
         share_picture,
         keep_screen,
+        turn_screen,
         take_volume_keys,
         show_player,
         hide_player,

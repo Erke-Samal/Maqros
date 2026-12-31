@@ -4,7 +4,9 @@ import { coverUrl } from '#api/libraryApi.js';
 import { FORMATS } from '../utils/bookFiles.js';
 import { textHue } from '../utils/format.js';
 
-const PATTERNS = 5; // see .cover-drawn-0 and the others in index.css
+const PATTERNS = 8; // see .cover-drawn-0 and the others in index.css
+
+const seen = new Set(); // pictures that were on the screen: they are drawn at once, without an empty moment
 
 // photo if there is one, otherwise a drawn cover: the color depends on the label (the title)
 export default function BookCover({ title, author, label, photo, fallbackLabel }) {
@@ -15,7 +17,7 @@ export default function BookCover({ title, author, label, photo, fallbackLabel }
     return (
       <span className="cover cover-photo">
         {/* no-referrer: the photo site doesn't learn which page is open */}
-        <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        <img src={photo} alt="" loading={seen.has(photo) ? 'eager' : 'lazy'} decoding={seen.has(photo) ? 'sync' : 'async'} onLoad={() => seen.add(photo)} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
       </span>
     );
   }

@@ -6,6 +6,7 @@ import { bake, cleanPhoto, colorsOfPicture, PHOTO, recipeOf, sizeOf } from './ut
 import { cleanOwn, derive, fromOldStyle, glowPower, glowsOf, likeOf, MOST_OWN, THEMES, TITLE_FONT } from './themes.js';
 import { auroraPicture } from './utils/aurora.js';
 import { isAndroid, isComputer } from './utils/device.js';
+import { contrast, HEX } from './utils/colors.js';
 import { fontCss, FONTS } from './utils/fonts.js';
 import { SKIES, skyNow } from './utils/sky.js';
 import { finished, withStore } from './utils/store.js';
@@ -19,7 +20,12 @@ export const MOST_VEIL = 96;
 // color of the window hides, in %. photo = how the picture is shown, see utils/backPicture.js
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 // shelfLook, pageLook = how the library and an open book are laid out, hide = what the reader does not want to see
-export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'] };
+export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet' };
+
+// shape = the corners of the buttons. tone = the color of the round buttons and the messages: like the paper, the accent, or an own one
+export const SHAPES = ['round', 'soft', 'square'];
+export const BOARDS = ['none', 'quiet', 'wood']; // what the books stand on
+export const isTone = (value) => ['paper', 'accent'].includes(value) || (typeof value === 'string' && HEX.test(value));
 
 // the first is for a computer, the second for a phone, while the reader has not chosen
 const SHELF_LOOKS = ['calm', 'showcase', 'catalog'];
@@ -51,6 +57,9 @@ const known = {
   eink: yesOrNo,
   shelfLook: (value) => value === 'auto' || SHELF_LOOKS.includes(value),
   pageLook: (value) => value === 'auto' || PAGE_LOOKS.includes(value),
+  shape: (value) => SHAPES.includes(value),
+  tone: isTone,
+  board: (value) => BOARDS.includes(value),
   hide: (value) => Array.isArray(value) && value.every((one) => HIDABLE.includes(one)),
 };
 
@@ -293,6 +302,11 @@ export function applyLook(look) {
   root.toggleAttribute('data-material', theme.id === 'material' && !look.eink);
   root.toggleAttribute('data-fluent', theme.id === 'fluent' && !look.eink);
   root.toggleAttribute('data-still', !look.motion);
+  root.dataset.shape = look.shape;
+  root.dataset.board = look.eink ? 'none' : look.board;
+  const bubble = look.eink || look.tone === 'paper' ? '' : look.tone === 'accent' ? theme.accent : look.tone;
+  root.style.setProperty('--bubble', bubble);
+  root.style.setProperty('--bubble-text', bubble && (contrast(bubble, '#ffffff') >= 4 ? '#ffffff' : '#16161a'));
   // not in the style of the element: electronic ink has its own colors in index.css
   addStyle('theme', look.eink ? '' : `html:root { ${Object.entries(vars).map(([key, value]) => `${key}: ${value};`).join(' ')} }`);
   // the font that the reader has chosen is more important than the one of the theme. book letters of an own theme were chosen too

@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
+import { onAction } from './actions.js';
 
-// only a few lines are bright. a mouse leads the ruler, a finger holds the handle at its side: the page stays where it is
+// only a few lines are bright. a mouse leads the ruler, a finger holds a small handle: the page stays where it is.
+// the handle looks out from the edge where the page was touched last, and goes pale when nothing happens
 export default function Ruler({ ref, lines }) {
   const from = useRef(null);
+  const [side, setSide] = useState('right');
+  useEffect(() => onAction((e) => {
+    if (e.type !== 'pointerdown' || e.pointerType === 'mouse' || !ref.current) return;
+    const frame = e.view?.frameElement;
+    const inside = frame?.getBoundingClientRect();
+    const x = inside ? inside.left + (e.clientX * inside.width) / frame.offsetWidth : e.clientX;
+    const box = ref.current.getBoundingClientRect();
+    if (x >= box.left && x <= box.right) setSide(x < box.left + box.width / 2 ? 'left' : 'right');
+  }), [ref]);
+
   const move = (y) => {
     const { height } = ref.current.getBoundingClientRect();
     ref.current.style.setProperty('--y', `${Math.min(Math.max(y, lines / 2), height - lines / 2)}px`);
@@ -16,8 +28,9 @@ export default function Ruler({ ref, lines }) {
   return (
     <div ref={ref} className="ruler" style={{ '--lines': `${lines}px` }}>
       <button
+        key={side} // it comes out of its edge again
         type="button"
-        className="ruler-handle"
+        className={`ruler-handle ruler-${side}`}
         aria-label={t('Move the ruler')}
         onPointerDown={(e) => {
           e.stopPropagation();

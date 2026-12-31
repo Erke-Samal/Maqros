@@ -4,16 +4,17 @@ import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } 
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
 import { hasBackups } from '#api/backupApi.js';
-import { isApp, onLink, paintBars, quit, systemColors } from '#api/platform.js';
+import { isApp, onLink, paintBars, quit, systemColors, turnScreen } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { onOpenedBooks } from '#api/folderApi.js';
 import { getEbooks } from '#api/libraryApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, message as translated, setTexts, t } from './i18n/index.js';
-import { isComputer } from './utils/device.js';
+import { isAndroid, isComputer } from './utils/device.js';
 import { allThemes, applyLook, isHidden, loadLook, nextTheme, onSystemMode, ownFrom, saveLook, setSystemColors, shelfLookOf, shownId, themeOf, withBefore, withHidden, withTheme } from './theme.js';
 import { isDarkTheme } from './themes.js';
-import { loadHabits, paperNow } from './reader/habits.js';
+import { loadHabits, paperNow, turnOutside } from './reader/habits.js';
+import { useAwake } from './reader/useAwake.js';
 import { loadSettings, paperOf } from './reader/settings.js';
 import GlassLens from './components/GlassLens.jsx';
 import LivingSky from './components/LivingSky.jsx';
@@ -21,6 +22,8 @@ import { hasBefore, rememberPage } from './utils/goBack.js';
 import Sidebar from './components/Sidebar.jsx';
 import Tabs from './components/Tabs.jsx';
 import TopBar from './components/TopBar.jsx';
+import { forgetKept } from './utils/kept.js';
+import Hints from './components/Hints.jsx';
 import Icon from './components/Icon.jsx';
 import Dialog from './components/Dialog.jsx';
 import KeyList from './components/KeyList.jsx';
@@ -33,6 +36,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import Rescue from './components/Rescue.jsx';
 import { keepCopyIfDue, takeRestoredPage } from './utils/backups.js';
 import { finishAllTrash } from './utils/noteTrash.js';
+import { prepareBook, prepareTabs } from './utils/bookFacts.js';
 import { shelvesOf } from './utils/shelves.js';
 import { actionOf } from './utils/keys.js';
 import { isPlainClick, melt, watchMarks } from './utils/moves.js';
@@ -54,7 +58,17 @@ const PAGES = {
   About: () => import('./pages/AboutPage.jsx'),
   Reader: () => import('./pages/ReaderPage.jsx'),
 };
-const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.values(PAGES).map(lazy);
+// lazy() shows "loading" for a moment even when the code is already here, so a page that has come is drawn directly
+const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.keys(PAGES).map((name) => {
+  const load = PAGES[name];
+  let come;
+  PAGES[name] = () => load().then((module) => { come = module.default; return module; });
+  const Later = lazy(PAGES[name]);
+  return function Page(props) {
+    const [Shown] = useState(() => come ?? Later);
+    return <Shown {...props} />;
+  };
+});
 
 const FIRST_COPY = 60 * 1000;
 const NEXT_COPIES = 6 * 60 * 60 * 1000;
@@ -92,17 +106,17 @@ export default function App({ firstLanguage }) {
 
   const hideToast = useCallback(() => {
     clearTimeout(toastTimer.current);
-    setMessage(null);
+    setMessage((now) => now && { ...now, gone: true }); // the words stay while it goes away
     toastEnd.current?.();
     toastEnd.current = undefined;
   }, []);
 
-  // action = { label, onClick, onEnd }: a button in the message. onEnd = the message is gone, it is too late to press
+  // action = { icon, label, onClick, onEnd }: a button in the message, or only its picture. onEnd = the message is gone, it is too late to press
   const toast = useCallback((text, action) => {
     hideToast();
     setMessage({ text, action });
     toastEnd.current = action?.onEnd;
-    toastTimer.current = setTimeout(hideToast, action ? 8000 : 4000);
+    toastTimer.current = setTimeout(hideToast, action?.label ? 8000 : 4000);
   }, [hideToast]);
 
   // the page can be closed before the message goes away
@@ -151,6 +165,21 @@ export default function App({ firstLanguage }) {
   }, []);
 
   useEffect(() => {
+    if (!user) return;
+    const timer = setTimeout(prepareTabs, 2000); // the first screen goes before them
+    return () => clearTimeout(timer);
+  }, [user]);
+
+  useEffect(() => { // the page of a book is asked for while the finger is still down
+    const ask = (e) => {
+      const id = e.target.closest?.('a[href^="/book/"]')?.pathname.split('/')[2];
+      if (id) prepareBook(id);
+    };
+    document.addEventListener('pointerdown', ask, { capture: true, passive: true });
+    return () => document.removeEventListener('pointerdown', ask, { capture: true });
+  }, []);
+
+  useEffect(() => {
     if (!hasBackups) return;
     // the program was closed in the middle of a restore
     takeRestoredPage().then((taken) => taken && window.location.reload()).catch(() => {});
@@ -179,6 +208,10 @@ export default function App({ firstLanguage }) {
   // the reader takes the whole window, a guest has nothing to see in the sidebar
   const reading = location.pathname.startsWith('/read/');
   const plain = !user || reading;
+  useAwake(isAndroid && !reading && loadHabits().awake); // an open book has its own rules, see ReaderPage
+  useEffect(() => {
+    if (!reading) turnScreen(turnOutside(loadHabits()));
+  }, [reading]);
 
   const melting = useRef(null); // the look that is on its way to the screen
   const wear = (one) => {
@@ -331,6 +364,7 @@ export default function App({ firstLanguage }) {
     try {
       await finishAllTrash();
       await logout();
+      forgetKept();
       setUser(null);
       navigate('/login');
     } catch (err) {
@@ -418,10 +452,12 @@ export default function App({ firstLanguage }) {
             </div>
           </Dialog>
         )}
-        <div className={`toast${message ? ' show' : ''}`} role="status">
-          {message?.text}
-          {message?.action && (
-            <button type="button" onClick={() => { toastEnd.current = undefined; hideToast(); message.action.onClick(); }}>{message.action.label}</button>
+        <Hints />
+        <div className={`toast${message && !message.gone ? ' show' : ''}`} role="status" onClick={hideToast}>
+          {message && <i aria-hidden="true"><Icon name={message.action?.icon ?? 'info'} size={16} filled={message.action?.icon === 'bookmark'} /></i>}
+          <span>{message?.text}</span>
+          {message?.action?.label && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); toastEnd.current = undefined; hideToast(); message.action.onClick(); }}>{message.action.label}</button>
           )}
         </div>
       </div>
