@@ -225,6 +225,8 @@ test('a pdf as text: one place, notes and search in both views', { timeout: 9000
     return (await until(() => shown().length && shown()))[0];`);
   const only = (text) => text.replace(/[^a-z0-9]/gi, '');
   assert.equal(only(painted), only(note.quote));
+  // every highlight costs time for every word of the page, so a page has only the ones it shows
+  assert.deepEqual(await app.run(`return view().renderer.getContents().flatMap(({ doc }) => [...(doc?.defaultView.CSS.highlights ?? [])]).filter(([, ranges]) => !ranges.size).map(([name]) => name)`), []);
 
   // the search gives pages of the file, and the found words are on the screen
   await flip(true);

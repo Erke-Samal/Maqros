@@ -63,8 +63,9 @@ test('sentences are read one after another and the pages follow', { timeout: 100
   assert.equal(new Set(lines.map(([, , text]) => text)).size, lines.length, 'nothing is read twice');
 
   // a pause repeats the same sentence, the speed goes to the voice
-  const pause = await it.run(`press('Pause'); await until(() => bar().querySelector('[aria-label="Go on"]')); await sleep(300); return spoken() ?? null;`);
-  assert.equal(pause, null);
+  // it is pressed while a sentence is marked: between two of them the next one would be right
+  const pause = await it.run(`const sentence = await until(spoken); press('Pause'); await until(() => bar().querySelector('[aria-label="Go on"]')); await sleep(300); return { sentence, left: spoken() ?? null };`);
+  assert.equal(pause.left, null);
   assert.ok(it.cancelled());
   const before = it.lines();
   await it.run(`await sleep(500);`);
@@ -72,7 +73,7 @@ test('sentences are read one after another and the pages follow', { timeout: 100
   await it.run(`press('Faster'); await sleep(50); press('Go on'); await until(spoken);`);
   for (let i = 0; i < 50 && it.lines().length === before.length; i += 1) await new Promise((done) => setTimeout(done, 100)); // the voice writes it a bit later
   const again = it.lines()[before.length];
-  assert.equal(again[2], before.at(-1)[2]);
+  assert.equal(again[2], pause.sentence);
   assert.equal(again[1], '5');
 
   // a page turned by hand: it goes on from there

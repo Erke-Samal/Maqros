@@ -54,6 +54,12 @@ export function pdfPlace(position) {
   return step ? { page: step / 2 - 1, at: Number(at ?? 0) } : null;
 }
 
+// WebKit asks every piece of text about every highlight, the empty ones too: 60 of them made a djvu page 20 times slower
+function setHighlight({ CSS, Highlight }, name, ranges) {
+  CSS.highlights.delete(name); // a new one goes to the end, so the search stays above the notes
+  if (ranges.length) CSS.highlights.set(name, new Highlight(...ranges));
+}
+
 // notes = highlights on this page, words = what the search looks for
 // returns [{ note, range }], so a click can find its note
 export function paintPage(doc, notes, words) {
@@ -76,11 +82,11 @@ export function paintPage(doc, notes, words) {
   });
   for (const color of Object.keys(COLORS)) {
     const mine = marks.filter((mark) => (mark.note.color in COLORS ? mark.note.color : 'yellow') === color);
-    const put = (name, some) => win.CSS.highlights.set(`${name}-${color}`, new win.Highlight(...some.map((mark) => mark.range)));
+    const put = (name, some) => setHighlight(win, `${name}-${color}`, some.map((mark) => mark.range));
     put('note', mine.filter((mark) => !mark.note.style));
     for (const kind of Object.keys(LINES)) put(kind, mine.filter(({ note }) => (note.style || kindOf(note)) === kind));
   }
-  win.CSS.highlights.set('search', new win.Highlight(...words.flatMap((word) => findRanges(doc, exact(), word))));
+  setHighlight(win, 'search', words.flatMap((word) => findRanges(doc, exact(), word)));
   return marks;
 }
 
