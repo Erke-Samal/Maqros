@@ -8,6 +8,9 @@ version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 
+[profile.dev]
+trim-paths = "object" # as in release: a test build is given to people too
+
 # a password is slow on purpose, without this it takes many seconds in the tests
 [profile.dev.package]
 argon2.opt-level = 3
@@ -16,3 +19,4 @@ blake2.opt-level = 3
 [profile.release]
 lto = "thin"
 strip = true
+trim-paths = "object" # without it the program contains the folders of the computer that built it

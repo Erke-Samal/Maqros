@@ -81,7 +81,7 @@ The same interface in its own window. Books are normal files in a folder, notes 
 to them. There is no account and no server. Words are looked up in your own dictionaries, without internet, and a link opens
 Google Translate.
 
-You need [Rust](https://rustup.rs), Node.js 22.13 or newer and the
+You need [Rust](https://rustup.rs) 1.101 or newer, Node.js 22.13 or newer and the
 [system libraries of Tauri](https://tauri.app/start/prerequisites/#linux).
 
 ```bash
@@ -92,6 +92,9 @@ cargo tauri build
 
 The AppImage and the `.deb` are in `target/release/bundle`. On a new system like Arch add `NO_STRIP=true` before the last
 command.
+
+Before you give a build to people, run `npm run check:private -- <file>` with the program, the `.apk` or a whole folder. It finds the
+name of your user and your folders in it. An AppImage and a `.deb` are packed, so check the folder `target/release/bundle` instead.
 
 | | |
 | --- | --- |
