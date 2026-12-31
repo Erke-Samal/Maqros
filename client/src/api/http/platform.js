@@ -38,6 +38,9 @@ export const systemColors = async () => null;
 export const canKeepAwake = Boolean(globalThis.navigator?.wakeLock);
 export const keepAwake = keepPageLit;
 
+export const ownsMenu = false; // a browser on a phone always shows its own
+export const ownMenu = () => {};
+
 export const canTurnScreen = false; // a browser turns with its window
 export const turnScreen = () => {};
 

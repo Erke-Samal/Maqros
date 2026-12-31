@@ -41,7 +41,7 @@ export function paintRim(image, box, view, light, { dark = true, density = 1 } =
   const r = Math.max(box.r, 1);
   const lampX = view.width * 0.28; // over the upper left part of the window
   const lampY = -view.height * 0.12;
-  const shine = dark ? 0.62 : 0.9;
+  const shine = dark ? 0.36 : 0.6;
   const strong = dark ? 0.5 : 0.42;
   const bright = dark ? 1.35 : 1.03;
   const edge = Math.ceil((Math.max(rim, r) + 1) * density);

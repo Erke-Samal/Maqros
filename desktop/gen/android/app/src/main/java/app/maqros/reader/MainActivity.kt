@@ -4,7 +4,10 @@ package app.maqros.reader
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
+import android.view.ActionMode
 import android.view.KeyEvent
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -12,6 +15,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
+
+/** The text stays selected and keeps its handles, but there is nothing to show in the menu. */
+private class NoMenu(private val real: ActionMode.Callback) : ActionMode.Callback {
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = real.onCreateActionMode(mode, menu).also { menu.clear() }
+
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = real.onPrepareActionMode(mode, menu).also { menu.clear() }
+
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = real.onActionItemClicked(mode, item)
+
+    override fun onDestroyActionMode(mode: ActionMode) = real.onDestroyActionMode(mode)
+}
 
 class MainActivity : TauriActivity() {
     /** 1 = volume down, -1 = up. null = the buttons change the sound as usual, see takeVolumeKeys in SystemPlugin.kt */
@@ -23,6 +37,10 @@ class MainActivity : TauriActivity() {
             field = on
             ViewCompat.requestApplyInsets(findViewById(android.R.id.content))
         }
+
+    /** A book is open: its selected text gets only the menu of the page. */
+    @Volatile
+    var ownMenu = false
 
     /** A phone is held upright, a tablet on any side. */
     val upright
@@ -42,6 +60,12 @@ class MainActivity : TauriActivity() {
             override fun dispatchWindowVisibilityChanged(visibility: Int) {
                 seen = visibility
                 refresh()
+            }
+
+            // a field to write in keeps the menu of the system, "Paste" is there
+            override fun startActionModeForChild(child: View, callback: ActionMode.Callback, type: Int): ActionMode? {
+                val writes = page?.hitTestResult?.type == WebView.HitTestResult.EDIT_TEXT_TYPE
+                return super.startActionModeForChild(child, if (ownMenu && !writes) NoMenu(callback) else callback, type)
             }
 
             fun refresh() = super.dispatchWindowVisibilityChanged(if (PlayerService.isOn) View.VISIBLE else seen)

@@ -53,7 +53,17 @@ export function melt(change) {
   document.startViewTransition(change);
 }
 
-// a window that React has just removed fades away: a copy of it stays for a moment
+const FASTER = 1.25; // nobody waits for a window that is not needed any more
+
+// the way it came, backwards: the same css animation, see .ghost in index.css. null = it came without one
+export function goBack(copy) {
+  const [way] = copy.getAnimations().filter((one) => one.animationName);
+  if (!way) return null;
+  way.playbackRate = FASTER;
+  return way;
+}
+
+// a window that React has just removed goes away as it came: a copy of it stays for a moment
 export function fadeOut(element) {
   if (!element?.isConnected || isStill()) return;
   const box = element.getBoundingClientRect();
@@ -61,9 +71,12 @@ export function fadeOut(element) {
   const copy = element.cloneNode(true);
   copy.inert = true;
   copy.classList.add('ghost');
-  const sheet = isSheet(element);
-  const away = [{ translate: element.style.translate || '0 0' }, { translate: '0 100%' }];
-  const slide = { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' };
+  // a finger has pulled this one aside: it goes on from there
+  const pulled = isSheet(element) && element.style.translate;
+  const leave = () => {
+    if (!pulled) copy.style.animation = '';
+    return (!pulled && goBack(copy)) || copy.animate(pulled ? [{ translate: pulled }, { translate: '0 100%' }] : [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
+  };
   copy.querySelectorAll('[id]').forEach((one) => one.removeAttribute('id'));
   if (element.matches('dialog')) {
     const scroll = element.scrollTop;
@@ -73,13 +86,13 @@ export function fadeOut(element) {
     Object.assign(copy.style, { position: 'fixed', margin: 0, left: `${box.left}px`, top: `${box.top - moved}px`, width: `${box.width}px`, height: `${box.height}px`, maxHeight: 'none' });
     document.body.append(shade, copy);
     copy.scrollTop = scroll;
-    const how = { duration: 130, easing: 'ease-out', fill: 'forwards' };
-    shade.animate([{ opacity: 1 }, { opacity: 0 }], how);
-    (sheet ? copy.animate(away, slide) : copy.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.985 }], how)).finished.finally(() => { shade.remove(); copy.remove(); });
+    const way = leave();
+    shade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: way.effect.getComputedTiming().endTime / way.playbackRate, easing: 'ease-out', fill: 'forwards' });
+    way.finished.catch(() => {}).finally(() => { shade.remove(); copy.remove(); });
   } else {
     const parent = element.parentNode;
     parent.append(copy); // the same place and the same rules
-    (sheet ? copy.animate(away, slide) : copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px) scale(0.985)' }], { duration: 120, easing: 'ease-out', fill: 'forwards' })).finished.finally(() => copy.remove());
+    leave().finished.catch(() => {}).finally(() => copy.remove());
   }
 }
 

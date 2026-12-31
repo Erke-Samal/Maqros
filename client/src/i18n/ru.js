@@ -1079,4 +1079,10 @@ export default {
   'Only the text. The buttons come when you touch the page': 'Только текст. Кнопки появляются от касания',
   'Round buttons over the text, they go away while you read': 'Круглые кнопки над текстом, при чтении уходят',
   'All tools stand on bars around the page': 'Все инструменты на панелях вокруг страницы',
+  'Like the theme': 'Как в теме',
+  'Not clear': 'Сплошные',
+  'Like glass': 'Матовое стекло',
+  'Clear': 'Прозрачные',
+  'Glass of the buttons': 'Стекло кнопок',
+  'Glass of the windows and panels': 'Стекло окон и панелей',
 };

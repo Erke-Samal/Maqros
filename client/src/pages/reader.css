@@ -2,7 +2,7 @@
 /* how an open book is laid out: empty = only the page, floating = round buttons, desk = everything stands around the paper */
 .place-line { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
 .place-line input { flex: 1; min-width: 0; width: 100%; }
-.place-line > span { position: absolute; bottom: 0; width: 1px; height: 5px; background: var(--muted); opacity: 0.6; pointer-events: none; }
+.place-line > span { position: absolute; top: calc(50% + 5px); width: 1px; height: 4px; background: var(--muted); opacity: 0.6; pointer-events: none; }
 .page-foot { position: absolute; bottom: 10px; left: 50%; translate: -50% 0; z-index: 3; color: var(--ink); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.6; pointer-events: none; }
 .page-foot-over { padding: 2px 10px; border-radius: 99px; background: var(--paper); color: color-mix(in srgb, var(--ink) 65%, var(--paper)); opacity: 1; } /* it lies on a picture or on moving lines */
 @media (max-width: 800px) { /* the moving lines go out softly over the number, they are not cut by it */
@@ -28,7 +28,7 @@
 .reader-floating .reader-bar > * { pointer-events: auto; }
 .reader-floating.bars-off .reader-bar:not(:has(:focus-visible)) > * { pointer-events: none; }
 .reader-floating .reader-title { visibility: hidden; pointer-events: none; }
-.reader-floating .reader-bar > .btn { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 0; background: var(--bubble, var(--card)); color: var(--bubble-text, var(--text)); box-shadow: 0 2px 10px #00000024; clip-path: inset(-12px 0); }
+.reader-floating .reader-bar > .btn { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 0; background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: 0 2px 10px #00000024; clip-path: inset(-12px 0); }
 .reader-floating .reader-bar > .btn.on { color: var(--bubble-text, var(--accent-text)); }
 .reader-floating .reader-bar > .btn .only-wide { display: none; }
 .reader-floating .reader-bar .on-wide-bar { display: inline-flex; }
@@ -36,7 +36,7 @@
 .reader-floating .reader-bar > .btn:has(~ .reader-title) { border-radius: var(--r-bubble); margin-right: 8px; clip-path: none; }
 .reader-floating .reader-title + .btn { border-radius: var(--r-bubble) 0 0 var(--r-bubble); clip-path: inset(-12px 0 -12px -12px); }
 .reader-floating .reader-bar > .btn[aria-expanded] { border-radius: 0 var(--r-bubble) var(--r-bubble) 0; clip-path: inset(-12px -12px -12px 0); }
-:is(.float-menu, .float-return) { position: absolute; bottom: 16px; z-index: 9; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--r-bubble); background: var(--bubble, var(--card)); color: var(--bubble-text, var(--text)); box-shadow: 0 2px 12px #0000002e; cursor: pointer; }
+:is(.float-menu, .float-return) { position: absolute; bottom: 16px; z-index: 9; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--r-bubble); background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); box-shadow: 0 2px 12px #0000002e; cursor: pointer; }
 .float-menu { right: 16px; }
 /* back to the place before the jump. it is offered for a while, then it comes with the other buttons */
 .float-return { left: 16px; z-index: 7; animation: pop-in 0.26s var(--ease); }
@@ -44,7 +44,9 @@
 .bars-off .float-return:not(.stays, :focus-visible) { opacity: 0; pointer-events: none; }
 .reader:has(.auto-bar) .float-return { bottom: 84px; }
 .reader-focus .float-menu { display: none; }
-.reader-floating > .popover-menu { position: absolute; inset: auto 16px 76px auto; z-index: 9; width: min(300px, calc(100% - 32px)); max-height: calc(100% - 100px); padding-top: 10px; border-radius: var(--r-l); background-image: none; transform-origin: 100% 100%; }
+@media (min-width: 601px) { /* on a phone it is a sheet, like everything else */
+  .reader-floating > .popover-menu { position: absolute; inset: auto 16px 76px auto; z-index: 9; width: min(300px, calc(100% - 32px)); max-height: calc(100% - 100px); padding-top: 10px; border-radius: var(--r-l); background-image: none; transform-origin: 100% 100%; }
+}
 .reader-floating .popover-menu .phone-rows { display: grid; }
 .reader-floating .popover-menu .book-menu.phone-rows + .book-menu { padding-top: 8px; border-top: 1px solid var(--line); }
 .popover-menu .book-menu output { color: var(--muted); font-size: var(--fs-s); }
@@ -66,12 +68,12 @@
   :is(.float-menu, .float-return) { bottom: 20px; width: 46px; height: 46px; } /* far from the buttons of the phone */
   .float-return { bottom: 2px; width: 36px; height: 36px; } /* in the row of the page number, the last line stays free */
   .float-return::after { content: ''; position: absolute; inset: -8px -12px; } /* a finger needs more */
-  .reader-floating > .popover-menu { bottom: 76px; }
   .reader-floating .auto-bar:not(.pen-bar) { bottom: 24px; }
 }
 
 @media (max-width: 600px) {
-  .reader-floating:has(.popover) .float-menu { display: none; } /* it would lie on the sheet */
+  .reader-bar .page-box input { height: 34px; min-height: 34px; }
+  .reader-floating:has(.popover:not(.ghost)) .float-menu { opacity: 0; pointer-events: none; } /* it would lie on the sheet */
 }
 
 /* ---------- desk ---------- */

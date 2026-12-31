@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useLayoutEffect, useRef } from 'react';
+import { ownsMenu } from '#api/platform.js';
 import Icon from '../components/Icon.jsx';
 import { t } from '../i18n/index.js';
 import useLeave from '../utils/useLeave.js';
@@ -10,6 +11,10 @@ const SYSTEM_MENU = 64; // the menu of the phone and the space around it
 
 // over the text. after a long press this place belongs to the menu of the system, then under the text and its two handles
 function menuTop({ y, below, finger }, height) {
+  if (finger && ownsMenu) { // alone with the text: over it, or under its two handles
+    if (y - height - 10 >= 12) return y - height - 10;
+    return below + 34 + height + 8 < window.innerHeight ? below + 34 : window.innerHeight - height - 70;
+  }
   if (!finger) return y - height - 10 >= 60 ? y - height - 10 : below + 10; // in a narrow window the menu has two rows
   // over the first lines there is no room for the menu of the system, it goes under the text too
   const under = below + 34 + (y < SYSTEM_MENU ? SYSTEM_MENU : 0);

@@ -1079,4 +1079,10 @@ export default {
   'Only the text. The buttons come when you touch the page': 'Тек мәтін. Батырмалар түрткенде шығады',
   'Round buttons over the text, they go away while you read': 'Мәтін үстіндегі дөңгелек батырмалар, оқығанда кетеді',
   'All tools stand on bars around the page': 'Барлық құрал беттің айналасындағы тақталарда',
+  'Like the theme': 'Тақырыптағыдай',
+  'Not clear': 'Тұтас',
+  'Like glass': 'Күңгірт шыны',
+  'Clear': 'Мөлдір',
+  'Glass of the buttons': 'Түймелердің шынысы',
+  'Glass of the windows and panels': 'Терезелер мен панельдердің шынысы',
 };

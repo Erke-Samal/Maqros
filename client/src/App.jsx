@@ -116,7 +116,7 @@ export default function App({ firstLanguage }) {
     hideToast();
     setMessage({ text, action });
     toastEnd.current = action?.onEnd;
-    toastTimer.current = setTimeout(hideToast, action?.label ? 8000 : 4000);
+    toastTimer.current = setTimeout(hideToast, action?.label ? 5000 : Math.min(4500, 1200 + String(text).length * 45)); // as long as it takes to read it
   }, [hideToast]);
 
   // the page can be closed before the message goes away

@@ -4,6 +4,7 @@ import { t } from '../i18n/index.js';
 import Icon from './Icon.jsx';
 
 const SHAPES = [['round', 'Round'], ['soft', 'Soft corners'], ['square', 'Straight']];
+const CLEAR = [['auto', 'Like the theme'], ['solid', 'Not clear'], ['glass', 'Like glass'], ['clear', 'Clear']];
 const COLORS = ['#2f3a56', '#3f6f5f', '#8a5a44', '#7b4b75', '#c2873a', '#1f1f23'];
 
 export default function ButtonChoice({ look, onLook }) {
@@ -26,6 +27,14 @@ export default function ButtonChoice({ look, onLook }) {
           ))}
         </div>
       </div>
+      {[['buttons', 'Glass of the buttons'], ['panels', 'Glass of the windows and panels']].map(([key, name]) => (
+        <div key={key} className="field">
+          {t(name)}
+          <div className="segmented" role="group" aria-label={t(name)}>
+            {CLEAR.map(([id, label]) => <button key={id} type="button" aria-pressed={look[key] === id} onClick={() => onLook({ ...look, [key]: id })}>{t(label)}</button>)}
+          </div>
+        </div>
+      ))}
       <div className="field">
         {t('Color of the round buttons and messages')}
         <div className="tones" role="group" aria-label={t('Color of the round buttons and messages')}>

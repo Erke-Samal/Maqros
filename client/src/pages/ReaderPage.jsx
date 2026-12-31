@@ -9,7 +9,7 @@ import { lastLibrary } from '../utils/goBack.js';
 import { bookIsReady } from '../utils/openBook.js';
 import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId, setNoteColor } from '#api/libraryApi.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
-import { copyPicture, copyText, fullScreen, isApp, openInAnki, paintBars, quit, saveFile, sharePicture, turnScreen } from '#api/platform.js';
+import { copyPicture, copyText, fullScreen, isApp, openInAnki, ownMenu, ownsMenu, paintBars, quit, saveFile, sharePicture, turnScreen } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -435,6 +435,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     if (auto || aloud.on) setBars(true); // its buttons are seen for a moment
   }, [auto, aloud.on]);
   usePlayer({ on: aloud.on, playing: aloud.speaks, book: book.ebook, act: aloud.act });
+  useEffect(() => {
+    ownMenu(active);
+    return () => ownMenu(false);
+  }, [active]);
   // who falls asleep with the voice does not need the light
   useEffect(() => {
     turnScreen(habits.turn);
@@ -574,7 +578,11 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setFocus(true);
     setTab(null);
     setSmall(null);
-    if (isAndroid) toast(t('Press the middle of the page to return'));
+    // three times are enough to remember it
+    const told = Number(localStorage.getItem('told-focus')) || 0;
+    if (!isAndroid || told >= 3) return;
+    localStorage.setItem('told-focus', told + 1);
+    toast(t('Press the middle of the page to return'));
   }
 
   function toggleCutting() {
@@ -700,7 +708,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           aria-label={t('Place in the book')}
           aria-valuetext={paged ? t('Page {page}', { page }) : `${percent}%`}
         />
-        {ticks.map((part) => <span key={part} aria-hidden="true" style={{ insetInlineStart: `${part * 100}%` }} />)}
+        {ticks.map((part) => <span key={part} aria-hidden="true" style={{ insetInlineStart: `calc(8px + ${part} * (100% - 16px))` }} />)}
       </div>
       {(paged || place?.count) && <PageBox page={number} pages={pages} onGo={paged ? goTo : (index) => book.goToPage(index + 1)} />}
       <output>{percent}%{!paged && minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>
@@ -878,13 +886,13 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           onColor={selection.original ? undefined : (color) => { highlight(color); book.clearSelection(); }}
           actions={selection.original ? [ // notes belong to the words of the book
             { icon: 'library', label: t('Original'), onClick: () => { setFootnote({ ...selection, mark: t('Original'), text: selection.original }); book.clearSelection(); } },
-            !selection.finger && copyAction,
+            (ownsMenu || !selection.finger) && copyAction,
           ] : [
             { icon: 'comment', label: t('Comment'), onClick: () => { setComment({ ...selection, text: '', color: 'yellow' }); book.clearSelection(); } },
             isApp && { icon: 'review', label: t('Card'), onClick: () => { setComment({ ...selection, text: '', color: 'blue', card: true }); book.clearSelection(); } },
             { icon: 'translate', label: t('Translate'), onClick: () => { setLookup(selection); book.clearSelection(); } },
             !fixed && { icon: 'widen', label: t('More text'), onClick: book.widen },
-            !selection.finger && copyAction, // the menu of the phone has it already
+            (ownsMenu || !selection.finger) && copyAction, // the menu of the phone has it already
           ]}
         />
       )}

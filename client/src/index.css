@@ -165,13 +165,13 @@ main > section { padding: 0 36px 64px; }
   padding: 6px 14px;
   border: 0;
   border-radius: var(--r-b);
-  background: var(--bubble, var(--solid));
+  background: var(--bubble, var(--button));
   color: var(--bubble-text, var(--text));
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 0 0 1px var(--line), 0 2px 8px #0000001a;
+  box-shadow: var(--button-edge);
 }
 @media (hover: hover) { .btn:hover { filter: brightness(0.94); } }
 @media (hover: hover) { [data-mode='dark'] .btn:hover { filter: brightness(1.15); } }
@@ -372,7 +372,7 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent-t
 .failed { position: relative; margin-bottom: 18px; padding: 12px 48px 12px 16px; border-radius: var(--r-m); background: hsl(4 70% 50% / 0.12); overflow-wrap: anywhere; }
 .failed .btn { position: absolute; top: 8px; right: 8px; }
 .book-top { isolation: isolate; }
-html:not([data-eink]) .book-top { --text: var(--tint-text); --muted: var(--tint-muted); --accent-text: var(--tint-accent); color: var(--text); }
+html:not([data-eink]) :is(.book-top, .case-card) { --text: var(--tint-text); --muted: var(--tint-muted); --accent-text: var(--tint-accent); color: var(--text); }
 /* the colors of a cover, very soft, under a block about the book */
 .cover-tint { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: hsl(var(--tone) 45% 50% / 0.13); }
 .cover-tint img { width: 100%; height: 100%; object-fit: cover; filter: blur(48px) saturate(1.5); opacity: var(--tint); scale: 1.4; }
@@ -737,7 +737,6 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   @keyframes veil { to { opacity: 1; } }
 }
 [data-glass] .note { box-shadow: var(--edge); }
-[data-glass] .btn:not(.btn-primary, .btn-danger, .btn-flat), [data-glass] .segmented { box-shadow: inset 0 1px #ffffff1f, inset 0 0 0 1px #ffffff0f; }
 /* the edge: every window has its own picture of bent light, see utils/lens.js. a background does not scroll with the text */
 [data-glass] :is(.sidebar, .popover, .dialog, .picked-bar) { background-image: var(--rim, none); background-position: 0 0; background-size: 100% 100%; background-repeat: no-repeat; }
 .glass-light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
@@ -864,14 +863,15 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 /* the cover on its way to the page of its book, see growCover in utils/moves.js */
 .flying { position: fixed; z-index: 40; margin: 0; transform-origin: 0 0; transition: none; pointer-events: none; will-change: transform; }
 /* a copy of a window that has just been closed, see fadeOut in utils/moves.js */
-.ghost { z-index: 901; animation: none !important; pointer-events: none; }
+/* the same animation as when it came, backwards. --away is the curve of the way in, turned round, so both start at once */
+.ghost { --away: cubic-bezier(0.8, 0, 0.8, 0.2); z-index: 901; animation-direction: reverse !important; animation-timing-function: var(--away) !important; animation-fill-mode: both !important; pointer-events: none; }
 .ghost-shade { position: fixed; inset: 0; z-index: 900; background: #00000073; pointer-events: none; }
 
 /* motion: things come from where they were called and stop softly. nothing moves when the reader or the system asks for that */
 @media (prefers-reduced-motion: no-preference) {
   .popover { transform-origin: 90% 0; animation: drop calc(var(--time) * 0.9) var(--ease); }
-  .popover-under { transform-origin: 10% 0; transition: opacity 0.12s ease-out, display 0.12s allow-discrete; }
-  .popover-under[hidden] { opacity: 0; pointer-events: none; }
+  .popover-under { transform-origin: 10% 0; transition: opacity calc(var(--time) * 0.72) ease-out, translate calc(var(--time) * 0.72) ease-out, scale calc(var(--time) * 0.72) ease-out, display calc(var(--time) * 0.72) allow-discrete; }
+  .popover-under[hidden] { opacity: 0; translate: 0 -4px; scale: 0.97; pointer-events: none; }
   .shelf-first > .book { animation: rise calc(var(--time) * 1.7) var(--ease) both; }
   .shelf-first > .book:nth-child(2) { animation-delay: 22ms; }
   .shelf-first > .book:nth-child(3) { animation-delay: 44ms; }
@@ -903,9 +903,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .selection-menu .dots button:nth-child(4) span { animation-delay: 75ms; }
   .selection-menu .dots button:nth-child(5) span { animation-delay: 100ms; }
   .lookup { animation: pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); }
-  .ghost, .ghost * { animation: none !important; }
+  .ghost * { animation: none !important; }
   .ribbon { animation: unroll calc(var(--time) * 1.6) var(--ease); }
-  .ribbon.falls { animation: fall 1.5s; }
+  .ribbon.falls { animation: fall 0.6s; }
   .settings > section { animation: appear 0.16s ease-out; }
   .toast { transition: translate calc(var(--time) * 1.3) var(--ease), opacity 0.18s; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
@@ -916,11 +916,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 @keyframes unroll { from { height: 0; } }
 /* the height and not a scale: a stretched ribbon loses its cut end */
 @keyframes fall {
-  0% { z-index: 10; right: 22px; width: 24px; height: 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
-  24% { height: 100px; animation-timing-function: ease-in-out; }
-  34% { height: 86px; }
-  66% { right: 22px; width: 24px; height: 86px; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
-  99% { z-index: 10; }
+  0% { height: 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  55% { height: 33px; animation-timing-function: ease-in-out; }
 }
 @keyframes open { from { opacity: 0; scale: 0.975; } }
 @keyframes drop { from { opacity: 0; translate: 0 -4px; scale: 0.97; } }
@@ -991,7 +988,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .toast button:active { background: color-mix(in srgb, var(--bubble-text, var(--page-accent, var(--accent))) 26%, transparent); }
 .toast button:focus-visible { outline-offset: -3px; }
 .button-sample { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px; border-radius: var(--r-l); background: var(--window); box-shadow: inset 0 0 0 1px var(--line); }
-.bubble { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-bubble); background: var(--bubble, var(--solid)); color: var(--bubble-text, var(--text)); box-shadow: 0 0 0 1px var(--line), 0 2px 10px #00000024; }
+.bubble { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-bubble); background: var(--bubble, var(--button)); color: var(--bubble-text, var(--text)); box-shadow: var(--button-edge); }
 .toast-sample { min-height: 44px; padding-right: 6px; box-shadow: 0 0 0 1px var(--line), 0 6px 20px #00000026; font-size: var(--fs-s); }
 .toast-sample > i { width: 32px; height: 32px; }
 .toast-sample b { display: grid; align-items: center; min-height: 32px; }
@@ -1109,9 +1106,10 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 /* a sheet comes from under the edge of the screen and goes back there */
 @media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
   .popover, .dialog:not(.jump)[open] { animation: sheet 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
-  .popover-under { transition: translate 0.22s cubic-bezier(0.4, 0, 0.8, 0.6), display 0.22s allow-discrete; }
-  .popover-under[hidden] { opacity: 1; translate: 0 100%; animation: none; }
-  .sidebar, [data-glass] .sidebar { transition: translate 0.22s cubic-bezier(0.4, 0, 0.8, 0.6), visibility 0.22s; }
+  .ghost { --away: cubic-bezier(1, 0, 0.68, 0.28); }
+  .popover-under { transition: translate 0.26s cubic-bezier(0.32, 0.72, 0, 1), display 0.26s allow-discrete; }
+  .popover-under[hidden] { opacity: 1; translate: 0 100%; scale: 1; animation: none; }
+  .sidebar, [data-glass] .sidebar { transition: translate 0.26s cubic-bezier(0.32, 0.72, 0, 1), visibility 0.26s; }
   .menu-open .sidebar, [data-glass] .menu-open .sidebar { transition: translate 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
   .backdrop { transition: opacity 0.22s ease-out, visibility 0.22s; }
   main > section { animation: appear 0.16s ease-out; }
@@ -1168,31 +1166,39 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .shelf-grid, .now, .case-card, .case-row, .book-cover { --leaf: #f3eee2; --leaf-line: #cfc7b6; }
 [data-mode='dark'] :is(.shelf-grid, .now, .case-card, .case-row, .book-cover) { --leaf: #bdb7a9; --leaf-line: #87816f; }
 /* the pages at the edge and the back cover behind them */
-:is(.shelf-grid .cover-place, .now-cover, .case-row .cover-place, .book-cover) > .cover { border-radius: 2px 5px 5px 2px; box-shadow: 1px 0 0 var(--leaf-line), 2px 1px 0 var(--leaf), 3px 1px 0 var(--leaf-line), 4px 2px 0 var(--leaf), 5px 2px 0 #00000052, 9px 7px 16px -3px #0000004a; }
+:is(.shelf-grid .cover-place, .now-cover, .case-row .cover-place, .book-cover) > .cover { border-radius: 2px 5px 5px 2px; box-shadow: 1px 0 0 var(--leaf-line), 2px 0 0 var(--leaf), 3px 0 0 var(--leaf-line), 4px 0 0 var(--leaf), 5px 0 0 #00000052, 7px 4px 12px -3px #0000004a; }
 [data-eink] :is(.cover-place, .now-cover, .book-cover) > .cover { box-shadow: 0 0 0 1px #000; }
 
-[data-board='quiet'] { --board-top: color-mix(in srgb, var(--text) 15%, var(--solid)); --board-front: color-mix(in srgb, var(--text) 30%, var(--solid)); }
-[data-board='wood'] { --board-top: linear-gradient(90deg, #0000 0 30%, #0000000f 31% 33%, #0000 36% 61%, #ffffff17 63%, #0000 66%), #c39763; --board-front: repeating-linear-gradient(91deg, #0000 0 34px, #00000012 36px 37px, #0000 41px 70px), linear-gradient(#a87643, #865a30); }
-[data-board='wood'][data-mode='dark'] { --board-top: linear-gradient(90deg, #0000 0 30%, #0003 31% 33%, #0000 36%), #6d4f33; --board-front: repeating-linear-gradient(91deg, #0000 0 34px, #0000002e 36px 37px, #0000 41px 70px), linear-gradient(#573d26, #3d2a1a); }
+/* a board is seen a little from above: its upper side, far from the light at the wall, and its front edge. no lines go
+   across, so the pieces under two books have no seam between them */
+:is([data-board='quiet'], [data-board-of='quiet']) { --deep: 11px; --thick: 7px; --board-top: linear-gradient(color-mix(in srgb, var(--text) 24%, var(--window)), color-mix(in srgb, var(--text) 7%, var(--window))); --board-front: linear-gradient(color-mix(in srgb, #fff 80%, var(--window)) 1px, color-mix(in srgb, var(--text) 13%, var(--window)) 1px, color-mix(in srgb, var(--text) 20%, var(--window))); }
+:is([data-board='quiet'][data-mode='dark'], [data-mode='dark'] [data-board-of='quiet']) { --board-top: linear-gradient(color-mix(in srgb, #000 45%, var(--window)), color-mix(in srgb, var(--text) 17%, var(--window))); --board-front: linear-gradient(color-mix(in srgb, var(--text) 42%, var(--window)) 1px, color-mix(in srgb, var(--text) 24%, var(--window)) 1px, color-mix(in srgb, var(--text) 12%, var(--window))); }
+:is([data-board='wood'], [data-board-of='wood']) { --deep: 13px; --thick: 13px; --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='48'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0125 .42' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .1 0 0 0 0 .03 1.5 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='240' height='48' filter='url(%23g)'/%3E%3C/svg%3E") 0 0 / 100% 48px; --board-top: linear-gradient(#4a2a10b3, #4a2a1000 90%), var(--grain), #cf9d66; --board-front: linear-gradient(#ffe3b8 1px, #ffffff1f 1px 2px, #0000 45%, #3a1d0a66), var(--grain), #ad7842; }
+:is([data-board='wood'][data-mode='dark'], [data-mode='dark'] [data-board-of='wood']) { --board-top: linear-gradient(#000000b8, #0000 95%), var(--grain), #7d5a3b; --board-front: linear-gradient(#c79a6b 1px, #ffffff12 1px 2px, #0000 45%, #0000008c), var(--grain), #64452b; }
 /* the books of a row stand side by side on one board, so the space between them belongs to the books */
 :root:not([data-board='none']) .shelf-grid { --half: 14px; column-gap: 0; margin-inline: calc(var(--half) * -1); overflow-x: clip; grid-template-columns: repeat(auto-fill, minmax(calc(var(--cover, 150px) + var(--half) * 2), 1fr)); }
 :root:not([data-board='none']) .shelf-grid > * { margin-inline: 0; padding-inline: var(--half); }
 :root:not([data-board='none']) .shelf-grid > :last-child { content-visibility: visible; }
 :root:not([data-board='none']) .shelf-grid > :last-child .cover-place { --to-edge: -200vw; }
-:root:not([data-board='none']) .shelf-grid .cover-place { position: relative; margin-bottom: 20px; }
-:root:not([data-board='none']) .shelf-grid .cover-place::before { content: ''; position: absolute; z-index: -1; top: calc(100% - 5px); left: calc(var(--half) * -1); right: var(--to-edge, calc(var(--half) * -1)); height: 7px; background: var(--board-top); }
-:root:not([data-board='none']) .shelf-grid .cover-place::after { content: ''; position: absolute; z-index: -1; top: calc(100% + 2px); left: calc(var(--half) * -1); right: var(--to-edge, calc(var(--half) * -1)); height: 9px; background: var(--board-front); box-shadow: 0 5px 9px -3px #00000040; }
+:root:not([data-board='none']) .shelf-grid .cover-place { position: relative; margin-bottom: calc(var(--thick) + 16px); }
+:root:not([data-board='none']) .shelf-grid .cover-place::before { content: ''; position: absolute; z-index: -1; bottom: -4px; left: calc(var(--half) * -1); right: var(--to-edge, calc(var(--half) * -1)); height: var(--deep); background: var(--board-top); }
+:root:not([data-board='none']) .shelf-grid .cover-place::after { content: ''; position: absolute; z-index: -1; top: calc(100% + 4px); left: calc(var(--half) * -1); right: var(--to-edge, calc(var(--half) * -1)); height: var(--thick); background: var(--board-front); box-shadow: 0 7px 10px -5px #00000059; }
+/* a touch on the board, or over a low book, opens nothing */
+:root:not([data-board='none']) .shelf-grid .book-link { pointer-events: none; }
+:root:not([data-board='none']) .shelf-grid .book-link .cover { pointer-events: auto; }
 :root:not([data-board='none']) .shelf-grid .book-link { isolation: isolate; display: block; }
-@media (max-width: 800px) { :root:not([data-board='none']) .shelf-grid { --half: 9px; } }
+@media (max-width: 800px) { :root:not([data-board='none']) .shelf-grid { --half: 16px; } } /* from one edge of the screen to the other */
 .board-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
 .board-cards button { display: grid; gap: 8px; justify-items: center; padding: 12px 6px 10px; border: 0; border-radius: var(--r-m); background: none; box-shadow: 0 0 0 1px var(--line); color: inherit; font-size: var(--fs-s); cursor: pointer; }
 .board-cards [aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: 2px; }
-.board-cards span { display: flex; align-items: flex-end; justify-content: center; gap: 4px; width: min(82px, 100%); height: 42px; border-bottom: 6px solid transparent; }
-.board-cards i { width: 17px; height: 28px; border-radius: 1px 3px 3px 1px; background: var(--accent); box-shadow: 2px 1px 0 #0000002e; }
+.board-cards span { display: flex; align-items: flex-end; justify-content: center; gap: 4px; width: min(82px, 100%); height: 34px; margin-bottom: 10px; }
+.board-cards i { width: 17px; height: 28px; border-radius: 1px 3px 3px 1px; background: var(--accent); box-shadow: 2px 0 0 #0000002e; }
 .board-cards i:nth-child(2) { height: 33px; opacity: 0.7; }
 .board-cards i:nth-child(3) { height: 25px; opacity: 0.45; }
-.board-cards [data-board-of='quiet'] span { border-color: color-mix(in srgb, var(--text) 20%, var(--window)); }
-.board-cards [data-board-of='wood'] span { border-color: #a0703f; }
+.board-cards span { position: relative; isolation: isolate; }
+.board-cards span::before, .board-cards span::after { content: ''; position: absolute; z-index: -1; inset: auto 0 -2px; height: 6px; background: var(--board-top); }
+.board-cards span::after { inset: 100% 0 auto; margin-top: 2px; height: 6px; background: var(--board-front); box-shadow: 0 4px 6px -3px #00000059; }
+.board-cards [data-board-of='none'] span::before, .board-cards [data-board-of='none'] span::after { display: none; }
 .popover-menu .book-menu button > span small { display: block; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; line-height: 1.3; }
 .empty[role='status'] { animation: appear 0.2s 0.35s both; } /* most pages are ready before it */
 .sample-short { max-height: 132px; margin-bottom: 14px; }

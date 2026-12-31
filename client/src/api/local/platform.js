@@ -38,6 +38,10 @@ const keepWindowLit = createSwitch((on) => ask('keep_screen', { on }));
 export const canKeepAwake = isAndroid || Boolean(globalThis.navigator?.wakeLock);
 export const keepAwake = isAndroid ? keepWindowLit : keepPageLit;
 
+// selected text gets only the menu of the page, the one of Android would lie over the lines
+export const ownsMenu = isAndroid;
+export const ownMenu = createSwitch(async (on) => isAndroid && ask('own_menu', { on }));
+
 // how = 'up', 'side' or 'free'
 export const canTurnScreen = isAndroid;
 export const turnScreen = (how) => isAndroid && ask('turn_screen', { how }).catch(() => {});

@@ -187,6 +187,13 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** The page has its own menu for the text of a book, two of them hide the text. */
+    @Command
+    fun ownMenu(invoke: Invoke) {
+        (activity as MainActivity).ownMenu = invoke.parseArgs(Switch::class.java).on
+        invoke.resolve()
+    }
+
     /** The lock of turning in the quick settings of the phone is obeyed, except when the reader asks for the side. */
     @Command
     fun turnScreen(invoke: Invoke) {

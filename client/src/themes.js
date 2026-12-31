@@ -52,8 +52,8 @@ export const glowPower = (theme) => (theme.glass / 100) * (isDarkTheme(theme) ? 
 // a thin bright line around a piece of glass, the light comes from above. windows get a real bent edge over it, see
 // utils/lens.js. shadows and not a border, because a border would scroll away inside a long menu
 const glassEdge = (dark, glass) => [
-  `inset 0 1px ${alpha('#ffffff', dark ? 0.1 + 0.16 * glass : 0.95)}`,
-  `inset 0 0 0 1px ${alpha('#ffffff', dark ? 0.07 : 0.4)}`,
+  `inset 0 1px ${alpha('#ffffff', dark ? 0.06 + 0.08 * glass : 0.7)}`,
+  ...(dark ? [`inset 0 0 0 1px ${alpha('#ffffff', 0.045)}`] : []),
   ...(dark ? [] : ['0 0 0 1px #0000000f']),
 ].join(', ');
 
@@ -61,6 +61,22 @@ const glassEdge = (dark, glass) => [
 export const SHINE = 0.1;
 // how much of a cover is seen under the block about its book, see .cover-tint. less of it when no letters could be read
 const TINT = 0.26;
+
+// what a button is made of. how = 'solid', 'glass', 'clear', or nothing: as the theme wants. a glass button has no bright
+// line around it: on a small thing that is not an edge any more, it is a glow
+const SEEN = { solid: 1, glass: 0.6, clear: 0.28 };
+function buttonOf(theme, glass, dark, flat) {
+  const how = theme.buttons ?? (glass && !flat ? 'glass' : 'solid');
+  const body = dark ? mix(mix(theme.bg, theme.text, 0.13), theme.accent, 0.07) : mix(theme.bg, '#ffffff', 0.7);
+  return {
+    body,
+    vars: {
+      '--button': alpha(body, SEEN[how]),
+      '--button-blur': how === 'solid' ? 'none' : how === 'glass' ? 'blur(14px) saturate(1.6)' : 'blur(4px) saturate(1.3)',
+      '--button-edge': dark ? `inset 0 0 0 1px ${alpha(theme.text, how === 'clear' ? 0.16 : 0.05)}` : `0 0 0 1px ${alpha(theme.text, how === 'clear' ? 0.18 : 0.1)}, 0 2px 8px #00000014`,
+    },
+  };
+}
 
 // flat = the bars of a book: there is no colored background behind them
 export function derive(theme, flat = false) {
@@ -74,7 +90,8 @@ export function derive(theme, flat = false) {
   const skies = theme.live ? Object.keys(SKIES).flatMap((sky) => skyBacks(bg, sky)) : [];
   const clouds = glass && !flat ? [...glowsOf(theme).map((glow) => mix(bg, glow, glowPower(theme))), ...skies] : [];
   const still = [bg, solid, side, ...clouds];
-  const backs = glass && !flat ? [...still, ...still.map((back) => mix(back, '#ffffff', SHINE))] : still;
+  const button = buttonOf(theme, glass, dark, flat);
+  const backs = [...still, ...(glass && !flat ? still.map((back) => mix(back, '#ffffff', SHINE)) : []), button.body];
   const text = reach(theme.text, backs, 4.5);
   const pressed = backs.map((back) => mix(back, text, 0.11));
   const accentText = reach(theme.accent, backs, 4.5);
@@ -93,6 +110,7 @@ export function derive(theme, flat = false) {
       '--window': bg,
       '--sidebar': side,
       '--solid': solid,
+      ...button.vars,
       '--card': glass && !flat ? alpha('#ffffff', dark ? 0.075 : 0.5) : solid,
       '--text': text,
       '--muted': reach(mix(text, bg, 0.38), [...backs, ...pressed], 4.5),

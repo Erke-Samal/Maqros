@@ -1140,6 +1140,15 @@ fn keep_screen(app: AppHandle, on: bool) -> Result<()> {
     Ok(())
 }
 
+/// While a book is open, the menu of Android does not lie over its text. A computer has no such menu.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn own_menu(app: AppHandle, on: bool) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().own_menu(on)?;
+    Ok(())
+}
+
 /// "up", "side" or "free": how the screen of a phone turns. The window of a computer has no sides.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables))]
@@ -1511,6 +1520,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         translate_text,
         share_picture,
         keep_screen,
+        own_menu,
         turn_screen,
         take_volume_keys,
         show_player,

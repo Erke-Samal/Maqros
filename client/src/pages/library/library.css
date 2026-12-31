@@ -31,23 +31,27 @@
 /* ---------- showcase ---------- */
 .showcase { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
 .case-cards { display: flex; gap: 22px; margin: 0 -36px; padding: 4px 36px 26px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 36px; }
-.case-card { position: relative; isolation: isolate; flex: none; scroll-snap-align: start; width: min(510px, 86vw); height: 270px; gap: 26px; padding: 26px; border-radius: 22px; overflow: hidden; color: #fff; }
-/* the cover makes the ground, dark enough for white letters whatever it is */
-.case-card .cover-tint, .case-card .cover-tint:has(img) { background: hsl(var(--tone) 32% 27%); }
-.case-card .cover-tint img { opacity: 1; filter: blur(48px) saturate(1.4) brightness(0.42); }
+.case-card { position: relative; isolation: isolate; flex: none; scroll-snap-align: start; width: min(510px, 86vw); height: 270px; gap: 26px; padding: 26px; border-radius: 22px; overflow: hidden; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .case-card .now-cover { width: 145px; }
 .case-card .now-title { font-size: var(--fs-xl); }
 .case-author, .now-chapter, .case-place { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); }
 .now-chapter { margin-top: 4px; }
-.case-card .progress { background: #ffffff40; }
-.case-card .progress span { background: #fff; }
-.case-card .case-read { border-radius: var(--r-full); background: #fff; color: #1b1b1b; }
+:is(.case-author, .now-chapter, .case-place) { color: var(--muted); }
 .case-row { min-width: 0; }
 .case-row h2 { margin-bottom: 14px; }
 .case-row ul { display: flex; gap: 26px; margin: 0 -36px; padding: 4px 36px 22px; overflow-x: auto; }
 .case-row li { flex: none; display: grid; align-content: start; gap: 8px; width: 140px; }
 .case-row .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.case-all { justify-self: start; }
+.case-all { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 18px 10px 14px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-weight: 600; text-decoration: none; }
+.case-all > .icon { margin-left: auto; color: var(--muted); }
+@media (hover: hover) { .case-all:hover { background: var(--pressed); } }
+.case-all:active { background: var(--pressed); }
+/* the first books, one behind another */
+.case-pile { display: flex; }
+.case-pile .cover { width: 32px; aspect-ratio: 2 / 3; border-radius: 2px 4px 4px 2px; box-shadow: 0 0 0 1px #0000001f, 0 2px 5px #00000033; }
+.case-pile .cover + .cover { margin-left: -16px; }
+.case-pile .cover img { height: 100%; }
+.case-pile .cover-drawn > * { display: none; }
 :is(.case-cards, .case-row ul):not(:hover, :focus-within) { scrollbar-color: transparent transparent; }
 
 /* ---------- catalog ---------- */
@@ -94,7 +98,7 @@
 [data-eink] .case-card { border: 1px solid #000; color: #000; }
 [data-eink] .case-card .progress, [data-eink] .now-book .progress { background: #ccc; }
 [data-eink] .case-card .progress span { background: #000; }
-[data-eink] .case-card .case-read { background: #000; color: #fff; }
+[data-eink] .case-all { border: 1px solid #000; }
 
 /* a window that is not wide has room for two books on top, and for fewer columns */
 @media (max-width: 1100px) {

@@ -114,6 +114,7 @@ const COMMANDS: &[&str] = &[
     "translate_text",
     "share_picture",
     "keep_screen",
+    "own_menu",
     "turn_screen",
     "take_volume_keys",
     "show_player",

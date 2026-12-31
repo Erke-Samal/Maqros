@@ -121,6 +121,7 @@
     "allow-translate-text",
     "allow-share-picture",
     "allow-keep-screen",
+    "allow-own-menu",
     "allow-turn-screen",
     "allow-take-volume-keys",
     "allow-show-player",

@@ -20,10 +20,13 @@ export const MOST_VEIL = 96;
 // color of the window hides, in %. photo = how the picture is shown, see utils/backPicture.js
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 // shelfLook, pageLook = how the library and an open book are laid out, hide = what the reader does not want to see
-export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet' };
+export const LOOK = { theme: 'paper', night: 'night', themeBefore: '', nightBefore: '', auto: false, own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet', buttons: 'auto', panels: 'auto' };
 
 // shape = the corners of the buttons. tone = the color of the round buttons and the messages: like the paper, the accent, or an own one
 export const SHAPES = ['round', 'soft', 'square'];
+// how much is seen through the buttons, and apart from them through the windows and panels. auto = as the theme wants
+export const CLEAR = ['auto', 'solid', 'glass', 'clear'];
+const PANELS = { solid: 0, glass: 55, clear: 90 };
 export const BOARDS = ['none', 'quiet', 'wood']; // what the books stand on
 export const isTone = (value) => ['paper', 'accent'].includes(value) || (typeof value === 'string' && HEX.test(value));
 
@@ -60,6 +63,8 @@ const known = {
   shape: (value) => SHAPES.includes(value),
   tone: isTone,
   board: (value) => BOARDS.includes(value),
+  buttons: (value) => CLEAR.includes(value),
+  panels: (value) => CLEAR.includes(value),
   hide: (value) => Array.isArray(value) && value.every((one) => HIDABLE.includes(one)),
 };
 
@@ -117,7 +122,11 @@ export function themeById(look, id, dark = isDark()) {
 export const allThemes = (look) => [...SYSTEM, ...Object.keys(THEMES), ...look.own.map(({ id }) => id)].map((id) => themeById(look, id));
 export const shownId = (look, dark = isDark()) => (look.auto && dark ? look.night : look.theme);
 // the theme that is on now
-export const themeOf = (look, dark) => themeById(look, shownId(look, dark), dark);
+export const themeOf = (look, dark) => ({
+  ...themeById(look, shownId(look, dark), dark),
+  ...(CLEAR.indexOf(look.buttons) > 0 && { buttons: look.buttons }),
+  ...(CLEAR.indexOf(look.panels) > 0 && { glass: PANELS[look.panels] }),
+});
 // picking a theme changes the one that is seen now
 export const withTheme = (look, id) => ({ ...look, [shownId(look) === look.night && look.auto && isDark() ? 'night' : 'theme']: id });
 
@@ -305,7 +314,8 @@ export function applyLook(look) {
   root.dataset.shape = look.shape;
   root.dataset.board = look.eink ? 'none' : look.board;
   const bubble = look.eink || look.tone === 'paper' ? '' : look.tone === 'accent' ? theme.accent : look.tone;
-  root.style.setProperty('--bubble', bubble);
+  const seen = { glass: 65, clear: 40 }[look.buttons];
+  root.style.setProperty('--bubble', bubble && seen ? `color-mix(in srgb, ${bubble} ${seen}%, transparent)` : bubble);
   root.style.setProperty('--bubble-text', bubble && (contrast(bubble, '#ffffff') >= 4 ? '#ffffff' : '#16161a'));
   // not in the style of the element: electronic ink has its own colors in index.css
   addStyle('theme', look.eink ? '' : `html:root { ${Object.entries(vars).map(([key, value]) => `${key}: ${value};`).join(' ')} }`);

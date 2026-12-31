@@ -183,6 +183,11 @@ impl System {
         self.ask::<serde_json::Value>("keepScreen", Switch { on }).map(drop)
     }
 
+    /// Selected text gets only the menu of the page.
+    pub fn own_menu(&self, on: bool) -> Result<()> {
+        self.ask::<serde_json::Value>("ownMenu", Switch { on }).map(drop)
+    }
+
     pub fn turn_screen(&self, how: &str) -> Result<()> {
         self.ask::<serde_json::Value>("turnScreen", Turn { how }).map(drop)
     }

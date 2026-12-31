@@ -50,7 +50,7 @@ export default function Showcase({ books, onOpen }) {
                   {chapter && <span className="now-chapter">{chapter}</span>}
                   <span className="case-place">{placeText(book)}</span>
                   <Bar book={book} />
-                  <Link to={`/read/${book.id}`} className="btn case-read">{t('Read on')}</Link>
+                  <Link to={`/read/${book.id}`} className="btn btn-primary case-read">{t('Read on')}</Link>
                 </div>
               </article>
             );
@@ -60,7 +60,10 @@ export default function Showcase({ books, onOpen }) {
       <Row title={t('Next in the series')} books={nextInSeries(books)} more={seriesLabel} />
       <Row title={t('Newest here')} books={added} />
       <Row title={t('Favorites')} books={books.filter((book) => book.favorite)} />
-      <Link to="/library/all" className="btn case-all">{t('All books')} <span className="muted">{books.length}</span> <Icon name="next" size={16} /></Link>
+      <Link to="/library/all" className="case-all">
+        <span className="case-pile" aria-hidden="true">{books.slice(0, 3).map((book) => <EbookCover key={book.id} book={book} />)}</span>
+        {t('All books')} <span className="muted">{books.length}</span> <Icon name="next" size={18} />
+      </Link>
     </div>
   );
 }
