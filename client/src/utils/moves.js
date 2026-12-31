@@ -51,7 +51,7 @@ export async function growCover(link, go) {
 // one look melts into another one
 export function melt(change) {
   if (!document.startViewTransition || isStill() || document.visibilityState === 'hidden') return change();
-  document.startViewTransition(change);
+  document.startViewTransition(change).ready.catch(() => {}); // the next change came before this one was over
 }
 
 const FASTER = 1.25; // nobody waits for a window that is not needed any more

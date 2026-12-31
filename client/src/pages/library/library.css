@@ -18,6 +18,8 @@
 .now-book:not(.book-panel) { position: relative; }
 .now-book:not(.book-panel) .now-cover::after { content: ''; position: absolute; inset: 0; z-index: 1; }
 .now-book .now-title { position: relative; z-index: 2; }
+/* a finger needs more than the height of one line */
+@media (pointer: coarse) { .now-book .now-title { margin-top: -14px; padding-top: 14px; } }
 .now-info { display: grid; flex: 1; align-content: center; justify-items: start; gap: 5px; min-width: 0; }
 .now-info .progress { width: 100%; }
 .now { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 36px; margin: 6px 0 44px; }

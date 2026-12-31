@@ -301,21 +301,27 @@ async function applyPicture(wanted, photo) {
 let paintTimer;
 let aurora; // address of the painted picture
 let painted; // for which theme the clouds were painted
+let painting; // who asks for the same clouds again waits for them too, the bars of a phone take their colors
 
-async function applyAurora(theme, wanted) {
+function applyAurora(theme, wanted) {
   const glows = theme.live ? SKIES[skyNow()] : glowsOf(theme);
   const key = wanted ? JSON.stringify([theme.bg, glows, theme.glass]) : '';
-  if (key === painted) return;
-  painted = key;
+  if (key !== painted) {
+    painted = key;
+    painting = paintClouds(key, { bg: theme.bg, glows, power: glowPower(theme) }, wanted);
+  }
+  return painting;
+}
+
+async function paintClouds(key, colors, wanted) {
   clearTimeout(paintTimer);
   // the colors are being moved in the editor: not a new picture for every step
   if (wanted && document.documentElement.style.getPropertyValue('--aurora')) await new Promise((resolve) => { paintTimer = setTimeout(resolve, 90); });
   if (key !== painted) return;
-  const url = wanted ? await auroraPicture({ bg: theme.bg, glows, power: glowPower(theme) }).catch(() => null) : null;
-  if (key !== painted) return; // another theme was picked meanwhile
-  if (aurora) URL.revokeObjectURL(aurora);
-  aurora = url;
-  document.documentElement.style.setProperty('--aurora', url ? `url(${url})` : '');
+  const last = aurora;
+  aurora = wanted ? auroraPicture(colors, isAndroid ? 480 : 960) : null;
+  if (last) setTimeout(() => URL.revokeObjectURL(last), 2000); // the page may still show it
+  document.documentElement.style.setProperty('--aurora', aurora ? `url(${aurora})` : '');
 }
 
 export function applyLook(look) {

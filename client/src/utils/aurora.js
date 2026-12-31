@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // colored folds of light behind the glass. they are painted once and stay a picture: a blur that is counted
 // again for every frame is too much for a weak graphics card
+import { pngOf } from './png.js';
+
 const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
@@ -81,14 +83,9 @@ export function paintLayer(canvas, { color, layer, share }) {
   context.putImageData(image, 0, 0);
 }
 
-let last;
-
-export async function auroraPicture(colors) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 960, height: 600 });
+// width = how fine the picture is, it is stretched over the window
+export function auroraPicture(colors, width) {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height: Math.round(width * 0.625) });
   paintAurora(canvas, colors);
-  const file = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  const old = last;
-  last = URL.createObjectURL(file);
-  if (old) setTimeout(() => URL.revokeObjectURL(old), 2000); // the page may still show it
-  return last;
+  return URL.createObjectURL(pngOf(canvas));
 }

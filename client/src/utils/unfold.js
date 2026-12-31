@@ -57,14 +57,23 @@ function play(element, box, from, radius, back) {
   const run = (one, { frames, timing }) => one.animate(frames, timing);
   const origin = { transformOrigin: '0 0' };
   const grow = way([
-    { ...origin, transform: `translate(${px(x)}, ${px(y)}) scale(${across.toFixed(4)}, ${down.toFixed(4)})`, borderRadius: `${px(radius / across)} / ${px(radius / down)}` },
-    { ...origin, transform: 'none', borderRadius: getComputedStyle(element).borderRadius },
+    { ...origin, transform: `translate(${px(x)}, ${px(y)}) scale(${across.toFixed(4)}, ${down.toFixed(4)})` },
+    { ...origin, transform: 'none' },
   ], back ? 'cubic-bezier(0.5, 0, 0.3, 1)' : 'cubic-bezier(0.3, 0.3, 0.1, 1)');
+  // a graphics card cannot bend corners alone: together with the size they would paint the whole window again for every frame.
+  // so they are apart and change only a few times
+  const corners = way([
+    { borderRadius: `${px(radius / across)} / ${px(radius / down)}` },
+    { borderRadius: getComputedStyle(element).borderRadius, offset: back ? 0.6 : 0.5 },
+    { borderRadius: getComputedStyle(element).borderRadius },
+  ], 'steps(6)');
   const seen = way([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1 }], 'linear');
   const inside = way([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { opacity: 1 }], 'linear');
-  const all = [run(element, grow), run(element, seen), ...[...element.children].map((child) => run(child, inside))];
+  const all = [run(element, grow), run(element, corners), run(element, seen), ...[...element.children].map((child) => run(child, inside))];
   running.get(element)?.forEach((one) => one.cancel());
   running.set(element, all);
+  element.toggleAttribute('data-moving', true);
+  all[0].finished.catch(() => {}).finally(() => running.get(element) === all && element.removeAttribute('data-moving'));
   return all[0];
 }
 
@@ -72,6 +81,7 @@ function play(element, box, from, radius, back) {
 export function unfold(element, still) {
   running.get(element)?.forEach((one) => one.cancel()); // a window that stays on the page was left closed by them
   running.delete(element);
+  element.removeAttribute('data-moving');
   if (still || !pressed || performance.now() - pressed.at > FRESH || element.contains(pressed.button)) return;
   const before = element.style.animation;
   element.style.animation = 'none'; // the usual way in

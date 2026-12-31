@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // one picture of a flowing book: which one was pressed, its own file, and how it is moved and zoomed on the whole screen
+import { pngOf } from '../utils/png.js';
+
 export const PICTURES = 'img, svg:not(.maqros-ink), canvas';
 const SMALL = 40; // a line between two parts or an icon in the text is not worth a whole screen
 const DRAWN = 'path, text, rect, circle, ellipse, line, polyline, polygon, use, foreignObject';
@@ -77,7 +79,7 @@ export function endingOf(start, type = '') {
 export async function takePicture(element) {
   const { width, height } = element.getBoundingClientRect(); // the page can be turned while the picture is read
   let blob;
-  if (element.localName === 'canvas') blob = await new Promise((done) => { element.toBlob(done); });
+  if (element.localName === 'canvas') blob = pngOf(element);
   else {
     const source = element.localName === 'img' ? element : innerImage(element);
     blob = source ? await fetch(addressOf(source)).then((res) => res.blob()) : await svgFile(element, { width, height });
