@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { hasCatalogs } from '#api/catalogApi.js';
 import { getEbooks, getNotes } from '#api/libraryApi.js';
+import { hasWriting } from '#api/draftApi.js';
 import { hasReview } from '#api/reviewApi.js';
 import { t } from '../i18n/index.js';
 import { findJumps } from '../utils/jumps.js';
@@ -24,6 +25,7 @@ const PLACES = [
   { to: '/notes', icon: 'note', label: 'Notes & thoughts' },
   { to: '/words', icon: 'tag', label: 'Words' },
   ...(hasReview ? [{ to: '/words/review', icon: 'review', label: 'Review' }] : []),
+  ...(hasWriting ? [{ to: '/write', icon: 'quill', label: 'My texts' }] : []),
   { to: '/stats', icon: 'chart', label: 'Reading time' },
   { to: '/settings', icon: 'gear', label: 'Settings' },
   { to: '/settings?tab=reading', icon: 'gear', label: 'Reading' },

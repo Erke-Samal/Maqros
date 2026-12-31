@@ -23,9 +23,18 @@
     "@fontsource-variable/lora": "^6.0.1",
     "@fontsource/pt-serif": "^6.0.0",
     "@tauri-apps/api": "^2.13.0",
+    "prosemirror-commands": "^1.7.3",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.26.0",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.46.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8"
+    "react-router-dom": "^7.18.8",
+    "temml": "^0.14.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.4.0",

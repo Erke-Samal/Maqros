@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 mod common;
 use common::{note, quote, sql, status, word};
-use maqros_core::{Book, Details, Library, NewBook, NewNote, Note, Stroke, Word};
+use maqros_core::{Book, Details, Draft, Library, NewBook, NewNote, Note, Stroke, Word};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -695,4 +695,38 @@ fn a_book_comes_out_of_the_trash_everywhere() {
         assert!(book.position.is_none() && notes(device).is_empty());
         assert!(device.library.trash().unwrap().is_empty());
     }
+}
+
+#[test]
+fn own_texts_travel_without_a_book() {
+    let (mut a, mut b) = (device(), device());
+    let mut draft = Draft {
+        id: "0b9f6d0e-5c4f-4b0e-9d3c-1f2a3b4c5d6e".into(),
+        kind: "poem".into(),
+        title: "Snow".into(),
+        author: String::new(),
+        body: r#"{"type":"doc"}"#.into(),
+        start: "Снег".into(),
+        words: 1,
+        book_id: None,
+        updated_at: 0,
+    };
+    a.library.save_draft(&draft).unwrap();
+    a.library.sync().unwrap();
+    carry_notes(&a, &b);
+    b.library.sync().unwrap();
+    assert_eq!(b.library.draft(&draft.id).unwrap().body, draft.body);
+
+    draft.title = "White snow".into();
+    b.library.save_draft(&draft).unwrap();
+    b.library.sync().unwrap();
+    carry_notes(&b, &a);
+    a.library.sync().unwrap();
+    assert_eq!(a.library.drafts().unwrap()[0].title, "White snow");
+
+    a.library.delete_draft(&draft.id).unwrap();
+    a.library.sync().unwrap();
+    carry_notes(&a, &b);
+    b.library.sync().unwrap();
+    assert!(b.library.drafts().unwrap().is_empty());
 }

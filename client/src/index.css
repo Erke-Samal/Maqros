@@ -764,8 +764,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 /* the glass of a phone: the colors behind the page are painted into it, nothing is counted while it moves */
 :root[data-frosted], [data-frosted] .reader { --blur: none !important; }
 [data-frosted] .reader { --float: var(--solid) !important; --panel: var(--sidebar) !important; }
-[data-frosted] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--aurora, none); background: var(--rim, none) 0 0 / 100% 100%, var(--fill), var(--over, none), var(--behind) center / cover, var(--window); }
-[data-frosted][data-back='picture'] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs) { --over: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%); --behind: var(--picture, none); }
+[data-frosted] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--aurora, none); background: var(--rim, none) 0 0 / 100% 100%, var(--fill), var(--over, none), var(--behind) center / cover, var(--window); }
+[data-frosted][data-back='picture'] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --over: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%); --behind: var(--picture, none); }
 [data-frosted] .reader :is(.popover, .dialog) { --over: none; --behind: none; }
 [data-frosted] :is(.page-header, .all-head)::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(color-mix(in srgb, var(--window) 94%, transparent) 60%, transparent); }
 /* a slow computer, see utils/glass.js */

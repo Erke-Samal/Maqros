@@ -8,6 +8,7 @@ import { isApp, onLink, paintBars, quit, systemColors, turnScreen } from '#api/p
 import { hasCatalogs } from '#api/catalogApi.js';
 import { onOpenedBooks } from '#api/folderApi.js';
 import { getEbooks } from '#api/libraryApi.js';
+import { hasWriting } from '#api/draftApi.js';
 import { getNoteReview, getReview, hasReview } from '#api/reviewApi.js';
 import { loadTexts, message as translated, setTexts, t } from './i18n/index.js';
 import { isAndroid, isComputer } from './utils/device.js';
@@ -57,11 +58,13 @@ const PAGES = {
   Stats: () => import('./pages/StatsPage.jsx'),
   Review: () => import('./pages/ReviewPage.jsx'),
   Words: () => import('./pages/WordsPage.jsx'),
+  Drafts: () => import('./pages/DraftsPage.jsx'),
+  Draft: () => import('./pages/DraftPage.jsx'),
   About: () => import('./pages/AboutPage.jsx'),
   Reader: () => import('./pages/ReaderPage.jsx'),
 };
 // lazy() shows "loading" for a moment even when the code is already here, so a page that has come is drawn directly
-const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, AboutPage, ReaderPage] = Object.keys(PAGES).map((name) => {
+const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, DraftsPage, DraftPage, AboutPage, ReaderPage] = Object.keys(PAGES).map((name) => {
   const load = PAGES[name];
   let come;
   PAGES[name] = () => load().then((module) => { come = module.default; return module; });
@@ -209,7 +212,7 @@ export default function App({ firstLanguage }) {
 
   // the reader takes the whole window, a guest has nothing to see in the sidebar
   const reading = location.pathname.startsWith('/read/');
-  const plain = !user || reading;
+  const plain = !user || reading || location.pathname.startsWith('/write/');
   const awake = useAwake(isAndroid && !reading && loadHabits().awake, loadHabits().away); // an open book has its own rules, see ReaderPage
   useEffect(() => {
     if (!reading) turnScreen(turnOutside(loadHabits()));
@@ -421,6 +424,8 @@ export default function App({ firstLanguage }) {
               <Route path="/notes" element={priv(<NotesPage />)} />
               <Route path="/words" element={priv(<WordsPage />)} />
               {hasReview && <Route path="/words/review" element={priv(<ReviewPage />)} />}
+              {hasWriting && <Route path="/write" element={priv(<DraftsPage />)} />}
+              {hasWriting && <Route path="/write/:draftId" element={priv(<DraftPage key={location.pathname} />)} />}
               <Route path="/stats" element={priv(<StatsPage />)} />
               <Route path="/settings" element={priv(<SettingsPage {...forLook} />)} />
               <Route path="/login" element={isApp ? <Navigate to="/library" replace /> : <LoginPage onLoggedIn={setUser} />} />

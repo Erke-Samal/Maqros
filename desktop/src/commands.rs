@@ -13,7 +13,7 @@ use crate::updates::{News, Updates};
 use crate::voices::{VoiceInfo, Voices};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
-    Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Error, FoundBook,
+    Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Draft, Error, FoundBook,
     FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, OwnCopy, RecognizedPage, Restored,
     Result, ReviewCard, Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, Word, books_in, calibre_books,
 };
@@ -825,6 +825,26 @@ fn delete_word(shelf: State<Shelf>, id: &str) -> Result<()> {
 }
 
 #[command(async)]
+fn drafts(shelf: State<Shelf>) -> Result<Vec<Draft>> {
+    shelf.lock().drafts()
+}
+
+#[command(async)]
+fn draft(shelf: State<Shelf>, id: &str) -> Result<Draft> {
+    shelf.lock().draft(id)
+}
+
+#[command(async)]
+fn save_draft(shelf: State<Shelf>, draft: Draft) -> Result<()> {
+    shelf.lock().save_draft(&draft)
+}
+
+#[command(async)]
+fn delete_draft(shelf: State<Shelf>, id: &str) -> Result<()> {
+    shelf.lock().delete_draft(id)
+}
+
+#[command(async)]
 fn add_time(shelf: State<Shelf>, book_id: &str, day: &str, seconds: u32) -> Result<()> {
     shelf.lock().add_time(book_id, day, seconds)
 }
@@ -1512,6 +1532,10 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         add_word,
         edit_word,
         delete_word,
+        drafts,
+        draft,
+        save_draft,
+        delete_draft,
         add_time,
         stats,
         quotes_deck,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { hasCatalogs } from '#api/catalogApi.js';
+import { hasWriting } from '#api/draftApi.js';
 import { hasReview } from '#api/reviewApi.js';
 import { isApp } from '#api/platform.js';
 import { t } from '../i18n/index.js';
@@ -74,6 +75,7 @@ export default function Sidebar({ user, shelves, due, showcase, hidden, onSide, 
         <Item to="/notes" icon="note" label={t('Notes & thoughts')} inTabs />
         <Item to="/words" icon="tag" label={t('Words')} inTabs />
         {hasReview && <Item to="/words/review" icon="review" label={t('Review')} count={due} />}
+        {hasWriting && <Item to="/write" icon="quill" label={t('My texts')} />}
         <Item to="/stats" icon="chart" label={t('Reading time')} />
       </nav>
 
