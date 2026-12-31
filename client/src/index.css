@@ -509,7 +509,7 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 .pen-busy > .pen-bar { opacity: 0.25; pointer-events: none; }
 .pen-bar { right: auto; left: 50%; bottom: 12px; display: grid; gap: 2px; width: max-content; max-width: calc(100% - 12px); padding: 5px; translate: -50% 0; }
 .pen-row { display: flex; align-items: center; justify-content: center; }
-.pen-row[hidden] { display: none; }
+.pen-row[hidden], .reader:has(.pen-bar) .float-return { display: none; }
 .pen-row > span { display: contents; }
 .pen-gap { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 .pen-bar button { display: grid; place-items: center; flex: 0 1 42px; min-width: 0; height: 40px; padding: 0; border-radius: var(--r-full); transition: background var(--time), opacity var(--time); }
@@ -919,6 +919,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .selection-menu .dots button:nth-child(3) span { animation-delay: 50ms; }
   .selection-menu .dots button:nth-child(4) span { animation-delay: 75ms; }
   .selection-menu .dots button:nth-child(5) span { animation-delay: 100ms; }
+  .selection-menu .dots button:nth-child(6) span { animation-delay: 125ms; }
   .lookup { animation: pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); }
   .ghost * { animation: none !important; }
   .ribbon { animation: unroll calc(var(--time) * 1.6) var(--ease); }

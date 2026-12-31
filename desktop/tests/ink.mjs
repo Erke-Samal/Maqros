@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { BOOKS, open, samples, tempDir } from './page.mjs';
 
 // the numbers are parts of the page that is on the screen
@@ -130,6 +131,16 @@ test('a line comes on the page that is seen, on a phone', { timeout: 60000 }, as
       await until(async () => (await saved()).length === arguments[1]); await sleep(200);
       return [getComputedStyle(frame()).visibility, lines().length, view().renderer.index];`, page, i + 1);
     assert.deepEqual(found, ['visible', 1, page]);
+  }
+  // every button of the pen can be pressed, in the longest language too
+  for (const language of ['en', 'ru', 'kk']) {
+    await app.run(`window.old = true; localStorage.setItem('language', arguments[0]); setTimeout(() => location.reload(), 50);`, language);
+    await sleep(400);
+    await app.run(`${PEN} await until(() => !window.old && $('.reader-stage') && view()?.renderer && frame()?.getBoundingClientRect().height > 100, 15000); await sleep(500); press('p'); await until(() => $('.pen-bar'));`);
+    const lost = await app.run(`const bad = []; for (let i = 0; i < 6; i++) { $$('.pen-row')[0].querySelectorAll('button')[i].click(); await sleep(80);
+      for (const one of $$('.pen-bar button, .pen-bar label')) { const box = one.getBoundingClientRect(); const at = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+        if (box.left < 0 || box.right > innerWidth || !one.contains(at) || one.scrollWidth > one.clientWidth + 1) bad.push(i + ' ' + (one.getAttribute('aria-label') ?? one.textContent)); } } return bad;`);
+    assert.deepEqual(lost, [], language);
   }
 });
 

@@ -101,7 +101,7 @@
 .reader[data-light] .reader-bar { background: color-mix(in srgb, var(--sidebar) 58%, transparent); }
 .reader[data-light]:is(.reader-empty) .reader-bar { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
 .reader-floating[data-light] .reader-bar { background: none; }
-.reader[data-light] :is(.popover, .dialog, .reader-panel, .lookup) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--light, none); background: var(--fill), var(--behind) center / cover, var(--paper); box-shadow: var(--edge), var(--lift); }
+.reader[data-light] :is(.popover, .dialog, .reader-panel, .lookup, .selection-menu) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--light, none); background: var(--fill), var(--behind) center / cover, var(--paper); box-shadow: var(--edge), var(--lift); }
 .reader[data-light] .auto-bar { background: var(--bubble, var(--button)); -webkit-backdrop-filter: var(--button-blur); backdrop-filter: var(--button-blur); }
 .reader[data-light] .page-foot-over { background: color-mix(in srgb, var(--paper) 70%, transparent); }
 .reader[data-light] .rest-note { background: none; }

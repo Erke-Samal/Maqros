@@ -428,14 +428,17 @@ export default function PenLayer({ getPages, getBox, ink, onTurn, onClose }) {
           {button(t('Close the pen'), 'close', onClose, { title: withKeys(t('Close the pen'), 'P') })}
         </div>
         {!folded && (tool === 'rubber' ? (
-          <div className="pen-row">
-            {chip(t('Only here'), 'rubber', () => change({ whole: false }), { 'aria-pressed': !pen.whole, title: t('Takes away only what it goes over') })}
-            {chip(t('Whole line'), 'line', () => change({ whole: true }), { 'aria-pressed': pen.whole, title: t('Takes away the whole line that it touches') })}
-            <i className="pen-gap" />
-            {sizes(pen.wipe, (wipe) => change({ wipe }))}
-            <i className="pen-gap" />
-            {button(t('Clean the page'), 'trash', () => ink.change(here), { disabled: !here.length })}
-          </div>
+          <>
+            <div className="pen-row">
+              {chip(t('Only here'), 'rubber', () => change({ whole: false }), { 'aria-pressed': !pen.whole, title: t('Takes away only what it goes over') })}
+              {chip(t('Whole line'), 'line', () => change({ whole: true }), { 'aria-pressed': pen.whole, title: t('Takes away the whole line that it touches') })}
+            </div>
+            <div className="pen-row">
+              {sizes(pen.wipe, (wipe) => change({ wipe }))}
+              <i className="pen-gap" />
+              {button(t('Clean the page'), 'trash', () => ink.change(here), { disabled: !here.length })}
+            </div>
+          </>
         ) : tool === 'select' ? (picked.length ? (
           <>
             {colors(false, sameOf(picked.map((one) => one.color)), (name, own) => { if (own) change({ own }); repaint((one) => ({ ...one, color: colorFor(one, name) })); })}
