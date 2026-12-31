@@ -2,7 +2,7 @@
 // the same names are in core/src/notes.rs. the server of the web page knows only the first four
 export const COLORS = {
   yellow: '#f5c211', green: '#2ec27e', blue: '#3584e4', pink: '#e6569c',
-  orange: '#f2811d', purple: '#9a5bd6',
+  orange: '#f2811d', purple: '#9a5bd6', red: '#e5383b', teal: '#12b0bd', brown: '#a0693c', gray: '#8a919c',
 };
 
 export const colorOf = (note) => COLORS[note.color] ?? COLORS.yellow;

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 const KINDS: [&str; 3] = ["bookmark", "highlight", "thought"];
-const COLORS: [&str; 6] = ["yellow", "green", "blue", "pink", "orange", "purple"];
+const COLORS: [&str; 10] = ["yellow", "green", "blue", "pink", "orange", "purple", "red", "teal", "brown", "gray"];
 const STYLES: [&str; 3] = ["line", "wave", "strike"];
 const MAX_TEXT: usize = 5000;
 
@@ -98,8 +98,10 @@ fn to_note(row: &Row) -> rusqlite::Result<Note> {
 /// The table takes only the first four colors: (what it keeps, the real one if it is newer).
 fn kept_color(color: &str) -> (&str, Option<&str>) {
     match color {
-        "orange" => ("yellow", Some(color)),
-        "purple" => ("blue", Some(color)),
+        "orange" | "brown" => ("yellow", Some(color)),
+        "purple" | "gray" => ("blue", Some(color)),
+        "red" => ("pink", Some(color)),
+        "teal" => ("green", Some(color)),
         _ => (color, None),
     }
 }

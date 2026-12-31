@@ -14,7 +14,7 @@ for (const [format, [file, word]] of Object.entries(FILES)) {
     const app = await open(tempDir(t));
     const shot = async (name) => process.env.SHOTS && app.run('await sleep(400)').then(() => app.screenshot(path.join(process.env.SHOTS, `marks-${format}-${name}.png`)));
     await app.add(path.join(samples, file));
-    await app.run(`window.old = true; localStorage.setItem('look', JSON.stringify({ ...JSON.parse(localStorage.getItem('look') ?? '{}'), theme: 'glass' })); setTimeout(() => location.reload(), 50);`);
+    await app.run(`window.old = true; localStorage.setItem('look', JSON.stringify({ ...JSON.parse(localStorage.getItem('look') ?? '{}'), theme: 'glass', mode: 'dark' })); setTimeout(() => location.reload(), 50);`);
     await sleep(400);
     await app.run(`await until(() => !window.old && $('.shelf-grid, .showcase, .library a'))`);
     await app.read(await app.run(`return (await core('books')).find(({ title }) => title.includes(arguments[0])).title`, word));

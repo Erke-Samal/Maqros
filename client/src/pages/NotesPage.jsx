@@ -80,6 +80,7 @@ export default function NotesPage() {
 
   const text = search.trim().toLowerCase();
   const books = useMemo(() => booksOf(notes), [notes]);
+  const colors = new Set(notes.filter((n) => n.kind === 'highlight').map((n) => n.color));
   const shown = notes
     .filter((n) => (!book || n.ebookId === book) && (!color || (n.kind === 'highlight' && n.color === color)))
     .filter((n) => kind === 'all' || (kind === 'question' ? n.question : n.kind === kind))
@@ -136,7 +137,7 @@ export default function NotesPage() {
                 </select>
               </label>
             )}
-            <div className="field"><span>{t('Color')}</span> <ColorDots label={t('Color')} value={color} onPick={(name) => setColor(name === color ? '' : name)} /></div>
+            {colors.size > 1 && <div className="field"><span>{t('Color')}</span> <ColorDots label={t('Color')} only={colors} value={color} onPick={(name) => setColor(name === color ? '' : name)} /></div>}
             {(book || color) && <button type="button" className="btn btn-small" onClick={() => { setBook(''); setColor(''); }}>{t('Show all the notes')}</button>}
           </Popover>
           <button type="button" className="btn btn-flat btn-icon" disabled={!notes.length} aria-label={t('Export')} title={t('Export')} onClick={() => setExporting(true)}><Icon name="download" size={18} /></button>

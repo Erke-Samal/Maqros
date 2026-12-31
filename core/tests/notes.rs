@@ -166,6 +166,12 @@ fn a_highlight_has_a_style_and_new_colors() {
     assert_eq!(fields(library.style_note(&note.id, "gold")), ["style"]);
     assert_eq!(status(library.style_note("nothing", "line")), 404);
 
+    for color in ["yellow", "green", "blue", "pink", "orange", "purple", "red", "teal", "brown", "gray"] {
+        assert_eq!(library.edit_note(&note.id, None, Some(color)).unwrap().color, color);
+        assert_eq!(library.notes(None).unwrap()[0].color, color);
+    }
+    assert_eq!(fields(library.edit_note(&note.id, None, Some("gold"))), ["color"]);
+
     // an older program knows only the first colors, and what it writes is true
     sql(&dir).execute("UPDATE notes SET color = 'green'", []).unwrap();
     assert_eq!(library.notes(None).unwrap()[0].color, "green");
