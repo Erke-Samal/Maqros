@@ -83,8 +83,10 @@ The app goes to the internet in four places, and only when the reader asks for i
   XML, OPDS 2 is JSON) and has no network inside. The page never names an address: it gets numbers of links, and the app
   remembers what they mean. Every redirect is checked too. A link to another site, or to another port, goes on only after
   the reader agrees, a cover from another site is simply not shown, and a password goes only to the site it was written for.
-- `desktop/src/finder.rs`: covers and descriptions from openlibrary.org. The page gets only a list, a text and a picture: a
-  book is a checked key there, a cover is a number, and a redirect can lead only to openlibrary.org or archive.org.
+- `desktop/src/finder.rs`: covers and descriptions from Google Books, Apple Books, FantLab, AniList and Open Library, all
+  without a key. `sources.rs` knows how each site is asked and what it answers, and has no network inside. The page asks the
+  sites at the same time and joins the answers (`client/src/utils/foundBooks.js`). It never names an address: it gets names
+  like `google:F6n4`, the app remembers what they mean, and a redirect can lead only to the same site.
 - `desktop/src/translator.rs`: DeepL with the key of the reader. The page can write the key but never read it, and it doesn't
   go into the synced files. `core/src/translations.rs` keeps every translated paragraph under the hash of its text and
   language, so opening a chapter again costs nothing.

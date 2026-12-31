@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// covers and descriptions from openlibrary.org. only a title and an author go there
+// covers and descriptions from sites about books. only a title and an author go there
 import { ask } from './client.js';
 
 export const canFind = true;
-export const findDetails = (title, author) => ask('find_details', { title, author }); // [{ work, title, author, year, genres, cover }]
-export const foundAbout = (work) => ask('found_about', { work }); // the description or null
-export const foundCovers = (work) => ask('found_covers', { work }); // numbers of the covers of its editions
-export const foundCover = async (number) => new Blob([await ask('found_cover', { number })]); // it can take a minute
+// source = a key of SOURCES. [{ id, source, title, author, year, language, genres, about, hasMore, hasCover, like }]
+export const findDetails = (source, title, author) => ask('find_details', { source, title, author: author ?? '' });
+export const foundAbout = (id) => ask('found_about', { id }); // the whole description or null
+export const foundCover = async (id, small) => new Blob([await ask('found_cover', { id, small })]);

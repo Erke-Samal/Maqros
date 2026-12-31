@@ -32,7 +32,7 @@ pub use books::{Book, NewBook};
 pub use calibre::{CalibreBook, FromCalibre, calibre_books};
 pub use db::Library;
 pub use details::Details;
-pub use dictionary::{Added, Article, Dictionaries, Dictionary};
+pub use dictionary::{Added, Article, Dictionaries, Dictionary, without_tags};
 pub use drafts::Draft;
 pub use error::{Error, Result};
 pub use folder::{BookFile, NewFile, books_in, read_bytes};

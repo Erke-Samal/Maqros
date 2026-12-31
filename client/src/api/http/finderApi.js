@@ -3,5 +3,4 @@
 export const canFind = false;
 export const findDetails = async () => [];
 export const foundAbout = async () => null;
-export const foundCovers = async () => [];
 export const foundCover = async () => null;

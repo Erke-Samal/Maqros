@@ -55,7 +55,7 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
       setDetails((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(more).filter(([name, value]) => value && !prev[name])) }));
       setChanged(true);
     };
-    fill({ year: found.year, genres: found.genres.join(', ') });
+    fill({ language: languageCode(found.language), year: found.year, genres: found.genres.join(', ') });
     found.about.then((about) => mine === taken.current && about && fill({ about }));
     if (found.cover) await takeCover(found.cover);
     else keepCover();
@@ -116,7 +116,7 @@ export default function EditBookDialog({ book, books, onSaved, onClose }) {
         {cover && (
           <div className="new-cover" role="status">
             {cover.url && <img src={cover.url} alt={t('New cover')} />}
-            {cover.status === 'loading' && <span className="muted">{t('The cover is coming, it can take a minute…')}</span>}
+            {cover.status === 'loading' && <span className="muted">{t('The cover is coming…')}</span>}
             {cover.status === 'error' && <span className="muted">{t('The cover did not come')}</span>}
             {cover.status !== 'error' && <button type="button" className="btn btn-flat btn-small" onClick={keepCover}>{t('Leave the cover as it was')}</button>}
           </div>

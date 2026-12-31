@@ -1,23 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // covers and descriptions for many books at once. only empty places are filled, and only when the title and the author are the same
 import { useEffect, useRef, useState } from 'react';
-import { findDetails, foundAbout, foundCover } from '#api/finderApi.js';
+import { findDetails, foundAbout } from '#api/finderApi.js';
 import { suggestDetails, uploadCover } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
 import { shrinkCover } from '../reader/engine.js';
-import { isSameBook } from '../utils/sameBook.js';
+import { firstCover } from '../reader/foundCover.js';
+import { SOURCES, aboutOf, coversOf, findEverywhere, genresOf, languageOf, sameOnly, yearOf } from '../utils/foundBooks.js';
 import Dialog from './Dialog.jsx';
 
-const PAUSE = 1000; // the site asks for one question in a second
+const PAUSE = 1000; // ms from one book to the next, more often is not polite
+const LONGEST = 7000; // for one book, a site that thinks longer is left out
+const REST = 60000; // for a site that has said that it is asked too often
+
+const resting = new Map(); // source -> until when
+async function askGently(source, title, author) {
+  if (resting.get(source) > Date.now()) return [];
+  try {
+    return await findDetails(source, title, author);
+  } catch (err) {
+    if (err.status !== 429) throw err;
+    resting.set(source, Date.now() + REST);
+    return [];
+  }
+}
 
 // true = something new is known about the book
 async function fill(book) {
-  const found = (await findDetails(book.title, book.author)).find((one) => isSameBook(book, one));
+  const found = sameOnly(await findEverywhere(askGently, book.title, book.author, { most: LONGEST }), book);
   if (!found) return false;
-  const about = await foundAbout(found.work).catch(() => null);
-  await suggestDetails(book.id, { language: null, year: found.year, publisher: null, about, genres: found.genres });
+  const about = await aboutOf(found, foundAbout);
+  await suggestDetails(book.id, { language: languageOf(found), year: yearOf(found), publisher: null, about, genres: genresOf(found) });
   // a slow cover is not a reason to lose the description
-  if (!book.hasCover && found.cover) await foundCover(found.cover).then(shrinkCover).then((cover) => uploadCover(book.id, cover)).catch(() => {});
+  if (!book.hasCover) await firstCover(coversOf(found), false).then(({ blob }) => shrinkCover(blob)).then((cover) => uploadCover(book.id, cover)).catch(() => {});
   return true;
 }
 
@@ -36,11 +51,14 @@ export default function FindManyDialog({ books, onDone, onClose }) {
     let found = 0;
     let error = '';
     let done = 0;
+    let last = 0;
     for (const book of known) {
       if (stopped.current) break;
       setState({ status: 'loading', done, found, error: '' });
       try {
-        if (done) await new Promise((resolve) => setTimeout(resolve, PAUSE));
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, last + PAUSE - Date.now())));
+        if (stopped.current) break;
+        last = Date.now();
         if (await fill(book)) found += 1;
       } catch (err) {
         error = err.message; // no connection: the next books have none too
@@ -58,12 +76,12 @@ export default function FindManyDialog({ books, onDone, onClose }) {
   };
   return (
     <Dialog title={t('Find covers and descriptions')} onClose={close}>
-      <p>{t('The titles and the authors of the selected books go to openlibrary.org. Only empty places are filled: your own titles, covers and descriptions stay.')}</p>
+      <p>{t('The titles and the authors of the selected books go to {sites}. Only empty places are filled: your own titles, covers and descriptions stay.', { sites: Object.values(SOURCES).join(', ') })}</p>
       {known.length < books.length && <p className="muted">{t('Books without an author are skipped: {number}', { number: books.length - known.length })}</p>}
       {state.status === 'loading' && (
         <>
           <progress max={known.length} value={state.done} aria-label={t('Find covers and descriptions')} />
-          <p className="muted" role="status">{t('{done} of {count}, a cover can take a minute', { done: state.done + 1, count: known.length })}</p>
+          <p className="muted" role="status">{t('{done} of {count}', { done: state.done + 1, count: known.length })}</p>
         </>
       )}
       {state.status === 'done' && <p role="status">{t('Books found: {number}', { number: state.found })}</p>}

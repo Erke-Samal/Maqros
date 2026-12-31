@@ -1,144 +1,56 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Covers and descriptions from openlibrary.org. Only the title and the author of a book go there,
-//! and only after the reader has pressed the button.
+//! Covers and descriptions from the sites in `sources.rs`. Only the title and the author of a book go there, and only
+//! after the reader has pressed the button.
 //!
-//! The page can not name an address: a book is `/works/OL1W` there, and a cover is a number.
+//! The page can not name an address: it gets a name like "google:F6n4", and what is behind it is remembered here.
+use crate::sources::{Book, Source, is_no_cover};
 use maqros_core::{Error, Result};
-use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 use tauri::Url;
-use ureq::http::header;
+use ureq::http::{Response, header};
 use ureq::{Agent, Body};
 
-const HOME: &str = "https://openlibrary.org";
-const COVERS: &str = "https://covers.openlibrary.org";
-/// The covers themselves lie in the Internet Archive.
-const SITES: [&str; 2] = ["openlibrary.org", "archive.org"];
-const FIELDS: &str =
-    "key,title,author_name,first_publish_year,cover_i,subject,editions,editions.title,editions.cover_i";
+/// Of one site.
 const MANY: usize = 8;
-const MANY_COVERS: usize = 12;
 /// So similar to the question that no other question is needed.
 const GOOD: u32 = 75;
-const MAX_ANSWER: u64 = 5 * 1024 * 1024;
+/// Less than this is another book. The same title with an author written in other letters is 66.
+const ALIKE: u32 = 50;
+const MAX_ANSWER: u64 = 6 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 6;
-const MAX_GENRES: usize = 5;
+const MAX_KNOWN: usize = 3000;
+/// For one question, in seconds. The archive with the covers of Open Library can think long.
+const WAIT: u64 = 9;
+const WAIT_COVER: u64 = 40;
+/// After it a site that has found nothing is not asked with fewer words.
+const PATIENCE: Duration = Duration::from_secs(5);
 
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct Found {
-    /// The place of its description.
-    work: String,
+    /// The name for the page.
+    id: String,
+    source: Source,
     title: String,
     author: Option<String>,
     year: Option<i64>,
+    language: Option<String>,
     genres: Vec<String>,
-    cover: Option<u64>,
+    about: Option<String>,
+    /// The description has to be asked for.
+    has_more: bool,
+    has_cover: bool,
+    /// How similar to the question, of 100.
+    like: u32,
 }
 
-#[derive(Deserialize)]
-struct Answer {
-    #[serde(default)]
-    docs: Vec<Work>,
-}
-
-#[derive(Deserialize)]
-struct Work {
-    key: String,
-    title: String,
-    #[serde(default)]
-    author_name: Vec<String>,
-    first_publish_year: Option<i64>,
-    cover_i: Option<i64>,
-    #[serde(default)]
-    subject: Vec<String>,
-    editions: Option<Editions>,
-}
-
-#[derive(Deserialize)]
-struct Editions {
-    #[serde(default)]
-    docs: Vec<Edition>,
-}
-
-#[derive(Deserialize)]
-struct Edition {
-    title: Option<String>,
-    cover_i: Option<i64>,
-}
-
-#[derive(Deserialize)]
-struct Description {
-    description: Option<Text>,
-}
-
-/// It is written there in two ways.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Text {
-    Plain(String),
-    Typed { value: String },
-}
-
-/// Marks of the site itself, like "open_syllabus_project" and "nyt:fiction=2011", are not genres.
-fn genres(subjects: Vec<String>) -> Vec<String> {
-    let real = |name: &String| name.chars().count() <= 40 && !name.contains(['_', ':', '=', '(']);
-    let real = |name: &String| real(name) && !name.starts_with("Open Library") && !name.ends_with(" in fiction");
-    subjects.into_iter().filter(real).take(MAX_GENRES).collect()
-}
-
-fn read_found(json: &[u8]) -> Result<Vec<Found>> {
-    let answer: Answer = serde_json::from_slice(json).map_err(|_| Error::new(502, "the site has a strange answer"))?;
-    // no cover can be 0 or -1
-    let cover = |number: Option<i64>| number.and_then(|number| u64::try_from(number).ok()).filter(|number| *number > 0);
-    let found = answer.docs.into_iter().map(|work| {
-        // the edition that has the words of the reader, so a translated book has its own title and cover
-        let edition = work.editions.and_then(|editions| editions.docs.into_iter().next());
-        let (title, own_cover) = edition.map(|edition| (edition.title, edition.cover_i)).unwrap_or_default();
-        Found {
-            work: work.key,
-            title: title.unwrap_or(work.title),
-            author: (!work.author_name.is_empty())
-                .then(|| work.author_name.into_iter().take(3).collect::<Vec<_>>().join(", ")),
-            year: work.first_publish_year.filter(|year| *year > 0),
-            genres: genres(work.subject),
-            cover: cover(own_cover).or(cover(work.cover_i)),
-        }
-    });
-    Ok(found.collect())
-}
-
-/// Sources and links to other sites come after a line.
-fn read_about(json: &[u8]) -> Option<String> {
-    let text = match serde_json::from_slice::<Description>(json).ok()?.description? {
-        Text::Plain(text) | Text::Typed { value: text } => text,
-    };
-    let text = text.split("\n----").next().unwrap_or_default().split("([source").next().unwrap_or_default().trim();
-    (!text.is_empty()).then(|| text.to_string())
-}
-
-#[derive(Deserialize)]
-struct Printed {
-    #[serde(default)]
-    entries: Vec<Pictures>,
-}
-
-#[derive(Deserialize)]
-struct Pictures {
-    #[serde(default)]
-    covers: Vec<Option<i64>>,
-}
-
-fn read_covers(json: &[u8]) -> Vec<u64> {
-    let mut numbers: Vec<u64> = Vec::new();
-    let entries = serde_json::from_slice::<Printed>(json).map(|printed| printed.entries).unwrap_or_default();
-    // the first picture of an edition is its front
-    let fronts = entries.into_iter().filter_map(|one| one.covers.into_iter().flatten().find(|number| *number > 0));
-    for number in fronts.filter_map(|number| u64::try_from(number).ok()) {
-        if numbers.len() < MANY_COVERS && !numbers.contains(&number) {
-            numbers.push(number);
-        }
-    }
-    numbers
+struct Known {
+    source: Source,
+    more: Option<String>,
+    cover: Option<(String, String)>,
 }
 
 /// The title without what is in brackets, without a subtitle and without the number of a volume or an edition.
@@ -211,13 +123,43 @@ fn words(text: &str) -> Vec<String> {
     text.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty()).map(str::to_string).collect()
 }
 
-/// How many of the words are common, of 100. With an author two thirds are the title and the rest is the name.
-fn likeness(found: &Found, title: &str, author: &str) -> u32 {
-    let common = |one: &str, other: &str| {
-        let (one, other) = (words(one), words(other));
-        let same = one.iter().filter(|word| other.contains(word)).count() * 200;
-        u32::try_from(same / (one.len() + other.len()).max(1)).unwrap_or(0).min(100)
-    };
+/// How many of the words are the same, of 100.
+fn common(one: &str, other: &str) -> u32 {
+    let (one, other) = (words(one), words(other));
+    let same = one.iter().filter(|word| other.contains(word)).count() * 200;
+    u32::try_from(same / (one.len() + other.len()).max(1)).unwrap_or(0).min(100)
+}
+
+/// How a name sounds without vowels: "Нұрпейісов" and "Нурпеисов", "Herbert" and "Герберт" are the same.
+/// The same letters are in `sameBook.js`.
+fn sounds(word: &str) -> String {
+    let word = word.replace("ch", "c").replace("ph", "p").replace("sh", "s").replace("th", "t");
+    let mut heard = String::new();
+    for letter in word.chars() {
+        let sound = match letter {
+            'г' | 'ғ' | 'к' | 'қ' | 'х' | 'һ' | 'g' | 'h' | 'k' | 'c' | 'q' | 'x' => 'k',
+            'с' | 'ш' | 'щ' | 'ж' | 's' => 's',
+            'з' | 'z' => 'z',
+            'т' | 't' => 't',
+            'д' | 'd' => 'd',
+            'п' | 'p' => 'p',
+            'б' | 'b' => 'b',
+            'ф' | 'f' => 'f',
+            'л' | 'l' => 'l',
+            'м' | 'm' => 'm',
+            'н' | 'ң' | 'n' => 'n',
+            'р' | 'r' => 'r',
+            _ => continue,
+        };
+        if !heard.ends_with(sound) {
+            heard.push(sound);
+        }
+    }
+    heard
+}
+
+/// With an author two thirds are the title and the rest is the name.
+fn likeness(found: &Book, title: &str, author: &str) -> u32 {
     let titles = common(&found.title, title).max(common(&main_title(&found.title), &main_title(title)) * 9 / 10);
     if author.is_empty() {
         return titles;
@@ -225,33 +167,42 @@ fn likeness(found: &Found, title: &str, author: &str) -> u32 {
     let name = words(&surname(author));
     let known = found.author.as_deref().map(words).unwrap_or_default();
     let is_same = !name.is_empty() && name.iter().all(|word| known.contains(word));
-    (titles * 2 + if is_same { 100 } else { 0 }) / 3
-}
-
-fn is_work(work: &str) -> bool {
-    work.strip_prefix("/works/OL")
-        .and_then(|rest| rest.strip_suffix('W'))
-        .is_some_and(|number| !number.is_empty() && number.bytes().all(|letter| letter.is_ascii_digit()))
-}
-
-fn is_allowed(url: &Url) -> bool {
-    let near =
-        |host: &str, site: &str| host.strip_suffix(site).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'));
-    url.scheme() == "https"
-        && url.port().is_none()
-        && url.host_str().is_some_and(|host| SITES.iter().any(|site| near(host, site)))
+    // in other letters the name can only add to the right title
+    let is_heard = || {
+        let heard: Vec<String> = known.iter().map(|word| sounds(word)).filter(|name| name.len() > 2).collect();
+        titles >= 90 && words(author).iter().any(|word| heard.contains(&sounds(word)))
+    };
+    (titles * 2
+        + if is_same {
+            100
+        } else if is_heard() {
+            80
+        } else {
+            0
+        })
+        / 3
 }
 
 fn no_answer(error: &ureq::Error) -> Error {
     match error {
-        ureq::Error::BodyExceedsLimit(_) => Error::new(413, "the site has a strange answer"),
+        ureq::Error::BodyExceedsLimit(_) => strange(),
         ureq::Error::Timeout(_) => Error::new(504, "the site does not answer, try later"),
         _ => Error::new(502, "no connection to the site"),
     }
 }
 
+fn strange() -> Error {
+    Error::new(502, "the site has a strange answer")
+}
+
+fn unknown() -> Error {
+    Error::new(404, "nothing is known about this book")
+}
+
 pub struct Finder {
     agent: Agent,
+    /// What the page has seen. Its names lead only to what a site has said.
+    known: Mutex<HashMap<String, Known>>,
     /// The tests have their own site.
     test: Option<Url>,
 }
@@ -262,28 +213,40 @@ impl Finder {
             .http_status_as_error(false)
             .max_redirects(0) // every step is checked here
             .user_agent("Maqros")
-            .timeout_connect(Some(Duration::from_secs(15)))
+            .timeout_connect(Some(Duration::from_secs(6)))
             .build();
         let test = std::env::var("MAQROS_TEST_BOOKS").ok().and_then(|url| Url::parse(&url).ok());
-        Finder { agent: agent.into(), test }
+        Finder { agent: agent.into(), known: Mutex::default(), test }
     }
 
-    fn address(&self, site: &str, path: &str) -> Result<Url> {
-        let site = self.test.as_ref().map_or(site, Url::as_str);
-        Url::parse(site).and_then(|url| url.join(path)).map_err(|error| Error::new(500, error.to_string()))
+    /// In a test every site is the same one.
+    fn address(&self, address: &str) -> Result<Url> {
+        let mut url = Url::parse(address).map_err(|_| strange())?;
+        if let Some(test) = &self.test {
+            let place = format!("{}?{}", url.path(), url.query().unwrap_or_default());
+            url = test.join(&place).map_err(|_| strange())?;
+        }
+        Ok(url)
     }
 
-    fn may_ask(&self, url: &Url) -> bool {
-        self.test.as_ref().map_or_else(|| is_allowed(url), |test| test.origin() == url.origin())
+    fn may_ask(&self, source: Source, url: &Url) -> bool {
+        self.test.as_ref().map_or_else(|| source.allows(url), |test| test.origin() == url.origin())
     }
 
-    fn ask(&self, mut url: Url, wait: u64) -> Result<Vec<u8>> {
+    fn ask(&self, source: Source, mut url: Url, body: Option<&str>, wait: u64) -> Result<Vec<u8>> {
         for _ in 0..MAX_REDIRECTS {
-            if !self.may_ask(&url) {
-                return Err(Error::new(502, "the site has a strange answer"));
+            if !self.may_ask(source, &url) {
+                return Err(strange());
             }
-            let request = self.agent.get(url.as_str()).config().timeout_global(Some(Duration::from_secs(wait))).build();
-            let answer: ureq::http::Response<Body> = request.call().map_err(|error| no_answer(&error))?;
+            let wait = Some(Duration::from_secs(wait));
+            let answer = match body {
+                Some(body) => {
+                    let request = self.agent.post(url.as_str()).header(header::CONTENT_TYPE, "application/json");
+                    request.config().timeout_global(wait).build().send(body)
+                }
+                None => self.agent.get(url.as_str()).config().timeout_global(wait).build().call(),
+            };
+            let answer: Response<Body> = answer.map_err(|error| no_answer(&error))?;
             match answer.status().as_u16() {
                 200 => {
                     let body = answer.into_body().into_with_config().limit(MAX_ANSWER).read_to_vec();
@@ -291,98 +254,112 @@ impl Finder {
                 }
                 301 | 302 | 303 | 307 | 308 => {
                     let to = answer.headers().get(header::LOCATION).and_then(|to| to.to_str().ok()).unwrap_or_default();
-                    url = url.join(to).map_err(|_| Error::new(502, "the site has a strange answer"))?;
+                    url = url.join(to).map_err(|_| strange())?;
                 }
-                404 => return Err(Error::new(404, "nothing is known about this book")),
-                429 => return Err(Error::new(429, "too many questions for the site, try later")),
+                404 => return Err(unknown()),
+                // Apple says 403 when there were too many
+                403 | 429 => return Err(Error::new(429, "too many questions for the site, try later")),
                 _ => return Err(Error::new(502, "the site does not work now, try later")),
             }
         }
-        Err(Error::new(502, "the site has a strange answer"))
+        Err(strange())
     }
 
-    fn search(&self, words: &[(&str, &str)]) -> Result<Vec<Found>> {
-        let mut url = self.address(HOME, "/search.json")?;
-        url.query_pairs_mut().extend_pairs(words).append_pair("limit", &MANY.to_string()).append_pair("fields", FIELDS);
-        read_found(&self.ask(url, 30)?)
+    fn search(&self, source: Source, title: &str, author: &str) -> Result<Vec<Book>> {
+        let question = source.question(title, author);
+        let mut url = self.address(&format!("{}{}", question.site, question.path))?;
+        if !question.words.is_empty() {
+            url.query_pairs_mut().extend_pairs(question.words);
+        }
+        let closest = |names: Vec<String>| {
+            // of two equal ones the first, it is the main name
+            names.into_iter().rev().max_by_key(|name| common(name, title))
+        };
+        source.read(&self.ask(source, url, question.body.as_deref(), WAIT)?, &closest)
     }
 
-    pub fn find(&self, title: &str, author: &str) -> Result<Vec<Found>> {
+    /// The books of one site, the most similar first. The page asks all the sites at once.
+    pub fn find(&self, source: Source, title: &str, author: &str) -> Result<Vec<Found>> {
         let (title, author) = (title.trim(), author.trim());
         if title.is_empty() {
             return Err(Error::field("title", "write a title"));
         }
-        let mut found: Vec<Found> = Vec::new();
-        for (title, author) in questions(title, author) {
-            let words = [("title", title.as_str()), ("author", author.as_str())];
-            let words = if author.is_empty() { &words[..1] } else { &words[..] };
-            for one in self.search(words)? {
-                if found.iter().all(|known| known.work != one.work) {
-                    found.push(one);
+        let start = Instant::now();
+        let mut books: Vec<(u32, Book)> = Vec::new();
+        let mut asked: Vec<(String, String)> = Vec::new();
+        for (short, name) in questions(title, author) {
+            let name = if source.knows_authors() { name } else { surname(&name) };
+            let question = (short, name);
+            if asked.contains(&question) || (!asked.is_empty() && start.elapsed() > PATIENCE) {
+                continue;
+            }
+            for book in self.search(source, &question.0, &question.1)? {
+                let like = likeness(&book, title, author).max(likeness(&book, &question.0, author));
+                if like >= ALIKE && books.iter().all(|(_, known)| known.id != book.id) {
+                    books.push((like, book));
                 }
             }
-            if found.iter().any(|one| likeness(one, &title, &author) >= GOOD) {
+            if books.iter().any(|(like, _)| *like >= GOOD) {
                 break;
             }
+            asked.push(question);
         }
         // a book that is certainly the one goes first, and of two such books the one with a cover
-        let place = |one: &Found| likeness(one, title, author) * 10 + u32::from(one.cover.is_some()) * 40;
-        found.sort_by_key(|one| std::cmp::Reverse(place(one)));
-        found.truncate(MANY);
-        Ok(found)
+        books.sort_by_key(|(like, book)| std::cmp::Reverse(like * 10 + u32::from(book.cover.is_some()) * 40));
+        books.truncate(MANY);
+        Ok(self.remember(source, books))
     }
 
-    /// Covers of the other editions, the translated and the old ones too.
-    pub fn covers(&self, work: &str) -> Result<Vec<u64>> {
-        if !is_work(work) {
-            return Err(Error::new(400, "nothing is known about this book"));
+    fn remember(&self, source: Source, books: Vec<(u32, Book)>) -> Vec<Found> {
+        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        if known.len() > MAX_KNOWN {
+            known.clear();
         }
-        Ok(read_covers(&self.ask(self.address(HOME, &format!("{work}/editions.json?limit=100"))?, 30)?))
+        let name = serde_json::to_value(source).ok();
+        let name = name.as_ref().and_then(|name| name.as_str()).unwrap_or_default();
+        let found = books.into_iter().map(|(like, book)| {
+            let id = format!("{name}:{}", book.id);
+            let found = Found {
+                id: id.clone(),
+                source,
+                title: book.title,
+                author: book.author,
+                year: book.year,
+                language: book.language,
+                genres: book.genres,
+                about: book.about,
+                has_more: book.more.is_some(),
+                has_cover: book.cover.is_some(),
+                like,
+            };
+            known.insert(id, Known { source, more: book.more, cover: book.cover });
+            found
+        });
+        found.collect()
     }
 
-    pub fn about(&self, work: &str) -> Result<Option<String>> {
-        if !is_work(work) {
-            return Err(Error::new(400, "nothing is known about this book"));
-        }
-        Ok(read_about(&self.ask(self.address(HOME, &format!("{work}.json"))?, 30)?))
+    fn known<T>(&self, id: &str, take: impl Fn(&Known) -> Option<T>) -> Result<(Source, T)> {
+        let known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let one = known.get(id).ok_or_else(unknown)?;
+        Ok((one.source, take(one).ok_or_else(unknown)?))
     }
 
-    /// The archive can think for a minute.
-    pub fn cover(&self, number: u64) -> Result<Vec<u8>> {
-        self.ask(self.address(COVERS, &format!("/b/id/{number}-L.jpg?default=false"))?, 90)
+    /// The whole description.
+    pub fn about(&self, id: &str) -> Result<Option<String>> {
+        let (source, address) = self.known(id, |known| known.more.clone())?;
+        Ok(source.read_about(&self.ask(source, self.address(&address)?, None, WAIT)?))
+    }
+
+    pub fn cover(&self, id: &str, small: bool) -> Result<Vec<u8>> {
+        let (source, (little, big)) = self.known(id, |known| known.cover.clone())?;
+        let picture = self.ask(source, self.address(if small { &little } else { &big })?, None, WAIT_COVER)?;
+        if is_no_cover(&picture) { Err(unknown()) } else { Ok(picture) }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Found, is_allowed, is_work, likeness, main_title, questions, read_about, read_covers, read_found, surname,
-    };
-    use tauri::Url;
-
-    #[test]
-    fn the_edition_with_the_words_of_the_reader() {
-        let json = r#"{"docs":[
-            {"key":"/works/OL1W","title":"The Time Machine","author_name":["H. G. Wells"],"first_publish_year":1895,"cover_i":5,
-             "subject":["Time travel","open_syllabus_project","nyt:fiction=2011","Scientists in fiction","Fiction"],
-             "editions":{"docs":[{"title":"Машина времени","cover_i":7}]}},
-            {"key":"/works/OL2W","title":"Other","first_publish_year":0,"cover_i":-1,"editions":{"docs":[]}}]}"#
-            .as_bytes();
-        let found = read_found(json).unwrap();
-        assert_eq!(
-            found[0],
-            Found {
-                work: "/works/OL1W".into(),
-                title: "Машина времени".into(),
-                author: Some("H. G. Wells".into()),
-                year: Some(1895),
-                genres: vec!["Time travel".into(), "Fiction".into()],
-                cover: Some(7),
-            }
-        );
-        assert_eq!((found[1].year, found[1].cover, found[1].author.as_deref()), (None, None, None));
-        assert!(read_found(b"<html>").is_err());
-    }
+    use super::{ALIKE, Book, GOOD, likeness, main_title, questions, sounds, surname};
 
     #[test]
     fn long_titles_become_short() {
@@ -412,54 +389,18 @@ mod tests {
 
     #[test]
     fn the_same_book_is_more_alike() {
-        let book = |title: &str, author: &str| Found {
-            work: "/works/OL1W".into(),
-            title: title.into(),
-            author: Some(author.into()),
-            year: None,
-            genres: vec![],
-            cover: None,
-        };
+        let book =
+            |title: &str, author: &str| Book { title: title.into(), author: Some(author.into()), ..Book::default() };
         let like = |title, author| likeness(&book(title, author), "The Time Machine: An Invention", "Wells, H. G.");
-        assert!(like("The Time Machine", "Herbert George Wells") > 75);
+        assert!(like("The Time Machine", "Herbert George Wells") > GOOD);
         assert!(like("The Time Machine", "Herbert George Wells") > like("The Time Ships", "Stephen Baxter"));
-        assert!(like("The Time Machine", "Nobody") < 75);
-    }
-
-    #[test]
-    fn the_fronts_of_other_editions() {
-        let json = br#"{"entries":[{"covers":[-1,7,8]},{},{"covers":[null,9]},{"covers":[7]}]}"#;
-        assert_eq!(read_covers(json), [7, 9]);
-        assert!(read_covers(b"<html>").is_empty());
-    }
-
-    #[test]
-    fn a_description_without_its_sources() {
-        for json in [
-            r#"{"description":"A traveller.\r\n\n----------\nAlso in: [x](https://a.org)"}"#,
-            r#"{"description":{"type":"/type/text","value":"A traveller. ([source][1])"}}"#,
-        ] {
-            assert_eq!(read_about(json.as_bytes()).as_deref(), Some("A traveller."));
+        assert!((ALIKE..GOOD).contains(&like("The Time Machine", "Герберт Уэллс")));
+        assert!(like("The Machine Stops", "E. M. Forster") < ALIKE);
+        for (one, other) in [("Нұрпейісов", "Нурпеисов"), ("Herbert", "Герберт"), ("Rowling", "Роулинг")]
+        {
+            assert_eq!(sounds(&one.to_lowercase()), sounds(&other.to_lowercase()));
         }
-        assert_eq!(read_about(b"{}"), None);
-    }
-
-    #[test]
-    fn only_these_sites() {
-        let allowed = |url| is_allowed(&Url::parse(url).unwrap());
-        assert!(allowed("https://covers.openlibrary.org/b/id/1-L.jpg"));
-        assert!(allowed("https://ia800505.us.archive.org/view_archive.php?archive=/35"));
-        for url in [
-            "http://openlibrary.org/",
-            "https://notarchive.org/",
-            "https://archive.org.bad.com/",
-            "https://openlibrary.org:8443/",
-        ] {
-            assert!(!allowed(url), "{url}");
-        }
-        assert!(is_work("/works/OL52267W"));
-        for work in ["/works/OLW", "/works/OL1W/../../x", "/authors/OL1A", "https://bad.com/works/OL1W"] {
-            assert!(!is_work(work), "{work}");
-        }
+        let found = likeness(&book("Қан мен тер", "Абдижамил Нурпеисов"), "Қан мен тер", "Әбдіжәміл Нұрпейісов");
+        assert!(found > GOOD);
     }
 }

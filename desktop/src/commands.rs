@@ -5,6 +5,7 @@ use crate::catalogs::{Catalogs, Download, Page};
 use crate::finder::{self, Finder};
 use crate::languages::{LanguageInfo, Languages};
 use crate::opened::Opened;
+use crate::sources::Source;
 use crate::translator::{Translator, Usage};
 #[cfg(desktop)]
 use crate::updates;
@@ -599,25 +600,20 @@ async fn download_book(app: AppHandle, id: String, link: usize, hosts: Vec<Strin
     .await
 }
 
-/// Books of openlibrary.org with this title. Only the title and the author go there.
+/// Books of one site with this title. Only the title and the author go there.
 #[command]
-async fn find_details(app: AppHandle, title: String, author: String) -> Result<Vec<finder::Found>> {
-    slowly(app, move |app| app.state::<Finder>().find(&title, &author)).await
+async fn find_details(app: AppHandle, source: Source, title: String, author: String) -> Result<Vec<finder::Found>> {
+    slowly(app, move |app| app.state::<Finder>().find(source, &title, &author)).await
 }
 
 #[command]
-async fn found_about(app: AppHandle, work: String) -> Result<Option<String>> {
-    slowly(app, move |app| app.state::<Finder>().about(&work)).await
+async fn found_about(app: AppHandle, id: String) -> Result<Option<String>> {
+    slowly(app, move |app| app.state::<Finder>().about(&id)).await
 }
 
 #[command]
-async fn found_covers(app: AppHandle, work: String) -> Result<Vec<u64>> {
-    slowly(app, move |app| app.state::<Finder>().covers(&work)).await
-}
-
-#[command]
-async fn found_cover(app: AppHandle, number: u64) -> Result<Response> {
-    slowly(app, move |app| app.state::<Finder>().cover(number)).await.map(Response::new)
+async fn found_cover(app: AppHandle, id: String, small: bool) -> Result<Response> {
+    slowly(app, move |app| app.state::<Finder>().cover(&id, small)).await.map(Response::new)
 }
 
 #[command(async)]
@@ -1497,7 +1493,6 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         find_details,
         found_about,
         found_cover,
-        found_covers,
         has_translator,
         set_translator_key,
         translator_usage,

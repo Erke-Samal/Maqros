@@ -2448,6 +2448,7 @@ dependencies = [
  "percent-encoding",
  "piper-phonemize-sys",
  "rodio",
+ "roxmltree",
  "semver",
  "serde",
  "serde_json",

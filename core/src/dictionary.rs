@@ -477,7 +477,7 @@ fn article_text(data: &[u8], types: Option<&str>) -> String {
 }
 
 /// HTML, XDXF and Pango to a plain text. Only the new lines stay.
-pub(crate) fn without_tags(html: &str) -> String {
+pub fn without_tags(html: &str) -> String {
     let mut text = String::with_capacity(html.len());
     let mut rest = html;
     while let Some(at) = rest.find('<') {

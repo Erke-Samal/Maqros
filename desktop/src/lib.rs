@@ -8,6 +8,7 @@ mod loads;
 mod opened;
 #[cfg(target_os = "linux")]
 mod player;
+mod sources;
 #[cfg(mobile)]
 mod system;
 mod translator;
