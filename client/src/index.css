@@ -104,7 +104,7 @@ main > section { padding: 0 36px 64px; }
 .side-top .logo:focus-visible { outline-offset: -4px; border-radius: var(--r-m); }
 .side-top .side-hide { margin-top: 8px; color: var(--muted); }
 /* still a grid: WebKit loses the covers when it turns into a block (content-visibility) */
-.app-free, [data-glass] .app-free { grid-template-columns: minmax(0, 1fr); align-content: start; }
+.app-free, [data-glass] .app.app-free { grid-template-columns: minmax(0, 1fr); align-content: start; }
 .side-open { position: fixed; top: 21px; left: 14px; z-index: 6; }
 .app-with-menu main > section { padding-inline: 66px; }
 .app-with-menu .page-header { margin-inline: -66px; padding-inline: 66px; }

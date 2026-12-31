@@ -50,7 +50,14 @@ test('the library: calm, showcase, catalog', { timeout: 90000 }, async (t) => {
   await app.run(`await click('.case-all h2 a'); await until(() => titles().length === 6);`);
   await shot(app, 'showcase-all');
 
-  await look(app, { shelfLook: 'catalog' });
+  // the glass themes have a wider side panel, and its column must go away together with it
+  for (const change of [{ shelfLook: 'showcase' }, { shelfLook: 'calm', hide: ['side'] }]) for (const theme of ['paper', 'aurora']) {
+    await look(app, { theme, ...change });
+    const columns = await app.run(`return getComputedStyle($('.app-free')).gridTemplateColumns.split(' ').length`);
+    assert.equal(columns, 1, `${theme}, ${change.shelfLook}: an empty column stays`);
+  }
+
+  await look(app, { theme: 'paper', shelfLook: 'catalog', hide: ['names'] });
   await app.run(`$$('.book-row').find((row) => row.textContent.includes('Machine')).click(); await until(() => $('.book-panel h2').textContent.includes('Machine'));`);
   await shot(app, 'catalog');
   await app.run(`await click('.table-head .col-title'); await until(() => $('.table-head [aria-pressed=true]')); const all = titles(); if (all[0] > all.at(-1)) throw new Error(all.join());`);
