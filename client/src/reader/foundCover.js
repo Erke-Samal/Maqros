@@ -32,3 +32,6 @@ export function firstCover(ids, small, known = new Map()) {
   };
   return firstGood(ids, upright, SLOW).catch(() => firstGood(ids, look, SLOW));
 }
+
+// a big picture can be missing where the small one is
+export const bestCover = (ids, known) => firstCover(ids, false, known).catch(() => firstCover(ids, true, known));

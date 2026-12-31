@@ -3,7 +3,7 @@
 //! after the reader has pressed the button.
 //!
 //! The page can not name an address: it gets a name like "google:F6n4", and what is behind it is remembered here.
-use crate::sources::{Book, Source, is_no_cover};
+use crate::sources::{Book, Source, is_no_cover, smaller};
 use maqros_core::{Error, Result};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -352,7 +352,13 @@ impl Finder {
 
     pub fn cover(&self, id: &str, small: bool) -> Result<Vec<u8>> {
         let (source, (little, big)) = self.known(id, |known| known.cover.clone())?;
-        let picture = self.ask(source, self.address(if small { &little } else { &big })?, None, WAIT_COVER)?;
+        let address = if small { little } else { big };
+        let mut picture = self.ask(source, self.address(&address)?, None, WAIT_COVER)?;
+        if is_no_cover(&picture)
+            && let Some(address) = smaller(&address)
+        {
+            picture = self.ask(source, self.address(&address)?, None, WAIT_COVER)?;
+        }
         if is_no_cover(&picture) { Err(unknown()) } else { Ok(picture) }
     }
 }

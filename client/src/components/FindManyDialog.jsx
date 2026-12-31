@@ -5,7 +5,7 @@ import { findDetails, foundAbout } from '#api/finderApi.js';
 import { suggestDetails, uploadCover } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
 import { shrinkCover } from '../reader/engine.js';
-import { firstCover } from '../reader/foundCover.js';
+import { bestCover } from '../reader/foundCover.js';
 import { SOURCES, aboutOf, coversOf, findEverywhere, genresOf, languageOf, sameOnly, yearOf } from '../utils/foundBooks.js';
 import Dialog from './Dialog.jsx';
 
@@ -32,7 +32,7 @@ async function fill(book) {
   const about = await aboutOf(found, foundAbout);
   await suggestDetails(book.id, { language: languageOf(found), year: yearOf(found), publisher: null, about, genres: genresOf(found) });
   // a slow cover is not a reason to lose the description
-  if (!book.hasCover) await firstCover(coversOf(found), false).then(({ blob }) => shrinkCover(blob)).then((cover) => uploadCover(book.id, cover)).catch(() => {});
+  if (!book.hasCover) await bestCover(coversOf(found)).then(({ blob }) => shrinkCover(blob)).then((cover) => uploadCover(book.id, cover)).catch(() => {});
   return true;
 }
 

@@ -1,12 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { aboutOf, addFound, coversOf, findEverywhere, genresOf, languageOf, sameOnly, sourcesOf, yearOf } from '../src/utils/foundBooks.js';
+import { aboutOf, addFound, coversOf, findEverywhere, firstRows, genresOf, languageOf, otherCovers, sameOnly, sourcesOf, surestFirst, yearOf } from '../src/utils/foundBooks.js';
 
 const part = (source, id, more = {}) => ({
   id: `${source}:${id}`, source, title: 'Dune', author: 'Frank Herbert', year: null, language: null, genres: [], about: null, hasMore: false, hasCover: false, like: 90, ...more,
 });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('other books of the same name wait behind the button', () => {
+  const books = addFound([], [
+    part('fantlab', 1, { author: 'Ray Bradbury', like: 66, hasCover: true }), part('google', 1, { like: 100, hasCover: true }), part('google', 2, { title: 'Dune Messiah', like: 90, hasCover: true }),
+  ]);
+  const ids = (list) => list.map((book) => book.parts[0].id);
+  assert.deepEqual(ids(firstRows(books, 10)), ['google:1', 'google:2']);
+  assert.deepEqual(ids(firstRows(books, 1)), ['google:1']);
+  assert.deepEqual(ids(surestFirst(books)), ['google:1', 'google:2', 'fantlab:1']);
+  assert.deepEqual(ids(firstRows(books.slice(0, 1), 10)), ['fantlab:1']); // better than nothing
+  assert.ok(!otherCovers(books, books[1]).includes('fantlab:1'));
+});
 
 test('one book of several sites is one row', () => {
   const books = addFound(addFound([], [part('google', 1, { hasCover: true, year: 2003, language: 'en' }), part('google', 2, { title: 'Dune: Messiah' })]), [

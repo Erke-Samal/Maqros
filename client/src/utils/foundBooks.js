@@ -31,6 +31,19 @@ export function addFound(books, found) {
   return all;
 }
 
+const isSure = ({ like }) => like >= GOOD;
+
+// other books of this name and other books of this author are only for a question that nobody knows the answer to
+export function firstRows(books, most) {
+  const sure = books.filter(isSure);
+  return (sure.length ? sure : books).slice(0, most);
+}
+
+export const surestFirst = (books) => [...books.filter(isSure), ...books.filter((book) => !isSure(book))];
+
+// editions that a site has under the same title have more covers to choose from
+export const otherCovers = (books, book) => books.filter((other) => other !== book && other.like >= Math.min(book.like, GOOD) && isSameTitle(book, other)).flatMap(coversOf);
+
 const rank = ({ like, parts }) => like + (parts.some((part) => part.hasCover) ? 8 : 0) + Math.min(new Set(parts.map((part) => part.source)).size, 4) * 2;
 
 // the sites write a name in different ways and in different letters, the row has the one that is closest to the question
@@ -55,7 +68,7 @@ export async function findEverywhere(ask, title, author, { onBooks = () => {}, s
     onBooks(books, [...waiting].map((source) => SOURCES[source]));
   };
   const look = () => {
-    if (!over && (shown || !waiting.size || (isSoon && books.some((book) => book.like >= GOOD)))) show();
+    if (!over && (shown || !waiting.size || (isSoon && books.some(isSure)))) show();
   };
   const asks = [...waiting].map(async (source) => {
     try {

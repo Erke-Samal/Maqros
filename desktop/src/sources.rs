@@ -255,13 +255,19 @@ fn read_google(answer: &[u8]) -> Result<Vec<Book>> {
     Ok(books)
 }
 
-/// It answers with a gray "image not available" and not with an error.
+/// Google has some covers only in the smallest size.
+pub fn smaller(address: &str) -> Option<String> {
+    Some(format!("{}zoom=1", address.strip_suffix("zoom=2")?))
+}
+
+/// It answers with a sheet "image not available" and not with an error.
 pub fn is_no_cover(picture: &[u8]) -> bool {
     let number =
         |at: usize| picture.get(at..at + 4).map(|four| u32::from_be_bytes([four[0], four[1], four[2], four[3]]));
-    let is_gray = picture.starts_with(b"\x89PNG") && picture.get(24..26) == Some(&[8, 0]);
-    let size = (number(16).unwrap_or_default(), number(20).unwrap_or_default());
-    is_gray && picture.len() < 12_000 && [(575, 750), (128, 170)].contains(&size)
+    let is_png = picture.starts_with(b"\x89PNG") && picture.get(24) == Some(&8);
+    let sheet = (number(16).unwrap_or_default(), number(20).unwrap_or_default(), picture.get(25).copied());
+    // the middle one is in color, a real cover of this size is many times bigger
+    is_png && picture.len() < 17_000 && [(575, 750, Some(0)), (300, 391, Some(2)), (128, 170, Some(0))].contains(&sheet)
 }
 
 // ---------- Apple Books ----------
@@ -506,7 +512,7 @@ fn read_open_library(answer: &[u8]) -> Result<Vec<Book>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Source, about, is_no_cover};
+    use super::{Source, about, is_no_cover, smaller};
     use tauri::Url;
 
     fn read(source: Source, answer: &str) -> Vec<super::Book> {
@@ -603,7 +609,13 @@ mod tests {
             png.extend([8, kind, 0, 0, 0]);
             png
         };
-        assert!(is_no_cover(&png(575, 750, 0)) && is_no_cover(&png(128, 170, 0)));
+        assert!(is_no_cover(&png(575, 750, 0)) && is_no_cover(&png(300, 391, 2)) && is_no_cover(&png(128, 170, 0)));
+        assert!(!is_no_cover(&[png(300, 391, 2), vec![0; 60_000]].concat()));
+        assert_eq!(
+            smaller("https://books.google.com/x?id=1&zoom=2").as_deref(),
+            Some("https://books.google.com/x?id=1&zoom=1")
+        );
+        assert_eq!(smaller("https://books.google.com/x?id=1&zoom=0"), None);
         assert!(!is_no_cover(&png(575, 750, 2)) && !is_no_cover(&png(600, 900, 0)) && !is_no_cover(b"\xff\xd8"));
     }
 

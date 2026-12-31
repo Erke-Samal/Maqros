@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { findDetails, foundAbout } from '#api/finderApi.js';
 import { t } from '../i18n/index.js';
-import { firstCover } from '../reader/foundCover.js';
-import { SOURCES, aboutOf, coversOf, findEverywhere, genresOf, languageOf, sourcesOf, yearOf } from '../utils/foundBooks.js';
-import { isSameTitle } from '../utils/sameBook.js';
+import { bestCover, firstCover } from '../reader/foundCover.js';
+import { SOURCES, aboutOf, coversOf, findEverywhere, firstRows, genresOf, languageOf, otherCovers, sourcesOf, surestFirst, yearOf } from '../utils/foundBooks.js';
 import './find.css';
 
 const MANY_COVERS = 16;
@@ -65,11 +64,9 @@ export default function FindBook({ title, author, onFound, onCover }) {
 
   function choose(book) {
     run.current += 1; // the sites that still think are not needed
-    // editions that another site has under the same title are worth a look too
-    const others = state.books.filter((other) => other !== book && isSameTitle(book, other)).flatMap(coversOf);
     const covers = coversOf(book);
-    setState({ status: 'idle', covers: [...new Set([...covers, ...others])].slice(0, MANY_COVERS), current: '' });
-    const first = covers.length ? firstCover(covers, false, known) : null;
+    setState({ status: 'idle', covers: [...new Set([...covers, ...otherCovers(state.books, book)])].slice(0, MANY_COVERS), current: '' });
+    const first = covers.length ? bestCover(covers, known) : null;
     const mine = run.current;
     first?.then(({ id }) => mine === run.current && setState((now) => ({ ...now, current: now.current || id })), () => {});
     onFound({
@@ -85,9 +82,11 @@ export default function FindBook({ title, author, onFound, onCover }) {
 
   function pick(id) {
     setState((now) => ({ ...now, current: id }));
-    // a big picture can be missing where the small one is
-    onCover(firstCover([id], false, known).catch(() => firstCover([id], true, known)).then(({ blob }) => blob));
+    onCover(bestCover([id], known).then(({ blob }) => blob));
   }
+
+  const found = state.books ?? [];
+  const rows = state.all ? surestFirst(found) : firstRows(found, MANY_ROWS);
 
   return (
     <div className="find-book">
@@ -104,9 +103,9 @@ export default function FindBook({ title, author, onFound, onCover }) {
           ))}
         </div>
       )}
-      {state.books?.length > 0 && (
+      {rows.length > 0 && (
         <ul className="found-books">
-          {(state.all ? state.books : state.books.slice(0, MANY_ROWS)).map((book) => (
+          {rows.map((book) => (
             <li key={book.parts[0].id}>
               <button type="button" onClick={() => choose(book)}>
                 <FoundCover ids={coversOf(book)} known={known} />
@@ -120,7 +119,7 @@ export default function FindBook({ title, author, onFound, onCover }) {
           ))}
         </ul>
       )}
-      {state.books?.length > MANY_ROWS && !state.all && (
+      {rows.length < found.length && (
         <button type="button" className="btn btn-small" onClick={() => setState((now) => ({ ...now, all: true }))}>{t('Show all')}</button>
       )}
       {state.waiting?.length > 0 && <small className="muted" role="status">{t('Still searching: {sites}', { sites: state.waiting.join(', ') })}</small>}
