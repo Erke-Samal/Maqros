@@ -1,0 +1,19 @@
+Maqros
+Copyright (C) 2026 Erke-Samal
+https://github.com/Erke-Samal/Maqros
+
+Maqros is under the GNU Affero General Public License, version 3 or later, see the file LICENSE.
+These additional terms are under section 7 of that license. They are for the code of Maqros,
+not for the third-party code in it, which keeps its own licenses.
+
+1. Keep this notice and the name of the author (section 7b). If you share a changed version or
+   another work that contains code of Maqros, also as a website, keep this attribution in its
+   README or documentation, and in its legal notices if it shows them:
+
+   Based on Maqros by Erke-Samal, https://github.com/Erke-Samal/Maqros
+
+2. Do not present Maqros as your own work, and mark a changed version as different from the
+   original (section 7c).
+
+3. The license gives no right to use the name Maqros or its logo as the name or the logo of
+   another version (section 7e). The attribution above is allowed.

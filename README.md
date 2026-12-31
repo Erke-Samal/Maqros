@@ -259,10 +259,13 @@ documentation.
 Copyright (C) 2026 [Erke-Samal](https://github.com/Erke-Samal), the author of Maqros.
 
 [AGPL-3.0-or-later](LICENSE): you may use, change and share Maqros. If you give your version to others, also as a website,
-it must stay open under the same license, and the name of the author must stay in it.
+it must stay open under the same license.
 
-The license is for the code. It gives no right to the name Maqros or its logo (section 7e of the license): a changed version
-needs its own name and logo. You may write that it is based on Maqros.
+A version of yours must also say where it comes from, with a link to the original:
+
+> Based on Maqros by Erke-Samal, https://github.com/Erke-Samal/Maqros
+
+It needs its own name and logo: the license gives no right to the name Maqros or its logo. The exact terms are in [NOTICE](NOTICE).
 
 Third-party code keeps its own license: foliate-js is MIT, PDF.js is Apache 2.0, PDFium is BSD and Apache 2.0, djvu-rs and marked are MIT,
 Tesseract with its language files is Apache 2.0,
