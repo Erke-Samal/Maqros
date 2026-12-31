@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the search of the library: words, "a phrase", author:tolkien, year:1950-1970, is:unread, and a minus before what is not wanted
 import { categoriesOf, languageCode } from './categories.js';
-
-const plain = (text) => String(text ?? '').normalize('NFC').toLowerCase().replaceAll('ё', 'е');
+import { looksLike, plain } from './spelling.js';
 
 // the names of the fields in the three languages of the program
 const FIELDS = {
@@ -17,6 +16,7 @@ const FIELDS = {
   format: 'format формат пішім',
   is: 'is это бұл',
 };
+const LOOSE = ['title', 'author', 'series', 'publisher']; // here a name can be written almost right
 const FIELD_OF = new Map(Object.entries(FIELDS).flatMap(([field, names]) => names.split(' ').map((name) => [name, field])));
 
 const STATES = {
@@ -59,26 +59,38 @@ function checkOf(field, value, nameOfCategory, nameOfLanguage) {
   }
 }
 
-// { check, words, fields }: check(book), words = the text without fields for the search inside the books, fields = were there any
+// { check, loose, words, fields }: check(book), loose(book) = the same when nothing was found, for words that are almost right. words = the text without fields for the search inside the books, fields = were there any
 export function readSearch(text, { nameOfCategory = String, nameOfLanguage = String } = {}) {
   const checks = [];
+  const looseChecks = [];
   const words = [];
   let fields = false;
   for (const [all, minus, name, quoted, open] of text.matchAll(/(-?)(?:(\p{L}+):)?(?:"([^"]*)"?|([^\s"]+))/gu)) {
     const value = plain(quoted ?? open).trim();
     if (!value) continue;
     const field = name && FIELD_OF.get(plain(name));
+    let near = null;
     let check = field && checkOf(field, value, nameOfCategory, nameOfLanguage);
     if (check || (minus && !name)) fields = true;
+    if (check && LOOSE.includes(field)) {
+      const isLike = looksLike(value);
+      near = (book) => isLike(book[field]);
+    }
     if (!check) {
       // "Dune: Messiah" and a field that is still being written are ordinary words
       const word = name ? plain(all.slice(minus.length)).replaceAll('"', '') : value;
-      check = (book) => plain([book.title, book.author, book.series, book.year, book.publisher, ...(book.shelves ?? []), ...(book.genres ?? [])].join(' ')).includes(word);
+      const isLike = looksLike(word);
+      const textOf = (book) => [book.title, book.author, book.series, book.year, book.publisher, ...(book.shelves ?? []), ...(book.genres ?? [])].join(' ');
+      check = (book) => plain(textOf(book)).includes(word);
+      near = (book) => isLike(textOf(book));
       if (!minus) words.push(name ? all : quoted ?? open);
     }
-    checks.push(minus ? (book) => !check(book) : check);
+    const exact = check;
+    checks.push(minus ? (book) => !exact(book) : exact);
+    looseChecks.push(minus || !near ? checks.at(-1) : near); // a minus takes away only what was meant
   }
-  return { check: (book) => checks.every((check) => check(book)), words: words.join(' '), fields };
+  const all = (list) => (book) => list.every((check) => check(book));
+  return { check: all(checks), loose: all(looseChecks), words: words.join(' '), fields };
 }
 
 // searches with a name, they stand among the shelves. only for this device

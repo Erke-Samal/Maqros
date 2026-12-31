@@ -58,6 +58,7 @@ const COMMANDS: &[&str] = &[
     "delete_catalog",
     "open_catalog",
     "search_catalog",
+    "search_free",
     "find_details",
     "found_about",
     "found_cover",

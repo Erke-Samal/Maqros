@@ -4,8 +4,8 @@
 
 I have technical books in many formats: C++ books in PDF and EPUB, math books scanned to DjVu, fiction in FB2. Every
 format needed its own program, and notes stayed inside each of them. Maqros opens all of them in the browser with the
-same buttons, the same search and one list of notes. It is a website and an app with the same pages. The interface follows Foliate: few controls, and the page is the
-main thing.
+same buttons, the same search and one list of notes. It is a website and an app with the same pages. The interface
+follows Foliate: few controls, and most of the window is the page.
 
 ## The parts
 
@@ -77,12 +77,16 @@ series is taken from the file while the book is being indexed, but never over wh
 Books can be copied out of a calibre library (`core/src/calibre.rs`). Its database is opened only for reading, and a path
 from it that leads out of its folder is refused. The page gets a list and names a book only by its number in it.
 
-The app goes to the internet in four places, and only when the reader asks for it.
+The app goes to the internet in these places, and only when the reader asks for it.
 
 - `desktop/src/catalogs.rs`: the OPDS catalogs that the reader has added. `core/src/opds.rs` reads the answers (OPDS 1 is
   XML, OPDS 2 is JSON) and has no network inside. The page never names an address: it gets numbers of links, and the app
   remembers what they mean. Every redirect is checked too. A link to another site, or to another port, goes on only after
   the reader agrees, a cover from another site is simply not shown, and a password goes only to the site it was written for.
+- `desktop/src/free.rs`: free books from Project Gutenberg and Wikisource. For the code they are catalogs that nobody has added,
+  so the same checks of addresses work here. The answers are put in order on the page (`client/src/utils/freeBooks.js`).
+  `core/src/safety.rs` looks at every file from a catalog before it is added: a PDF must begin like a PDF, a zip must open,
+  an EPUB must have its container file, and a program, alone or inside a zip, is refused. It is not an antivirus.
 - `desktop/src/finder.rs`: covers and descriptions from Google Books, Apple Books, FantLab, AniList and Open Library, all
   without a key. `sources.rs` knows how each site is asked and what it answers, and has no network inside. The page asks the
   sites at the same time and joins the answers (`client/src/utils/foundBooks.js`). It never names an address: it gets names
@@ -293,6 +297,14 @@ Lines of a pen (`core/src/ink.rs`, `client/src/reader/ink.js`) are kept only for
 points are in parts of the page width, so zoom and another screen do not move it. The lines are an svg inside the document of the
 page. With sync every book has its own file of lines, and the lines of two devices come together because nobody ever changes one,
 only adds or deletes it.
+
+The search in the library (`client/src/utils/bookSearch.js`, `spelling.js`) first looks for the words as they are written. If
+nothing is found, it tries the other keyboard layout, Latin letters for Russian and Kazakh ones, and words with one or two
+wrong letters. The page says which words it has used. Titles are not translated into other languages.
+
+Turning a page (`client/src/reader/turns.js`, `turns.css`): a page that slides to the side is moved by the engine and
+follows the finger. For the other kinds the browser takes a picture of the old page and of the new one (a view transition),
+and CSS moves the pictures. They start when the swipe ends.
 
 ## Speed
 

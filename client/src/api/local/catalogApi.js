@@ -10,6 +10,8 @@ export const addCatalog = ({ url, user, password }, hosts) => ask('add_catalog',
 export const deleteCatalog = (id) => ask('delete_catalog', { id });
 export const openCatalog = (id, link, hosts) => ask('open_catalog', { id, link, hosts }); // { title, next, search, entries }
 export const searchCatalog = (id, link, text, hosts) => ask('search_catalog', { id, link, text, hosts });
+// free books. library = gutenberg, wikisource-ru, -en, -mul. it is an id for downloadBook too
+export const searchFree = (library, text) => ask('search_free', { library, text }); // { entries, meant }
 export const catalogCover = (link) => convertFileSrc(`catalog-${link}`, 'cover');
 
 export const downloadBook = (id, link, hosts) => ask('download_book', { id, link, hosts }); // { number, name, size }

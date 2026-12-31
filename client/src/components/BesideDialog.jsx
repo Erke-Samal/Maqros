@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getEbooks } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
+import { findIn } from '../utils/spelling.js';
 import Dialog from './Dialog.jsx';
 
 const SHOWN = 50;
@@ -17,9 +18,7 @@ export default function BesideDialog({ onPick, onClose }) {
   }, []);
 
   const found = useMemo(() => {
-    const wanted = text.trim().toLowerCase();
-    return books
-      .filter((book) => `${book.title} ${book.author ?? ''}`.toLowerCase().includes(wanted))
+    return findIn(books, (book) => `${book.title} ${book.author ?? ''}`, text)
       .sort((a, b) => (b.progress > 0) - (a.progress > 0))
       .slice(0, SHOWN);
   }, [books, text]);

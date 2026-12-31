@@ -16,5 +16,5 @@ test('a cover never grows beyond its own pixels', () => {
 });
 
 test('a book opens at the pace of the theme, never too fast or too slow', () => {
-  assert.deepEqual([140, 220, 320, NaN].map(openTime), [360, 420, 480, 400]);
+  assert.deepEqual([140, 220, 320, NaN].map(openTime), [480, 520, 620, 500]);
 });

@@ -222,7 +222,7 @@ function addStyle(id, css) {
     style.id = id;
     document.head.append(style);
   }
-  style.textContent = css;
+  if (style.textContent !== css) style.textContent = css; // the same css again would count the whole page again
 }
 
 let bookFont;
@@ -300,28 +300,69 @@ async function applyPicture(wanted, photo) {
 
 let paintTimer;
 let aurora; // address of the painted picture
+const CLOUDS = isAndroid ? 480 : 640; // px, the folds of light are soft, a bigger picture only takes time
+const MOST_KEPT = 14; // pictures of the themes that were seen, a theme that comes back is there at once
+const kept = new Map(); // key → promise of an address
 let painted; // for which theme the clouds were painted
 let painting; // who asks for the same clouds again waits for them too, the bars of a phone take their colors
 
-function applyAurora(theme, wanted) {
+function cloudsOf(theme) {
   const glows = theme.live ? SKIES[skyNow()] : glowsOf(theme);
-  const key = wanted ? JSON.stringify([theme.bg, glows, theme.glass]) : '';
-  if (key !== painted) {
-    painted = key;
-    painting = paintClouds(key, { bg: theme.bg, glows, power: glowPower(theme) }, wanted);
+  const power = glowPower(theme);
+  return { key: JSON.stringify([theme.bg, glows, power]), colors: { bg: theme.bg, glows, power } };
+}
+
+function pictureOf({ key, colors }) {
+  let address = kept.get(key);
+  if (address) kept.delete(key); // the last one used is the last one thrown away
+  else {
+    const made = auroraPicture(colors, CLOUDS);
+    // it is unpacked before it is shown, or the window would be empty for a moment
+    address = Object.assign(new Image(), { src: made }).decode().catch(() => {}).then(() => made);
+  }
+  kept.set(key, address);
+  for (const [old, its] of kept) {
+    if (kept.size <= MOST_KEPT) break;
+    if (old === painted) continue;
+    kept.delete(old);
+    its.then((url) => setTimeout(() => URL.revokeObjectURL(url), 2000)); // the page may still show it
+  }
+  return address;
+}
+
+function applyAurora(theme, wanted) {
+  const clouds = wanted ? cloudsOf(theme) : { key: '' };
+  if (clouds.key !== painted) {
+    painted = clouds.key;
+    painting = paintClouds(clouds, wanted, !theme.label);
   }
   return painting;
 }
 
-async function paintClouds(key, colors, wanted) {
+async function paintClouds(clouds, wanted, slowly) {
   clearTimeout(paintTimer);
   // the colors are being moved in the editor: not a new picture for every step
-  if (wanted && document.documentElement.style.getPropertyValue('--aurora')) await new Promise((resolve) => { paintTimer = setTimeout(resolve, 90); });
-  if (key !== painted) return;
-  const last = aurora;
-  aurora = wanted ? auroraPicture(colors, isAndroid ? 480 : 960) : null;
-  if (last) setTimeout(() => URL.revokeObjectURL(last), 2000); // the page may still show it
+  if (slowly && wanted && aurora && !kept.has(clouds.key)) await new Promise((resolve) => { paintTimer = setTimeout(resolve, 90); });
+  if (clouds.key !== painted) return;
+  const next = wanted ? await pictureOf(clouds) : null;
+  if (clouds.key !== painted) return;
+  aurora = next;
   document.documentElement.style.setProperty('--aurora', aurora ? `url(${aurora})` : '');
+}
+
+// the reader looks at the themes: the clouds of the glass ones are painted while nothing else happens, one at a time
+export function prepareClouds(look) {
+  const waiting = allThemes(look).filter((theme) => theme.glass > 0 && !kept.has(cloudsOf(theme).key));
+  let timer;
+  const next = () => {
+    const theme = waiting.shift();
+    if (!theme) return;
+    timer = setTimeout(() => {
+      pictureOf(cloudsOf(theme)).then(next);
+    }, 120);
+  };
+  if (!look.eink && look.back !== 'picture') next();
+  return () => clearTimeout(timer);
 }
 
 export function applyLook(look) {

@@ -8,22 +8,26 @@ const SIDE = 0.28; // part of the screen
 const middle = ([a, b]) => ({ x: (a.screenX + b.screenX) / 2, y: (a.screenY + b.screenY) / 2 });
 const distance = ([a, b]) => Math.hypot(a.screenX - b.screenX, a.screenY - b.screenY);
 
-// place of a click on the screen of the app. the pages are iframes and count from their own corner
-export function sideOf(e, host) {
-  const { left, width } = host.getBoundingClientRect();
+// place of a click on the screen of the app. the pages are iframes and count from their own corner. up = the upper and the lower
+// part of the screen turn the pages, not its sides
+export function sideOf(e, host, up) {
+  const { left, top, width, height } = host.getBoundingClientRect();
   const iframe = e.view?.frameElement;
   let x = e.clientX;
+  let y = e.clientY;
   if (iframe) {
     const frame = iframe.getBoundingClientRect();
     x = frame.left + x * (frame.width / iframe.offsetWidth || 1);
+    y = frame.top + y * (frame.height / iframe.offsetHeight || 1);
   }
-  const part = (x - left) / width;
+  const part = up ? (y - top) / height : (x - left) / width;
   if (part < SIDE) return -1;
   return part > 1 - SIDE ? 1 : 0;
 }
 
-// getBox gives the element with the pages, its drag(x, smooth) moves them to the side. onSwipe(side) returns a promise, onPinch(ratio, point) is called once at the end
-export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwipe, onPinch }) {
+// getBox gives the element with the pages, its drag(x, smooth) moves them to the side. onSwipe(side) returns a promise, onPinch(ratio, point) is called once at the end.
+// isUp = pages are turned up and down, isLive = a page follows the finger, without it only the end of the swipe counts
+export function createTouch({ getBox, isFixed, canSwipe = isFixed, isUp = () => false, isLive = () => true, isBusy, onSwipe, onPinch }) {
   let start = null;
   let leaving = 0; // pages that are on their way out
   let last = Promise.resolve();
@@ -37,8 +41,9 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
       if (start?.dx && !leaving) box.drag(0);
       start = { fingers: distance(e.touches), at: middle(e.touches), ratio: 1 };
     } else if (e.touches.length === 1) {
-      const right = box.scrollWidth - box.clientWidth - box.scrollLeft;
-      start = { x: touch.screenX, y: touch.screenY, dx: 0, moves: [{ at: 0, t: e.timeStamp ?? 0 }], left: box.scrollLeft < 4, right: right < 4 };
+      const up = isUp();
+      const [before, whole, seen] = up ? [box.scrollTop, box.scrollHeight, box.clientHeight] : [box.scrollLeft, box.scrollWidth, box.clientWidth];
+      start = { x: touch.screenX, y: touch.screenY, up, dx: 0, moves: [{ at: 0, t: e.timeStamp ?? 0 }], left: before < 4, right: whole - seen - before < 4 };
     } else start = null;
   }
 
@@ -57,8 +62,9 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
       return;
     }
     if (!canSwipe() || isBusy()) return;
-    const dx = e.touches[0].screenX - start.x;
-    const dy = e.touches[0].screenY - start.y;
+    const byX = e.touches[0].screenX - start.x;
+    const byY = e.touches[0].screenY - start.y;
+    const [dx, dy] = start.up ? [byY, byX] : [byX, byY]; // along the way of the pages, and across it
     // the first centimetre decides: this is a swipe or the page is being moved up and down
     if (!start.sure) {
       if (Math.hypot(dx, dy) < SURE) return;
@@ -71,7 +77,7 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
     if (e.cancelable) e.preventDefault();
     start.dx = dx;
     start.moves.push({ at: dx, t: e.timeStamp ?? 0 });
-    if (!leaving) box.drag(dx); // a new swipe can start before the old page is away
+    if (!leaving && isLive()) box.drag(dx); // a new swipe can start before the old page is away
   }
 
   async function end(e) {
@@ -92,8 +98,8 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
     start = null;
     if ((was.dx || leaving) && e.cancelable) e.preventDefault(); // the browser can take a very fast swipe for a tap
     if (!was.dx) return;
-    if (e.type === 'touchcancel' || !swiped(was.dx, speedOf(was.moves, e.timeStamp), box.clientWidth)) {
-      if (!leaving) box.drag(0, true);
+    if (e.type === 'touchcancel' || !swiped(was.dx, speedOf(was.moves, e.timeStamp), was.up ? box.clientHeight : box.clientWidth)) {
+      if (!leaving && isLive()) box.drag(0, true);
       return;
     }
     leaving += 1;
@@ -103,13 +109,13 @@ export function createTouch({ getBox, isFixed, canSwipe = isFixed, isBusy, onSwi
 
   async function leave(box, side) {
     try {
-      await box.drag(side * box.clientWidth, true);
+      if (isLive()) await box.drag(side * box.clientWidth, true);
       await onSwipe(-side);
     } catch (err) {
       console.error(err); // the next swipe must work anyway
     }
     leaving -= 1;
-    if (!leaving) await box.drag(0, true); // a page that was not ready comes in now. at the end of the book the old one comes back
+    if (!leaving && isLive()) await box.drag(0, true); // a page that was not ready comes in now. at the end of the book the old one comes back
   }
 
   const events = { touchstart: begin, touchmove: follow, touchend: end, touchcancel: end };

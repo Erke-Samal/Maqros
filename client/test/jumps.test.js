@@ -18,6 +18,12 @@ test('a name that starts with the letters is the first', () => {
   assert.deepEqual(titles('нет такого'), []);
 });
 
+test('almost right letters find too', () => {
+  assert.deepEqual(titles('обелмск'), ['Чёрный обелиск', 'Обелиск']);
+  assert.deepEqual(titles('dune'), ['Dune', 'Fear is the mind-killer']);
+  assert.deepEqual(titles('remark'), ['Чёрный обелиск']);
+});
+
 test('a note opens its place in the book, or the page of notes', () => {
   const jump = (text) => findJumps(text, { books, notes, places }).find((one) => one.icon === 'note').to;
   assert.equal(jump('fear'), '/read/3?at=a%2Fb');

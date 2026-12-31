@@ -21,8 +21,10 @@ const EXPLAINED = {
   Margins: { small: 'The lines are longer', normal: 'As in most books', big: 'Narrow lines, more air' },
   Paragraphs: { book: 'As the publisher has made it', indent: 'As in a printed book', space: 'As on a web page' },
   'Text edges': { book: 'As the publisher has made it', left: 'The spaces between words are the same', justify: 'Both edges are straight' },
-  Layout: { paginated: 'Pages are turned to the side', scrolled: 'The text goes down without a break', false: 'Pages are turned to the side', true: 'All pages one under another, for webtoons' },
+  Layout: { paginated: 'Pages are turned one by one', scrolled: 'The text goes down without a break', false: 'Pages are turned one by one', true: 'All pages one under another, for webtoons' },
   'Turning of the screen': { up: 'The book stands even when the phone lies on its side', side: 'The book lies on its side, for wide pages', free: 'The book turns together with the phone' },
+  'Turning of pages': { slide: 'The page goes after the finger', leaf: 'The page turns around its edge, like paper', over: 'The page goes off the next one', fade: 'One page melts into the other', none: 'The next page is there at once' },
+  'Where the pages go': { side: 'Swipe or tap at the left and right side', up: 'Swipe up and down, or tap at the top and the bottom' },
   'Remind me to rest': { 0: 'No reminders', 25: 'A quiet message after 25 minutes of reading', 45: 'A quiet message after 45 minutes of reading' },
   'Reading direction': { ltr: 'Comics of Europe and America', rtl: 'Manga: the next page is on the left' },
 };
@@ -193,6 +195,17 @@ export function TextLook({ settings, onChange, fonts, onAddFonts, onDeleteFont }
   );
 }
 
+export function PageTurns({ habits, onHabits }) {
+  const set = (key) => (value) => onHabits({ ...habits, [key]: value });
+  return (
+    <>
+      <Choice label="Turning of pages" value={habits.pages} onChange={set('pages')} options={[['slide', 'Slide'], ['leaf', 'Leaf'], ['over', 'Over'], ['fade', 'Melt'], ['none', 'At once']]} />
+      <Choice label="Where the pages go" value={habits.way} onChange={set('way')} options={[['side', 'To the side'], ['up', 'Up and down']]} />
+      {habits.pages !== 'none' && <Choice label="Pace of turning" value={habits.turnPace} onChange={set('turnPace')} options={[['calm', 'Slow'], ['usual', 'Usual'], ['quick', 'Quick']]} />}
+    </>
+  );
+}
+
 // only a phone: the program stands still in the hand, the reader decides when it turns
 export function Turning({ habits, onHabits }) {
   if (!canTurnScreen) return null;
@@ -205,10 +218,6 @@ export function Rest({ settings, habits, onHabits }) {
       <label className="switch">
         <input type="checkbox" checked={habits.ruler} onChange={(e) => onHabits({ ...habits, ruler: e.target.checked })} />
         {t('Reading ruler: only a few lines are bright')}
-      </label>
-      <label className="switch">
-        <input type="checkbox" checked={habits.shift} onChange={(e) => onHabits({ ...habits, shift: e.target.checked })} />
-        {t('Pages slide when they are turned')}
       </label>
       {canKeepAwake && (
         <label className="switch" title={t('Before it goes out Maqros warns you')}>
@@ -298,6 +307,7 @@ export default function ReaderSettings({ settings, onChange, onZoom, fixed, comi
             {window.innerWidth < window.innerHeight && <p className="muted small-hint">{canTurnScreen ? t('Two pages need a wide screen: choose “On its side” below') : t('Two pages need a wide window')}</p>}
           </>
         )}
+        {(fixed ? !comic?.strip : settings.flow === 'paginated') && <PageTurns habits={habits} onHabits={onHabits} />}
         <Turning habits={habits} onHabits={onHabits} />
         <label className="switch">
           <input type="checkbox" checked={Boolean(settings.own)} onChange={(e) => set('own')(e.target.checked)} />

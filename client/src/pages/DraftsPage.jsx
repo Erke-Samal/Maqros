@@ -10,6 +10,7 @@ import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import Popover from '../components/Popover.jsx';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
+import { findIn } from '../utils/spelling.js';
 import { formatDate } from '../utils/format.js';
 import { useKept } from '../utils/kept.js';
 import { finishTrash, onRestored, restoreNote, trashNote, withoutTrash } from '../utils/noteTrash.js';
@@ -52,8 +53,7 @@ export default function DraftsPage() {
     toast(t('Deleted: {title}', { title: title || t('Without a title') }), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id) });
   }
 
-  const text = search.trim().toLowerCase();
-  const shown = drafts.filter((draft) => [draft.title, draft.author, draft.start].join(' ').toLowerCase().includes(text));
+  const shown = findIn(drafts, (draft) => [draft.title, draft.author, draft.start].join(' '), search);
 
   return (
     <section className="drafts-page">

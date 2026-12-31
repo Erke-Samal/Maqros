@@ -23,7 +23,7 @@ const PLACES = [
   { to: '/library/reading', icon: 'library', label: 'Reading now' },
   { to: '/library/favorites', icon: 'star', label: 'Favorites' },
   { to: '/library/finished', icon: 'check', label: 'Finished' },
-  ...(hasCatalogs ? [{ to: '/catalogs', icon: 'globe', label: 'Catalogs' }] : []),
+  ...(hasCatalogs ? [{ to: '/catalogs', icon: 'globe', label: 'Find books' }] : []),
   { to: '/notes', icon: 'note', label: 'Notes & thoughts' },
   { to: '/words', icon: 'tag', label: 'Words' },
   ...(hasReview ? [{ to: '/words/review', icon: 'review', label: 'Review' }] : []),
@@ -132,7 +132,12 @@ export default function QuickJump({ commands, onClose }) {
           </Fragment>
         ))}
       </ul>
-      {!found.length && <p className="muted jump-none">{t('Nothing found')}</p>}
+      {!found.length && (
+        <p className="muted jump-none">
+          {t('Nothing found')}
+          {hasCatalogs && <button type="button" className="btn btn-small" onClick={() => { onClose(); navigate('/catalogs', { state: { find: text.trim() } }); }}><Icon name="globe" size={14} /> {t('Find on the internet')}</button>}
+        </p>
+      )}
       {isComputer && <p className="jump-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> {t('choose')}</span><span><kbd>Enter</kbd> {t('open')}</span><span><kbd>Esc</kbd> {t('close')}</span></p>}
     </dialog>
   );

@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* the pictures of two pages while one is turned, see turns.js. the rest of the program is not a part of it */
+[data-turning] { view-transition-name: none; }
+[data-turning]::view-transition { pointer-events: none; }
+[data-turning]::view-transition-group(page) { overflow: clip; animation: none; }
+[data-turning]::view-transition-image-pair(page) { isolation: isolate; }
+[data-turning]::view-transition-old(page), [data-turning]::view-transition-new(page) { height: 100%; background: var(--turn-paper); mix-blend-mode: normal; animation: none var(--turn-time) cubic-bezier(0.4, 0.05, 0.25, 1) both; }
+/* the page that moves lies on top: forward it is the old one, back the new one */
+[data-turning]::view-transition-old(page) { z-index: 1; }
+[data-turn-back]::view-transition-old(page) { z-index: 0; }
+[data-turn-back]::view-transition-new(page) { z-index: 1; }
+
+[data-turning='fade']::view-transition-old(page) { animation-name: turn-out; }
+@keyframes turn-out { to { opacity: 0; } }
+[data-turning='fade'][data-turn-back]::view-transition-old(page) { animation-name: none; }
+[data-turning='fade'][data-turn-back]::view-transition-new(page) { animation-name: turn-in; }
+@keyframes turn-in { from { opacity: 0; } }
+
+/* where the page is when it is away: --x and --y for a move, --rx and --ry around the edge */
+[data-turn-way='left'] { --turn-x: -100%; --turn-ry: -100deg; --turn-edge: 0 50%; }
+[data-turn-way='right'] { --turn-x: 100%; --turn-ry: 100deg; --turn-edge: 100% 50%; }
+[data-turn-way='up'] { --turn-y: -100%; --turn-rx: 100deg; --turn-edge: 50% 0; }
+[data-turn-way='down'] { --turn-y: 100%; --turn-rx: -100deg; --turn-edge: 50% 100%; }
+/* back is the same way in the other direction, so the page comes from the side where it has gone */
+[data-turn-back][data-turn-way='left'] { --turn-x: 100%; --turn-ry: 100deg; --turn-edge: 100% 50%; }
+[data-turn-back][data-turn-way='right'] { --turn-x: -100%; --turn-ry: -100deg; --turn-edge: 0 50%; }
+[data-turn-back][data-turn-way='up'] { --turn-y: 100%; --turn-rx: -100deg; --turn-edge: 50% 100%; }
+[data-turn-back][data-turn-way='down'] { --turn-y: -100%; --turn-rx: 100deg; --turn-edge: 50% 0; }
+
+[data-turning='slide']::view-transition-old(page) { animation-name: turn-off; }
+[data-turning='slide']::view-transition-new(page) { animation-name: turn-on; }
+[data-turning='slide'][data-turn-back]::view-transition-old(page) { animation-name: turn-on; animation-direction: reverse; }
+[data-turning='slide'][data-turn-back]::view-transition-new(page) { animation-name: turn-off; animation-direction: reverse; }
+@keyframes turn-off { to { transform: translate(var(--turn-x, 0), var(--turn-y, 0)); } }
+@keyframes turn-on { from { transform: translate(calc(var(--turn-x, 0%) * -1), calc(var(--turn-y, 0%) * -1)); } }
+
+[data-turning='over']::view-transition-old(page) { box-shadow: 0 0 34px #00000055; animation-name: turn-off; }
+[data-turning='over']::view-transition-new(page) { animation-name: turn-under; }
+[data-turning='over'][data-turn-back]::view-transition-old(page) { box-shadow: none; animation-name: turn-under; animation-direction: reverse; }
+[data-turning='over'][data-turn-back]::view-transition-new(page) { box-shadow: 0 0 34px #00000055; animation-name: turn-off; animation-direction: reverse; }
+@keyframes turn-under { from { filter: brightness(0.82); transform: translate(calc(var(--turn-x, 0%) * -0.12), calc(var(--turn-y, 0%) * -0.12)); } }
+
+/* the leaf is not flat: a soft shadow at the edge where it is held and one at the edge that flies */
+[data-turning='leaf'] { --turn-shape: linear-gradient(90deg, #00000024, #0000 16%, #0000 72%, #0000001c); }
+[data-turning='leaf'][data-turn-way='up'], [data-turning='leaf'][data-turn-way='down'] { --turn-shape: linear-gradient(#00000024, #0000 16%, #0000 72%, #0000001c); }
+[data-turning='leaf']:not([data-turn-back])::view-transition-old(page), [data-turning='leaf'][data-turn-back]::view-transition-new(page) { background: var(--turn-shape), var(--turn-paper); }
+/* a leaf stands up around its edge, gets darker as it turns from the light, and the page under it comes out of its shadow */
+[data-turning='leaf']::view-transition-old(page), [data-turning='leaf']::view-transition-new(page) { transform-origin: var(--turn-edge); backface-visibility: hidden; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+[data-turning='leaf']::view-transition-old(page) { animation-name: turn-leaf; }
+[data-turning='leaf']::view-transition-new(page) { animation-name: turn-shade; }
+[data-turning='leaf'][data-turn-back]::view-transition-old(page) { animation-name: turn-shade; animation-direction: reverse; }
+[data-turning='leaf'][data-turn-back]::view-transition-new(page) { animation-name: turn-leaf; animation-direction: reverse; }
+@keyframes turn-leaf {
+  from { filter: brightness(1); transform: perspective(480vmax) rotateX(0deg) rotateY(0deg); }
+  to { filter: brightness(0.78); transform: perspective(480vmax) rotateX(var(--turn-rx, 0deg)) rotateY(var(--turn-ry, 0deg)); }
+}
+@keyframes turn-shade { from { filter: brightness(0.84); } }

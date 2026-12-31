@@ -54,12 +54,15 @@ function Letters({ look }) {
   );
 }
 
+// outside of the list: a new function would build the cards again after every choice
+const Library = ({ look, onLook }) => <ShelfLook look={look} onLook={onLook} brief />;
+
 // title, about, and Body or the name of a drawing
 const setupOf = (phone) => [
-  { logo: true, title: 'Welcome to Maqros', about: 'A few questions, and the program is yours. Every answer can be changed later in the settings.', Body: Language },
+  { logo: true, title: 'Welcome to Maqros', about: 'A few questions to set the program up. You can change every answer later in the settings.', Body: Language },
   { title: 'Colors', about: 'Every theme has a light and a dark side.', Body: ThemeChoice },
   ...(phone ? [{ title: 'Which hand holds the phone?', about: 'The menu of an open book and the button that brings you back will lie under your thumb.', Body: Hand }] : []),
-  { title: 'Library', about: 'How your books are shown.', Body: ({ look, onLook }) => <ShelfLook look={look} onLook={onLook} brief /> },
+  { title: 'Library', about: 'How your books are shown and what they stand on.', Body: Library },
   { title: 'Open book', about: 'How many buttons stay around the page.', Body: PageLook },
   { title: 'Letters', about: 'Take the size that is comfortable for your eyes.', Body: Letters },
 ];
@@ -68,20 +71,20 @@ const lessonOf = (phone) => [
   { ask: true, scene: 'turn', title: 'How to use Maqros', about: 'A few short pictures, less than a minute.' },
   ...(phone ? [
     { scene: 'turn', title: 'Turn the pages', about: 'Tap the right side of the page or swipe. The left side goes back.' },
-    { scene: 'bars', title: 'The middle calls the buttons', about: 'Tap the middle of the page: the buttons come, one more tap and they go away. Behind the round menu are reading aloud, translation, search and the pen.' },
+    { scene: 'bars', title: 'The middle calls the buttons', about: 'Tap the middle of the page to show the buttons, tap again to hide them. Reading aloud, translation, search and the pen are in the round menu.' },
     { scene: 'mark', title: 'Mark what you like', about: 'Hold a finger on a word and choose a color. The word can be translated or get a note there too. A tap on a mark opens it again.' },
-    { scene: 'size', title: 'Bigger letters', about: 'Move two fingers apart. The font, the paper and the margins are behind the button “Aa”.' },
+    { scene: 'size', title: 'Bigger letters', about: 'Move two fingers apart. The font, the paper and the margins are under the button “Aa”.' },
     { scene: 'add', title: 'Add books', about: 'The plus in the library takes files. A book can also be opened from the files of the phone or from a messenger.' },
     { scene: 'hold', title: 'What does this button do?', about: 'Hold a finger on any button, and it tells you.' },
   ] : [
     { scene: 'turn', title: 'Turn the pages', about: 'With the arrow keys or with the wheel of the mouse.' },
-    { scene: 'bars', title: 'A click calls the buttons', about: 'Click the page: the buttons come, one more click and they go away. Behind the three dots are reading aloud, translation, search and the pen.' },
+    { scene: 'bars', title: 'A click calls the buttons', about: 'Click the page to show the buttons, click again to hide them. Reading aloud, translation, search and the pen are under the three dots.' },
     { scene: 'mark', title: 'Mark what you like', about: 'Select words with the mouse and choose a color. They can be translated or get a note there too. A click on a mark opens it again.' },
-    { scene: 'size', title: 'Bigger letters', about: 'Press plus or minus. The font, the paper and the margins are behind the button “Aa”.' },
+    { scene: 'size', title: 'Bigger letters', about: 'Press plus or minus. The font, the paper and the margins are under the button “Aa”.' },
     { scene: 'add', title: 'Add books', about: 'Drop files on the library or press the plus.' },
     { scene: 'jump', title: 'Quick jump', about: 'Ctrl K finds a book, a page of the program or a setting by its name. The question mark shows all the keys.' },
   ]),
-  { last: true, title: 'You can watch it again', about: 'The lesson and the setup wait for you in the settings, on the tab “About”.' },
+  { last: true, title: 'You can watch it again', about: 'You can open the lesson and the setup again in the settings, on the tab “About”.' },
 ];
 
 export default function Guide({ part, again, onEnd, ...forLook }) {

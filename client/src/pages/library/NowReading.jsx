@@ -13,7 +13,7 @@ export default function NowReading({ books, onOpen }) {
         const about = `/book/${book.id}`;
         const chapter = !i && placeOf(book).chapter;
         return (
-          <article key={book.id} className={`now-book${i ? '' : ' now-first'}`}>
+          <article key={book.id} data-book={book.id} className={`now-book${i ? '' : ' now-first'}`}>
             <Link to={`/read/${book.id}`} className="now-cover" aria-label={t('Read “{title}”', book)}><EbookCover book={book} /></Link>
             <div className="now-info">
               <Link to={about} className="now-title" onClick={(e) => onOpen(e, about)}>{book.title}</Link>

@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.js';
 import { canFind } from '#api/finderApi.js';
+import { hasCatalogs } from '#api/catalogApi.js';
 import { arrangeBook, deleteEbook, getEbooks, getTrash, hasShelves, hasTrash, pickBooks, readPicked, restoreEbook, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import AddToShelfDialog from '../components/AddToShelfDialog.jsx';
 import ArrangeManyDialog from '../components/ArrangeManyDialog.jsx';
@@ -25,6 +26,7 @@ import BookPanel from './library/BookPanel.jsx';
 import NowReading from './library/NowReading.jsx';
 import Showcase from './library/Showcase.jsx';
 import { Bar, isReading, MoreButton, percentOf } from './library/parts.jsx';
+import useHold from '../utils/useHold.js';
 import { useKept } from '../utils/kept.js';
 import './library/library.css';
 import { locale, message, t } from '../i18n/index.js';
@@ -119,7 +121,7 @@ export default function LibraryPage({ look, onLook }) {
   const [view, setView] = useSaved('library-view', VIEWS);
   const [covers, setCovers] = useSaved('library-covers', COVERS);
   const [picked, setPicked] = useState(null); // ids of the books that are selected, null = books open as usual
-  const [shelving, setShelving] = useState(false); // the dialog that puts them on a shelf
+  const [shelving, setShelving] = useState(null); // the dialog that puts books on a shelf: 'picked' or one book
   const [arranging, setArranging] = useState(false); // the dialog that changes all of them
   const [searches, setSearches] = useState(loadSearches);
   const [naming, setNaming] = useState(false); // the dialog that gives the search a name
@@ -128,7 +130,7 @@ export default function LibraryPage({ look, onLook }) {
   const [uploading, setUploading] = useState(null); // { name, number, total }
   const [failed, setFailed] = useState([]); // [{ name, reason }]
   const [editing, setEditing] = useState(null); // the book in the dialog
-  const [menuOf, setMenuOf] = useState(null); // the book whose menu is open, on a touch screen
+  const [menuOf, setMenuOf] = useState(null); // the book whose menu is open
   const [dragging, setDragging] = useState(false);
   const [waiting, setWaiting] = useState(0); // books without an index for the search
   const [inText, setInText] = useState(false); // the search found something inside the books
@@ -357,9 +359,9 @@ export default function LibraryPage({ look, onLook }) {
   const doubles = useMemo(() => doublesOf(ebooks), [ebooks]);
   const onShelf = ebooks.filter((b) => shelf.keep(b) && isInGroup(b, group) && (!group.doubles || doubles.has(b.id)) && isSaved(b));
   const formats = [...new Set(onShelf.map((b) => FORMATS[b.format]))].sort();
-  const shown = onShelf
-    .filter((b) => format === 'all' || FORMATS[b.format] === format)
-    .filter(wanted.check)
+  const ofFormat = onShelf.filter((b) => format === 'all' || FORMATS[b.format] === format);
+  const exact = ofFormat.filter(wanted.check);
+  const shown = (exact.length || !text ? exact : ofFormat.filter(wanted.loose))
     .sort(group.series ? bySeries : group.doubles ? SORTS.title.order : SORTS[sort].order);
   const { nameOf, order } = (!group.series && GROUPS[grouping]) || GROUPS.none;
   const sections = nameOf ? groupBooks(shown, nameOf).map(([name, list]) => [name, order && name ? list.sort(order) : list]) : [[null, shown]];
@@ -410,6 +412,12 @@ export default function LibraryPage({ look, onLook }) {
       setChosenId(book.id);
     },
   } : { onClick: (e) => open(e, to) });
+
+  const holding = useHold((id) => {
+    const book = !picked && ebooks.find((one) => String(one.id) === id);
+    if (book) setMenuOf(book);
+    return Boolean(book);
+  });
 
   const many = onShelf.length > 1 || inGroup;
   // what is needed now and then is behind the three dots
@@ -479,6 +487,7 @@ export default function LibraryPage({ look, onLook }) {
   return (
     <section
       className={`library library-${shape}${told ? ' library-panel' : ''}`}
+      {...holding}
       onDragStart={(e) => e.preventDefault()} // a long press on a cover drags its picture, that is not a new book
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes('Files')) return;
@@ -552,7 +561,9 @@ export default function LibraryPage({ look, onLook }) {
         </div>
       )}
       {ebooks.length > 0 && shown.length === 0 && !(text && inText) && (
-        <EmptyState drawing={onShelf.length ? 'nothing' : 'shelf'} title={onShelf.length ? t('Nothing found') : t('This shelf is empty')} text={onShelf.length ? t('Try another word or format.') : t(shelf.empty ?? '')} />
+        <EmptyState drawing={onShelf.length ? 'nothing' : 'shelf'} title={onShelf.length ? t('Nothing found') : t('This shelf is empty')} text={onShelf.length ? t('Try another word or format.') : t(shelf.empty ?? '')}>
+          {hasCatalogs && text.trim() && !text.includes(':') && <Link to="/catalogs" state={{ find: text.trim() }} className="btn"><Icon name="globe" size={16} /> {t('Find on the internet')}</Link>}
+        </EmptyState>
       )}
 
       {isShowcase && <Showcase books={ebooks} sorted={shown} onOpen={open} />}
@@ -569,7 +580,7 @@ export default function LibraryPage({ look, onLook }) {
       {name !== null && <h2 className="shelf-heading">{name || t('Nothing is known')} <span className="muted">{list.length}</span></h2>}
       <ul className={`${isTable ? 'book-table' : view === 'list' ? 'shelf-list' : `shelf-grid covers-${covers}`}${withNames ? '' : ' without-names'}${withRead ? '' : ' without-read'}${withSeries ? '' : ' without-series'}${first ? ' shelf-first' : ''}`}>
         {list.map((book) => (isTable ? (
-          <li key={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}${told?.id === book.id ? ' book-told' : ''}`} onDoubleClick={picked ? undefined : () => navigate(`/read/${book.id}`)}>
+          <li key={book.id} data-book={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}${told?.id === book.id ? ' book-told' : ''}`} onDoubleClick={picked ? undefined : () => navigate(`/read/${book.id}`)}>
             <Link to={`/book/${book.id}`} className="book-row" {...pressing(book, `/book/${book.id}`)}>
               <span className="cover-place">{picked ? <span className={`table-mark${picked.has(book.id) ? ' on' : ''}`}>{picked.has(book.id) && <Icon name="check" size={16} />}</span> : <EbookCover book={book} />}</span>
               <span className="book-title">{book.title}</span>
@@ -581,7 +592,7 @@ export default function LibraryPage({ look, onLook }) {
             {!picked && <MoreButton book={book} onMenu={setMenuOf} />}
           </li>
         ) : (
-          <li key={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}`}>
+          <li key={book.id} data-book={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}`}>
             <Link to={`/read/${book.id}`} className="book-link" aria-label={t('Read “{title}”', book)} title={withNames ? undefined : book.title} {...pressing(book, `/read/${book.id}`)}>
               <span className="cover-place"><EbookCover book={book} /></span>
             </Link>
@@ -622,7 +633,7 @@ export default function LibraryPage({ look, onLook }) {
         <div className="picked-bar" role="toolbar" aria-label={t('Selected books')}>
           <strong>{t('{count} selected', { count: picked.size })}</strong>
           <button type="button" className="btn btn-flat" onClick={() => setPicked(shown.every((b) => picked.has(b.id)) ? new Set() : new Set(shown.map((b) => b.id)))}>{t('Select all')}</button>
-          {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setShelving(true)}><Icon name="library" size={16} /> {t('To a shelf')}</button>}
+          {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setShelving('picked')}><Icon name="library" size={16} /> {t('To a shelf')}</button>}
           {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setArranging(true)}><Icon name="edit" size={16} /> {t('Edit')}</button>}
           {canFind && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setFinding(ebooks.filter((b) => picked.has(b.id)))}><Icon name="search" size={16} /> {t('Find covers')}</button>}
           <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => forPicked((book) => updateEbook(book.id, { favorite: true }))}><Icon name="star" size={16} /> {t('To favorites')}</button>
@@ -655,10 +666,13 @@ export default function LibraryPage({ look, onLook }) {
         <AddToShelfDialog
           names={shelves}
           onChoose={async (name) => {
-            setShelving(false);
-            await forPicked((book) => arrangeBook(book.id, { series: book.series, seriesNumber: book.seriesNumber, shelves: [...new Set([...book.shelves, name])] }));
+            setShelving(null);
+            const put = (book) => arrangeBook(book.id, { series: book.series, seriesNumber: book.seriesNumber, shelves: [...new Set([...book.shelves, name])] });
+            if (shelving === 'picked') return void await forPicked(put);
+            await put(shelving).then(() => toast(t('The book is on the shelf “{name}”', { name }), { icon: 'check' }), (err) => toast(err.message));
+            await load();
           }}
-          onClose={() => setShelving(false)}
+          onClose={() => setShelving(null)}
         />
       )}
 
@@ -693,6 +707,9 @@ export default function LibraryPage({ look, onLook }) {
           book={menuOf}
           onAbout={() => navigate(`/book/${menuOf.id}`)}
           onFavorite={() => { setMenuOf(null); toggleFavorite(menuOf); }}
+          onShelf={hasShelves ? () => { setMenuOf(null); setShelving(menuOf); } : undefined}
+          onFind={canFind ? () => { setMenuOf(null); setFinding([menuOf]); } : undefined}
+          onSelect={() => { setMenuOf(null); setPicked(new Set([menuOf.id])); }}
           onEdit={() => { setMenuOf(null); setEditing(menuOf); }}
           onDelete={() => { setMenuOf(null); askToDelete(menuOf); }}
           onClose={() => setMenuOf(null)}

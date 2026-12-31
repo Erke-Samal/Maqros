@@ -48,10 +48,17 @@ export async function growCover(link, go) {
   requestAnimationFrame(() => copy.remove());
 }
 
-// one look melts into another one
-export function melt(change) {
-  if (!document.startViewTransition || isStill() || document.visibilityState === 'hidden') return change();
-  document.startViewTransition(change).ready.catch(() => {}); // the next change came before this one was over
+// the whole page gets other colors at once. every button would fade by itself at another pace, and a slow phone counts all of
+// them for every frame. after it the page is painted from the beginning: an engine keeps old pieces of the layers behind glass
+// until something is scrolled
+let settling = 0;
+export function calmly(change) {
+  const root = document.documentElement;
+  const mine = ++settling;
+  root.setAttribute('data-changing', '');
+  change();
+  const later = globalThis.requestAnimationFrame ?? setTimeout;
+  later(() => later(() => mine === settling && root.removeAttribute('data-changing')));
 }
 
 const FASTER = 1.25; // nobody waits for a window that is not needed any more

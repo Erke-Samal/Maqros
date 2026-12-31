@@ -24,7 +24,7 @@ export const ABOUT = {
   'Reading ruler': 'Only a few lines are bright, the others are pale',
   'Draw on the page': 'Pen, marker and rubber. What is drawn stays with the page',
   'Cut out a picture': 'Put a frame around a part of the page and save it as a note',
-  'Only the book': 'All buttons go away. A tap in the middle brings them back',
+  'Only the book': 'Hides all buttons. A tap in the middle brings them back',
   'Move the book by itself': 'The text goes on without your hands, the speed can be changed',
   'Translation of the chapter': 'The pages are shown in another language, the book itself is not changed',
   'How much to translate': 'One page, a chapter, up to a page or the whole book',

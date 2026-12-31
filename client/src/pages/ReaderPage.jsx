@@ -59,6 +59,7 @@ import { safeName } from '../utils/obsidian.js';
 import useBack from '../utils/useBack.js';
 import { usePhone } from '../utils/useWide.js';
 import './reader.css';
+import '../reader/turns.css';
 
 // "12 / 1312", type a number and press Enter to go there
 function PageBox({ page, pages, onGo }) {
@@ -214,7 +215,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setPeek({ id: note.id, ...at });
   }
 
-  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onPicture: setPicture, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, slides: habits.shift, onActive: () => onActive(side) });
+  const book = useBookView({ ebookId, hostRef, startAt: params.get('at'), hit: params.get('hit'), settings: look, highlights, ink: ink.strokes, active, isCopy, hideCursor: idle, onOpenNote: openNote, onFootnote: setFootnote, onPicture: setPicture, onKey: handleKey, onTap: closeSmall, onMiddle: pressMiddle, onPinch: pinch, onMove, habits, onActive: () => onActive(side) });
   const { place, selection } = book;
   const recognizer = useRecognizer({
     book, ebookId, isCopy, page: place?.page ?? place?.section.current,

@@ -1192,13 +1192,15 @@ export class Paginator extends HTMLElement {
         }
         e.preventDefault()
         if (state.other) return
+        state.by ??= this.getSwipe?.() ?? {} // Maqros: { up, turn } when the page does not follow the finger
         const touch = e.changedTouches[0]
         const x = touch.screenX, y = touch.screenY
         // Maqros: the first centimetre says where the finger goes. a move across the pages turns nothing
         if (!this.#touchScrolled) {
-            const along = this.#vertical ? y - this.#from.y : x - this.#from.x
-            const across = this.#vertical ? x - this.#from.x : y - this.#from.y
-            state.moves.push({ at: -(this.#vertical ? y : x), t: e.timeStamp })
+            const down = state.by.turn ? state.by.up : this.#vertical
+            const along = down ? y - this.#from.y : x - this.#from.x
+            const across = down ? x - this.#from.x : y - this.#from.y
+            state.moves.push({ at: -(down ? y : x), t: e.timeStamp })
             if (Math.hypot(along, across) < 10) return
             if (Math.abs(along) < Math.abs(across) * 1.2) return state.other = true
             this.#slide?.stop()
@@ -1210,8 +1212,8 @@ export class Paginator extends HTMLElement {
         const dx = state.x - x, dy = state.y - y
         state.x = x
         state.y = y
-        state.moves.push({ at: -(this.#vertical ? y : x), t: e.timeStamp })
-        this.scrollBy(dx, dy)
+        state.moves.push({ at: -((state.by.turn ? state.by.up : this.#vertical) ? y : x), t: e.timeStamp })
+        if (!state.by.turn) this.scrollBy(dx, dy)
     }
     #onTouchEnd(e) {
         const turned = this.#touchScrolled
@@ -1226,11 +1228,12 @@ export class Paginator extends HTMLElement {
         }
 
         if (!turned) return // Maqros: a tap, or a move across
-        const { moves } = this.#touchState
+        const { moves, by } = this.#touchState
         const touch = e.changedTouches[0]
-        const moved = this.#vertical ? this.#from.y - touch.screenY : this.#from.x - touch.screenX
+        const moved = (by.turn ? by.up : this.#vertical) ? this.#from.y - touch.screenY : this.#from.x - touch.screenX
         const speed = e.type === 'touchcancel' ? 0 : this.speedOf?.(moves, e.timeStamp) ?? 0
         const way = e.type === 'touchcancel' ? 0 : this.swiped?.(moved, speed, this.size) ?? 0
+        if (by.turn) return void (way && by.turn(way))
         this.snap(this.#rtl ? -way : way, way ? speed : 0)
     }
     // allows one to process rects as if they were LTR and horizontal
@@ -1277,7 +1280,7 @@ export class Paginator extends HTMLElement {
             const from = element[scrollProp]
             const way = Math.min(1, Math.abs(offset - from) / size)
             // a quick push ends sooner. more than 3 would throw the page over its place
-            const time = byFinger ? Math.max(150, 170 + 150 * way - 60 * Math.min(1, this.#pushed)) : 300
+            const time = byFinger ? Math.max(150, 170 + 150 * way - 60 * Math.min(1, this.#pushed)) : 300 * (this.getPace?.() ?? 1)
             const push = byFinger ? Math.min(3, Math.max(1.2, this.#pushed * time / Math.max(1, way * size))) : 2.4
             const slide = this.#slide = animate(from, offset, time, glide(push),
                 x => element[scrollProp] = x)

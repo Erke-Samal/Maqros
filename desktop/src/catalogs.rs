@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Catalogs of other libraries. It asks only the ones that the reader has added.
+//! Catalogs of other libraries. It asks only the ones that the reader has added, and the two of `free.rs` when a book is
+//! looked for on the internet.
 //!
 //! The page can not name an address. It names the number of a link that was in an answer of a catalog.
 //! A link to another site needs a yes from the reader: the error has `host`, and the page asks again with it in `hosts`.
 use crate::commands::Shelf;
+use crate::free;
 use base64::prelude::{BASE64_STANDARD, Engine};
-use maqros_core::{Catalog, Error, Feed, Result, Searching, fill_template, read_feed, search_template};
+use maqros_core::{Catalog, Error, Feed, Result, Searching, check_download, fill_template, read_feed, search_template};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;
 use std::fs::{self, File};
@@ -24,6 +26,8 @@ const MAX_BOOK: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 6;
 /// A page or a cover as a whole. A book can take longer, there every piece has this time.
 const WAIT: Duration = Duration::from_secs(30);
+/// Wikisource puts a book together only when it is asked for one, a long novel takes minutes.
+const WAIT_BOOK: Duration = Duration::from_secs(240);
 
 #[derive(Clone)]
 enum Target {
@@ -45,6 +49,8 @@ pub struct Page {
     next: Option<usize>,
     search: Option<usize>,
     entries: Vec<Entry>,
+    /// The words that were meant, when nothing was found with the ones that were written.
+    meant: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -143,6 +149,11 @@ fn read(answer: Response<Body>, limit: u64) -> Result<Vec<u8>> {
     answer.into_body().into_with_config().limit(limit).read_to_vec().map_err(|error| no_answer(&error))
 }
 
+/// One that the reader has added, or one of the free libraries.
+pub fn catalog_of(shelf: &Shelf, id: &str) -> Result<Catalog> {
+    free::library(id).map_or_else(|| shelf.lock().catalog(id), Ok)
+}
+
 impl Catalogs {
     pub fn new(dir: PathBuf) -> Self {
         // books that were not added in the last start
@@ -179,14 +190,21 @@ impl Catalogs {
         let home = Url::parse(&catalog.url).map_err(|_| no_link())?;
         let mut url = url;
         for _ in 0..MAX_REDIRECTS {
-            url = allow(&home, url, hosts)?;
+            // a free library is only at its own addresses, there the reader is not asked about others
+            let hosts = if free::library(&catalog.id).is_some() { &[] } else { hosts };
+            let own = free::sites(catalog).iter().any(|site| url.host_str() == Some(site) && url.scheme() == "https");
+            url = if own { url } else { allow(&home, url, hosts)? };
             let mut request = self.agent.get(url.as_str());
             if let Some(user) = catalog.user.as_deref().filter(|_| has_password(&home, &url)) {
                 let pair = format!("{user}:{}", catalog.password.as_deref().unwrap_or_default());
                 request = request.header(header::AUTHORIZATION, format!("Basic {}", BASE64_STANDARD.encode(pair)));
             }
             let request = request.config();
-            let request = if whole { request.timeout_global(Some(WAIT)) } else { request.timeout_per_read(Some(WAIT)) };
+            let request = if whole {
+                request.timeout_global(Some(WAIT))
+            } else {
+                request.timeout_per_read(Some(if free::is_wikisource(&catalog.id) { WAIT_BOOK } else { WAIT }))
+            };
             let answer = request.build().call().map_err(|error| no_answer(&error))?;
             match answer.status().as_u16() {
                 200 => return Ok((answer, url)),
@@ -273,6 +291,34 @@ impl Catalogs {
         Ok(self.page(catalog, feed, &url))
     }
 
+    /// Books with these words in one of the free libraries.
+    pub fn search_free(&self, library: &str, text: &str) -> Result<Page> {
+        let text = text.trim();
+        if text.is_empty() || text.chars().count() > 200 {
+            return Err(Error::new(400, "write a title or an author"));
+        }
+        let catalog = free::library(library).ok_or_else(free::unknown)?;
+        let get = |url: Url| {
+            let (answer, url) = self.ask(&catalog, url, &[], true)?;
+            Ok::<_, Error>((read(answer, MAX_PAGE)?, url))
+        };
+        let url = free::question(library, text, true)?;
+        if !free::is_wikisource(library) {
+            let (answer, url) = get(url)?;
+            return Ok(self.page(&catalog, free::read_gutenberg(read_feed(&answer)?)?, &url));
+        }
+        let (answer, from) = get(url)?;
+        let feed = free::read_pages(library, text, &answer)?;
+        if !feed.entries.is_empty() {
+            return Ok(self.page(&catalog, feed, &from));
+        }
+        let meant = get(free::correction(library, text)?).and_then(|(answer, _)| free::read_correction(&answer))?;
+        let Some(meant) = meant else { return Ok(self.page(&catalog, feed, &from)) };
+        let (answer, from) = get(free::question(library, &meant, true)?)?;
+        let feed = free::read_pages(library, &meant, &answer)?;
+        Ok(Page { meant: Some(meant), ..self.page(&catalog, feed, &from) })
+    }
+
     fn page(&self, catalog: &Catalog, feed: Feed, from: &Url) -> Page {
         let link = |url: &str, target: fn(Url) -> Target| Some(self.keep(catalog, target(from.join(url).ok()?)));
         let entries = feed.entries.into_iter().map(|entry| Entry {
@@ -296,6 +342,7 @@ impl Catalogs {
             entries: entries.collect(),
             next: feed.next.and_then(|url| link(&url, Target::Page)),
             search: feed.search.map(|search| self.keep(catalog, Target::Search(from.clone(), search))),
+            meant: None,
         }
     }
 
@@ -303,7 +350,7 @@ impl Catalogs {
     pub fn cover(&self, shelf: &Shelf, link: &str) -> Result<(String, Vec<u8>)> {
         let link = link.parse().ok().and_then(|number: usize| self.lock().get(number).cloned()).ok_or_else(no_link)?;
         let Target::Cover(url) = link.target else { return Err(no_link()) };
-        let catalog = shelf.lock().catalog(&link.catalog)?;
+        let catalog = catalog_of(shelf, &link.catalog)?;
         let (answer, _) = self.ask(&catalog, url, &[], true)?;
         let kind = answer.headers().get(header::CONTENT_TYPE).and_then(|kind| kind.to_str().ok()).unwrap_or_default();
         if !kind.starts_with("image/") {
@@ -324,6 +371,7 @@ impl Catalogs {
             drop(fs::remove_file(&path)); // half of a book
             Error::new(502, format!("the book did not come: {error}"))
         })?;
+        check_download(&path, format).inspect_err(|_| drop(fs::remove_file(&path)))?;
         Ok(Download { number, name: format!("book.{format}"), size })
     }
 

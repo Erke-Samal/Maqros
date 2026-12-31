@@ -19,7 +19,7 @@ export default function Welcome({ onFiles, onFolder, onCalibre }) {
       {(onCalibre || hasCatalogs) && (
         <div className="welcome-ways">
           {onCalibre && <button type="button" className="btn btn-flat" onClick={onCalibre}>{t('Import from calibre')}</button>}
-          {hasCatalogs && <Link to="/catalogs" className="btn btn-flat">{t('Catalogs')}</Link>}
+          {hasCatalogs && <Link to="/catalogs" className="btn btn-flat">{t('Find books on the internet')}</Link>}
         </div>
       )}
     </div>

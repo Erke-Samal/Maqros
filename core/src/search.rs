@@ -60,6 +60,65 @@ struct Query {
     open: bool,
 }
 
+enum Way {
+    Exact,
+    /// The last word is not finished.
+    Open,
+    /// Stems that are not in the books and what stands there in their place.
+    Near(HashMap<String, String>),
+}
+
+/// How many wrong letters a word may have. In a short one every letter makes another word.
+fn slips(word: &str) -> usize {
+    match word.chars().count() {
+        0..4 => 0,
+        4..8 => 1,
+        _ => 2,
+    }
+}
+
+/// How many letters are different, None = more than `limit`. Two letters in the wrong order are one slip.
+fn distance(one: &str, other: &str, limit: usize) -> Option<usize> {
+    let (one, other): (Vec<char>, Vec<char>) = (one.chars().collect(), other.chars().collect());
+    if one.len().abs_diff(other.len()) > limit {
+        return None;
+    }
+    let mut older: Vec<usize> = Vec::new();
+    let mut last: Vec<usize> = (0..=other.len()).collect();
+    for i in 1..=one.len() {
+        let mut row = vec![i];
+        for k in 1..=other.len() {
+            let changed = last[k - 1] + usize::from(one[i - 1] != other[k - 1]);
+            let mut best = changed.min(last[k] + 1).min(row[k - 1] + 1);
+            if i > 1 && k > 1 && one[i - 1] == other[k - 2] && one[i - 2] == other[k - 1] {
+                best = best.min(older[k - 2] + 1);
+            }
+            row.push(best);
+        }
+        if row.iter().min().is_some_and(|best| *best > limit) {
+            return None;
+        }
+        older = std::mem::replace(&mut last, row);
+    }
+    last.last().copied().filter(|distance| *distance <= limit)
+}
+
+/// ghbdtn -> привет. The same keys are in client/src/utils/spelling.js.
+fn other_keyboard(text: &str) -> Option<String> {
+    const LATIN: &str = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+    const CYRILLIC: &str = "ёйцукенгшщзхъфывапролджэячсмитьбю";
+    let text = text.to_lowercase();
+    let (from, to) = if text.contains(|letter| ('а'..='я').contains(&letter) || letter == 'ё') {
+        (CYRILLIC, LATIN)
+    } else if text.contains(|letter: char| letter.is_ascii_lowercase()) {
+        (LATIN, CYRILLIC)
+    } else {
+        return None;
+    };
+    let keys: HashMap<char, char> = from.chars().zip(to.chars()).collect();
+    Some(text.chars().map(|letter| keys.get(&letter).copied().unwrap_or(letter)).collect())
+}
+
 impl Search {
     pub fn open(dir: &Path) -> Result<Search> {
         let path = dir.join("search.db");
@@ -86,6 +145,8 @@ impl Search {
             change.pragma_update(None, "user_version", VERSION)?;
             change.commit()?;
         }
+        // the list of all stems, it is only a view of the index
+        db.execute_batch("CREATE VIRTUAL TABLE temp.vocabulary USING fts5vocab(main, stems, row)")?;
         Ok(Search { db })
     }
 
@@ -158,22 +219,65 @@ impl Search {
         let books: HashMap<i64, (String, String)> = books
             .query_map([book_id], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?
             .collect::<rusqlite::Result<_>>()?;
-        let found = self.find_in(&books, text, false, limit)?;
+        let found = self.find_in(&books, text, &Way::Exact, limit)?;
+        if !found.is_empty() {
+            return Ok(found);
+        }
         // nothing? maybe the last word is not finished yet
-        if found.is_empty() { self.find_in(&books, text, true, limit) } else { Ok(found) }
+        let found = self.find_in(&books, text, &Way::Open, limit)?;
+        if !found.is_empty() {
+            return Ok(found);
+        }
+        // or it was written on the keyboard of the other language, or there is a slip in it
+        if let Some(other) = other_keyboard(text) {
+            for way in [Way::Exact, Way::Open] {
+                let found = self.find_in(&books, &other, &way, limit)?;
+                if !found.is_empty() {
+                    return Ok(found);
+                }
+            }
+        }
+        self.find_in(&books, text, &Way::Near(self.nearest(&books, text)?), limit)
+    }
+
+    /// For every stem that no book has, the most similar one that is there.
+    fn nearest(&self, books: &HashMap<i64, (String, String)>, text: &str) -> Result<HashMap<String, String>> {
+        let langs: HashSet<&String> = books.values().map(|(_, lang)| lang).collect();
+        let stems: HashSet<String> =
+            langs.iter().flat_map(|lang| tokens(text, lang)).map(|word| word.stem).filter(|stem| slips(stem) > 0).collect();
+        let mut nearest = HashMap::new();
+        if stems.is_empty() {
+            return Ok(nearest);
+        }
+        let mut best: HashMap<&String, (usize, i64)> = HashMap::new();
+        let mut known = self.db.prepare_cached("SELECT term, doc FROM vocabulary")?;
+        let mut known = known.query([])?;
+        while let Some(row) = known.next()? {
+            let (term, count): (String, i64) = (row.get(0)?, row.get(1)?);
+            for stem in &stems {
+                let Some(distance) = distance(stem, &term, slips(stem)) else { continue };
+                // of two equal ones the word that is met more often
+                let place = (distance, -count);
+                if best.get(stem).is_none_or(|best| place < *best) {
+                    best.insert(stem, place);
+                    nearest.insert(stem.clone(), term.clone());
+                }
+            }
+        }
+        Ok(nearest)
     }
 
     fn find_in(
         &self,
         books: &HashMap<i64, (String, String)>,
         text: &str,
-        open: bool,
+        way: &Way,
         limit: usize,
     ) -> Result<Vec<FoundBook>> {
         // the same word has another stem in every language
         let mut queries: BTreeMap<String, (Query, HashSet<&str>)> = BTreeMap::new();
         for (_, lang) in books.values() {
-            let query = Query::new(text, lang, open);
+            let query = Query::new(text, lang, way);
             if !query.phrases.is_empty() {
                 queries.entry(query.to_fts()).or_insert_with(|| (query, HashSet::new())).1.insert(lang);
             }
@@ -238,11 +342,15 @@ impl Search {
 
 impl Query {
     /// Words in "quotes" must stand together. So do signs without spaces between them: 图书馆.
-    fn new(text: &str, lang: &str, open: bool) -> Query {
+    fn new(text: &str, lang: &str, way: &Way) -> Query {
         let mut phrases: Vec<Vec<String>> = Vec::new();
         for (i, part) in text.split(['"', '“', '”', '„', '«', '»']).enumerate() {
             let mut end = None;
             for Token { stem, start, end: word_end } in tokens(part, lang) {
+                let stem = match way {
+                    Way::Near(nearest) => nearest.get(&stem).cloned().unwrap_or(stem),
+                    _ => stem,
+                };
                 match phrases.last_mut() {
                     Some(phrase) if end.is_some_and(|end| end == start || i % 2 == 1) => phrase.push(stem),
                     _ => phrases.push(vec![stem]),
@@ -251,7 +359,7 @@ impl Query {
             }
         }
         phrases.dedup();
-        Query { phrases, open }
+        Query { phrases, open: matches!(way, Way::Open) }
     }
 
     fn to_fts(&self) -> String {

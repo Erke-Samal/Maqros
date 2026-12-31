@@ -44,7 +44,7 @@ export default function Backups() {
 
   const restore = (copy) => confirm({
     title: t('Restore the library?'),
-    text: t('Books, notes, words and settings become as they are in the copy. The library of now is kept for 30 days, and you can return to it.'),
+    text: t('Books, notes, words and settings become as they are in the copy. Your present library is kept for 30 days, and you can return to it.'),
     action: copy ? t('Restore') : t('Choose a file'),
     calm: true,
     onYes: () => run('restore', async () => {
@@ -55,7 +55,7 @@ export default function Backups() {
 
   const undo = () => confirm({
     title: t('Return to the library before the restore?'),
-    text: t('The two libraries change places. The one of now is kept for 30 days.'),
+    text: t('The two libraries change places. The present one is kept for 30 days.'),
     action: t('Return'),
     calm: true,
     onYes: () => run('restore', async () => {

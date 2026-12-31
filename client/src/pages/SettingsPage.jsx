@@ -22,7 +22,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, t } from '../i18n/index.js';
 import { loadHabits, saveHabits, turnOutside } from '../reader/habits.js';
-import { Choice, FontChoice, Papers, Rest, TextLook, Turning } from '../reader/ReaderSettings.jsx';
+import { Choice, FontChoice, PageTurns, Papers, Rest, TextLook, Turning } from '../reader/ReaderSettings.jsx';
 import Sample from '../reader/Sample.jsx';
 import { DEFAULTS, loadSettings, saveSettings } from '../reader/settings.js';
 import { getTarget, languageOptions, saveTarget } from '../reader/translator.js';
@@ -196,6 +196,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
                 <input type="checkbox" checked={settings.crop} onChange={(e) => change({ ...settings, crop: e.target.checked })} />
                 {t('Cut empty margins of PDF, DjVu and comics')}
               </label>
+              <PageTurns habits={habits} onHabits={changeHabits} />
               <Turning habits={habits} onHabits={changeHabits} />
               <Rest settings={settings} habits={habits} onHabits={changeHabits} />
             </Group>
@@ -232,7 +233,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
                 <div className="settings-row">
                   <Link to="/library" state={{ folder: true }} className="btn btn-small">{t('Books folder, sync, calibre')}</Link>
                   {hasDictionaries && <button type="button" className="btn btn-small" onClick={() => setChoosing(true)}>{t('Dictionaries')}</button>}
-                  <Link to="/catalogs" className="btn btn-small">{t('Catalogs')}</Link>
+                  <Link to="/catalogs" className="btn btn-small">{t('Find books')}</Link>
                 </div>
               )}
               <label className="field">
@@ -245,13 +246,14 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
         )}
 
         {tab === 'about' && (
-          <section>
+          <section className="about">
+            <img src="/book.svg" alt="" width="88" height="88" />
             <h2>Maqros</h2>
+            <Updates />
             <div className="settings-row">
               <button type="button" className="btn" onClick={() => showGuide('lesson')}><Icon name="play" size={16} /> {t('Watch the lesson again')}</button>
               <button type="button" className="btn" onClick={() => showGuide('setup')}><Icon name="gear" size={16} /> {t('Set up the program again')}</button>
             </div>
-            <Updates />
             <About />
           </section>
         )}

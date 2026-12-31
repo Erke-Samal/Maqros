@@ -19,8 +19,18 @@ export const THEMES = {
   },
   glass: {
     label: 'Glass', r: 16, glass: 80, serif: false,
-    light: { bg: '#e8ecf9', text: '#1a2036', accent: '#3b50c8', glows: ['#5f7dff', '#b77bf5', '#3fbfd2'] },
-    dark: { bg: '#0b0d17', text: '#f5f6fa', accent: '#a9c4ff', glows: ['#4a5cff', '#a04bf0', '#0f9fb1'] },
+    light: { bg: '#e8ecf9', text: '#1a2036', accent: '#3b50c8', glows: ['#5f8dff', '#c07bf5', '#2fc3d6'] },
+    dark: { bg: '#0b0d17', text: '#f5f6fa', accent: '#a9c4ff', glows: ['#3f5cff', '#a83ff0', '#0fa6ba'] },
+  },
+  nebula: {
+    label: 'Nebula', r: 20, glass: 90, serif: false,
+    light: { bg: '#f7eaf6', text: '#2c1735', accent: '#8a2f9c', glows: ['#ff8fc0', '#a98bff', '#ffc27a'] },
+    dark: { bg: '#0e0716', text: '#f8f0fb', accent: '#f09be0', glows: ['#d0308f', '#5a35e0', '#c8642f'] },
+  },
+  ocean: {
+    label: 'Ocean', r: 14, glass: 70, serif: false,
+    light: { bg: '#e2f1f6', text: '#0f2a38', accent: '#0a6483', glows: ['#4fb8e0', '#58d0bd', '#5a8fe0'] },
+    dark: { bg: '#06131c', text: '#eaf5fa', accent: '#6cc8ec', glows: ['#0f6fa8', '#0f8f86', '#2a4fb0'] },
   },
   night: { // the name from the time when it was only dark
     label: 'Coral', r: 11, glass: 0, serif: false,
@@ -42,6 +52,36 @@ export const THEMES = {
     light: { bg: '#edf4f6', text: '#172730', accent: '#17695e', glows: SKIES.day },
     dark: { bg: '#0c1220', text: '#f2f5fb', accent: '#8fd9c4', glows: SKIES.night },
   },
+  sakura: {
+    label: 'Sakura', r: 20, glass: 0, serif: false,
+    light: { bg: '#fdebf1', text: '#3a1c29', accent: '#b02c5e' },
+    dark: { bg: '#1f1218', text: '#fbebf1', accent: '#ff9dbd' },
+  },
+  lavender: {
+    label: 'Lavender', r: 17, glass: 0, serif: true,
+    light: { bg: '#efebfb', text: '#251f38', accent: '#6143b3' },
+    dark: { bg: '#161322', text: '#f0ecfa', accent: '#baa6f6' },
+  },
+  honey: {
+    label: 'Honey', r: 16, glass: 0, serif: false,
+    light: { bg: '#fff3cf', text: '#322607', accent: '#875700' },
+    dark: { bg: '#1a1508', text: '#f9f0d7', accent: '#f2c14e' },
+  },
+  coffee: {
+    label: 'Coffee', r: 8, glass: 0, serif: true,
+    light: { bg: '#ecdfcf', text: '#2a1c13', accent: '#874519' },
+    dark: { bg: '#231812', text: '#f4e9dd', accent: '#e2aa7a' },
+  },
+  fjord: {
+    label: 'Fjord', r: 6, glass: 0, serif: false,
+    light: { bg: '#e3e9f0', text: '#1a222d', accent: '#34598a' },
+    dark: { bg: '#1c2430', text: '#f1f5fa', accent: '#8fbcdf' },
+  },
+  press: {
+    label: 'Newspaper', r: 0, glass: 0, serif: true,
+    light: { bg: '#f1f0ea', text: '#191918', accent: '#a3161b' },
+    dark: { bg: '#151514', text: '#eeeeea', accent: '#ff8b80' },
+  },
 };
 
 export function readyTheme(id, dark) {
@@ -56,10 +96,18 @@ export const STYLES_OF = {
   paper: { title: 'literata', time: 220, ease: [0.2, 0.8, 0.2, 1], lift: 4, covers: { from: 15, span: 145, s: 38, top: 34, bottom: 20 } },
   strict: { title: 'inter', time: 140, ease: [0.3, 0, 0.2, 1], lift: 2, covers: { from: 200, span: 60, s: 30, top: 42, bottom: 28 } },
   glass: { title: 'golos', time: 320, ease: [0.3, 1.3, 0.5, 1], lift: 5, covers: { from: 215, span: 90, s: 50, top: 40, bottom: 22 } },
+  nebula: { title: 'golos', time: 340, ease: [0.3, 1.2, 0.5, 1], lift: 5, covers: { from: 265, span: 110, s: 54, top: 40, bottom: 22 } },
+  ocean: { title: 'golos', time: 300, ease: [0.2, 0.7, 0.2, 1], lift: 4, covers: { from: 175, span: 60, s: 52, top: 31, bottom: 18 } },
   night: { title: 'inter', time: 160, ease: [0.2, 0.8, 0.2, 1], lift: 2, covers: { from: 0, span: 360, s: 18, top: 28, bottom: 16 } },
   forest: { title: 'lora', time: 280, ease: [0.2, 0.7, 0.2, 1], lift: 3, covers: { from: 90, span: 90, s: 34, top: 32, bottom: 18 } },
   sunset: { title: 'lora', time: 300, ease: [0.2, 0.7, 0.2, 1], lift: 4, covers: { from: 330, span: 65, s: 52, top: 38, bottom: 22 } },
   aurora: { title: 'literata', time: 420, ease: [0.2, 0.7, 0.2, 1], lift: 5, covers: { from: 150, span: 150, s: 46, top: 32, bottom: 18 } },
+  sakura: { title: 'golos', time: 300, ease: [0.3, 1.2, 0.5, 1], lift: 5, covers: { from: 315, span: 55, s: 44, top: 40, bottom: 25 } },
+  lavender: { title: 'lora', time: 280, ease: [0.2, 0.7, 0.2, 1], lift: 4, covers: { from: 235, span: 70, s: 36, top: 40, bottom: 26 } },
+  honey: { title: 'golos', time: 220, ease: [0.3, 1.2, 0.5, 1], lift: 4, covers: { from: 18, span: 40, s: 62, top: 29, bottom: 18 } },
+  coffee: { title: 'lora', time: 240, ease: [0.2, 0.8, 0.2, 1], lift: 3, covers: { from: 10, span: 45, s: 34, top: 32, bottom: 18 } },
+  fjord: { title: 'inter', time: 180, ease: [0.2, 0.8, 0.2, 1], lift: 2, covers: { from: 195, span: 55, s: 28, top: 38, bottom: 24 } },
+  press: { title: 'literata', time: 120, ease: [0.3, 0, 0.2, 1], lift: 0, covers: { from: 0, span: 360, s: 6, top: 34, bottom: 18 } },
   material: { title: 'literata', time: 250, ease: [0.2, 0, 0, 1], lift: 2, covers: { from: 0, span: 360, s: 30, top: 36, bottom: 22 } }, // only on Android, see material.js
   fluent: { title: 'inter', time: 167, ease: [0, 0, 0, 1], lift: 2, covers: { from: 190, span: 80, s: 32, top: 38, bottom: 24 } }, // only on a computer, see fluent.js
 };
@@ -81,7 +129,7 @@ function titleFont({ title }, serif) {
 export const glowsOf = ({ accent, glows }) => glows ?? [accent, mix(accent, '#b25cff', 0.6), mix(accent, '#0fa3b1', 0.6)];
 export const isDarkTheme = (theme) => brightness(theme.bg) < 0.2;
 // how strong the colors behind the glass are. bright clouds would eat the letters
-export const glowPower = (theme) => (theme.glass / 100) * (isDarkTheme(theme) ? 0.62 : 0.34);
+export const glowPower = (theme) => (theme.glass / 100) * (isDarkTheme(theme) ? 0.8 : 0.62);
 
 // a thin bright line around a piece of glass, the light comes from above. windows get a real bent edge over it, see
 // utils/lens.js. shadows and not a border, because a border would scroll away inside a long menu
@@ -176,7 +224,7 @@ export function derive(theme, flat = false) {
       '--cover-top': `${style.covers.top}%`,
       '--cover-bottom': `${style.covers.bottom}%`,
       // what lies over the page: menus, windows, messages
-      '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.38 * glass) : soft ? side : bg,
+      '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.45 * glass) : soft ? side : bg,
       '--panel': glass ? alpha(solid, 1 - 0.7 * glass) : side,
       '--blur': glass ? `blur(${Math.round(10 + 20 * glass)}px) saturate(1.8)` : 'none',
       '--shine': SHINE,

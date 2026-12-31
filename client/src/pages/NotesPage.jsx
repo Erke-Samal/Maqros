@@ -14,6 +14,7 @@ import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import Popover from '../components/Popover.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
 import { t } from '../i18n/index.js';
+import { findIn } from '../utils/spelling.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import { formatDate } from '../utils/format.js';
 import { booksOf, firstOf, groupsOf, loadList, NOTE_GROUPS, NOTE_SORTS, saveList } from '../utils/noteList.js';
@@ -78,13 +79,12 @@ export default function NotesPage() {
     setToReview((await getNoteReview().catch(() => [])).length); // it can have a question now
   }
 
-  const text = search.trim().toLowerCase();
   const books = useMemo(() => booksOf(notes), [notes]);
   const colors = new Set(notes.filter((n) => n.kind === 'highlight').map((n) => n.color));
-  const shown = notes
+  const chosen = notes
     .filter((n) => (!book || n.ebookId === book) && (!color || (n.kind === 'highlight' && n.color === color)))
-    .filter((n) => kind === 'all' || (kind === 'question' ? n.question : n.kind === kind))
-    .filter((n) => [n.question, n.text, n.quote, n.bookTitle, n.chapter].join(' ').toLowerCase().includes(text));
+    .filter((n) => kind === 'all' || (kind === 'question' ? n.question : n.kind === kind));
+  const shown = findIn(chosen, (n) => [n.question, n.text, n.quote, n.bookTitle, n.chapter].join(' '), search);
   const groups = groupsOf(shown, list);
   const parts = firstOf(groups, closed, count);
   const allClosed = groups.length > 1 && groups.every(({ id }) => closed.has(id));

@@ -66,7 +66,7 @@ export default function Sidebar({ user, shelves, due, showcase, hidden, onSide, 
         <Item to="/library/reading" icon="library" label={t('Reading now')} />
         <Item to="/library/favorites" icon="star" label={t('Favorites')} />
         <Item to="/library/finished" icon="check" label={t('Finished')} />
-        {hasCatalogs && <Item to="/catalogs" icon="globe" label={t('Catalogs')} />}
+        {hasCatalogs && <Item to="/catalogs" icon="globe" label={t('Find books')} />}
 
         {shelves.length > 0 && <h2>{t('Shelves')}</h2>}
         {shelves.map((name) => <LibraryItem key={name} to={shelfPath(name)} icon="folder" label={name} />)}

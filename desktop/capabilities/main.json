@@ -65,6 +65,7 @@
     "allow-delete-catalog",
     "allow-open-catalog",
     "allow-search-catalog",
+    "allow-search-free",
     "allow-find-details",
     "allow-found-about",
     "allow-found-cover",

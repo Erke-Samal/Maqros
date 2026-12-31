@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
-use crate::catalogs::{Catalogs, Download, Page};
+use crate::catalogs::{Catalogs, Download, Page, catalog_of};
 use crate::finder::{self, Finder};
 use crate::languages::{LanguageInfo, Languages};
 use crate::opened::Opened;
@@ -589,12 +589,18 @@ async fn search_catalog(app: AppHandle, id: String, link: usize, text: String, h
     .await
 }
 
+/// Free books on the internet. `library` is one of the names in `free.rs`, only the words go there.
+#[command]
+async fn search_free(app: AppHandle, library: String, text: String) -> Result<Page> {
+    slowly(app, move |app| app.state::<Catalogs>().search_free(&library, &text)).await
+}
+
 /// The file waits outside of the library until the page has looked into it.
 #[command]
 async fn download_book(app: AppHandle, id: String, link: usize, hosts: Vec<String>) -> Result<Download> {
     slowly(app, move |app| {
         let (catalogs, shelf) = (app.state::<Catalogs>(), app.state::<Shelf>());
-        let catalog = shelf.lock().catalog(&id)?;
+        let catalog = catalog_of(&shelf, &id)?;
         catalogs.download(&catalog, link, &hosts)
     })
     .await
@@ -1490,6 +1496,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         delete_catalog,
         open_catalog,
         search_catalog,
+        search_free,
         find_details,
         found_about,
         found_cover,

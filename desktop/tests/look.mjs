@@ -125,7 +125,7 @@ test('no page is wider than a phone in any language', { timeout: 90000 }, async 
   }
 });
 
-const shown = `Number(getComputedStyle($('header.reader-bar')).opacity)`;
+const shown = `Math.min(...[$('header.reader-bar'), $('header.reader-bar .bar-tools')].map((one) => Number(getComputedStyle(one).opacity)))`;
 for (const [size, layouts] of [['wide', ['empty', 'floating', 'desk']], ['phone', ['floating', 'empty', 'desk']]]) {
   test(`an open book: ${size}`, { timeout: 90000 }, async (t) => {
     const app = await library(t);
@@ -198,14 +198,14 @@ test('glass buttons over a plain page', { timeout: 90000 }, async (t) => {
   }
 });
 
-test('a window grows out of its button and goes back into it', { timeout: 60000 }, async (t) => {
+test('a window comes from the side of its button and goes back there', { timeout: 60000 }, async (t) => {
   const app = await open(tempDir(t));
   await app.add(path.join(samples, BOOKS[0]));
-  // the first picture of the window lies on the button, whatever the size of the window is
-  const [button, plate] = await app.run(`const one = $('[aria-label="View"]'); const { left, top, width, height } = one.getBoundingClientRect();
-    one.click(); const popover = await until(() => $('.popover:not([hidden])')); const all = await until(() => popover.getAnimations().length && popover.getAnimations());
-    all.forEach((move) => { move.pause(); move.currentTime = 0; }); const now = popover.getBoundingClientRect(); all.forEach((move) => move.play());
-    return [[left, top, width, height], [now.left, now.top, now.width, now.height]];`);
-  button.forEach((side, i) => assert.ok(Math.abs(side - plate[i]) < 1.5, `${button} and ${plate}`));
+  // the corner under the button stands still, and the window is painted as a whole: nothing inside it moves by itself
+  const [first, last, inside] = await app.run(`$('[aria-label="View"]').click(); const popover = await until(() => $('.popover:not([hidden])'));
+    const [move] = await until(() => popover.getAnimations().length && popover.getAnimations()); const at = (time) => { move.pause(); move.currentTime = time; const { right, top, width } = popover.getBoundingClientRect(); return [right, top, width]; };
+    const inside = [...popover.children].some((one) => one.getAnimations().length); const all = [at(0), at(move.effect.getComputedTiming().endTime - 0.01), inside]; move.play(); return all;`);
+  assert.ok(Math.abs(first[1] - last[1]) < 1 && Math.abs(first[0] - last[0]) < 8 && first[2] < last[2], `${first} and ${last}`);
+  assert.equal(inside, false);
   await app.run(`await sleep(600); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await until(() => !$('.popover:not([hidden])') && !$('.ghost'));`);
 });

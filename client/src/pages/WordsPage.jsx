@@ -15,6 +15,7 @@ import Sentence from '../components/Sentence.jsx';
 import Popover from '../components/Popover.jsx';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
+import { findIn } from '../utils/spelling.js';
 import { languageName } from '../reader/translator.js';
 import { finishTrash, onRestored, restoreNote, trashNote, withoutTrash } from '../utils/noteTrash.js';
 import { compareTitles } from '../utils/titles.js';
@@ -95,10 +96,7 @@ export default function WordsPage() {
   }
 
   const books = [...new Set(words.map((w) => w.bookTitle).filter(Boolean))].sort();
-  const text = search.trim().toLowerCase();
-  const shown = words
-    .filter((w) => !book || w.bookTitle === book)
-    .filter((w) => [w.word, w.translation, w.sentence].join(' ').toLowerCase().includes(text));
+  const shown = [...findIn(words.filter((w) => !book || w.bookTitle === book), (w) => [w.word, w.translation, w.sentence].join(' '), search)];
   if (SORTS[sort].order) shown.sort(SORTS[sort].order);
 
   return (

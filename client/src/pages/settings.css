@@ -41,6 +41,13 @@
 .settings { gap: 18px; animation: appear 0.26s var(--ease); }
 .settings > section { padding: 18px 20px; border-radius: var(--r-l); background: var(--card); box-shadow: 0 0 0 1px var(--line); }
 .settings > section > h2 { margin: 0 0 4px; font-size: var(--fs-l); }
+.settings > .about { justify-items: center; gap: 12px; max-width: none; margin: 0; text-align: center; }
+.settings > .about > * + * { margin-top: 0; }
+.settings > .about > h2 { margin: 0; font-size: var(--fs-xl); }
+.about > p { max-width: 560px; margin: 0; text-wrap: pretty; }
+.about .settings-row { justify-content: center; margin: 6px 0; }
+.about .news { justify-items: center; }
+.about .news ul { text-align: start; }
 .settings > section > .layout-field { display: grid; justify-content: stretch; }
 .settings-list { max-width: 620px; margin: 0; padding: 0; gap: 0; border-radius: var(--r-l); background: var(--card); box-shadow: 0 0 0 1px var(--line); list-style: none; overflow: hidden; }
 .settings-list li + li { border-top: 1px solid var(--line); }

@@ -42,7 +42,7 @@ import { finishAllTrash } from './utils/noteTrash.js';
 import { prepareBook, prepareTabs } from './utils/bookFacts.js';
 import { shelvesOf } from './utils/shelves.js';
 import { actionOf } from './utils/keys.js';
-import { isPlainClick, melt, watchMarks } from './utils/moves.js';
+import { calmly, isPlainClick, watchMarks } from './utils/moves.js';
 import { watchPresses } from './utils/unfold.js';
 import { closeBook, openBook } from './utils/openBook.js';
 import { takeOpened } from './utils/openedBooks.js';
@@ -221,7 +221,6 @@ export default function App({ firstLanguage }) {
     if (!reading) turnScreen(turnOutside(loadHabits()));
   }, [reading]);
 
-  const melting = useRef(null); // the look that is on its way to the screen
   const worn = useRef(null); // the look the bars of the phone are painted for
   const wear = (one) => {
     const ready = applyLook(one);
@@ -232,7 +231,7 @@ export default function App({ firstLanguage }) {
     if (isAndroid) ready.then(() => edgesOf(one)).then(([top, foot]) => worn.current === one && paintBars(top, dark, foot));
   };
   useEffect(() => {
-    const show = () => !melting.current && wear(look);
+    const show = () => wear(look);
     const again = () => {
       show();
       setEvening((n) => n + 1);
@@ -319,19 +318,9 @@ export default function App({ firstLanguage }) {
   function changeLook(wanted) {
     const next = withBefore(wanted, look);
     saveLook(next);
-    // another theme melts in, a slider of the own theme moves at once
-    if (next.theme === look.theme && isDarkMode(next) === isDarkMode(look) && next.eink === look.eink) {
-      melting.current = null;
-      return setLook(next);
-    }
-    // the program knows the new one at once: the next press must not start from the old look and lose this one
-    melting.current = next;
+    // the colors first and the pages after them: both are in the same frame, and nobody sees one theme with the glass of another
+    calmly(() => wear(next));
     setLook(next);
-    melt(() => {
-      if (melting.current !== next) return; // a newer one is coming
-      melting.current = null;
-      wear(next);
-    });
   }
 
   const commands = !jumping ? [] : [

@@ -126,3 +126,12 @@ test('the ruler, the book that moves by itself and electronic ink', { timeout: 1
   assert.deepEqual(page, ['#ffffff', 'rgb(0, 0, 0)']);
   await shot('eink-book.png');
 });
+
+test('the logo, the name and the buttons of “About” stand in the middle', { timeout: 60000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, 'alice-in-wonderland.epub'));
+  const far = await app.run(`await click('a[href="/settings"]'); await until(() => $('.settings .theme-card')); byText('.tabs button', 'About').click(); await until(() => $('.about img')); await sleep(400);
+    const middle = (one) => { const box = one.getBoundingClientRect(); return box.x + box.width / 2; };
+    return ['img', 'h2', '.settings-row'].map((name) => Math.abs(middle($('.about ' + name)) - middle($('.about'))));`);
+  assert.ok(far.every((px) => px < 1.5), String(far));
+});

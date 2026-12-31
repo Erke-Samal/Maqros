@@ -48,3 +48,12 @@ test('only the free words go to the search inside the books', () => {
   assert.equal(readSearch('Dune: Messiah').words, 'Dune: Messiah');
   assert.equal(readSearch('author:').fields, false); // it is still being written
 });
+
+test('words that are almost right, when nothing was found', () => {
+  const near = (text) => books.filter(readSearch(text, names).loose).map((book) => book.title);
+  assert.deepEqual(near('tolkin'), ['The Hobbit']);
+  assert.deepEqual(near('author:толкин'), ['The Hobbit']);
+  assert.deepEqual(near('дбна'), []);
+  assert.deepEqual(near('l.yf'), ['Дюна']);
+  assert.deepEqual(near('ауезов -shelf:лето'), []);
+});

@@ -19,7 +19,7 @@ function Row({ title, books, more }) {
       <h2>{title}</h2>
       <ul>
         {books.slice(0, MOST_IN_ROW).map((book) => (
-          <li key={book.id}>
+          <li key={book.id} data-book={book.id}>
             <Link to={`/read/${book.id}`} className="book-link" aria-label={t('Read “{title}”', book)} title={book.title}>
               <span className="cover-place"><EbookCover book={book} /></span>
             </Link>
@@ -43,7 +43,7 @@ export default function Showcase({ books, sorted, onOpen }) {
             const about = `/book/${book.id}`;
             const { chapter } = placeOf(book);
             return (
-              <article key={book.id} className="now-book case-card">
+              <article key={book.id} data-book={book.id} className="now-book case-card">
                 <CoverTint book={book} />
                 <Link to={`/read/${book.id}`} className="now-cover" aria-label={t('Read “{title}”', book)}><EbookCover book={book} /></Link>
                 <div className="now-info">
@@ -66,7 +66,7 @@ export default function Showcase({ books, sorted, onOpen }) {
         <h2><Link to="/library/all">{t('All books')} <span className="muted">{books.length}</span> <Icon name="next" size={18} /></Link></h2>
         <ul className="shelf-grid covers-medium without-names">
           {sorted.slice(0, MOST_ON_WALL).map((book) => (
-            <li key={book.id}>
+            <li key={book.id} data-book={book.id}>
               <Link to={`/read/${book.id}`} className="book-link" aria-label={t('Read “{title}”', book)} title={book.title}>
                 <span className="cover-place"><EbookCover book={book} /></span>
               </Link>

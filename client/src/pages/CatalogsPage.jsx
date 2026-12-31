@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { addCatalog, addDownload, catalogCover, deleteCatalog, downloadBook, getCatalogs, openCatalog, readDownload, searchCatalog } from '#api/catalogApi.js';
-import { uploadCover } from '#api/libraryApi.js';
+import { Link, useLocation } from 'react-router-dom';
+import { addCatalog, addDownload, catalogCover, deleteCatalog, downloadBook, getCatalogs, openCatalog, readDownload, searchCatalog, searchFree } from '#api/catalogApi.js';
+import { getEbooks, uploadCover } from '#api/libraryApi.js';
 import { MAX_MB } from '#api/platform.js';
 import BookCover from '../components/BookCover.jsx';
 import Dialog from '../components/Dialog.jsx';
@@ -13,9 +13,12 @@ import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
 import { inspectBook, whyNot } from '../reader/engine.js';
+import { findFree } from '../utils/freeBooks.js';
+import { keep } from '../utils/kept.js';
 import useBack from '../utils/useBack.js';
 import './catalogs.css';
 
+const FREE = { id: 'free', title: '' }; // the answer of all free libraries together
 const EXAMPLE = { name: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks.opds/' };
 const LABELS = { epub: 'EPUB', fb2: 'FB2', 'fb2.zip': 'FB2', azw3: 'AZW3', mobi: 'MOBI', pdf: 'PDF', djvu: 'DjVu', cbz: 'CBZ', cbr: 'CBR', cb7: 'CB7', cbt: 'CBT', docx: 'DOCX', odt: 'ODT', rtf: 'RTF', chm: 'CHM', pdb: 'PDB', md: 'Markdown', html: 'HTML', txt: 'TXT' };
 
@@ -29,10 +32,12 @@ export default function CatalogsPage() {
   const [catalogs, setCatalogs] = useState([]);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
-  const [trail, setTrail] = useState(lastTrail);
   const [busy, setBusy] = useState(null); // 'page' or the link of a book that is coming
   const [adding, setAdding] = useState(false);
   const [words, setWords] = useState('');
+  const { state } = useLocation();
+  // the words of another search can have an answer here already
+  const [trail, setTrail] = useState(() => (state?.find && lastTrail[0]?.page.title !== state.find ? [] : lastTrail));
   const alive = useRef(true);
   const place = trail.at(-1);
 
@@ -106,6 +111,16 @@ export default function CatalogsPage() {
     if (words.trim()) show(place.catalog, (hosts) => searchCatalog(place.catalog.id, place.page.search, words, hosts));
   }
 
+  const find = (text) => run('free', async () => {
+    const found = await findFree(text, searchFree);
+    if (alive.current) go([{ catalog: FREE, page: { ...found, title: text, next: null, search: null } }]);
+  });
+  // the words were already written in another search
+  useEffect(() => {
+    if (state?.find && trail[0]?.page.title !== state.find) find(state.find);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.find]);
+
   const more = () => run('page', async () => {
     const { catalog, page } = place;
     const next = await visit(catalog.id, (hosts) => openCatalog(catalog.id, page.next, hosts));
@@ -117,8 +132,8 @@ export default function CatalogsPage() {
   });
 
   const take = (entry, { link }) => run(link, async () => {
-    const { catalog } = place;
-    const file = await visit(catalog.id, (hosts) => downloadBook(catalog.id, link, hosts));
+    const id = entry.library ?? place.catalog.id;
+    const file = await visit(id, (hosts) => downloadBook(id, link, hosts));
     if (!file) return;
     if (file.size > MAX_MB * 1024 * 1024) throw new Error(t('more than {size} MB', { size: MAX_MB }));
     const info = await readDownload(file).then(inspectBook).catch((err) => {
@@ -129,6 +144,7 @@ export default function CatalogsPage() {
       const book = await addDownload(file, { title: entry.title, author: entry.author ?? info.author });
       if (info.cover) await uploadCover(book.id, info.cover).catch(() => {}); // the book is already saved
       taken.set(link, book.id);
+      await getEbooks().then((books) => keep('ebooks', books)).catch(() => {}); // the library opens with the new book, not empty for a moment
       toast(t('{count} books added', { count: 1 }), { icon: 'check' });
     } catch (err) {
       if (err.status !== 409) throw err;
@@ -139,7 +155,7 @@ export default function CatalogsPage() {
 
   return (
     <section>
-      <PageHeader title={place ? place.page.title || place.catalog.title : t('Catalogs')}>
+      <PageHeader title={place && place.catalog !== FREE ? place.page.title || place.catalog.title : t('Find books')}>
         {place ? (
           <>
             {place.page.search !== null && (
@@ -151,11 +167,23 @@ export default function CatalogsPage() {
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> {t('Add a catalog')}</button>
         )}
       </PageHeader>
+      {(!place || place.catalog === FREE) && (
+        <form className="find-free" role="search" onSubmit={(e) => { e.preventDefault(); const text = new FormData(e.target).get('free').trim(); if (text) find(text); }}>
+          <div>
+            <input key={place?.page.title ?? ''} name="free" type="search" maxLength={200} defaultValue={place?.page.title ?? state?.find ?? ''} placeholder={t('Title or author')} aria-label={t('Find a free book on the internet')} />
+            <button type="submit" className="btn btn-primary" disabled={busy !== null}>{busy === 'free' ? <span className="spinner" /> : <Icon name="search" size={16} />} {t('Find')}</button>
+          </div>
+          <p className="muted">{t('Your words go to Project Gutenberg and Wikisource. Both give free books that are legal to download. Maqros checks that the file is a book with no programs inside. This does not replace an antivirus.')}</p>
+        </form>
+      )}
+      {place?.page.meant && <p className="muted" role="status">{t('Found by the words: {words}', { words: place.page.meant })}</p>}
+      {place?.page.silent?.length > 0 && <p className="muted" role="status">{t('No answer now: {names}', { names: place.page.silent.join(', ') })}</p>}
       {busy === 'page' && <p className="uploading" role="status"><span className="spinner" /> {t('Asking the catalog…')}</p>}
 
       {!place && status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your catalogs" />}
+      {!place && <h2 className="catalogs-title">{t('Your catalogs')}</h2>}
       {!place && status === 'ready' && catalogs.length === 0 && (
-        <EmptyState drawing="globe" title={t('No catalogs yet')} text={t('An OPDS catalog is a library on the internet, or calibre on your computer at home. Maqros goes to the internet only for the catalogs that you add.')} />
+        <EmptyState drawing="globe" title={t('No catalogs yet')} text={t('An OPDS catalog is a library on the internet, or calibre on your computer at home. Maqros asks only the catalogs that you add.')} />
       )}
       {!place && (
         <ul className="catalogs">
@@ -185,7 +213,7 @@ export default function CatalogsPage() {
         </ul>
       )}
 
-      {place && place.page.entries.length === 0 && <EmptyState drawing="nothing" title={t('Nothing found')} />}
+      {place && place.page.entries.length === 0 && <EmptyState drawing="nothing" title={t('Nothing found')} text={place.catalog === FREE && t('These libraries have mostly old books whose authors died long ago. Buy a new book in a shop and drop its file into the library.')} />}
       {place && (
         <ul className="catalogs">
           {place.page.entries.map((entry, i) => (entry.open !== null ? (
@@ -198,10 +226,11 @@ export default function CatalogsPage() {
             </li>
           ) : (
             <li key={i} className="catalog-book">
-              <BookCover title={entry.title} author={entry.author} label={entry.title} photo={entry.cover === null ? null : catalogCover(entry.cover)} />
+              <span className="catalog-cover"><BookCover title={entry.title} author={entry.author} label={entry.title} photo={entry.cover === null ? null : catalogCover(entry.cover)} /></span>
               <div className="catalog-info">
                 <strong>{entry.title}</strong>
                 {entry.author && <span>{entry.author}</span>}
+                {entry.from && <span className="muted">{entry.from}</span>}
                 {entry.summary && <span className="muted catalog-about" title={entry.summary}>{entry.summary}</span>}
                 <span className="catalog-files">
                   {entry.files.map((file) => {

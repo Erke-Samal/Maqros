@@ -24,6 +24,7 @@ import { pictureAt } from './picture.js';
 import { hitMark, paintPage, pdfPlace, searchPages } from './pageText.js';
 import { applySettings, markCentered } from './settings.js';
 import { createTouch, sideOf } from './touch.js';
+import { isLive, isPictured, PACES, turnWith } from './turns.js';
 
 const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, asText: false, noText: false, pages: 0, comic: null };
 
@@ -58,7 +59,7 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // hit = a result of the search in all books: "section.from-to.from-to"
 // "fixed" books (pdf, djvu, cbz) are pictures of pages, the others are text that flows
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
-export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, slides, onActive }) {
+export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, habits, onActive }) {
   const [state, setState] = useState(LOADING);
   const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
@@ -84,7 +85,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
 
   // events of the book live longer than one render, so they read the newest values from here
   const latest = useRef({});
-  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, slides, onActive };
+  latest.current = { settings, highlights, ink, active, isCopy, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, habits, onActive };
 
   const wordsOn = (index) => [queryRef.current, ...(hitRef.current?.index === index ? hitRef.current.words : [])].filter(Boolean);
 
@@ -298,7 +299,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     // the edge of the page turns it over a wide picture too, but a small one at the edge could not be opened then
     function isAside(picture, page) {
       const box = picture.getBoundingClientRect();
-      return Boolean(sideOf({ view: page, clientX: box.left + box.width / 2 }, host));
+      return Boolean(sideOf({ view: page, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }, host, isUp()));
     }
 
     // only a finger: with a mouse people click in the text for nothing
@@ -312,21 +313,26 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         tapUsed = false;
         if (used || e.defaultPrevented || !view?.renderer || (e.view?.document && hasSelection(e.view.document))) return;
         const scrolled = view.renderer.isStrip || (!view.isFixedLayout && latest.current.settings.flow === 'scrolled');
-        const side = byMouse || scrolled ? 0 : sideOf(e, host); // a mouse turns pages with the wheel, a click is always "the middle"
+        const side = byMouse || scrolled ? 0 : sideOf(e, host, isUp()); // a mouse turns pages with the wheel, a click is always "the middle"
         if (picture && (!side || isAside(picture, e.view))) return latest.current.onPicture(picture);
         if (byMouse) return latest.current.onMiddle(true);
         if (!side) return latest.current.onMiddle();
-        const direction = view.book.dir === 'rtl' ? -side : side;
-        turnPage(direction);
+        turnPage(directionOf(side));
       }, byMouse && !picture ? 250 : 0); // two clicks choose a word
     }
+
+    // the way of the pages is chosen by the reader. up and down is the same in every language
+    const isUp = () => latest.current.habits.way === 'up';
+    const directionOf = (side) => (view.book.dir === 'rtl' && !isUp() ? -side : side);
 
     const touch = createTouch({
       getBox: () => view?.renderer,
       isFixed: () => view.isFixedLayout,
       canSwipe: () => view.isFixedLayout && !view.renderer.isStrip,
       isBusy: () => view.renderer.getContents().some(({ doc }) => doc && hasSelection(doc)),
-      onSwipe: (side) => turn(view.book.dir === 'rtl' ? -side : side),
+      isUp,
+      isLive: () => isLive(latest.current.habits),
+      onSwipe: (side) => turn(directionOf(side)),
       onPinch(ratio, point) {
         if (!view.isFixedLayout) return latest.current.onPinch(ratio);
         const box = view.renderer;
@@ -344,10 +350,23 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     // keepScroll: the arrows leave a zoomed page where it is
     async function turn(direction, keepScroll) {
       if (!view.lastLocation) return; // the first page is not there yet
-      if (direction > 0) await view.next();
-      else await view.prev();
-      if (!view.renderer || view.renderer.isStrip) return; // it moved by itself
-      if (view.isFixedLayout && !keepScroll) view.renderer.scrollTop = direction > 0 ? 0 : view.renderer.scrollHeight;
+      const { habits, settings } = latest.current;
+      const change = async () => {
+        if (direction > 0) await view.next();
+        else await view.prev();
+        if (!view.renderer || view.renderer.isStrip) return; // it moved by itself
+        if (view.isFixedLayout && !keepScroll) view.renderer.scrollTop = direction > 0 ? 0 : view.renderer.scrollHeight;
+      };
+      const goesDown = view.renderer.isStrip || (!view.isFixedLayout && settings.flow === 'scrolled');
+      if (goesDown || !isPictured(habits) || isLastPage(direction)) return change();
+      await turnWith({ host, habits, direction, rtl: view.book.dir === 'rtl', change });
+    }
+
+    // nothing comes after it, so nothing is turned
+    function isLastPage(direction) {
+      if (!view.isFixedLayout) return direction > 0 ? view.renderer.atEnd : view.renderer.atStart;
+      const { current, total } = view.lastLocation.section ?? {};
+      return direction > 0 ? current >= total - 1 : current <= 0;
     }
 
     // side: -1 = left, 1 = right
@@ -477,7 +496,10 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (cancelled) return close();
       if (!view.isFixedLayout && !textBook) count.current = createPageCount(ebookId, book.sections.map(({ linear, size }) => (linear !== 'no' && size > 0 ? size : 0)));
       Object.assign(view.renderer, { swiped, speedOf });
-      view.renderer.canMove = (byFinger) => !isStill() && (byFinger || latest.current.slides);
+      view.renderer.canMove = () => !isStill() && isLive(latest.current.habits);
+      view.renderer.getPace = () => PACES[latest.current.habits.turnPace] ?? 1;
+      // null = the text follows the finger, else only the end of the swipe counts
+      view.renderer.getSwipe = () => (isLive(latest.current.habits) ? null : { up: isUp(), turn: (way) => turn(directionOf(way)) });
       applySettings(view, latest.current.settings);
       applied.current = latest.current.settings;
       if (hit && !lastCfi.current) hitRef.current = await openHit(book, findMarks).catch(() => null); // the file could change

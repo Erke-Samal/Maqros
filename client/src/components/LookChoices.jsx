@@ -17,7 +17,22 @@ const PARTS = [
 const SHELF_HINTS = { calm: 'The books you read stand on top, all covers under them', showcase: 'Big cards of the books you read and rows of covers', catalog: 'A list with columns, for a big library' };
 const PAGE_HINTS = { empty: 'Only the text. The buttons come when you touch the page', floating: 'Round buttons over the text, they go away while you read', desk: 'All tools stand on bars around the page' };
 
-// brief = only the layout, for the first start
+function BoardChoice({ look, onLook }) {
+  return (
+    <div className="field">
+      {t('What the books stand on')}
+      <div className="board-cards" role="group" aria-label={t('What the books stand on')}>
+        {[['none', 'Nothing'], ['quiet', 'Quiet shelf'], ['wood', 'Wooden shelf']].map(([id, name]) => (
+          <button key={id} type="button" data-board-of={id} aria-pressed={look.board === id} onClick={() => onLook({ ...look, board: id })}>
+            <span aria-hidden="true"><i /><i /><i /></span>{t(name)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// brief = the layout and the board, for the first start
 export function ShelfLook({ look, onLook, brief }) {
   const phone = usePhone();
   const shape = shelfLookOf(look, phone);
@@ -25,20 +40,11 @@ export function ShelfLook({ look, onLook, brief }) {
     <LayoutCards label="Library" kind="shelf" phone={phone} value={shape} hints={SHELF_HINTS} onChange={(shelfLook) => onLook({ ...look, shelfLook })}
       options={[['calm', 'Calm'], ['showcase', 'Showcase'], ['catalog', 'Catalog']]} />
   );
-  if (brief) return layouts;
+  if (brief) return <>{layouts}<BoardChoice look={look} onLook={onLook} /></>;
   return (
     <>
       {layouts}
-      <div className="field">
-        {t('What the books stand on')}
-        <div className="board-cards" role="group" aria-label={t('What the books stand on')}>
-          {[['none', 'Nothing'], ['quiet', 'Quiet shelf'], ['wood', 'Wooden shelf']].map(([id, name]) => (
-            <button key={id} type="button" data-board-of={id} aria-pressed={look.board === id} onClick={() => onLook({ ...look, board: id })}>
-              <span aria-hidden="true"><i /><i /><i /></span>{t(name)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <BoardChoice look={look} onLook={onLook} />
       <div className="field shown-parts" role="group" aria-label={t('Show in the library')}>
         {t('Show in the library')}
         {PARTS.filter(({ only, wide }) => only.includes(shape) && !(wide && phone)).map(({ id, label }) => (

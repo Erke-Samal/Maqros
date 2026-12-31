@@ -151,6 +151,29 @@ fn an_unfinished_word_is_found_when_there_is_nothing_better() {
 }
 
 #[test]
+fn a_word_with_a_slip_is_found_when_there_is_nothing_better() {
+    let (_dir, mut search) = empty();
+    add(&mut search, "ru", "ru", &["Преступление совершено, а старуха убита."]);
+    add(&mut search, "en", "en", &["The white rabbit ran away."]);
+    for (query, id) in [
+        ("приступление", "ru"),
+        ("старуха преступлнеие", "ru"),
+        ("ghtcnegktybt", "ru"),
+        ("rabit", "en"),
+        ("white rabibt", "en"),
+        ("кфииш", "en"), // rabbi, not finished
+    ] {
+        assert_eq!(found(&search, query), [id], "{query}");
+    }
+    let hit = &search.find("wite rabit", None, 3).unwrap()[0].hits[0];
+    assert_eq!(words(hit), ["white", "rabbit"]);
+    assert!(found(&search, "крокодил").is_empty());
+    assert!(found(&search, "rat").is_empty()); // a short word is what it is
+    add(&mut search, "slip", "en", &["one rabit"]);
+    assert_eq!(found(&search, "rabit"), ["slip"]);
+}
+
+#[test]
 fn strange_queries_are_not_an_error() {
     let (_dir, mut search) = empty();
     add(&mut search, "a", "en", &["AND OR NOT NEAR stems: a* (b) don't 3.14"]);

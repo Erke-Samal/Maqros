@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getNotes, linkNotes } from '#api/libraryApi.js';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
+import { findIn } from '../utils/spelling.js';
 import { withoutTrash } from '../utils/noteTrash.js';
 import Dialog from './Dialog.jsx';
 
@@ -38,8 +39,7 @@ export default function LinkDialog({ note, onLinked, onClose }) {
     onLinked?.();
   }
 
-  const text = search.trim().toLowerCase();
-  const found = (notes ?? []).filter((n) => [n.question, n.text, n.quote, n.bookTitle, n.chapter].join(' ').toLowerCase().includes(text));
+  const found = findIn(notes ?? [], (n) => [n.question, n.text, n.quote, n.bookTitle, n.chapter].join(' '), search);
   return (
     <Dialog title={t('Linked notes')} onClose={close}>
       <input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search notes')} aria-label={t('Search notes')} />

@@ -1,16 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // the themes, each one is a small window of the program in its own colors
+import { useEffect } from 'react';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
-import { allThemes, loadLook, MODES, ownFrom, removeOwn, returnOwn, themeById, withOwn } from '../theme.js';
+import { allThemes, loadLook, MODES, ownFrom, prepareClouds, removeOwn, returnOwn, themeById, withOwn } from '../theme.js';
 import { derive, glowsOf, isDarkTheme } from '../themes.js';
 import { contrast, mix, reach } from '../utils/colors.js';
 import Icon from './Icon.jsx';
 
 const nameOf = (theme) => (theme.label ? t(theme.label) : theme.name || t('My theme'));
 
+// the colors of a card are counted once: a press on one of them draws all the others again
+const seen = new Map();
+function varsOf(theme) {
+  const key = JSON.stringify(theme);
+  if (!seen.has(key)) {
+    if (seen.size > 100) seen.clear();
+    seen.set(key, derive(theme).vars);
+  }
+  return seen.get(key);
+}
+
 function Card({ theme, on, onPick }) {
-  const { vars } = derive(theme);
+  const vars = varsOf(theme);
   const [one, two, three] = glowsOf(theme).map((glow) => mix(theme.bg, glow, isDarkTheme(theme) ? 0.8 : 0.45));
   const background = theme.glass ? `radial-gradient(circle at 12% 20%, ${one}, transparent 55%), radial-gradient(circle at 92% 12%, ${two}, transparent 55%), radial-gradient(circle at 70% 105%, ${three}, transparent 60%), ${theme.bg}` : theme.bg;
   return (
@@ -28,6 +40,9 @@ function Card({ theme, on, onPick }) {
 const MODE_NAMES = { light: ['Light', 'sun'], dark: ['Dark', 'moon'], auto: ['Like the system', 'halves'] };
 
 export default function ThemeChoice({ look, onLook }) {
+  const { mode, eink, back } = look;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => prepareClouds(look), [mode, eink, back]);
   return (
     <>
       <div className="segmented" role="group" aria-label={t('Light or dark')}>

@@ -2,7 +2,8 @@
 .catalogs { display: grid; gap: 10px; max-width: 860px; }
 .catalogs > li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--r-m); background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
 .catalogs > li.catalog-book { align-items: flex-start; }
-.catalogs .cover { flex: none; width: 72px; }
+/* the padding of a drawn cover is a part of the width of the box around it */
+.catalog-cover { flex: none; width: 72px; }
 .catalog-info { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .catalog-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .catalog-open strong { color: var(--accent-text); }
@@ -10,3 +11,10 @@
 .catalog-files { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .catalog-more { margin-top: 18px; }
 .catalog-files .spinner { width: 14px; height: 14px; border-width: 2px; }
+.find-free { display: grid; gap: 8px; max-width: 860px; margin-bottom: 22px; }
+.find-free > div { display: flex; gap: 10px; }
+.find-free input { flex: 1; min-width: 0; margin: 0; }
+.find-free .btn { flex: none; }
+.find-free .spinner { width: 14px; height: 14px; border-width: 2px; }
+.find-free p { margin: 0; font-size: .86rem; }
+.catalogs-title { margin: 6px 0 12px; font-size: 1.05rem; }

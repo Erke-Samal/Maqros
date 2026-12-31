@@ -6,6 +6,7 @@ export const addCatalog = async () => null;
 export const deleteCatalog = async () => null;
 export const openCatalog = async () => null;
 export const searchCatalog = async () => null;
+export const searchFree = async () => null;
 export const catalogCover = () => null;
 export const downloadBook = async () => null;
 export const readDownload = async () => null;

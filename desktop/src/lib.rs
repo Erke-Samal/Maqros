@@ -2,6 +2,7 @@
 mod catalogs;
 mod commands;
 mod finder;
+mod free;
 mod language_files;
 mod languages;
 mod loads;

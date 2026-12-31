@@ -32,13 +32,14 @@ has to be hosted.
 | | |
 | --- | --- |
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB (Palm), TXT, Markdown, HTML, comics in CBZ, CBR, CB7 and CBT, up to 150 MB per book on the site |
-| Quiet reading | press `F` and only the page is left |
+| Quiet reading | `F` hides everything except the page |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day, a reading ruler (`R`), a book that moves by itself (`A`), reading aloud with the sentence marked (`S`), a sleep timer and the media keys of the system |
 | Two books | side by side in one window, also the same book twice, to look at the notes at its end without losing the place. More (the three dots), “Another book beside” |
 | Electronic ink | black on white, bigger buttons, nothing moves, one switch in the settings |
+| Turning pages | five ways: the page slides, turns like a leaf of paper, goes off the next one, melts into it, or changes at once. To the side or up and down, slower or faster |
 | Page | eight papers from white to black, or your own two colors. Five text styles, five fonts that also have the Kazakh letters, your own TTF and OTF fonts. Own settings for a book, text size, line spacing, one or two pages, zoom for scans |
-| Look | eight themes, from plain paper to glass over a moving sky, each one light and dark, or your own colors. The library can be a shelf, a showcase or a table |
-| First start | a short setup: language, theme, which hand holds the phone. Then a lesson with small moving pictures, it can be skipped and seen again in the settings |
+| Look | sixteen themes, each one light and dark, or your own colors. The library can be a shelf, a showcase or a table |
+| First start | a short setup: language, theme, the look of the library, which hand holds the phone. Then a lesson with small moving pictures, it can be skipped and seen again in the settings |
 | Settings | all in one place: language, theme, background or your own picture, the font and the size of the program, and what to hide |
 | PDF as text | the text of a PDF fits the screen, with your font and size. Formulas and tables stay pictures |
 | Marks | bookmarks, comments, highlights in ten colors, also as a line, a wave or struck through. On the site only a marker in four colors |
@@ -46,17 +47,17 @@ has to be hosted.
 | Languages | translation of a word or a paragraph next to the text, saved words with their sentence. In the app a whole chapter can be read next to its translation: without internet between English and Russian, or with your own key of DeepL |
 | Search | inside the book, also in PDF and in DjVu with a text layer. In the app also in the text of all books, with other forms of the word |
 | Scans | the app reads the words from the pictures of a PDF or DjVu scan, in Russian, Kazakh and English, without the internet. After that the scan can be searched, highlighted, read aloud and, if it is a PDF, fitted to the screen |
-| Finding a book | words of the title, author, series or genre in any order, and fields: `author:tolkien year:1950-1970 -genre:fantasy is:unread`, also with Russian and Kazakh names. A search can be saved, then it stands among the shelves |
+| Finding a book | words of the title, author, series or genre in any order, and fields: `author:tolkien year:1950-1970 -genre:fantasy is:unread`, also with Russian and Kazakh names. A slip, the wrong keyboard layout or Russian words in Latin letters are understood too. A search can be saved, then it stands among the shelves |
 | Shelves | in the app a book can stand on several own shelves, books of a series go in their order. A calibre library can be imported |
 | Many books | in the app a whole folder is copied at once. The language, year and genres come from the files, so the library is sorted by category, language or author, and shows books that are there twice. The author, series, language and genres can be changed for several books at once |
-| Catalogs | the app can take books from OPDS catalogs that you add: Project Gutenberg, your calibre at home |
+| Books from the internet | the app looks for free books in Project Gutenberg and Wikisource and adds them to the library. It also opens OPDS catalogs that you add, for example your calibre at home |
 | Covers | the app can find a cover, the author and a description of one book or of many. It asks Google Books, Apple Books, FantLab, AniList and Open Library at once and puts their answers together |
 | Margins | empty edges of PDF, DjVu and comic pages can be cut |
 | Comics and manga | from left to right or from right to left, wide pictures stand alone, or one long strip for webtoons. `ComicInfo.xml` is read, and the choice is remembered for the whole series |
 | Notes | one page for all of them, as a list or as a map: books, chapters, notes and curves between the linked ones, export to Obsidian, Markdown or Anki, a quote can be copied with its author, title and page. In the app a note can have a question, then it comes again in the review, and notes of different books can be linked |
 | Reading time | minutes today, days in a row, last 14 days |
 | Speed | big PDFs open before they are downloaded, the last 5 books stay on the device until logout |
-| Library | drag and drop, favorites, "Reading now", "Finished", the last page is remembered |
+| Library | drag and drop, a menu of actions on a long press, favorites, "Reading now", "Finished", the last page is remembered |
 
 Keys in the reader: `←` `→` `Space` turn pages, `Ctrl F` search, `+` `-` size, `B` bookmark, `H` highlight with the last color, `F` only the book. `Ctrl K` anywhere: jump to a book or a page.
 
@@ -98,7 +99,8 @@ command.
 | Drawing with a pen (`P`) | on the pages of a PDF, DjVu or comic, only in the app. After the first touch of a real pen a finger moves the page and draws nothing. A picture cut out for a card has no lines on it |
 | Reading aloud | Settings → Voices for reading aloud: voices for Kazakh, Russian and English, 25–65 MB each, only on a computer. A voice is downloaded once from GitHub, then it reads without internet and the text stays on this device. Without them the voice of the system reads: on Linux it needs `speech-dispatcher` (the app uses the voice chosen there) or `espeak-ng`, Windows, Android and browsers have their own |
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
-| Catalogs | Catalogs → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
+| Free books | Find books in the side bar. The words of your search go to Project Gutenberg and Wikisource, only when you press the button. Before a file is added, Maqros checks that a book has come and there are no programs inside. This does not replace an antivirus |
+| Catalogs | Find books → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |
 | New versions | Settings → About. A build that was given an address reads one small file there once a day, and nothing about you is sent. A dot shows that a new version is out, an AppImage then replaces itself, and only with a signed file. The check can be switched off |
 | Covers and descriptions | Edit a book → Find the cover and the description, or Select → Find covers for many books. Only the title and the author are sent, to Google Books, Apple Books, FantLab, AniList and Open Library, and only when you press the button. Many books at once fill only the empty places |
 | Translation | Settings → Translation. 57 languages, from any of them to any other: a pair is downloaded once from Mozilla (20–60 MB for each language, between two foreign ones the text goes through English), then words and chapters are translated without internet and the text stays on this device. The button is also in the card of a translation. For Kazakh and other languages that are not there, and for a better translation: a key of the [DeepL API](https://www.deepl.com/pro-api), a free one is enough. Then More (the three dots), “Translation of the chapter”: the text changes on the page itself. With DeepL only the page that is open and a little after it are sent, and a paragraph is never paid for twice. A downloaded language comes before DeepL, with both you choose in the settings. The key is kept on this device as ordinary text |
@@ -142,7 +144,7 @@ Tests: `cargo test` for the core. The files in `desktop/tests` press the buttons
 
 ```bash
 npm run build:app && cargo build -p maqros --features tauri/custom-protocol
-node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, finder, scan, voices, languages
+node --test desktop/tests/library.mjs      # also reader, link, security, catalogs, free-books, finder, turns, scan, voices, languages
 node desktop/tests/speed.mjs
 ```
 
