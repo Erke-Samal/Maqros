@@ -121,6 +121,24 @@ test('a deleted word comes back, a picture that is dragged inside of the page is
   assert.deepEqual(seen, [false, true]);
 });
 
+test('a button goes down under the finger, and a held link is not pulled out of the page', { timeout: 60000 }, async (t) => {
+  const app = await narrow(t);
+  await app.add(path.join(samples, BOOKS[0]));
+  const press = `const touch = (kind, dy = 0) => { const { left, top, width, height } = button.getBoundingClientRect(); button.dispatchEvent(new PointerEvent(kind, { bubbles: true, isPrimary: true, pointerType: 'touch', clientX: left + width / 2, clientY: top + height / 2 + dy })); };
+    const size = () => Number(getComputedStyle(button).scale === 'none' ? 1 : getComputedStyle(button).scale);`;
+  const seen = await app.run(`go('/library/all'); const button = await until(() => $('.library .btn, .page-icons button')); ${press}
+    touch('pointerdown'); await sleep(250); const down = size(); touch('pointerup'); await sleep(900); const after = [size(), button.hasAttribute('data-press')];
+    touch('pointerdown'); touch('pointermove', 30); await sleep(200); const scrolled = button.hasAttribute('data-press'); touch('pointerup');
+    return { down, after, scrolled };`);
+  assert.ok(seen.down < 0.99 && seen.down > 0.85, `${seen.down}`);
+  assert.deepEqual([seen.after, seen.scrolled], [[1, false], false]);
+  const pulled = await app.run(`return ['.library .book-link', '.library .book-link img', 'nav a'].map((name) => { const event = new DragEvent('dragstart', { bubbles: true, cancelable: true }); ($(name) ?? $('.library a')).dispatchEvent(event); return event.defaultPrevented; })`);
+  assert.deepEqual(pulled, [true, true, true]);
+  // without animations it does not jump
+  const still = await app.run(`document.documentElement.setAttribute('data-still', ''); const button = $('.library .btn, .page-icons button'); ${press} touch('pointerdown'); await sleep(200); const on = button.dataset.press; const now = size(); touch('pointerup'); return [on, now];`);
+  assert.deepEqual(still, ['on', 1]);
+});
+
 test('a held button tells what it does and is not pressed, a bookmark is taken back', { timeout: 90000 }, async (t) => {
   const app = await narrow(t);
   await app.add(path.join(samples, BOOKS[0]));

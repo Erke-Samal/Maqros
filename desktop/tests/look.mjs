@@ -44,7 +44,10 @@ test('the library: calm, showcase, catalog', { timeout: 90000 }, async (t) => {
   await look(app, { shelfLook: 'showcase', hide: ['names'] });
   assert.equal(await app.run(`return $$('.case-card').length`), 3);
   await shot(app, 'showcase');
-  await app.run(`await click('.case-all'); await until(() => titles().length === 6);`);
+  // all the books stand below the cards, so the page is not empty there
+  const wall = await app.run(`return { covers: $$('.case-all li').length, filled: $('.case-all ul').getBoundingClientRect().height > 100 }`);
+  assert.deepEqual(wall, { covers: BOOKS.length, filled: true });
+  await app.run(`await click('.case-all h2 a'); await until(() => titles().length === 6);`);
   await shot(app, 'showcase-all');
 
   await look(app, { shelfLook: 'catalog' });
