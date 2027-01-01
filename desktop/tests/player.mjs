@@ -121,7 +121,7 @@ for (const file of ['alice-in-wonderland.epub', 'time-machine.fb2']) {
     const it = await start(t, file);
     await it.run(`await view().goTo(3); await sleep(300); key('KeyS'); await until(bar);`);
     const picture = () => it.players() === 1 && it.get('Metadata')['mpris:artUrl']?.data;
-    const dots = (place) => [...execFileSync('ffmpeg', ['-loglevel', 'error', '-i', fileURLToPath(picture()), '-vf', `format=rgb24,crop=${place}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])];
+    const dots = (place) => [...execFileSync('ffmpeg', ['-loglevel', 'error', '-i', fileURLToPath(picture()), '-vf', `format=rgb24,crop=${place}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 26 })]; // at first it can be the whole cover
     await until(() => picture() && dots('iw:ih:0:0').length === 512 * 512 * 3, 'a square picture');
     if (process.env.SHOTS) fs.copyFileSync(fileURLToPath(picture()), path.join(process.env.SHOTS, `art-${file}.jpg`));
     const theme = await it.run(`const color = getComputedStyle(document.documentElement).getPropertyValue('--window').trim(); return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));`);
