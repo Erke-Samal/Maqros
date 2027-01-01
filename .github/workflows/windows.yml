@@ -3,7 +3,7 @@ name: Windows
 on:
   workflow_dispatch:
   push:
-    paths: [".github/workflows/windows.yml"]
+    paths: [".github/workflows/windows.yml", "Cargo.lock"]
 
 permissions:
   contents: read

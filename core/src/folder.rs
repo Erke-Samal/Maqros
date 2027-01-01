@@ -164,6 +164,7 @@ pub(crate) fn copy(from: &Path, to: &Path) -> Result<()> {
 }
 
 /// The new name must be on the disk too, not only the bytes.
+#[cfg_attr(not(unix), allow(unused_variables))]
 fn name_to_disk(path: &Path) -> Result<()> {
     #[cfg(unix)]
     File::open(path.parent().unwrap_or(path))?.sync_all()?;
@@ -338,7 +339,8 @@ impl Library {
         if folder.to_str().is_none() {
             return Err(Error::new(400, "the name of this folder can't be read"));
         }
-        Ok(folder)
+        // people see this path, and Windows answers with \\?\C:\Books
+        Ok(dunce::simplified(&folder).to_path_buf())
     }
 
     /// The new names. A file that is already in the folder is taken as it is, without a second copy.

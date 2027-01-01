@@ -847,7 +847,8 @@ fn recordings_in_the_common_folder() {
     assert!(pc.library.audio_to_share().unwrap().is_empty());
     meet(&mut pc, &mut phone);
     assert!(phone.library.audio(&heard.id).unwrap().here);
-    assert!(phone.library.audio_part(&heard.id, 1).unwrap().starts_with(phone.folder.path()));
+    let common = dunce::canonicalize(phone.folder.path()).unwrap();
+    assert!(phone.library.audio_part(&heard.id, 1).unwrap().starts_with(common));
     assert!(phone.library.new_files().unwrap().is_empty());
     let there = maqros_core::audio_in(&[phone.folder.path().to_path_buf()]).unwrap();
     assert!(there.is_empty()); // the program's own files are not new books

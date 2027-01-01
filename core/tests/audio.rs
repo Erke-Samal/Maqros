@@ -379,7 +379,11 @@ fn half_a_copy_from_an_old_crash() {
     fs::create_dir(&old).unwrap();
     fs::create_dir(&fresh).unwrap();
     let time = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 24 * 3600);
-    fs::File::open(&old).unwrap().set_modified(time).unwrap();
+    let mut open = fs::File::options();
+    open.read(true);
+    #[cfg(windows)] // a folder opens only with FILE_FLAG_BACKUP_SEMANTICS
+    std::os::windows::fs::OpenOptionsExt::custom_flags(open.write(true), 0x0200_0000);
+    open.open(&old).unwrap().set_modified(time).unwrap();
     drop(Library::open(dir.path()).unwrap());
     assert!(!old.exists() && fresh.exists());
     let count: i64 = sql(&dir).query_row("SELECT COUNT(*) FROM audio", [], |row| row.get(0)).unwrap();

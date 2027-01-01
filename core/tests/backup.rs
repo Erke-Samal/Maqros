@@ -148,7 +148,7 @@ fn a_folder_that_is_not_here() {
 
     // the folder is here: the books stay in it
     assert_eq!(library.restore(&path, b"").unwrap(), Restored { sync_off: true, ..NOTHING_LOST });
-    assert_eq!(library.books_folder(), Some(folder.path()));
+    assert_eq!(library.books_folder(), Some(&*dunce::canonicalize(folder.path()).unwrap()));
     assert!(library.read_part(&one.id, 0, 4).is_ok());
     assert_eq!(fs::read_dir(dir.path().join("books")).unwrap().count(), 0);
 
