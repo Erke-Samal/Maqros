@@ -21,14 +21,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
       - run: npm ci --include=dev --prefix client
       - run: npm test --prefix client
       - run: cargo test -p maqros-core --no-fail-fast
         shell: bash
-      - run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+      # a failed test makes the job red, but the installer shows more
+      - name: Build
+        id: build
+        if: ${{ !cancelled() }}
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
         working-directory: desktop
       # does the installed program start and show its window?
       - name: Install and open
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           $setup = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
