@@ -2,15 +2,15 @@
 // Additional terms under section 7: see NOTICE
 import Icon from '../../components/Icon.jsx';
 import { t } from '../../i18n/index.js';
+import { isAudio, leftText, percentOf } from '../../utils/audioBook.js';
 import { formatTime } from '../../utils/format.js';
 import { placeOf } from '../../utils/lastPlace.js';
 
-export const isReading = (book) => book.position && book.progress < 0.99;
-export const percentOf = (book) => `${Math.round(book.progress * 100)}%`;
 export const Bar = ({ book }) => <span className="progress"><span style={{ width: percentOf(book) }} /></span>;
 
 // "35% read · 4 h to the end"
 export function placeText(book) {
+  if (isAudio(book)) return leftText(book);
   const { minutes } = placeOf(book);
   return `${t('{percent} read', { percent: percentOf(book) })}${minutes > 0 ? ` · ${t('{time} to the end', { time: formatTime(minutes * 60) })}` : ''}`;
 }

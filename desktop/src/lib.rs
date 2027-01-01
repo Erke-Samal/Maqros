@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
+mod audio;
 mod catalogs;
 mod commands;
 mod finder;
@@ -10,6 +11,7 @@ mod loads;
 mod opened;
 #[cfg(target_os = "linux")]
 mod player;
+mod sound;
 mod sources;
 #[cfg(mobile)]
 mod system;
@@ -107,6 +109,7 @@ fn sync_in_background(app: &AppHandle) {
             {
                 drop(window.eval("window.dispatchEvent(new Event('maqros-sync'))"));
             }
+            audio::share_in_background(&app);
             match looks.recv_timeout(SYNC_EVERY) {
                 Ok(()) => std::thread::sleep(PAGE_SAVES), // the place of the page that the reader leaves goes along
                 Err(RecvTimeoutError::Timeout) => {}
@@ -166,12 +169,21 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(updates::key()).build());
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_fs::init()).plugin(system::init());
-    builder
+    #[cfg(target_os = "linux")]
+    let quiet = Arc::new(Mutex::new(None::<player::QuietPage>));
+    #[cfg(target_os = "linux")]
+    let made = quiet.clone();
+    let app = builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .setup(|app| {
+        .setup(move |app| {
+            // the window is here already
+            #[cfg(target_os = "linux")]
+            if let Some(quiet) = made.lock().ok().and_then(|mut quiet| quiet.take()) {
+                quiet.end();
+            }
             // the tests keep their books in another folder
             let dir = match std::env::var_os("MAQROS_DATA_DIR") {
                 Some(dir) => PathBuf::from(dir),
@@ -181,6 +193,7 @@ pub fn run() {
             app.manage(Parcels::default());
             app.manage(Calibre::default());
             app.manage(Found::default());
+            app.manage(audio::Recordings::default());
             #[cfg(desktop)]
             {
                 app.manage(voice::Voice::default());
@@ -259,6 +272,11 @@ pub fn run() {
             _ => {}
         })
         .invoke_handler(commands::all())
-        .run(context)
+        .build(context)
         .expect("the window did not open");
+    #[cfg(target_os = "linux")]
+    if let Ok(mut quiet) = quiet.lock() {
+        *quiet = Some(player::QuietPage::start());
+    }
+    app.run(|_, _| {});
 }

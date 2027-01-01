@@ -5,16 +5,17 @@ import test from 'node:test';
 import { readSearch } from '../src/utils/bookSearch.js';
 
 const books = [
-  { title: 'Дюна', author: 'Фрэнк Герберт', year: 1965, language: 'ru', genres: ['sf'], shelves: ['Лето'], format: 'fb2', position: 'x', progress: 0.4 },
+  { title: 'Дюна', author: 'Фрэнк Герберт', year: 1965, language: 'ru', genres: ['sf'], shelves: ['Лето'], format: 'fb2', position: 'x', progress: 1, finished: false },
   { title: 'The Hobbit', author: 'J. R. R. Tolkien', year: 1937, language: 'en', genres: ['Fantasy'], shelves: [], format: 'epub', favorite: true, progress: 0 },
-  { title: 'Абай жолы', author: 'Мұхтар Әуезов', year: 1942, language: 'kk', genres: ['роман'], shelves: ['Лето', 'Қазақша'], format: 'epub', position: 'x', progress: 1 },
+  { title: 'Абай жолы', author: 'Мұхтар Әуезов', year: 1942, language: 'kk', genres: ['роман'], shelves: ['Лето', 'Қазақша'], format: 'epub', position: 'x', progress: 0.9, finished: true },
   { title: 'Calculus: Made Easy', author: null, format: 'pdf', progress: 0 },
+  { title: 'Slow Reading', author: 'John Miedema', format: 'txt', progress: 0, finished: true }, // on paper
 ];
 const names = { nameOfCategory: (key) => ({ sf: 'Фантастика' })[key] ?? key, nameOfLanguage: (code) => ({ kk: 'Қазақ тілі', ru: 'Русский', en: 'Английский' })[code] };
 const find = (text) => books.filter(readSearch(text, names).check).map((book) => book.title);
 
 test('words are looked for everywhere, in any order', () => {
-  assert.equal(find('').length, 4);
+  assert.equal(find('').length, 5);
   assert.deepEqual(find('герберт дюна'), ['Дюна']);
   assert.deepEqual(find('"made easy"'), ['Calculus: Made Easy']);
   assert.deepEqual(find('calculus: made'), ['Calculus: Made Easy']);
@@ -29,7 +30,8 @@ test('fields, in three languages', () => {
   assert.deepEqual(find('тіл:қазақ'), ['Абай жолы']);
   assert.deepEqual(find('language:en'), ['The Hobbit']);
   assert.deepEqual(find('format:epub is:favorite'), ['The Hobbit']);
-  assert.deepEqual(find('is:finished'), ['Абай жолы']);
+  assert.deepEqual(find('is:finished'), ['Абай жолы', 'Slow Reading']);
+  assert.deepEqual(find('is:reading'), ['Дюна']);
   assert.deepEqual(find('is:unread'), ['The Hobbit', 'Calculus: Made Easy']);
 });
 
@@ -40,7 +42,7 @@ test('years and a minus', () => {
   assert.deepEqual(find('год:<1942'), ['The Hobbit']);
   assert.deepEqual(find('year:1965'), ['Дюна']);
   assert.deepEqual(find('format:epub -shelf:лето'), ['The Hobbit']);
-  assert.deepEqual(find('-дюна -hobbit -абай'), ['Calculus: Made Easy']);
+  assert.deepEqual(find('-дюна -hobbit -абай -slow'), ['Calculus: Made Easy']);
 });
 
 test('only the free words go to the search inside the books', () => {

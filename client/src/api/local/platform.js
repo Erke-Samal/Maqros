@@ -47,6 +47,11 @@ export const ownMenu = createSwitch(async (on) => isAndroid && ask('own_menu', {
 export const canTurnScreen = isAndroid;
 export const turnScreen = (how) => isAndroid && ask('turn_screen', { how }).catch(() => {});
 
+// see windowLight in habits.js. a slider asks many times a second, only the last wish counts
+export const canSetLight = isAndroid;
+const lightWindow = createSwitch((light) => ask('screen_light', { light }));
+export const setLight = (light) => { if (isAndroid) lightWindow(light); };
+
 export const hasVolumeKeys = isAndroid; // a computer has them too, but there they belong to the system
 const takeVolume = createSwitch((on) => ask('take_volume_keys', { on }));
 
@@ -64,7 +69,7 @@ export function onVolume(turn) {
 // the player of the system. one order must not overtake another. it is only an addition, so without it the voice goes on
 let player = Promise.resolve();
 const inOrder = (work) => { player = player.then(work).catch(() => {}); };
-export const showPlayer = ({ id, title, author, playing }) => inOrder(() => ask('show_player', { id, title, author, playing }));
+export const showPlayer = (now) => inOrder(() => ask('show_player', now));
 export const hidePlayer = () => inOrder(() => ask('hide_player'));
 
 export function onPlayer(act) {

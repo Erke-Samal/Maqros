@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 import { useEffect, useState } from 'react';
+import { audioSize, getAudioSync, setAudioSync } from '#api/audioApi.js';
 import { chooseBooksFolder, resetBooksFolder, setSync, setSyncPassword, syncNow } from '#api/folderApi.js';
 import { locale, message, t } from '../i18n/index.js';
+import { formatSize } from '../utils/bookFiles.js';
 import Dialog from './Dialog.jsx';
 
 // the files that travel between the devices can be under a password
@@ -55,8 +57,12 @@ export default function FolderDialog({ folder, onChanged, onFolder, onCalibre, o
   const [error, setError] = useState('');
   const [sync, setState] = useState(null); // { on, devices, last, locked, ask, error }
 
+  const [sound, setSound] = useState(null); // { size, on } of the audiobooks
+  const loadSound = async () => setSound({ size: await audioSize(), on: await getAudioSync() });
+
   useEffect(() => {
     setState(null);
+    loadSound().catch(() => {});
     if (folder) syncNow().then(setState).catch((err) => setError(err.message));
   }, [folder]);
 
@@ -94,6 +100,12 @@ export default function FolderDialog({ folder, onChanged, onFolder, onCalibre, o
             <p className="sync-state" role="status">
               {sync.devices ? t('Other devices: {count}, last news {time}', { count: sync.devices, time: new Date(sync.last).toLocaleString(locale()) }) : t('No other device has written here yet.')}
             </p>
+          )}
+          {sync?.on && sound && (sound.size > 0 || sound.on) && (
+            <label className="switch">
+              <input type="checkbox" checked={sound.on} disabled={busy} onChange={(e) => change(async () => { await setAudioSync(e.target.checked); await loadSound(); })} />
+              {t('The audiobooks too, now {size}', { size: formatSize(sound.size) })}
+            </label>
           )}
           {sync?.on && <Password sync={sync} busy={busy} onSet={(password, showError) => change(async () => setState(await setSyncPassword(password)), showError)} />}
         </>

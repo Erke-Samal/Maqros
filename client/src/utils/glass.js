@@ -6,8 +6,8 @@ import { lightFrom, RIM, rimFile } from './lens.js';
 import { isStill } from './moves.js';
 import { isSheet } from './sheets.js';
 
-const PANELS = '.sidebar, .popover, .dialog, .picked-bar';
-const OPENED = '.popover:not([hidden]), .dialog[open], .picked-bar';
+const PANELS = '.sidebar, .popover, .dialog, .picked-bar, .listen-bar';
+const OPENED = '.popover:not([hidden]), .dialog[open], .picked-bar, .listen-bar';
 const WATCHED = 2000; // ms after the first window is opened
 const LEAST = 30; // frames, fewer of them say nothing
 

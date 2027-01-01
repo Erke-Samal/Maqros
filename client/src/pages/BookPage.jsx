@@ -3,6 +3,7 @@
 // one book: what it is about, how much is read and what I wrote in it
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { howLong, inTrash } from '../utils/trash.js';
 import { lastLibrary } from '../utils/goBack.js';
 import { onSync } from '#api/folderApi.js';
 import { deleteEbook, getAbout, getEbooks, getNotes, hasTrash, restoreEbook, updateEbook } from '#api/libraryApi.js';
@@ -12,12 +13,14 @@ import EditBookDialog from '../components/EditBookDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
+import NoteGrid from '../components/NoteGrid.jsx';
 import ThoughtForm from '../components/ThoughtForm.jsx';
 import { useApp } from '../context/AppContext.js';
 import { locale, message, t } from '../i18n/index.js';
 import { FORMATS, formatSize } from '../utils/bookFiles.js';
 import { secondsOf } from '../utils/bookFacts.js';
 import { CATEGORIES, categoriesOf, languageCode, languageName } from '../utils/categories.js';
+import { isAudio, leftText, openLabel, openName } from '../utils/audioBook.js';
 import { formatDate, formatTime } from '../utils/format.js';
 import { placeOf } from '../utils/lastPlace.js';
 import { onRestored, withoutTrash } from '../utils/noteTrash.js';
@@ -96,13 +99,13 @@ export default function BookPage() {
 
   const place = placeOf(book);
   const percent = `${Math.round(book.progress * 100)}%`;
-  const finished = book.progress >= 0.99;
+  const { finished } = book;
   const categories = categoriesOf(book).map((key) => t(CATEGORIES[key]));
   const language = languageCode(book.language);
 
-  async function toggleFavorite() {
+  async function mark(change) {
     try {
-      const saved = await updateEbook(book.id, { favorite: !book.favorite });
+      const saved = await updateEbook(book.id, change);
       setBooks((prev) => prev.map((one) => (one.id === saved.id ? saved : one)));
     } catch (err) {
       toast(err.message);
@@ -112,13 +115,13 @@ export default function BookPage() {
   const askToDelete = () => confirm({
     title: t('Delete this book?'),
     text: hasTrash
-      ? t('“{title}” goes to the trash with its bookmarks, comments and thoughts. You can return it within 30 days.', book)
+      ? `${t('“{title}” goes to the trash with its bookmarks, comments and thoughts.', book)} ${howLong()}`
       : t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book),
     action: t('Delete'),
     onYes: async () => {
       try {
         await deleteEbook(book.id);
-        toast(t('Book deleted'), hasTrash
+        toast(hasTrash ? inTrash(t('The book is in the trash')) : t('Book deleted'), hasTrash
           ? { label: t('Undo'), onClick: () => restoreEbook(book.id).then(() => navigate(`/book/${book.id}`), (err) => toast(message(err.message))) }
           : undefined);
         navigate(lastLibrary());
@@ -133,7 +136,7 @@ export default function BookPage() {
       <Link to={lastLibrary()} data-back className="btn btn-flat btn-small book-back"><Icon name="back" size={16} /> {t('Back')}</Link>
       <div className="book-top">
         <CoverTint book={book} />
-        <Link to={`/read/${book.id}`} className="book-cover opens-book" aria-label={t('Read “{title}”', book)} title={t('Read')}><EbookCover book={book} /><span><Icon name="play" size={20} filled /></span></Link>
+        <Link to={`/read/${book.id}`} className="book-cover opens-book" aria-label={openLabel(book)} title={openName(book)}><EbookCover book={book} /><span><Icon name="play" size={20} filled /></span></Link>
         <div className="book-main">
           <h1>{book.title}</h1>
           {book.author && <p className="book-by">{book.author}</p>}
@@ -141,15 +144,16 @@ export default function BookPage() {
           {(book.position || finished) && (
             <div className="book-read">
               {place.chapter && !finished && <span>{place.chapter}</span>}
-              <span className="progress" role="img" aria-label={t('{percent} read', { percent })}><span style={{ width: percent }} /></span>
+              {!finished && <span className="progress" role="img" aria-label={t('{percent} read', { percent })}><span style={{ width: percent }} /></span>}
               <span className="muted">
-                {finished ? t('Read to the end') : t('{percent} read', { percent })}
-                {!finished && place.minutes > 0 && ` · ${t('{time} to the end', { time: formatTime(place.minutes * 60) })}`}
+                {finished ? t('Read to the end') : isAudio(book) ? leftText(book) : t('{percent} read', { percent })}
+                {!finished && !isAudio(book) && place.minutes > 0 && ` · ${t('{time} to the end', { time: formatTime(place.minutes * 60) })}`}
               </span>
             </div>
           )}
           <div className="book-actions">
-            <button type="button" className="btn btn-icon" aria-pressed={book.favorite} aria-label={t('Favorite')} title={t('Favorite')} onClick={toggleFavorite}><Icon name="star" filled={book.favorite} /></button>
+            <button type="button" className="btn btn-icon" aria-pressed={book.favorite} aria-label={t('Favorite')} title={t('Favorite')} onClick={() => mark({ favorite: !book.favorite })}><Icon name="star" filled={book.favorite} /></button>
+            <button type="button" className="btn btn-icon" aria-pressed={finished} aria-label={t('Read to the end')} title={finished ? t('Not finished yet') : t('Mark as finished')} onClick={() => mark({ finished: !finished })}><Icon name="check" /></button>
             <button type="button" className="btn btn-icon" aria-label={t('Edit')} title={t('Edit')} onClick={() => setEditing(true)}><Icon name="edit" /></button>
             <button type="button" className="btn btn-icon" aria-label={t('Delete')} title={t('Delete')} onClick={askToDelete}><Icon name="trash" /></button>
           </div>
@@ -157,7 +161,7 @@ export default function BookPage() {
       </div>
 
       <dl className="book-facts">
-        <Fact name={t('Reading time')}>{seconds > 0 && formatTime(seconds)}</Fact>
+        <Fact name={isAudio(book) ? t('Listening time') : t('Reading time')}>{seconds > 0 && formatTime(seconds)}</Fact>
         <Fact name={t('Year')}>{book.year}</Fact>
         <Fact name={t('Language')}>{language && languageName(language, locale())}</Fact>
         <Fact name={t('Publisher')}>{book.publisher}</Fact>
@@ -172,7 +176,7 @@ export default function BookPage() {
       <section>
         <h2>{t('Notes')}{notes.length > 0 && <span className="count">{notes.length}</span>}</h2>
         <ThoughtForm ebookId={book.id} onSaved={(note) => setNotes((prev) => [note, ...prev])} />
-        <ul className="notes notes-wide">
+        <NoteGrid>
           {(all ? notes : notes.slice(0, FEW)).map((note) => (
             <NoteCard
               key={note.id}
@@ -183,7 +187,7 @@ export default function BookPage() {
               onDeleted={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
             />
           ))}
-        </ul>
+        </NoteGrid>
         {!all && notes.length > FEW && <button type="button" className="btn show-all" onClick={() => setAll(true)}>{t('Show all notes')} <span className="muted">{notes.length}</span></button>}
       </section>
 

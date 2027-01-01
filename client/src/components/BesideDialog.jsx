@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getEbooks } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
+import { isAudio } from '../utils/audioBook.js';
 import { findIn } from '../utils/spelling.js';
 import Dialog from './Dialog.jsx';
 
@@ -19,7 +20,7 @@ export default function BesideDialog({ onPick, onClose }) {
   }, []);
 
   const found = useMemo(() => {
-    return findIn(books, (book) => `${book.title} ${book.author ?? ''}`, text)
+    return findIn(books.filter((book) => !isAudio(book)), (book) => `${book.title} ${book.author ?? ''}`, text)
       .sort((a, b) => (b.progress > 0) - (a.progress > 0))
       .slice(0, SHOWN);
   }, [books, text]);

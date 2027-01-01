@@ -25,7 +25,7 @@ export async function exportLibrary(userId, dir) {
 
   const books = await query(
     `SELECT id, title, author, format, size_bytes AS "sizeBytes", position, progress, favorite, cover IS NOT NULL AS "hasCover",
-            created_at AS "createdAt", opened_at AS "openedAt"
+            finished_at IS NOT NULL AS finished, created_at AS "createdAt", opened_at AS "openedAt"
      FROM ebooks WHERE user_id = $1 ORDER BY id`,
     [userId],
   );

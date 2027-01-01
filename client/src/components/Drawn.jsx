@@ -65,8 +65,6 @@ export function LayoutCards({ label, kind, value, phone, options, hints, onChang
 const text = (step, count, [x, width] = [4, 22]) => Array.from({ length: count }, (_, i) => [x, (20 - (count - 1) * step) / 2 - 1 + i * step, i === count - 1 ? width * 0.6 : width, 1.8]);
 const at = (list) => list.map(([x, y, width]) => [x, y, width, 1.8]);
 const LINES = {
-  'Line spacing': { small: text(3.4, 5), normal: text(4.6, 4), big: text(6.6, 3) },
-  Margins: { small: text(4, 4, [2, 26]), normal: text(4, 4, [6, 18]), big: text(4, 4, [10, 10]) },
   Paragraphs: {
     book: at([[4, 3, 22], [4, 7, 22], [4, 11, 22], [4, 15, 14]]),
     indent: at([[9, 3, 17], [4, 7, 14], [9, 11, 17], [4, 15, 18]]),
@@ -90,6 +88,16 @@ LINES['When the screen is on its side'] = LINES['On a wide screen'];
 export function Drawn({ of, name }) {
   const list = LINES[of]?.[name];
   return list ? <svg className="drawn" viewBox="0 0 30 20" aria-hidden="true"><Pieces list={list} /></svg> : null;
+}
+
+// step = from 0, the narrowest margins
+export function MarginsDrawing({ step }) {
+  const side = 5 + step * 1.2;
+  return (
+    <svg className="drawn" viewBox="0 0 30 20" role="img" aria-label={String(step + 1)}>
+      <Pieces list={[[3, 0, 24, 20, 'soft'], ...[4, 8, 12].map((y) => [side, y, 30 - side * 2, 1.8, 'accent']), [side, 16, 18 - side * 1.2, 1.8, 'accent']]} />
+    </svg>
+  );
 }
 
 // how far the thumb of this hand reaches, and the menu under it

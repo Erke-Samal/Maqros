@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 mod common;
-use common::{note, quote, sql, status, word};
+use common::{audiobook, note, quote, sql, status, word};
 use maqros_core::{Book, Details, Draft, Library, NewBook, NewNote, Note, Stroke, Word};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -54,7 +54,8 @@ fn carry(from: &Device, to: &Device) {
     carry_notes(from, to);
     for file in files(from.folder.path()) {
         let name = file.strip_prefix(from.folder.path()).unwrap();
-        if !name.starts_with("maqros-sync") && !name.starts_with(".deleted") {
+        let ours = name.starts_with("maqros-sync") && !name.starts_with("maqros-sync/audio");
+        if !ours && !name.starts_with(".deleted") {
             copy_file(&file, &to.folder.path().join(name));
         }
     }
@@ -129,6 +130,7 @@ fn everything_comes_to_the_other_device() {
     let abai = book(&mut a, "Абай жолы");
     a.library.edit_book(&abai.id, "Путь Абая", Some("Мұхтар Әуезов")).unwrap();
     a.library.set_favorite(&abai.id, true).unwrap();
+    a.library.set_finished(&abai.id, true).unwrap();
     a.library.set_cover(&abai.id, b"\xff\xd8cover\xff\xd9").unwrap();
     a.library.save_progress(&abai.id, "epubcfi(/6/8)", 0.0).unwrap();
     a.library.add_note(quote(&abai, "Қыс \"туралы\"\nекі жол", Some("мысль"))).unwrap();
@@ -147,6 +149,7 @@ fn everything_comes_to_the_other_device() {
     assert!(b.library.sync().unwrap());
     let here = b.library.book(&abai.id).unwrap();
     assert_eq!((here.title.as_str(), here.favorite, here.has_cover), ("Путь Абая", true, true));
+    assert!(here.finished);
     assert_eq!(here.position.as_deref(), Some("epubcfi(/6/8)"));
     assert_eq!(text(&b, &abai.id), "%PDF-Абай жолы");
     assert_eq!(b.library.cover(&abai.id).unwrap(), b"\xff\xd8cover\xff\xd9");
@@ -164,12 +167,24 @@ fn everything_comes_to_the_other_device() {
 }
 
 #[test]
+fn a_finished_book_can_be_unfinished_on_the_other_device() {
+    let (mut a, mut b) = (device(), device());
+    let dune = book(&mut a, "Dune");
+    a.library.set_finished(&dune.id, true).unwrap();
+    meet(&mut a, &mut b);
+    b.library.set_finished(&dune.id, false).unwrap();
+    meet(&mut a, &mut b);
+    assert!(!a.library.book(&dune.id).unwrap().finished);
+}
+
+#[test]
 fn an_older_program_does_not_empty_the_shelves() {
     let (mut a, mut b) = (device(), device());
     let dune = book(&mut a, "Dune");
     a.library.arrange_book(&dune.id, Some("Dune"), Some(1.0), &["Best".into()]).unwrap();
     let own = Details { language: Some("en".into()), year: Some(1965), ..Details::default() };
     a.library.describe_book(&dune.id, &own).unwrap();
+    a.library.set_finished(&dune.id, true).unwrap();
     meet(&mut a, &mut b);
     assert_eq!(b.library.book(&dune.id).unwrap().shelves, ["Best"]);
 
@@ -181,7 +196,7 @@ fn an_older_program_does_not_empty_the_shelves() {
     let rows = fs::read_to_string(b.folder.path().join(&file)).unwrap();
     let rows = rows.lines().map(|line| {
         let mut row: serde_json::Value = serde_json::from_str(line).unwrap();
-        for name in ["series", "series_number", "shelves", "language", "year", "genres"] {
+        for name in ["series", "series_number", "shelves", "language", "year", "genres", "finished_at"] {
             row.as_object_mut().unwrap().remove(name);
         }
         format!("{row}\n")
@@ -192,6 +207,32 @@ fn an_older_program_does_not_empty_the_shelves() {
     assert_eq!((here.title.as_str(), here.series.as_deref(), here.series_number), ("Дюна", Some("Dune"), Some(1.0)));
     assert_eq!(here.shelves, ["Best"]);
     assert_eq!((here.language.as_deref(), here.year), (Some("en"), Some(1965)));
+    assert!(here.finished);
+}
+
+#[test]
+fn an_older_program_does_not_lose_the_page_of_a_note() {
+    let (mut a, mut b) = (device(), device());
+    let dune = book(&mut a, "Dune");
+    let note = a.library.add_note(NewNote { page: Some("xii".into()), ..quote(&dune, "spice", None) }).unwrap();
+    meet(&mut a, &mut b);
+    assert_eq!(b.library.notes(None).unwrap()[0].page.as_deref(), Some("xii"));
+
+    b.library.edit_note(&note.id, Some("why?"), None).unwrap();
+    b.library.sync().unwrap();
+    let id = fs::read_to_string(b.dir.path().join("device-id")).unwrap();
+    let file = Path::new("maqros-sync").join(format!("{id}.notes.jsonl"));
+    let rows = fs::read_to_string(b.folder.path().join(&file)).unwrap();
+    assert!(rows.contains(r#""paper_page":"xii""#));
+    let rows = rows.lines().map(|line| {
+        let mut row: serde_json::Value = serde_json::from_str(line).unwrap();
+        row.as_object_mut().unwrap().remove("paper_page");
+        format!("{row}\n")
+    });
+    fs::write(a.folder.path().join(&file), rows.collect::<String>()).unwrap();
+    assert!(a.library.sync().unwrap());
+    let here = &a.library.notes(None).unwrap()[0];
+    assert_eq!((here.text.as_deref(), here.page.as_deref()), (Some("why?"), Some("xii")));
 }
 
 #[test]
@@ -730,4 +771,242 @@ fn own_texts_travel_without_a_book() {
     carry_notes(&a, &b);
     b.library.sync().unwrap();
     assert!(b.library.drafts().unwrap().is_empty());
+}
+
+fn share(device: &Device) {
+    for (from, to) in device.library.audio_to_share().unwrap() {
+        maqros_core::share_audio(&from, &to, |_| (), || Some(())).unwrap();
+    }
+}
+
+fn shared(device: &Device) -> PathBuf {
+    device.folder.path().join("maqros-sync/audio")
+}
+
+fn own(device: &Device, book: &Book) -> PathBuf {
+    device.dir.path().join("audio").join(&book.id)
+}
+
+fn edit_audio(from: &Device, change: impl Fn(&mut serde_json::Value)) {
+    let file = files(&from.folder.path().join("maqros-sync"));
+    let file = file.iter().find(|file| file.to_str().unwrap().ends_with(".audio.jsonl")).unwrap();
+    let text = fs::read_to_string(file).unwrap();
+    let (first, row) = text.trim_end().split_once('\n').unwrap();
+    let mut row = serde_json::from_str(row).unwrap();
+    change(&mut row);
+    fs::write(file, format!("{first}\n{row}\n")).unwrap();
+}
+
+#[test]
+fn a_recording_travels_without_its_files() {
+    let (mut pc, mut phone) = (device(), device());
+    let heard = audiobook(&mut pc.library, "Heard", 2);
+    pc.library.set_audio_speed(&heard.id, 1.5).unwrap();
+    pc.library.save_progress(&heard.id, "audio:1:2", 0.7).unwrap();
+    let today = today(&pc);
+    pc.library.add_listening(&heard.id, &today, 60).unwrap();
+    let new = NewNote { book_id: Some(heard.id.clone()), position: Some("audio:0:1".into()), ..note("bookmark") };
+    pc.library.add_note(new).unwrap();
+    assert!(!pc.library.audio_sync().unwrap() && pc.library.audio_to_share().unwrap().is_empty());
+    meet(&mut pc, &mut phone);
+
+    assert!(!shared(&pc).exists());
+    let book = phone.library.book(&heard.id).unwrap();
+    assert_eq!((book.position.as_deref(), book.audio_seconds), (Some("audio:1:2"), heard.audio_seconds));
+    let audio = phone.library.audio(&heard.id).unwrap();
+    assert!(!audio.here && audio.speed == 1.5 && audio.parts.len() == 2);
+    assert_eq!(status(phone.library.audio_part(&heard.id, 0)), 410);
+    assert_eq!(notes(&phone).len(), 1);
+    phone.library.add_listening(&heard.id, &today, 30).unwrap();
+    phone.library.set_audio_speed(&heard.id, 2.0).unwrap();
+    meet(&mut phone, &mut pc);
+    assert_eq!(pc.library.stats(&today).unwrap().today_listened, 90);
+    let audio = pc.library.audio(&heard.id).unwrap();
+    assert!(audio.here && audio.speed == 2.0);
+
+    // the same recording added on the phone from its own files
+    assert_eq!(audiobook(&mut phone.library, "Heard", 2).id, heard.id);
+    assert!(phone.library.audio(&heard.id).unwrap().here);
+}
+
+#[test]
+fn recordings_in_the_common_folder() {
+    let (mut pc, mut phone) = (device(), device());
+    let heard = audiobook(&mut pc.library, "Heard", 2);
+    pc.library.set_audio_sync(true).unwrap();
+    assert!(pc.library.audio_sync().unwrap());
+    // stopped in the middle the last time
+    let to = shared(&pc).join(&heard.id);
+    fs::create_dir_all(&to).unwrap();
+    fs::copy(own(&pc, &heard).join("001.mp3"), to.join("001.mp3")).unwrap();
+    fs::write(to.join("002.mp3"), b"half").unwrap();
+    assert!(pc.library.audio(&heard.id).unwrap().here);
+    share(&pc);
+    assert!(!own(&pc, &heard).exists() && pc.library.audio(&heard.id).unwrap().here);
+    assert_eq!(files(&shared(&pc)).len(), 2);
+    assert!(pc.library.audio_to_share().unwrap().is_empty());
+    meet(&mut pc, &mut phone);
+    assert!(phone.library.audio(&heard.id).unwrap().here);
+    assert!(phone.library.audio_part(&heard.id, 1).unwrap().starts_with(phone.folder.path()));
+    assert!(phone.library.new_files().unwrap().is_empty());
+    let there = maqros_core::audio_in(&[phone.folder.path().to_path_buf()]).unwrap();
+    assert!(there.is_empty()); // the program's own files are not new books
+
+    pc.library.set_audio_sync(false).unwrap();
+    let later = audiobook(&mut pc.library, "Later", 1);
+    share(&pc);
+    assert!(own(&pc, &later).is_dir() && files(&shared(&pc)).len() == 2);
+    assert!(pc.library.audio(&heard.id).unwrap().here);
+
+    // another folder: nothing may be lost
+    let folder = tempfile::tempdir().unwrap();
+    pc.library.set_books_folder(Some(folder.path())).unwrap();
+    assert!(pc.library.audio(&heard.id).unwrap().here && files(&shared(&pc)).len() == 2);
+
+    // deleted forever
+    phone.library.delete_book(&heard.id).unwrap();
+    assert!(shared(&phone).join(&heard.id).is_dir());
+    phone.library.forget_book(&heard.id).unwrap();
+    assert!(!shared(&phone).join(&heard.id).exists());
+    assert_eq!(files(&phone.folder.path().join(".deleted")).len(), 2); // a cloud carries it, and the pc may want it
+}
+
+#[test]
+fn a_start_does_not_touch_a_common_recording() {
+    let (mut pc, mut phone) = (device(), device());
+    let heard = audiobook(&mut pc.library, "Heard", 1);
+    pc.library.set_audio_sync(true).unwrap();
+    share(&pc);
+    meet(&mut pc, &mut phone);
+    // the phone was away while the pc took the book back
+    phone.library.delete_book(&heard.id).unwrap();
+    phone.library.forget_book(&heard.id).unwrap();
+    carry(&pc, &phone);
+    phone.library = Library::open(phone.dir.path()).unwrap();
+    assert!(shared(&phone).join(&heard.id).join("001.mp3").is_file());
+    phone.library.sync().unwrap();
+    assert!(!shared(&phone).join(&heard.id).exists());
+}
+
+#[test]
+fn recordings_are_shared_only_with_the_sync() {
+    let mut pc = device();
+    audiobook(&mut pc.library, "Heard", 1);
+    pc.library.set_audio_sync(true).unwrap();
+    pc.library.set_sync(false).unwrap();
+    assert!(!pc.library.audio_sync().unwrap() && pc.library.audio_to_share().unwrap().is_empty());
+    assert_eq!(status(pc.library.set_audio_sync(true)), 400);
+    pc.library.set_audio_sync(false).unwrap();
+}
+
+#[test]
+fn two_devices_named_the_same_recording_differently() {
+    let (mut pc, mut phone) = (device(), device());
+    let heard = audiobook(&mut pc.library, "Heard", 1);
+    pc.library.sync().unwrap();
+    edit_audio(&pc, |row| row["parts"] = row["parts"].as_str().unwrap().replace("mp3", "m4a").into());
+    audiobook(&mut phone.library, "Heard", 1);
+    edit_audio(&pc, |row| row["updated_at"] = (row["updated_at"].as_i64().unwrap() + 100_000).into());
+    carry(&pc, &phone);
+    phone.library.sync().unwrap();
+    let audio = phone.library.audio(&heard.id).unwrap();
+    assert!(audio.parts[0].ending == "m4a" && audio.here);
+    assert!(phone.library.audio_part(&heard.id, 0).is_ok());
+}
+
+#[test]
+fn a_wrong_list_of_parts_is_not_taken() {
+    let part = |ending: &str, seconds: &str| format!(r#"[{{"seconds":{seconds},"size":3,"ending":"{ending}"}}]"#);
+    let many = format!("[{}]", vec![r#"{"seconds":1,"size":3,"ending":"mp3"}"#; 2001].join(","));
+    let bad = [part("../../x", "1"), part("exe", "1"), part("mp3", "-1"), "[]".into(), "{".into(), many];
+    for (column, value) in bad.iter().map(|parts| ("parts", parts.as_str())).chain([
+        ("chapters", "[{\"title\":\"\",\"part\":7,\"start\":0}]"),
+        ("chapters", "[{\"title\":\"\",\"part\":0,\"start\":-1}]"),
+        ("chapters", "no"),
+    ]) {
+        let (mut pc, mut phone) = (device(), device());
+        let heard = audiobook(&mut pc.library, "Heard", 1);
+        pc.library.sync().unwrap();
+        edit_audio(&pc, |row| row[column] = value.into());
+        carry(&pc, &phone);
+        phone.library.sync().unwrap();
+        assert!(phone.library.book(&heard.id).is_ok());
+        assert_eq!(status(phone.library.audio(&heard.id)), 404, "{value:.80}");
+    }
+    let (mut pc, mut phone) = (device(), device());
+    let heard = audiobook(&mut pc.library, "Heard", 1);
+    pc.library.sync().unwrap();
+    edit_audio(&pc, |row| row["speed"] = 99.into());
+    carry(&pc, &phone);
+    phone.library.sync().unwrap();
+    assert_eq!(status(phone.library.audio(&heard.id)), 404);
+}
+
+#[test]
+fn a_password_does_not_touch_recordings_and_unknown_tables_are_left_out() {
+    let mut pc = device();
+    let heard = audiobook(&mut pc.library, "Heard", 1);
+    pc.library.set_audio_sync(true).unwrap();
+    share(&pc);
+    let before = fs::read(pc.library.audio_part(&heard.id, 0).unwrap()).unwrap();
+    // from a program with more tables than this one
+    let strange = pc.folder.path().join("maqros-sync/7b0f0c7e-6a51-4b0e-9d43-0a8f1d3c2b11.films.jsonl");
+    fs::write(&strange, "{\"maqros\":1}\n{\"id\":\"1\"}\n").unwrap();
+    assert!(pc.library.sync_now().unwrap().error.is_none());
+    pc.library.set_sync_password(Some("long password")).unwrap();
+    assert!(pc.library.sync_now().unwrap().error.is_none());
+    assert_eq!(fs::read(pc.library.audio_part(&heard.id, 0).unwrap()).unwrap(), before);
+    assert!(strange.is_file());
+}
+
+#[test]
+fn a_recording_is_not_moved_to_a_folder_that_is_not_wanted_anymore() {
+    let mut pc = device();
+    pc.library.sync().unwrap();
+    let book = audiobook(&mut pc.library, "Heard", 2);
+    pc.library.set_audio_sync(true).unwrap();
+    let (from, to) = pc.library.audio_to_share().unwrap().remove(0);
+    maqros_core::share_audio(&from, &to, |_| (), || None::<()>).unwrap();
+    assert!(own(&pc, &book).is_dir() && !to.exists());
+    assert!(pc.library.audio(&book.id).unwrap().here);
+}
+
+#[test]
+fn recordings_come_home_before_the_folder_is_changed() {
+    let mut pc = device();
+    pc.library.sync().unwrap();
+    let book = audiobook(&mut pc.library, "Heard", 2);
+    pc.library.set_audio_sync(true).unwrap();
+    share(&pc);
+    assert!(!own(&pc, &book).exists());
+    let now = pc.folder.path().to_path_buf();
+    assert!(pc.library.audio_to_take_home(Some(&now)).unwrap().is_empty());
+
+    let new = tempfile::tempdir().unwrap();
+    let all = pc.library.audio_to_take_home(Some(new.path())).unwrap();
+    assert_eq!(all.len(), 1);
+    maqros_core::copy_audio_home(&all).unwrap();
+    assert!(pc.library.audio_to_take_home(Some(new.path())).unwrap().is_empty());
+    pc.library.set_books_folder(Some(new.path())).unwrap();
+    assert!(pc.library.audio(&book.id).unwrap().here);
+}
+
+/// Between two disks the files are copied, and that takes minutes. Linux has a second disk for the test in the memory.
+#[test]
+#[cfg(target_os = "linux")]
+fn the_reader_changes_the_folder_while_a_recording_is_copied() {
+    let (own, disk) = (tempfile::tempdir().unwrap(), tempfile::tempdir_in("/dev/shm").unwrap());
+    let (from, to) = (own.path().join("book"), disk.path().join("book"));
+    fs::create_dir(&from).unwrap();
+    fs::write(from.join("0001.mp3"), "sound").unwrap();
+    let mut asked = 0;
+    let mut wanted = || {
+        asked += 1;
+        (asked == 1).then_some(())
+    };
+    maqros_core::share_audio(&from, &to, |_| (), &mut wanted).unwrap();
+    assert!(from.join("0001.mp3").is_file() && files(disk.path()).is_empty());
+    assert_eq!(asked, 2);
+    maqros_core::share_audio(&from, &to, |_| (), || Some(())).unwrap();
+    assert!(to.join("0001.mp3").is_file() && !from.exists());
 }

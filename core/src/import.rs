@@ -44,10 +44,17 @@ struct OldBook {
     position: Option<String>,
     progress: f64,
     favorite: bool,
+    finished: Option<bool>, // an older server does not have it
     has_cover: bool,
     created_at: i64,
     opened_at: i64,
     sha256: String,
+}
+
+impl OldBook {
+    fn finished_at(&self) -> Option<i64> {
+        self.finished.unwrap_or(self.progress >= 0.99).then_some(self.opened_at)
+    }
 }
 
 #[derive(Deserialize)]
@@ -158,7 +165,8 @@ impl Library {
                     let cover = fs::read(dir.join(format!("covers/{}.jpg", book.id)))?;
                     write_file(&self.dir.join(format!("covers/{id}.jpg")), &cover)?;
                 }
-                add_book(&change, &id, book, file.len())?;
+                let twins = data.books.iter().filter(|twin| twin.sha256 == book.sha256);
+                add_book(&change, &id, book, file.len(), twins.filter_map(OldBook::finished_at).max())?;
                 report.books += 1;
             }
             if here == Some(true) {
@@ -196,11 +204,11 @@ impl Library {
     }
 }
 
-fn add_book(change: &Transaction, id: &str, book: &OldBook, size: usize) -> Result<()> {
+fn add_book(change: &Transaction, id: &str, book: &OldBook, size: usize, finished_at: Option<i64>) -> Result<()> {
     change.execute(
         "INSERT INTO books (id, sha256, file_name, title, author, format, size_bytes, favorite, has_cover, anki_deck,
-           created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
+           created_at, updated_at, finished_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?12)",
         params![
             id,
             book.sha256,
@@ -212,7 +220,8 @@ fn add_book(change: &Transaction, id: &str, book: &OldBook, size: usize) -> Resu
             book.favorite,
             book.has_cover,
             QUOTE_MODEL + i64::from(book.id),
-            book.created_at
+            book.created_at,
+            finished_at
         ],
     )?;
     Ok(())

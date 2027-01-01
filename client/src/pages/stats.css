@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Additional terms under section 7: see NOTICE */
-.stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 860px; margin-top: 20px; }
+.stats { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; margin-top: 20px; }
 .stat-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .stat-cards > div, .stat-box { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--card); }
 .stat-cards dt { color: var(--muted); font-size: var(--fs-s); }
@@ -39,4 +39,15 @@
 
 .goal label { display: flex; align-items: center; gap: 12px; font-weight: 600; }
 .goal .muted { margin-left: auto; font-weight: 400; font-size: var(--fs-s); }
+
+/* a wide window: the goal stands in the row of numbers, the days and the books side by side */
+@media (min-width: 1200px) {
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat-cards { grid-column: span 3; align-self: stretch; }
+  .stat-box { grid-column: span 2; }
+  .stat-box.goal { grid-column: auto; align-self: stretch; }
+  .goal label { flex-wrap: wrap; gap: 2px 10px; }
+  .goal-name { flex: 0 0 100%; color: var(--muted); font-size: var(--fs-s); font-weight: 400; }
+  .goal select { min-height: 32px; padding-block: 2px; }
+}
 .goal .progress { margin-top: 12px; }

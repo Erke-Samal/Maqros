@@ -94,9 +94,9 @@ impl Library {
         Ok(())
     }
 
-    /// Books whose files were not asked yet.
+    /// Books whose files were not asked yet. A recording has no text to ask.
     pub fn books_to_ask(&self) -> Result<Vec<String>> {
-        let mut books = self.db.prepare_cached("SELECT id FROM books WHERE asked = 0 AND deleted_at IS NULL")?;
+        let mut books = self.db.prepare_cached("SELECT id FROM books WHERE asked = 0 AND deleted_at IS NULL AND id NOT IN (SELECT book_id FROM audio)")?;
         Ok(books.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 

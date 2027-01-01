@@ -9,7 +9,10 @@ import { getWords } from '#api/wordsApi.js';
 import { isKept, keep } from './kept.js';
 import { withoutTrash } from './noteTrash.js';
 
-export const secondsOf = (stats, ebookId) => stats.books.find((one) => String(one.id) === String(ebookId))?.seconds ?? 0;
+export function secondsOf(stats, ebookId) {
+  const { seconds = 0, listened = 0 } = stats.books.find((one) => String(one.id) === String(ebookId)) ?? {};
+  return seconds + listened;
+}
 
 export async function prepareBook(ebookId) {
   try {

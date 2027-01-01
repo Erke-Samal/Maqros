@@ -2,6 +2,7 @@
 // Additional terms under section 7: see NOTICE
 // what the page can ask for. the work is in maqros-core, here are only its names for the window.
 // (async) = not on the main thread, so the window never waits for the disk
+use crate::audio;
 use crate::catalogs::{Catalogs, Download, Page, catalog_of};
 use crate::finder::{self, Finder};
 use crate::languages::{LanguageInfo, Languages};
@@ -17,7 +18,8 @@ use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Draft, Error, FoundBook,
     FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, OwnCopy, RecognizedPage, Restored,
-    Result, ReviewCard, Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, Word, books_in, calibre_books,
+    Result, ReviewCard, Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, TrashedThing, Word, books_in, calibre_books,
+    is_audio_name,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
@@ -296,6 +298,11 @@ fn set_favorite(shelf: State<Shelf>, id: &str, on: bool) -> Result<Book> {
 }
 
 #[command(async)]
+fn set_finished(shelf: State<Shelf>, id: &str, on: bool) -> Result<Book> {
+    shelf.lock().set_finished(id, on)
+}
+
+#[command(async)]
 fn save_progress(shelf: State<Shelf>, id: &str, position: &str, progress: f64) -> Result<()> {
     shelf.lock().save_progress(id, position, progress)
 }
@@ -322,9 +329,47 @@ fn forget_book(shelf: State<Shelf>, id: &str) -> Result<()> {
     shelf.lock().forget_book(id)
 }
 
+/// Notes, words and texts that were deleted.
+#[command(async)]
+fn trash_things(shelf: State<Shelf>) -> Result<Vec<TrashedThing>> {
+    shelf.lock().trashed_things()
+}
+
+#[command(async)]
+fn restore_thing(shelf: State<Shelf>, kind: &str, id: &str) -> Result<()> {
+    shelf.lock().restore_thing(kind, id)
+}
+
+#[command(async)]
+fn forget_thing(shelf: State<Shelf>, kind: &str, id: &str) -> Result<()> {
+    shelf.lock().forget_thing(kind, id)
+}
+
+#[command(async)]
+fn empty_trash(shelf: State<Shelf>) -> Result<()> {
+    shelf.lock().empty_trash()
+}
+
+#[command(async)]
+fn trash_days(shelf: State<Shelf>) -> Result<i64> {
+    shelf.lock().trash_days()
+}
+
+#[command(async)]
+fn set_trash_days(shelf: State<Shelf>, days: i64) -> Result<()> {
+    shelf.lock().set_trash_days(days)
+}
+
+/// How many things were deleted forever by themselves since the last question.
+#[command(async)]
+fn trash_gone(shelf: State<Shelf>) -> usize {
+    shelf.lock().take_gone()
+}
+
 #[command(async)]
 fn books_to_index(shelf: State<Shelf>, index: State<Index>) -> Result<Vec<String>> {
-    let books: Vec<String> = shelf.lock().books()?.into_iter().map(|book| book.id).collect();
+    let books: Vec<String> =
+        shelf.lock().books()?.into_iter().filter(|book| book.audio_seconds.is_none()).map(|book| book.id).collect();
     index.lock().missing(&books)
 }
 
@@ -357,7 +402,7 @@ fn dictionaries(words: State<Words>) -> Result<Vec<Dictionary>> {
 }
 
 #[cfg(desktop)]
-fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
+pub fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
     // the window of the system can't be clicked from a test
     if let Some(folder) = std::env::var_os("MAQROS_PICK_FOLDER") {
         return Ok(Some(folder.into()));
@@ -367,7 +412,7 @@ fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
 }
 
 #[cfg(mobile)]
-fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
+pub fn pick_folder(app: &AppHandle) -> Result<Option<PathBuf>> {
     app.state::<crate::system::System>().pick_folder()
 }
 
@@ -416,14 +461,14 @@ fn books_folder(shelf: State<Shelf>) -> Option<String> {
 #[command(async)]
 fn choose_books_folder(app: AppHandle, shelf: State<Shelf>) -> Result<Option<String>> {
     if let Some(folder) = pick_folder(&app)? {
-        shelf.lock().set_books_folder(Some(&folder))?;
+        audio::change_books_folder(&app, Some(&folder))?;
     }
     Ok(folder_name(&shelf.lock()))
 }
 
 #[command(async)]
-fn reset_books_folder(shelf: State<Shelf>) -> Result<()> {
-    shelf.lock().set_books_folder(None)
+fn reset_books_folder(app: AppHandle) -> Result<()> {
+    audio::change_books_folder(&app, None)
 }
 
 /// All its books, null = the reader closed the window without a folder.
@@ -491,13 +536,22 @@ fn add_found(
     shelf.lock().add_found(&book, title, author)
 }
 
+#[derive(Serialize)]
+struct OpenedBook {
+    #[serde(flatten)]
+    book: BookFile,
+    /// It goes another way: see `opened_audio`.
+    audio: bool,
+}
+
 /// Books that another program gave to this one. Every book comes to the page once.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables, clippy::unnecessary_wraps))]
-fn opened_books(app: AppHandle, opened: State<Opened>) -> Result<Vec<BookFile>> {
+fn opened_books(app: AppHandle, opened: State<Opened>) -> Result<Vec<OpenedBook>> {
     #[cfg(mobile)]
     app.state::<crate::system::System>().take_opened(&app, &opened)?;
-    Ok(opened.take())
+    let books = opened.take().into_iter();
+    Ok(books.map(|book| OpenedBook { audio: is_audio_name(&book.name), book }).collect())
 }
 
 /// The id of the same book in the library.
@@ -997,7 +1051,8 @@ fn save_backup(
     parcels: State<Parcels>,
     request: Request,
 ) -> Result<Option<usize>> {
-    let (name, with_books) = (header(&request, "x-name")?, header(&request, "x-books")? == "true");
+    let name = header(&request, "x-name")?;
+    let (with_books, with_audio) = (header(&request, "x-books")? == "true", header(&request, "x-audio")? == "true");
     let page = bytes(&request, &parcels)?;
     #[cfg(desktop)]
     {
@@ -1009,7 +1064,7 @@ fn save_backup(
                 None => return Ok(None),
             },
         };
-        let backup = shelf.lock().backup(with_books)?;
+        let backup = shelf.lock().backup(with_books, with_audio)?;
         backup.write(&place, &page).map(Some)
     }
     #[cfg(mobile)]
@@ -1017,7 +1072,7 @@ fn save_backup(
         use tauri_plugin_fs::{FsExt, OpenOptions};
         let Some(place) = app.dialog().file().set_file_name(name).blocking_save_file() else { return Ok(None) };
         let file = Passing::new(&app)?;
-        let backup = shelf.lock().backup(with_books)?;
+        let backup = shelf.lock().backup(with_books, with_audio)?;
         let missing = backup.write(&file.0, &page)?;
         let mut to = app.fs().open(place, OpenOptions::new().write(true).truncate(true).clone())?;
         std::io::copy(&mut std::fs::File::open(&file.0)?, &mut to)?;
@@ -1034,7 +1089,7 @@ fn keep_own_copy(shelf: State<Shelf>, parcels: State<Parcels>, request: Request)
         if !shelf.own_copy_is_due()? {
             return Ok(());
         }
-        (shelf.backup(false)?, shelf.new_own_copy()?)
+        (shelf.backup(false, false)?, shelf.new_own_copy()?)
     };
     backup.write(&place, &page)?;
     shelf.lock().forget_old_copies()
@@ -1191,6 +1246,15 @@ fn turn_screen(app: AppHandle, how: &str) -> Result<()> {
     Ok(())
 }
 
+/// How bright the screen of a phone is while a book is open. A computer has its own buttons for that.
+#[command(async)]
+#[cfg_attr(desktop, allow(unused_variables))]
+fn screen_light(app: AppHandle, light: f32) -> Result<()> {
+    #[cfg(mobile)]
+    app.state::<crate::system::System>().screen_light(light)?;
+    Ok(())
+}
+
 /// The volume buttons of a phone turn pages. On a computer they always belong to the system.
 #[command(async)]
 #[cfg_attr(desktop, allow(unused_variables))]
@@ -1200,17 +1264,25 @@ fn take_volume_keys(app: AppHandle, on: bool) -> Result<()> {
     Ok(())
 }
 
-/// Reading aloud in the player of the system. Windows has none yet.
+/// What sounds, in the player of the system. Windows has none yet.
 #[command(async)]
 #[cfg_attr(not(any(target_os = "linux", mobile)), allow(unused_variables))]
-fn show_player(app: AppHandle, id: &str, title: String, author: String, playing: bool) -> Result<()> {
+fn show_player(
+    app: AppHandle,
+    id: &str,
+    title: String,
+    author: String,
+    playing: bool,
+    place: Option<crate::audio::Place>,
+) -> Result<()> {
     #[cfg(any(target_os = "linux", mobile))]
     {
         let cover = app.state::<Shelf>().lock().cover_file(id)?;
         #[cfg(target_os = "linux")]
-        app.state::<crate::player::Player>().show(&app, crate::player::Playing { title, author, cover, playing })?;
+        app.state::<crate::player::Player>()
+            .show(&app, crate::player::Playing { title, author, cover, playing, place })?;
         #[cfg(mobile)]
-        app.state::<crate::system::System>().show_player(&title, &author, cover.as_deref(), playing)?;
+        app.state::<crate::system::System>().show_player(&title, &author, cover.as_deref(), playing, place)?;
     }
     Ok(())
 }
@@ -1456,11 +1528,19 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         books_to_ask,
         about_book,
         set_favorite,
+        set_finished,
         save_progress,
         delete_book,
         trash,
         restore_book,
         forget_book,
+        trash_things,
+        restore_thing,
+        forget_thing,
+        empty_trash,
+        trash_days,
+        set_trash_days,
+        trash_gone,
         backups,
         forget_damage,
         save_backup,
@@ -1492,6 +1572,19 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         has_copy,
         read_found,
         add_found,
+        audio::choose_audio,
+        audio::opened_audio,
+        audio::found_audio_cover,
+        audio::add_audio,
+        audio::cancel_audio,
+        audio::audio,
+        audio::audio_url,
+        audio::set_audio_speed,
+        audio::set_part_seconds,
+        audio::add_listening,
+        audio::audio_size,
+        audio::audio_sync,
+        audio::set_audio_sync,
         catalogs,
         add_catalog,
         delete_catalog,
@@ -1561,6 +1654,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         keep_screen,
         own_menu,
         turn_screen,
+        screen_light,
         take_volume_keys,
         show_player,
         hide_player,

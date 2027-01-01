@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 use crate::db::{Library, now};
+use crate::trash::put_in_trash;
 use crate::{Error, Result};
 use rusqlite::{OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,8 @@ pub struct Note {
     pub book_author: Option<String>,
     pub position: Option<String>,
     pub chapter: Option<String>,
+    /// Of the printed book, as it is written there: "45" or "xii".
+    pub page: Option<String>,
     pub quote: Option<String>,
     pub text: Option<String>,
     pub color: String,
@@ -57,8 +60,8 @@ pub struct NewNote {
     #[serde(rename = "ebookId")]
     pub book_id: Option<String>,
     pub position: Option<String>,
-    pub page: Option<u32>,
     pub chapter: Option<String>,
+    pub page: Option<String>,
     pub quote: Option<String>,
     /// A few letters before and after the quote.
     pub prefix: Option<String>,
@@ -69,8 +72,8 @@ pub struct NewNote {
 }
 
 const SELECT_NOTE: &str = "
-  SELECT n.id, n.kind, n.book_id, b.title AS book_title, b.author AS book_author, n.position, n.chapter, n.quote,
-         n.text, n.color, n.style, n.shade, strftime('%Y-%m-%dT%H:%M:%fZ', n.created_at / 1000.0, 'unixepoch') AS created_at,
+  SELECT n.id, n.kind, n.book_id, b.title AS book_title, b.author AS book_author, n.position, n.chapter,
+         n.paper_page, n.quote, n.text, n.color, n.style, n.shade, strftime('%Y-%m-%dT%H:%M:%fZ', n.created_at / 1000.0, 'unixepoch') AS created_at,
          n.question, n.has_picture = 1 AS has_picture
   FROM notes n
   LEFT JOIN books b ON b.id = n.book_id
@@ -85,6 +88,7 @@ fn to_note(row: &Row) -> rusqlite::Result<Note> {
         book_author: row.get("book_author")?,
         position: row.get("position")?,
         chapter: row.get("chapter")?,
+        page: row.get("paper_page")?,
         quote: row.get("quote")?,
         text: row.get("text")?,
         color: shown_color(row.get("color")?, row.get("shade")?),
@@ -226,7 +230,7 @@ impl Library {
 
         let (color, shade) = kept_color(color);
         self.db.execute(
-            "INSERT INTO notes (id, book_id, kind, position, page, chapter, quote, prefix, suffix, text, color,
+            "INSERT INTO notes (id, book_id, kind, position, paper_page, chapter, quote, prefix, suffix, text, color,
                anki_guid, created_at, updated_at, has_picture, style, shade)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13, ?14, NULLIF(?15, ''), ?16)",
             params![
@@ -234,7 +238,7 @@ impl Library {
                 new.book_id,
                 kind,
                 position,
-                new.page,
+                trimmed(new.page.as_deref()).map(|text| cut(text, 20)),
                 trimmed(new.chapter.as_deref()).map(|text| cut(text, 300)),
                 quote,
                 new.prefix.map(|text| cut(text, 100)),
@@ -315,15 +319,18 @@ impl Library {
         self.note(id)
     }
 
+    /// Into the trash, see trash.rs. A picture waits there too.
     pub fn delete_note(&mut self, id: &str) -> Result<()> {
         let note = self.note(id)?;
-        self.db.execute(
+        let change = self.db.transaction()?;
+        // a bookmark without words is made again with one tap
+        if note.kind != "bookmark" || note.text.is_some() {
+            put_in_trash(&change, "note", id)?;
+        }
+        change.execute(
             "UPDATE notes SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
             params![id, now()],
         )?;
-        if note.has_picture {
-            self.remove_picture(id)?;
-        }
-        Ok(())
+        Ok(change.commit()?)
     }
 }

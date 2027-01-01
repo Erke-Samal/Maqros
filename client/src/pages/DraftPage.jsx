@@ -8,6 +8,7 @@ import { onSync } from '#api/folderApi.js';
 import { deleteEbook, getEbook, uploadEbook } from '#api/libraryApi.js';
 import { saveFile } from '#api/platform.js';
 import { EditorState, TextSelection } from 'prosemirror-state';
+import { howLong, inTrash } from '../utils/trash.js';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import Popover from '../components/Popover.jsx';
@@ -256,7 +257,7 @@ export default function DraftPage() {
     if (!old) return make();
     confirm({
       title: t('Make the book again?'),
-      text: t('The new book takes the place of the old one. The old one goes to the trash with its notes, you can return it within 30 days.'),
+      text: `${t('The new book takes the place of the old one. The old one goes to the trash with its notes.')} ${howLong()}`,
       action: t('Make a book'),
       calm: true,
       onYes: () => work(make),
@@ -272,7 +273,7 @@ export default function DraftPage() {
     clearTimeout(timer.current);
     trashNote(id, () => deleteDraft(id), (err) => toast(err.message));
     navigate('/write');
-    toast(t('Deleted: {title}', { title: file.title }), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id) });
+    toast(inTrash(t('In the trash: {title}', { title: file.title || t('Without a title') })), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id) });
   }
 
   const style = useMemo(() => about && styleOf(about.kind, '.sheet-text') + numbersOf(about.kind, '.sheet-text'), [about]);

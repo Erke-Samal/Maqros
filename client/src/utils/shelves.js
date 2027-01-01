@@ -48,12 +48,12 @@ export function groupBooks(books, nameOf) {
 // a book without a number stands at the end
 export const bySeries = (a, b) => (a.seriesNumber ?? Infinity) - (b.seriesNumber ?? Infinity) || compareTitles(a.title, b.title);
 
-// the book to take after the last one that was read, of every series that is started
+// the book to take after the last one, when the reader has finished it, of every series that is started
 export function nextInSeries(books) {
   return seriesOf(books).flatMap((name) => {
     const all = books.filter((book) => book.series === name).sort(bySeries);
-    const last = all.findLastIndex((book) => book.position);
-    return last >= 0 && all[last].progress >= 0.99 && all[last + 1] ? [all[last + 1]] : [];
+    const last = all.findLastIndex((book) => book.position || book.finished);
+    return last >= 0 && all[last].finished && all[last + 1] ? [all[last + 1]] : [];
   });
 }
 

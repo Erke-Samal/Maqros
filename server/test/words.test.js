@@ -114,7 +114,18 @@ test("an old database gets the new tables and keeps its books", async () => {
   await query("DROP TABLE words");
   await query("DROP TABLE translations");
   await query("DROP TABLE migrations");
+  await query("ALTER TABLE ebooks DROP COLUMN finished_at");
+  await query("UPDATE ebooks SET progress = 0.99, opened_at = '2026-12-20T10:00:00Z' WHERE id = 1");
+  await query("UPDATE ebooks SET progress = 0.98, title = 'foundations-of-geometry' WHERE id = 2");
+  const [{ title }] = await query("SELECT title FROM ebooks WHERE id = 1");
   assert.equal(await initDb(), false);
+  // what was read to the end before is still finished
+  assert.deepEqual(
+    (await query("SELECT finished_at FROM ebooks ORDER BY id")).map((row) => row.finished_at?.toISOString()),
+    ["2026-12-20T10:00:00.000Z", undefined],
+  );
+  // the name of a file becomes a title, a real title stays
+  assert.deepEqual((await query("SELECT title FROM ebooks ORDER BY id")).map((row) => row.title), [title, "Foundations of geometry"]);
   assert.equal((await query("SELECT * FROM ebooks")).length, 2);
   assert.equal((await api("POST", "/api/words", { word: "new" })).status, 201);
   assert.equal(await initDb(), false); // the second time nothing happens

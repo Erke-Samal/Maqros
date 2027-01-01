@@ -4,6 +4,7 @@
 //! `maqros-sync`, every device writes everything it knows, and only into its own files, so two devices never write the
 //! same one. Reading a file twice or in another order changes nothing: of two versions of a row the newer one stays.
 //! The files can be under a password, see lock.rs. The books themselves are not.
+use crate::audio::good_parts;
 use crate::books::{BOOK_IDS, hex};
 use crate::db::{Library, now, remove_file, write_file};
 use crate::folder::is_book;
@@ -44,7 +45,7 @@ struct Table {
 const ASKED: [&str; 5] = ["language", "year", "publisher", "about", "genres"];
 
 // a row needs the rows of the tables above it
-const TABLES: [Table; 10] = [
+const TABLES: [Table; 12] = [
     Table {
         name: "books",
         key: &["id"],
@@ -69,6 +70,7 @@ const TABLES: [Table; 10] = [
             "publisher",
             "about",
             "genres",
+            "finished_at",
         ],
     },
     Table {
@@ -110,6 +112,7 @@ const TABLES: [Table; 10] = [
             "has_picture",
             "style",
             "shade",
+            "paper_page",
         ],
     },
     Table {
@@ -142,6 +145,12 @@ const TABLES: [Table; 10] = [
             "deleted_at",
         ],
     },
+    Table {
+        name: "audio",
+        key: &["book_id"],
+        columns: &["seconds", "narrator", "parts", "chapters", "speed", "updated_at"],
+    },
+    Table { name: "listening_days", key: &["book_id", "day", "device_id"], columns: &["seconds"] },
 ];
 
 impl Table {
@@ -189,7 +198,8 @@ impl Table {
                 format!("{column} = CASE WHEN books.deleted_at IS NULL THEN books.{column} ELSE excluded.{column} END")
             }
             // an older program does not write them, and it must not empty the shelves
-            "series" | "series_number" | "shelves" | "question" | "has_picture" | "style" | "shade" => {
+            "series" | "series_number" | "shelves" | "finished_at" | "question" | "has_picture" | "style" | "shade"
+            | "paper_page" => {
                 format!(
                     "{column} = CASE WHEN json_type(?1, '$.{column}') IS NULL THEN {name}.{column} ELSE excluded.{column} END"
                 )
@@ -216,7 +226,7 @@ impl Table {
         };
         let action = match name {
             "reviews" | "note_reviews" => "NOTHING".to_owned(),
-            "reading_days" => format!("UPDATE SET {set} WHERE excluded.seconds > seconds"),
+            "reading_days" | "listening_days" => format!("UPDATE SET {set} WHERE excluded.seconds > seconds"),
             // the same time on both sides: all devices must still choose the same row
             _ => format!(
                 "UPDATE SET {set} WHERE (excluded.updated_at, json_array({})) > ({name}.updated_at, json_array({}))",
@@ -279,6 +289,14 @@ fn is_book_id(id: &str, sha256: &str) -> bool {
     hash.is_some_and(|hash| {
         hash.len() == 32 && hex(&hash) == sha256 && Uuid::new_v5(&BOOK_IDS, &hash).to_string() == id
     })
+}
+
+/// The names of files are made from this row, and the player trusts its numbers.
+fn is_good_audio(line: &str) -> bool {
+    let row: Value = serde_json::from_str(line).unwrap_or_default();
+    let (number, text) = (|name: &str| row[name].as_f64(), |name: &str| row[name].as_str());
+    let good = || good_parts(number("seconds")?, text("parts")?, text("chapters")?, number("speed")?);
+    good().is_some()
 }
 
 enum Taken {
@@ -368,6 +386,8 @@ impl Library {
         self.db.execute("DELETE FROM settings WHERE key IN (?1, ?2)", [SETTING, SEEN])?;
         if on {
             self.db.execute("INSERT INTO settings (key, value, updated_at) VALUES (?1, '1', 0)", [SETTING])?;
+        } else {
+            self.set_audio_sync(false)?;
         }
         self.exported = None;
         Ok(())
@@ -463,6 +483,7 @@ impl Library {
         }
         let covers = self.sync_covers(&dir.join("covers"), &lock)?;
         let pictures = self.sync_pictures(&dir.join("pictures"), &lock)?;
+        self.put_deleted_audio_away()?;
         self.write_device(&dir, &lock)?;
         if news.strange {
             return stranger;
@@ -521,6 +542,7 @@ impl Library {
             for line in lines {
                 let taken = match file.table.name {
                     "books" => self.take_book(&sql, line, away)?,
+                    "audio" if !is_good_audio(line) => Taken::Yes,
                     "words" => take_word(&change, &sql, line)?,
                     _ => take(&change, &sql, line)?,
                 };

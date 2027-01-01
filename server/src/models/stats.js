@@ -48,8 +48,7 @@ export function timePerBook(userId) {
   );
 }
 
-// the same rule as the "Finished" shelf
 export async function countFinished(userId) {
-  const [row] = await query("SELECT COUNT(*)::int AS finished FROM ebooks WHERE user_id = $1 AND progress >= 0.99::real", [userId]);
+  const [row] = await query("SELECT COUNT(*)::int AS finished FROM ebooks WHERE user_id = $1 AND finished_at IS NOT NULL", [userId]);
   return row.finished;
 }

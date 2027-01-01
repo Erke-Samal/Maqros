@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 //! One file with the whole library, and the way back from it. The file is an ordinary zip: `maqros-backup.json`,
-//! `maqros.db`, `covers/`, `pictures/`, `page-settings.json` and, when the reader wants, `books/`. Passwords and keys
+//! `maqros.db`, `covers/`, `pictures/`, `page-settings.json` and, when the reader wants, `books/` and `audio/`. Passwords and keys
 //! are never in it. After a restore the library that was here waits in `before-restore` for 30 days.
+use crate::audio::{self, Part, good_parts, has_all, is_audio, part_name};
 use crate::books::FORMATS;
 use crate::db::{DB, Library, PART, is_old, migrate, now, remove_file, write_file};
 use crate::folder::{self, copy};
@@ -27,7 +28,7 @@ const PAGE: &str = "page-settings.json";
 const MAX_PAGE: u64 = 200 * 1024 * 1024;
 
 /// Everything that changes places in a restore. The search index and the dictionaries stay.
-const ITEMS: [&str; 7] = [DB, "maqros.db-wal", "maqros.db-shm", "books", "covers", "pictures", PAGE];
+const ITEMS: [&str; 8] = [DB, "maqros.db-wal", "maqros.db-shm", "books", "audio", "covers", "pictures", PAGE];
 /// The library that comes, and the one that was here.
 const STAGE: &str = "restore";
 const BEFORE: &str = "before-restore";
@@ -128,12 +129,15 @@ impl Backup {
             zip.write_all(data)?;
         }
         let snapshot = (DB.to_owned(), self.snapshot.clone());
+        let mut gone = HashSet::new();
         for (name, path) in std::iter::once(&snapshot).chain(&self.files) {
             let mut file = match File::open(path) {
                 Ok(file) => file,
                 // deleted or moved a moment ago
                 Err(error) if error.kind() == ErrorKind::NotFound && name != DB => {
-                    self.missing += usize::from(name.starts_with("books/"));
+                    if name.starts_with("books/") || name.starts_with("audio/") {
+                        gone.insert(name.split('/').nth(1)); // a recording has many files
+                    }
                     continue;
                 }
                 Err(error) => return Err(error.into()),
@@ -141,21 +145,38 @@ impl Backup {
             zip.start_file(name.as_str(), options(file.metadata()?.len())).map_err(broken)?;
             io::copy(&mut file, &mut zip)?;
         }
+        self.missing += gone.len();
         let file = zip.finish().map_err(broken)?.into_inner().map_err(|error| Error::from(error.into_error()))?;
         Ok(file.sync_all()?)
     }
 }
 
-/// `covers/<id>.jpg`, `pictures/<id>.jpg`, `books/<id>.<format>`: the only names that are taken out of a zip.
-fn place_of<'a>(name: &str, books: &'a BTreeMap<String, String>) -> Option<(&'static str, String, Option<&'a str>)> {
+/// What the database of a copy says about its files.
+struct Fit {
+    /// Books that need a file inside the app, with their formats.
+    books: BTreeMap<String, String>,
+    recordings: BTreeMap<String, Vec<Part>>,
+    /// The folder with the books, if it is on this device.
+    folder: Option<PathBuf>,
+}
+
+/// `covers/<id>.jpg`, `pictures/<id>.jpg`, `books/<id>.<format>`, `audio/<id>/001.mp3`: the only names that are taken
+/// out of a zip.
+fn place_of<'a>(name: &str, fit: &'a Fit) -> Option<(&'static str, String, Option<&'a str>)> {
     let (folder, file) = name.split_once('/')?;
+    if folder == "audio" {
+        let (id, file) = file.split_once('/')?;
+        let (id, parts) = fit.recordings.get_key_value(id)?;
+        let known = parts.iter().enumerate().any(|(i, part)| part_name(i, &part.ending) == file);
+        return known.then(|| ("audio", format!("{id}/{file}"), None));
+    }
     let (id, ending) = file.split_once('.')?;
     let id = Uuid::parse_str(id).ok()?.to_string();
     match folder {
         "covers" if ending == "jpg" => Some(("covers", format!("{id}.jpg"), None)),
         "pictures" if ending == "jpg" => Some(("pictures", format!("{id}.jpg"), None)),
         "books" => {
-            let (id, format) = books.get_key_value(&id).filter(|(_, format)| *format == ending)?;
+            let (id, format) = fit.books.get_key_value(&id).filter(|(_, format)| *format == ending)?;
             Some(("books", format!("{id}.{format}"), Some(id)))
         }
         _ => None,
@@ -318,17 +339,26 @@ fn new_own_copy(dir: &Path) -> Result<PathBuf> {
 
 impl Library {
     /// Takes a moment, the long part is `Backup::write`.
-    pub fn backup(&self, with_books: bool) -> Result<Backup> {
+    /// Recordings are asked about apart from the books, they can be a hundred times bigger.
+    pub fn backup(&self, with_books: bool, with_audio: bool) -> Result<Backup> {
         let mut backup = without_books(&self.db, &self.dir)?;
         backup.with_books = with_books;
         if with_books {
-            for book in self.books()? {
+            for book in self.books()?.into_iter().filter(|book| !is_audio(&book.format)) {
                 let own = self.own_path(&book.id, &book.format);
                 let path = if own.is_file() { own } else { self.book_path(&book) };
                 backup.files.push((format!("books/{}.{}", book.id, book.format), path));
             }
             for (id, format, path) in self.trashed_files()? {
                 backup.files.push((format!("books/{id}.{format}"), path));
+            }
+        }
+        if with_audio {
+            for (id, parts) in self.recordings()? {
+                match self.audio_files(&id, &parts) {
+                    Some(files) => backup.files.extend(files),
+                    None => backup.missing += 1,
+                }
             }
         }
         Ok(backup)
@@ -389,7 +419,7 @@ impl Library {
     }
 
     fn stage(&self, from: &Path, stage: &Path) -> Result<Restored> {
-        for folder in ["books", "covers", "pictures"] {
+        for folder in ["books", "audio", "covers", "pictures"] {
             fs::create_dir_all(stage.join(folder))?;
         }
         let file = File::open(from)?;
@@ -411,14 +441,19 @@ impl Library {
         let mut db = Connection::open(stage.join(DB))?;
         db.pragma_update(None, "journal_mode", "DELETE").map_err(|_| damaged())?;
         check_database(&mut db)?;
-        let (books, restored) = self.fit_in(&mut db)?;
+        let (fit, restored) = self.fit_in(&mut db)?;
         db.close().map_err(|(_, error)| error)?;
 
-        let mut lost: BTreeMap<&str, &str> = books.iter().map(|(id, format)| (id.as_str(), format.as_str())).collect();
+        let mut lost: BTreeMap<&str, &str> =
+            fit.books.iter().map(|(id, format)| (id.as_str(), format.as_str())).collect();
         for number in 0..zip.len() {
             let name = zip.name_for_index(number).and_then(|name| Some(name.ok()?.into_owned()));
-            let Some((folder, file, book)) = name.and_then(|name| place_of(&name, &books)) else { continue };
-            take_out(&mut zip, number, &stage.join(folder).join(file))?;
+            let Some((folder, file, book)) = name.and_then(|name| place_of(&name, &fit)) else { continue };
+            let to = stage.join(folder).join(file);
+            if let Some(parent) = to.parent().filter(|_| folder == "audio") {
+                fs::create_dir_all(parent)?;
+            }
+            take_out(&mut zip, number, &to)?;
             if let Some(id) = book {
                 lost.remove(id);
             }
@@ -443,11 +478,33 @@ impl Library {
                 missing += 1;
             }
         }
+        for (id, parts) in &fit.recordings {
+            missing += usize::from(!self.stage_audio(id, parts, stage, fit.folder.as_deref())?);
+        }
         Ok(Restored { missing, ..restored })
     }
 
-    /// The database of the copy gets used to this device. Gives the books that need a file inside the app.
-    fn fit_in(&self, db: &mut Connection) -> Result<(BTreeMap<String, String>, Restored)> {
+    /// A recording that did not come with the copy can be here. false = it is not.
+    fn stage_audio(&self, id: &str, parts: &[Part], stage: &Path, folder: Option<&Path>) -> Result<bool> {
+        let to = stage.join("audio").join(id);
+        if has_all(&to, parts) {
+            return Ok(true);
+        }
+        remove_dir(&to)?;
+        if folder.is_some_and(|folder| has_all(&folder.join(sync::SYNC_DIR).join("audio").join(id), parts)) {
+            return Ok(true); // the restored library looks there too
+        }
+        let Some(files) = self.audio_files(id, parts) else { return Ok(false) };
+        fs::create_dir_all(&to)?;
+        for (name, from) in files {
+            let to = stage.join(name);
+            fs::hard_link(&from, &to).map_err(Error::from).or_else(|_| copy(&from, &to))?;
+        }
+        Ok(true)
+    }
+
+    /// The database of the copy gets used to this device.
+    fn fit_in(&self, db: &mut Connection) -> Result<(Fit, Restored)> {
         let change = db.transaction()?;
         let setting = |key: &str| -> rusqlite::Result<Option<String>> {
             change.query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| row.get(0)).optional()
@@ -461,10 +518,28 @@ impl Library {
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)))?
             .collect::<rusqlite::Result<_>>()
             .map_err(|_| damaged())?;
+        let mut recordings = BTreeMap::new();
+        {
+            let mut rows = change.prepare(
+                "SELECT book_id, seconds, parts, chapters, speed, format, deleted_at IS NULL OR trashed_at IS NOT NULL
+                 FROM audio JOIN books ON books.id = book_id",
+            )?;
+            let mut rows = rows.query([])?;
+            while let Some(row) = rows.next().map_err(|_| damaged())? {
+                let (parts, chapters): (String, String) = (row.get(2)?, row.get(3)?);
+                let parts = good_parts(row.get(1)?, &parts, &chapters, row.get(4)?).ok_or_else(damaged)?;
+                if !is_audio(&row.get::<_, String>(5)?) {
+                    return Err(damaged());
+                }
+                if row.get(6)? {
+                    recordings.insert(row.get(0)?, parts);
+                }
+            }
+        }
         let mut books = BTreeMap::new();
         for (id, format, file, deleted, trashed) in rows {
             let known = Uuid::parse_str(&id).is_ok_and(|uuid| uuid.to_string() == id);
-            if !known || !FORMATS.contains(&format.as_str()) {
+            if !known || !(FORMATS.contains(&format.as_str()) || is_audio(&format)) {
                 return Err(damaged());
             }
             let in_folder = !deleted
@@ -474,13 +549,13 @@ impl Library {
             if !in_folder {
                 // a place on another computer. what is in `.deleted` is found again by its size and hash
                 change.execute("UPDATE books SET file = NULL, trash_file = NULL WHERE id = ?1", [&id])?;
-                if !deleted || trashed {
+                if (!deleted || trashed) && !is_audio(&format) {
                     books.insert(id, format);
                 }
             }
         }
 
-        let ours = [sync::SETTING, sync::KEYS, sync::SEEN, translations::KEY];
+        let ours = [sync::SETTING, sync::KEYS, sync::SEEN, audio::SETTING, translations::KEY];
         for key in ours.into_iter().chain(there.is_none().then_some(folder::SETTING)) {
             change.execute("DELETE FROM settings WHERE key = ?1", [key])?;
         }
@@ -503,7 +578,8 @@ impl Library {
         }
         change.commit()?;
         let folder_gone = folder.is_some() && there.is_none();
-        Ok((books, Restored { missing: 0, folder_gone, sync_off }))
+        let fit = Fit { books, recordings, folder: there.cloned() };
+        Ok((fit, Restored { missing: 0, folder_gone, sync_off }))
     }
 
     /// Newest first.

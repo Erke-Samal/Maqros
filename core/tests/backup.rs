@@ -14,7 +14,7 @@ const NOTHING_LOST: Restored = Restored { missing: 0, folder_gone: false, sync_o
 
 fn backup(library: &Library, out: &TempDir, with_books: bool) -> PathBuf {
     let path = out.path().join("copy.zip");
-    assert_eq!(library.backup(with_books).unwrap().write(&path, b"{\"look\":1}").unwrap(), 0);
+    assert_eq!(library.backup(with_books, false).unwrap().write(&path, b"{\"look\":1}").unwrap(), 0);
     path
 }
 
@@ -281,7 +281,7 @@ fn own_copies_once_a_week() {
     book(&mut library, "One");
     assert!(library.own_copy_is_due().unwrap());
     let path = library.new_own_copy().unwrap();
-    library.backup(false).unwrap().write(&path, b"").unwrap();
+    library.backup(false, false).unwrap().write(&path, b"").unwrap();
     assert!(!library.own_copy_is_due().unwrap());
 
     let newest = library.own_copies().unwrap()[0].created_at;
@@ -305,7 +305,7 @@ fn with_own_copy() -> TempDir {
     let (dir, mut library) = empty();
     book(&mut library, "One");
     let path = library.new_own_copy().unwrap();
-    library.backup(false).unwrap().write(&path, b"{\"look\":1}").unwrap();
+    library.backup(false, false).unwrap().write(&path, b"{\"look\":1}").unwrap();
     library.add_word(word("later", "en")).unwrap();
     dir
 }
@@ -392,4 +392,91 @@ fn a_copy_is_made_before_the_tables_change() {
     assert_eq!(titles(&library), ["Old"]);
     drop(library);
     assert_eq!(Library::open(old.path()).unwrap().own_copies().unwrap().len(), 1);
+}
+
+fn backup_with_audio(library: &Library, out: &TempDir) -> PathBuf {
+    let path = out.path().join("audio.zip");
+    assert_eq!(library.backup(true, true).unwrap().write(&path, b"").unwrap(), 0);
+    path
+}
+
+#[test]
+fn recordings_only_when_the_reader_wants() {
+    let (_old, mut library) = empty();
+    let out = tempfile::tempdir().unwrap();
+    let (heard, trashed) = (audiobook(&mut library, "Heard", 2), audiobook(&mut library, "Trashed", 1));
+    library.delete_book(&trashed.id).unwrap();
+    assert_eq!(library.audio_size().unwrap(), heard.size_bytes + trashed.size_bytes);
+
+    let path = backup(&library, &out, true);
+    assert!(unzip(&path).iter().all(|(name, _)| !name.starts_with("audio/") && !name.starts_with("books/")));
+    let (_new, mut other) = empty();
+    // the book in the trash is not whole either
+    assert_eq!(other.restore(&path, b"").unwrap(), Restored { missing: 2, ..NOTHING_LOST });
+    assert_eq!(titles(&other), ["Heard"]);
+    assert!(!other.audio(&heard.id).unwrap().here);
+    assert_eq!(other.audio_size().unwrap(), 0);
+
+    let path = backup_with_audio(&library, &out);
+    let (_new, mut other) = empty();
+    assert_eq!(other.restore(&path, b"").unwrap(), NOTHING_LOST);
+    assert!(other.audio(&heard.id).unwrap().here);
+    for part in 0..2 {
+        let read = |library: &Library| fs::read(library.audio_part(&heard.id, part).unwrap()).unwrap();
+        assert_eq!(read(&other), read(&library));
+    }
+    assert!(other.restore_book(&trashed.id).is_ok());
+}
+
+#[test]
+fn a_copy_without_recordings_finds_them_here() {
+    let (_dir, mut library) = empty();
+    let out = tempfile::tempdir().unwrap();
+    let heard = audiobook(&mut library, "Heard", 2);
+    let path = backup(&library, &out, true);
+    library.set_audio_speed(&heard.id, 2.0).unwrap();
+    audiobook(&mut library, "Later", 1);
+    assert_eq!(library.restore(&path, b"").unwrap(), NOTHING_LOST);
+    let audio = library.audio(&heard.id).unwrap();
+    assert!(audio.here && audio.speed == 1.0);
+    library.undo_restore(b"").unwrap();
+    assert_eq!(titles(&library), ["Heard", "Later"]);
+    assert!(library.books().unwrap().iter().all(|book| library.audio(&book.id).unwrap().here));
+}
+
+#[test]
+fn a_recording_that_is_away_is_told() {
+    let (dir, mut library) = empty();
+    let out = tempfile::tempdir().unwrap();
+    let heard = audiobook(&mut library, "Heard", 2);
+    fs::remove_file(dir.path().join("audio").join(&heard.id).join("002.mp3")).unwrap();
+    let path = out.path().join("copy.zip");
+    assert_eq!(library.backup(true, true).unwrap().write(&path, b"").unwrap(), 1);
+    assert_eq!(library.backup(true, false).unwrap().write(&path, b"").unwrap(), 0); // nobody asked for it
+}
+
+#[test]
+fn strange_names_of_recordings_stay_in_the_zip() {
+    let (_old, mut library) = empty();
+    let out = tempfile::tempdir().unwrap();
+    let heard = audiobook(&mut library, "Heard", 1);
+    let path = backup_with_audio(&library, &out);
+    let mut files = unzip(&path);
+    let bad = ["../../x.mp3", "999.mp3", "001.exe", "1.mp3", "001.mp3/x", "", "002.mp3"];
+    files.extend(bad.map(|name| (format!("audio/{}/{name}", heard.id), b"bad".to_vec())));
+    files.push(("audio/other/001.mp3".into(), b"bad".to_vec()));
+    zip(&path, &files);
+    let (new, mut other) = empty();
+    assert_eq!(other.restore(&path, b"").unwrap(), NOTHING_LOST);
+    let names = |path: PathBuf| -> Vec<String> {
+        fs::read_dir(path).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect()
+    };
+    assert_eq!(names(new.path().join("audio")), std::slice::from_ref(&heard.id));
+    assert_eq!(names(new.path().join("audio").join(&heard.id)), ["001.mp3"]);
+    assert!(!new.path().join("x.mp3").exists());
+
+    // a list of parts from a stranger
+    with_database(&path, r#"UPDATE audio SET parts = '[{"seconds":1,"size":3,"ending":"../../x"}]'"#);
+    let (_new, mut other) = empty();
+    assert_eq!(status(other.restore(&path, b"")), 400);
 }

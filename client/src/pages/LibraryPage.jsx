@@ -2,10 +2,13 @@
 // Additional terms under section 7: see NOTICE
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { howLong, inTrash, loadTrash } from '../utils/trash.js';
+import { onRestored } from '../utils/noteTrash.js';
 import { useApp } from '../context/AppContext.js';
+import { chooseAudio, hasAudio } from '#api/audioApi.js';
 import { canFind } from '#api/finderApi.js';
 import { hasCatalogs } from '#api/catalogApi.js';
-import { arrangeBook, deleteEbook, getEbooks, getTrash, hasShelves, hasTrash, pickBooks, readPicked, restoreEbook, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
+import { arrangeBook, deleteEbook, getEbooks, hasShelves, hasTrash, pickBooks, readPicked, restoreEbook, updateEbook, uploadCover, uploadEbook } from '#api/libraryApi.js';
 import AddToShelfDialog from '../components/AddToShelfDialog.jsx';
 import ArrangeManyDialog from '../components/ArrangeManyDialog.jsx';
 import { EbookCover } from '../components/BookCover.jsx';
@@ -16,7 +19,6 @@ import FindManyDialog from '../components/FindManyDialog.jsx';
 import FolderDialog from '../components/FolderDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
-import TrashDialog from '../components/TrashDialog.jsx';
 import TextResults from '../components/TextResults.jsx';
 import Popover from '../components/Popover.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
@@ -26,7 +28,7 @@ import { ShelfLook } from '../components/LookChoices.jsx';
 import BookPanel from './library/BookPanel.jsx';
 import NowReading from './library/NowReading.jsx';
 import Showcase from './library/Showcase.jsx';
-import { Bar, isReading, MoreButton, percentOf } from './library/parts.jsx';
+import { Bar, MoreButton } from './library/parts.jsx';
 import useHold from '../utils/useHold.js';
 import { useKept } from '../utils/kept.js';
 import './library/library.css';
@@ -39,10 +41,13 @@ import { addFound, addFromCalibre, canChooseFolder, chooseCalibre, chooseFolder,
 import { MAX_MB } from '#api/platform.js';
 import { canSearchText } from '#api/searchApi.js';
 import { forgetSearch, loadSearches, readSearch, saveSearch } from '../utils/bookSearch.js';
-import { ACCEPT, FORMATS, isBookFile } from '../utils/bookFiles.js';
+import { openLabel, readText } from '../utils/audioBook.js';
+import { ACCEPT, FORMATS, isAudioFile, isBookFile } from '../utils/bookFiles.js';
 import { CATEGORIES, categoriesOf, languageCode, languageName } from '../utils/categories.js';
+import { isAndroid } from '../utils/device.js';
 import { droppedFiles } from '../utils/dropped.js';
 import { growCover, isPlainClick } from '../utils/moves.js';
+import { isReading } from '../utils/reading.js';
 import { bySeries, categoriesIn, doublesOf, groupBooks, isInGroup, languagesOf, seriesLabel, seriesOf, shelvesOf } from '../utils/shelves.js';
 import { compareTitles } from '../utils/titles.js';
 import { useMedia, usePhone } from '../utils/useWide.js';
@@ -85,7 +90,7 @@ const SHELVES = {
   all: { title: 'All books', keep: () => true },
   reading: { title: 'Reading now', keep: isReading, empty: 'Open a book and it will appear here.' },
   favorites: { title: 'Favorites', keep: (b) => b.favorite, empty: 'Press the star on a book to keep it here.' },
-  finished: { title: 'Finished', keep: (b) => b.progress >= 0.99, empty: 'Books you have read to the end will be here.' },
+  finished: { title: 'Finished', keep: (b) => b.finished, empty: 'Mark a book as finished and it will be here.' },
 };
 
 // how the books stand on the shelf
@@ -95,7 +100,7 @@ const COVERS = { medium: true, small: true, large: true };
 let isSeen = false; // the shelf comes up one book after another only once, when the program starts
 
 export default function LibraryPage({ look, onLook }) {
-  const { toast, confirm, onBooks } = useApp();
+  const { toast, confirm, onBooks, addRecordings, showTrash } = useApp();
   const navigate = useNavigate();
   const { shelf: shelfParam } = useParams();
   const shelfId = shelfParam ?? 'all';
@@ -133,18 +138,18 @@ export default function LibraryPage({ look, onLook }) {
   const [editing, setEditing] = useState(null); // the book in the dialog
   const [menuOf, setMenuOf] = useState(null); // the book whose menu is open
   const [dragging, setDragging] = useState(false);
+  const [soundHint, setSoundHint] = useState(false); // a page does not know where a dropped file lies, so a recording is chosen again
   const [waiting, setWaiting] = useState(0); // books without an index for the search
   const [inText, setInText] = useState(false); // the search found something inside the books
   const [choosing, setChoosing] = useState(canChooseFolder && Boolean(useLocation().state?.folder)); // the dialog about the folder, the settings can open it
-  const [trashed, setTrashed] = useKept('trashed', []); // deleted books that can come back
-  const [inTrash, setInTrash] = useState(false); // the dialog with them
+  const [trashed, setTrashed] = useKept('trashed', 0); // how many deleted things can come back
   const inputRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
-      const [books, trash] = await Promise.all([getEbooks(), getTrash()]);
+      const [books, trash] = await Promise.all([getEbooks(), loadTrash()]);
       setEbooks(books);
-      setTrashed(trash);
+      setTrashed(trash.length);
       setStatus('ready');
     } catch (err) {
       setError(err.message);
@@ -155,6 +160,7 @@ export default function LibraryPage({ look, onLook }) {
     load();
     return onSync(load);
   }, [load]);
+  useEffect(() => onRestored(load), [load]);
 
   // the sidebar shows the shelves
   useEffect(() => {
@@ -271,11 +277,22 @@ export default function LibraryPage({ look, onLook }) {
     }
   }
 
+  function addSound(folder) {
+    setSoundHint(false);
+    addRecordings(() => chooseAudio(folder));
+  }
+
+  function takeFiles(files) {
+    const books = hasAudio ? files.filter(({ name }) => !isAudioFile(name)) : files;
+    setSoundHint(books.length < files.length);
+    return upload(books);
+  }
+
   async function remove(ebook) {
     try {
       await deleteEbook(ebook.id);
       await load();
-      toast(t('Book deleted'), undoOf([ebook.id]));
+      toast(hasTrash ? inTrash(t('The book is in the trash')) : t('Book deleted'), undoOf([ebook.id]));
     } catch (err) {
       toast(err.message);
     }
@@ -298,12 +315,14 @@ export default function LibraryPage({ look, onLook }) {
       await deleteEbook(book.id);
       ids.push(book.id);
     });
-    if (ids.length) toast(t('Books deleted: {number}', { number: ids.length }), undoOf(ids));
+    if (ids.length) toast(hasTrash ? inTrash(t('Books in the trash: {number}', { number: ids.length })) : t('Books deleted: {number}', { number: ids.length }), undoOf(ids));
   }
 
-  async function toggleFavorite(book) {
+  const toggleFavorite = (book) => mark(book, { favorite: !book.favorite });
+  const toggleFinished = (book) => mark(book, { finished: !book.finished });
+  async function mark(book, change) {
     try {
-      const saved = await updateEbook(book.id, { favorite: !book.favorite });
+      const saved = await updateEbook(book.id, change);
       setEbooks((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
     } catch (err) {
       toast(err.message);
@@ -312,7 +331,7 @@ export default function LibraryPage({ look, onLook }) {
 
   const askToDelete = (book) => confirm({
     title: t('Delete this book?'),
-    text: `${hasTrash ? t('“{title}” goes to the trash with its bookmarks, comments and thoughts. You can return it within 30 days.', book) : t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book)}${folder ? ` ${t('The file moves to “.deleted” in your books folder.')}` : ''}`,
+    text: `${hasTrash ? `${t('“{title}” goes to the trash with its bookmarks, comments and thoughts.', book)} ${howLong()}` : t('“{title}” and all its bookmarks, comments and thoughts will be deleted.', book)}${folder ? ` ${t('The file moves to “.deleted” in your books folder.')}` : ''}`,
     action: t('Delete'),
     onYes: () => remove(book),
   });
@@ -369,7 +388,7 @@ export default function LibraryPage({ look, onLook }) {
   const phone = usePhone();
   const shape = shelfLookOf(look, phone);
   const isTable = shape === 'catalog';
-  const withNames = isTable || view === 'list' || !isHidden(look, 'names');
+  const withNames = isTable || view === 'list' || !isHidden(look, 'titles');
   const withRead = !isHidden(look, 'read');
   // the first page: the books that are being read, last opened first. every search or filter goes back to the plain shelf
   const isFront = !shelfParam && !inGroup && !picked && !text && format === 'all' && status === 'ready';
@@ -394,7 +413,7 @@ export default function LibraryPage({ look, onLook }) {
   function open(e, to) {
     if (!isPlainClick(e) || to.startsWith('/read/')) return;
     e.preventDefault();
-    growCover(e.currentTarget.closest('.book, .now-book'), () => navigate(to));
+    growCover(e.currentTarget.closest('.book, .now-book')?.querySelector('.cover'), () => navigate(to));
   }
   // while books are being selected, a press marks one instead of opening it
   const pressing = (book, to) => (picked ? {
@@ -425,7 +444,7 @@ export default function LibraryPage({ look, onLook }) {
   const rare = [
     many && !picked && { icon: 'select', name: t('Select'), run: () => setPicked(new Set()) },
     canChooseFolder && { icon: 'folder', name: t('Books folder'), run: () => setChoosing(true) },
-    trashed.length > 0 && { icon: 'trash', name: t('Trash'), run: () => setInTrash(true) },
+    trashed > 0 && { icon: 'trash', name: t('Trash'), run: showTrash },
   ].filter(Boolean);
   const tools = ( // always in the header: in another place React would build the windows anew and close the open one
     <div className="page-icons">
@@ -482,6 +501,11 @@ export default function LibraryPage({ look, onLook }) {
       )}
     </div>
   );
+  const ways = [
+    ['books', 'Books', choose],
+    ['headphones', 'Audiobook: files', () => addSound(false)],
+    !isAndroid && ['folder', 'Audiobook: a folder', () => addSound(true)],
+  ].filter(Boolean);
   // the names of the columns, the ones with a sort can be pressed
   const columns = [['title', 'Title', 'title'], withRead && ['read', 'Progress', 'progress'], ['author', 'Author', 'author'], withSeries && ['series', 'Series'], ['format', 'Format']].filter(Boolean);
 
@@ -500,15 +524,25 @@ export default function LibraryPage({ look, onLook }) {
         if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
         setDragging(false);
-        droppedFiles(e.dataTransfer).then((files) => upload(files)).catch((err) => toast(err.message));
+        droppedFiles(e.dataTransfer).then(takeFiles).catch((err) => toast(err.message));
       }}
     >
       <PageHeader title={(calmTop || isShowcase) && now.length ? t('Reading now') : isShowcase ? t('Library') : t(shelf.title)} count={status === 'ready' && !calmTop && !isShowcase ? shown.length : undefined}>
         {(!isShowcase || phone) && <SearchField value={search} onChange={setSearch} placeholder={t('Search my books')} small={!isTable && !phone} />}
         {tools}
-        <button type="button" className="btn btn-flat btn-icon add-books" disabled={Boolean(uploading)} aria-label={uploading ? t('Uploading…') : t('Add books')} title={t('Add books')} onClick={choose}>
-          <Icon name="plus" size={20} />
-        </button>
+        {hasAudio ? (
+          <Popover quiet icon="plus" label={t('Add books')} className="btn btn-flat btn-icon add-books">
+            {(close) => (
+              <div className="book-menu">
+                {ways.map(([icon, name, run]) => <button key={name} type="button" disabled={Boolean(uploading)} onClick={() => { close(); run(); }}><Icon name={icon} size={18} /> {t(name)}</button>)}
+              </div>
+            )}
+          </Popover>
+        ) : (
+          <button type="button" className="btn btn-flat btn-icon add-books" disabled={Boolean(uploading)} aria-label={uploading ? t('Uploading…') : t('Add books')} title={t('Add books')} onClick={choose}>
+            <Icon name="plus" size={20} />
+          </button>
+        )}
         <input
           ref={inputRef}
           type="file"
@@ -516,7 +550,7 @@ export default function LibraryPage({ look, onLook }) {
           multiple
           hidden
           onChange={(e) => {
-            upload([...e.target.files]);
+            takeFiles([...e.target.files]);
             e.target.value = ''; // so the same file can be picked again
           }}
         />
@@ -529,6 +563,14 @@ export default function LibraryPage({ look, onLook }) {
           {uploading.total > 1 && <button type="button" className="btn btn-flat btn-small" onClick={() => { stopped.current = true; }}>{t('Stop')}</button>}
         </p>
       )}
+      {soundHint && (
+        <div className="audio-hint" role="status">
+          <p>{t('Audiobooks are added from here, so that a long recording is not read twice.')}</p>
+          <button type="button" className="btn btn-small" onClick={() => addSound(false)}>{t('Choose files')}</button>
+          {!isAndroid && <button type="button" className="btn btn-small" onClick={() => addSound(true)}>{t('Choose a folder')}</button>}
+          <button type="button" className="btn btn-flat btn-small btn-icon" onClick={() => setSoundHint(false)} aria-label={t('Hide')}><Icon name="close" size={16} /></button>
+        </div>
+      )}
       {failed.length > 0 && (
         <div className="failed" role="alert">
           <strong>{t('Not added')}</strong>
@@ -540,6 +582,7 @@ export default function LibraryPage({ look, onLook }) {
       {status !== 'ready' && <FetchState status={status} error={error} onRetry={load} what="your library" />}
       {status === 'ready' && ebooks.length === 0 && !uploading && (
         <Welcome onFiles={choose}
+          onAudio={hasAudio ? () => addSound(!isAndroid) : null}
           onFolder={canChooseFolder ? () => chooseMany().catch((err) => toast(err.message)) : null}
           onCalibre={canChooseFolder ? () => importCalibre().catch((err) => toast(err.message)) : null}
         />
@@ -567,7 +610,7 @@ export default function LibraryPage({ look, onLook }) {
         </EmptyState>
       )}
 
-      {isShowcase && <Showcase books={ebooks} sorted={shown} onOpen={open} />}
+      {isShowcase && <Showcase books={ebooks} sorted={shown} withNames={withNames} onOpen={open} />}
 
       {!isShowcase && <div className="shelf-body">
       {isTable && shown.length > 0 && (
@@ -585,7 +628,7 @@ export default function LibraryPage({ look, onLook }) {
             <Link to={`/book/${book.id}`} className="book-row" {...pressing(book, `/book/${book.id}`)}>
               <span className="cover-place">{picked ? <span className={`table-mark${picked.has(book.id) ? ' on' : ''}`}>{picked.has(book.id) && <Icon name="check" size={16} />}</span> : <EbookCover book={book} />}</span>
               <span className="book-title">{book.title}</span>
-              {withRead && <span className="col-read">{book.progress >= 0.99 ? <span role="img" aria-label={t('Read to the end')}><Icon name="check" size={16} /></span> : book.position ? <><Bar book={book} />{percentOf(book)}</> : ''}</span>}
+              {withRead && <span className="col-read">{book.finished ? <span role="img" aria-label={t('Read to the end')}><Icon name="check" size={16} /></span> : book.position ? <><Bar book={book} />{readText(book)}</> : ''}</span>}
               <span className="book-author">{book.author}</span>
               {withSeries && <span className="col-series">{book.series && seriesLabel(book)}</span>}
               <span className="col-format">{FORMATS[book.format]}</span>
@@ -594,7 +637,7 @@ export default function LibraryPage({ look, onLook }) {
           </li>
         ) : (
           <li key={book.id} data-book={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}`}>
-            <Link to={`/read/${book.id}`} className="book-link" aria-label={t('Read “{title}”', book)} title={withNames ? undefined : book.title} {...pressing(book, `/read/${book.id}`)}>
+            <Link to={`/read/${book.id}`} className="book-link" aria-label={openLabel(book)} title={withNames ? undefined : book.title} {...pressing(book, `/read/${book.id}`)}>
               <span className="cover-place"><EbookCover book={book} /></span>
             </Link>
             {/* the cover opens the book, the title tells about it */}
@@ -605,8 +648,8 @@ export default function LibraryPage({ look, onLook }) {
                   <span className="book-author">{book.author}</span>
                   {book.series && <span className="book-author">{seriesLabel(book)}</span>}
                 </span>
-                {withRead && (book.progress >= 0.99 ? <span className="book-done"><Icon name="check" size={14} /> {t('Read to the end')}</span>
-                  : book.position ? <span className="book-progress">{withNames && <Bar book={book} />}{percentOf(book)}</span>
+                {withRead && (book.finished ? <span className="book-done"><Icon name="check" size={14} /> {t('Read to the end')}</span>
+                  : book.position ? <span className="book-progress">{withNames && <Bar book={book} />}{readText(book)}</span>
                     : !withNames && <span className="book-done">{t('New')}</span>)}
               </Link>
               {!picked && <MoreButton book={book} onMenu={setMenuOf} />}
@@ -638,10 +681,11 @@ export default function LibraryPage({ look, onLook }) {
           {hasShelves && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setArranging(true)}><Icon name="edit" size={16} /> {t('Edit')}</button>}
           {canFind && <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => setFinding(ebooks.filter((b) => picked.has(b.id)))}><Icon name="search" size={16} /> {t('Find covers')}</button>}
           <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => forPicked((book) => updateEbook(book.id, { favorite: true }))}><Icon name="star" size={16} /> {t('To favorites')}</button>
+          <button type="button" className="btn btn-flat" disabled={!picked.size} onClick={() => forPicked((book) => updateEbook(book.id, { finished: true }))}><Icon name="check" size={16} /> {t('Mark as finished')}</button>
           <button type="button" className="btn btn-flat" disabled={!picked.size}
             onClick={() => confirm({
               title: t('Delete the selected books?'),
-              text: `${hasTrash ? t('{count} books go to the trash with their bookmarks, comments and thoughts. You can return them within 30 days.', { count: picked.size }) : t('{count} books with all their bookmarks, comments and thoughts will be deleted.', { count: picked.size })}${folder ? ` ${t('Their files move to “.deleted” in your books folder.')}` : ''}`,
+              text: `${hasTrash ? `${t('{count} books go to the trash with their bookmarks, comments and thoughts.', { count: picked.size })} ${howLong()}` : t('{count} books with all their bookmarks, comments and thoughts will be deleted.', { count: picked.size })}${folder ? ` ${t('Their files move to “.deleted” in your books folder.')}` : ''}`,
               action: t('Delete'),
               onYes: removePicked,
             })}
@@ -658,8 +702,6 @@ export default function LibraryPage({ look, onLook }) {
           onCalibre={importCalibre}
         />
       )}
-
-      {inTrash && <TrashDialog books={trashed} onChanged={load} onClose={() => setInTrash(false)} />}
 
       {finding && <FindManyDialog books={finding} onDone={load} onClose={() => setFinding(null)} />}
 
@@ -708,6 +750,7 @@ export default function LibraryPage({ look, onLook }) {
           book={menuOf}
           onAbout={() => navigate(`/book/${menuOf.id}`)}
           onFavorite={() => { setMenuOf(null); toggleFavorite(menuOf); }}
+          onFinished={() => { setMenuOf(null); toggleFinished(menuOf); }}
           onShelf={hasShelves ? () => { setMenuOf(null); setShelving(menuOf); } : undefined}
           onFind={canFind ? () => { setMenuOf(null); setFinding([menuOf]); } : undefined}
           onSelect={() => { setMenuOf(null); setPicked(new Set([menuOf.id])); }}

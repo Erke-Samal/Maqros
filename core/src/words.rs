@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 use crate::db::{Library, now};
+use crate::trash::put_in_trash;
 use crate::{Error, Result};
 use rusqlite::{ErrorCode, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
@@ -147,12 +148,15 @@ impl Library {
         self.word(id)
     }
 
+    /// Into the trash, see trash.rs.
     pub fn delete_word(&mut self, id: &str) -> Result<()> {
         self.word(id)?;
-        self.db.execute(
+        let change = self.db.transaction()?;
+        put_in_trash(&change, "word", id)?;
+        change.execute(
             "UPDATE words SET deleted_at = ?2, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
             params![id, now()],
         )?;
-        Ok(())
+        Ok(change.commit()?)
     }
 }

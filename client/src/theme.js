@@ -21,7 +21,7 @@ export const MOST_VEIL = 96;
 // color of the window hides, in %. photo = how the picture is shown, see utils/backPicture.js
 // eink = a screen of electronic ink: black and white, nothing moves. back: 'plain' or 'picture'
 // shelfLook, pageLook = how the library and an open book are laid out, hide = what the reader does not want to see
-export const LOOK = { theme: 'paper', mode: 'auto', themeBefore: '', own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: ['names'], shape: 'round', tone: 'paper', board: 'quiet', buttons: 'auto', panels: 'auto', hand: '' };
+export const LOOK = { theme: 'paper', mode: 'auto', themeBefore: '', own: [], motion: true, back: 'plain', veil: 88, photo: PHOTO, font: 'system', size: 100, eink: false, shelfLook: 'auto', pageLook: 'auto', hide: [], shape: 'round', tone: 'paper', board: 'quiet', buttons: 'auto', panels: 'auto', hand: '' };
 
 // shape = the corners of the buttons. tone = the color of the round buttons and the messages: like the paper, the accent, or an own one
 export const SHAPES = ['round', 'soft', 'square'];
@@ -36,7 +36,7 @@ export const isTone = (value) => ['paper', 'accent'].includes(value) || (typeof 
 // the first is for a computer, the second for a phone, while the reader has not chosen
 const SHELF_LOOKS = ['calm', 'showcase', 'catalog'];
 const PAGE_LOOKS = ['empty', 'floating', 'desk'];
-export const HIDABLE = ['side', 'now', 'names', 'read', 'info'];
+export const HIDABLE = ['side', 'now', 'titles', 'read', 'info'];
 const lookOf = (choices, chosen, phone) => (chosen === 'auto' ? choices[phone ? 1 : 0] : chosen);
 export const shelfLookOf = (look, phone) => lookOf(SHELF_LOOKS, look.shelfLook, phone);
 export const pageLookOf = (look, phone) => lookOf(PAGE_LOOKS, look.pageLook, phone);
@@ -98,6 +98,8 @@ export function cleanLook(saved, oldMode) {
   wanted.own = cleanOwn(wanted.own);
   if (saved?.theme && saved.mode === undefined) wanted = fromOneMode(wanted);
   wanted.photo = cleanPhoto(wanted.photo);
+  // "names" were the titles, hidden from the start: they are shown once, and the reader may hide them again
+  if (Array.isArray(wanted.hide)) wanted.hide = wanted.hide.filter((one) => one !== 'names');
   if (typeof wanted.veil === 'string' && Object.hasOwn(OLD_VEILS, wanted.veil)) wanted.veil = OLD_VEILS[wanted.veil];
   return Object.fromEntries(Object.entries(LOOK).map(([key, usual]) => [key, known[key](wanted[key], wanted) ? wanted[key] : usual]));
 }

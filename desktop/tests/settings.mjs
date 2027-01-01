@@ -9,7 +9,7 @@ import { BOOKS, open, samples, tempDir } from './page.mjs';
 
 const PICTURE = path.resolve(import.meta.dirname, '../icons/icon.png');
 const TOOLS = `
-  const field = (name) => $$('.settings fieldset, .settings .field').find((one) => (one.querySelector('legend') ?? one.firstChild).textContent.trim() === name);
+  const field = (name) => $$('.settings fieldset, .settings .field, .settings [role=group][aria-label]').find((one) => (one.ariaLabel ?? (one.querySelector('legend') ?? one.firstChild).textContent.trim()) === name);
   const pick = (name, button) => { const found = [...field(name).querySelectorAll('button, label')].find((one) => one.textContent.trim() === button); if (!found) throw new Error('no ' + button); found.click(); };
   const select = (name, value) => { const list = field(name).querySelector('select');
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, value); list.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -43,7 +43,7 @@ test('the look of the program and of the books', { timeout: 100000 }, async (t) 
   await shot('settings-picture.png');
 
   // a style is one press, the font of it really comes into the book
-  await run(`await tab('Reading'); await until(() => $('.sample')); pick('Text style', 'Classic'); await sleep(100); byText('.papers button', 'Aa Cream').click(); await sleep(300);
+  await run(`await tab('Reading'); await until(() => $('.sample')); pick('Text style', 'Aa Classic'); await sleep(100); byText('.papers button', 'Aa Cream').click(); await sleep(300);
     $('.sample').scrollIntoView({ block: 'center' }); await sleep(300);`);
   await shot('settings-reading.png');
   await run(`await sleep(1500)`); // WebKit writes localStorage to the disk a little later
@@ -67,7 +67,7 @@ test('the look of the program and of the books', { timeout: 100000 }, async (t) 
   await settings();
   await run(`byText('button', 'Reset the look').click(); (await until(() => byText('dialog button', 'Reset'))).click(); await until(() => look().back === 'plain');
     await until(() => byText('.settings button', 'Delete the picture'), 3000); await tab('Reading');
-    if ((await until(() => field('Text style'))).querySelector('[aria-pressed=true]').textContent !== 'As in the book') throw new Error('the style stays');`);
+    if ((await until(() => field('Text style'))).querySelector('[aria-pressed=true]').textContent !== 'Aa As in the book') throw new Error('the style stays');`);
   assert.equal((await run(`return look()`)).zoom, '1');
 });
 

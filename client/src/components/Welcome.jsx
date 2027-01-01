@@ -7,7 +7,7 @@ import { isApp, MAX_MB } from '#api/platform.js';
 import { t } from '../i18n/index.js';
 import Drawing from './Drawing.jsx';
 
-export default function Welcome({ onFiles, onFolder, onCalibre }) {
+export default function Welcome({ onFiles, onFolder, onCalibre, onAudio }) {
   return (
     <div className="empty welcome">
       <Drawing name="shelf" />
@@ -17,9 +17,10 @@ export default function Welcome({ onFiles, onFolder, onCalibre }) {
         <button type="button" className="btn btn-primary btn-big" onClick={onFiles}>{t('Choose files')}</button>
         {onFolder && <button type="button" className="btn btn-big" onClick={onFolder}>{t('Add a whole folder')}</button>}
       </div>
-      {(onCalibre || hasCatalogs) && (
+      {(onCalibre || onAudio || hasCatalogs) && (
         <div className="welcome-ways">
           {onCalibre && <button type="button" className="btn btn-flat" onClick={onCalibre}>{t('Import from calibre')}</button>}
+          {onAudio && <button type="button" className="btn btn-flat" onClick={onAudio}>{t('Add an audiobook')}</button>}
           {hasCatalogs && <Link to="/catalogs" className="btn btn-flat">{t('Find books on the internet')}</Link>}
         </div>
       )}

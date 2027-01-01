@@ -10,7 +10,7 @@ import { LayoutCards } from './Drawn.jsx';
 const PARTS = [
   { id: 'side', label: 'Side panel', only: ['calm', 'catalog'], wide: true },
   { id: 'now', label: 'Books that are being read, on top', only: ['calm'] },
-  { id: 'names', label: 'Titles and authors under the covers', only: ['calm', 'showcase'] },
+  { id: 'titles', label: 'Titles and authors under the covers', only: ['calm', 'showcase'] },
   { id: 'read', label: 'How much is read', only: ['calm', 'showcase', 'catalog'] },
   { id: 'info', label: 'About the chosen book, beside the list', only: ['catalog'], wide: true },
 ];

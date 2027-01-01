@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteDraft, getDrafts } from '#api/draftApi.js';
 import { onSync } from '#api/folderApi.js';
+import { inTrash } from '../utils/trash.js';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
@@ -51,7 +52,7 @@ export default function DraftsPage() {
   function remove({ id, title }) {
     trashNote(id, () => deleteDraft(id), (err) => toast(err.message));
     setDrafts((prev) => prev.filter((draft) => draft.id !== id));
-    toast(t('Deleted: {title}', { title: title || t('Without a title') }), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id) });
+    toast(inTrash(t('In the trash: {title}', { title: title || t('Without a title') })), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id) });
   }
 
   const shown = findIn(drafts, (draft) => [draft.title, draft.author, draft.start].join(' '), search);

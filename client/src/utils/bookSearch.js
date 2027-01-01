@@ -2,6 +2,7 @@
 // Additional terms under section 7: see NOTICE
 // the search of the library: words, "a phrase", author:tolkien, year:1950-1970, is:unread, and a minus before what is not wanted
 import { categoriesOf, languageCode } from './categories.js';
+import { isReading, isUnread } from './reading.js';
 import { looksLike, plain } from './spelling.js';
 
 // the names of the fields in the three languages of the program
@@ -21,9 +22,9 @@ const LOOSE = ['title', 'author', 'series', 'publisher']; // here a name can be 
 const FIELD_OF = new Map(Object.entries(FIELDS).flatMap(([field, names]) => names.split(' ').map((name) => [name, field])));
 
 const STATES = {
-  unread: [(book) => !book.position, 'unread new новая непрочитанная оқылмаған жаңа'],
-  reading: [(book) => Boolean(book.position) && book.progress < 0.99, 'reading читаю оқып'],
-  finished: [(book) => book.progress >= 0.99, 'finished прочитана прочитано оқылған'],
+  unread: [isUnread, 'unread new новая непрочитанная оқылмаған жаңа'],
+  reading: [isReading, 'reading читаю оқып'],
+  finished: [(book) => book.finished, 'finished прочитана прочитано оқылған'],
   favorite: [(book) => book.favorite, 'favorite избранная избранное таңдаулы'],
 };
 const STATE_OF = new Map(Object.values(STATES).flatMap(([check, names]) => names.split(' ').map((name) => [name, check])));

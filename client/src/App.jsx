@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Navigate, Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppContext } from './context/AppContext.js';
 import { getMe, logout, setUnauthorizedHandler } from '#api/authApi.js';
+import { hasAudio, openedAudio } from '#api/audioApi.js';
 import { hasBackups } from '#api/backupApi.js';
 import { isApp, onLink, paintBars, quit, systemColors, turnScreen } from '#api/platform.js';
 import { hasCatalogs } from '#api/catalogApi.js';
@@ -17,6 +18,9 @@ import { allThemes, applyLook, edgesOf, isDarkMode, isHidden, loadLook, nextThem
 import { isDarkTheme } from './themes.js';
 import { loadHabits, paperNow, turnOutside } from './reader/habits.js';
 import FirstSteps from './components/FirstSteps.jsx';
+import './listen/listen.css';
+import ListenBar from './listen/ListenBar.jsx';
+import Listening from './listen/Listening.jsx';
 import AwakeNote from './reader/AwakeNote.jsx';
 import { useAwake } from './reader/useAwake.js';
 import { loadSettings, paperOf } from './reader/settings.js';
@@ -31,9 +35,11 @@ import Hints from './components/Hints.jsx';
 import Icon from './components/Icon.jsx';
 import Dialog from './components/Dialog.jsx';
 import KeyList from './components/KeyList.jsx';
+import TrashDialog from './components/TrashDialog.jsx';
 import QuickJump from './components/QuickJump.jsx';
 import PageGuard from './components/PageGuard.jsx';
 import FetchState from './components/FetchState.jsx';
+import BookRoute from './pages/BookRoute.jsx';
 import LibraryPage from './pages/LibraryPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -43,11 +49,13 @@ import { finishAllTrash } from './utils/noteTrash.js';
 import { prepareBook, prepareTabs } from './utils/bookFacts.js';
 import { shelvesOf } from './utils/shelves.js';
 import { actionOf } from './utils/keys.js';
-import { calmly, isPlainClick, watchMarks } from './utils/moves.js';
+import { calmly, growCover, isPlainClick, watchMarks } from './utils/moves.js';
 import { watchPresses } from './utils/unfold.js';
+import { lowerPage } from './utils/lowerPage.js';
 import { closeBook, openBook } from './utils/openBook.js';
 import { takeOpened } from './utils/openedBooks.js';
 import { hasMissed, rememberTouch } from './utils/trueTouch.js';
+import { watchTrash } from './utils/trash.js';
 import { watchUpdates } from './utils/updates.js';
 import useBack from './utils/useBack.js';
 import { usePhone } from './utils/useWide.js';
@@ -65,9 +73,11 @@ const PAGES = {
   Draft: () => import('./pages/DraftPage.jsx'),
   About: () => import('./pages/AboutPage.jsx'),
   Reader: () => import('./pages/ReaderPage.jsx'),
+  Listen: () => import('./listen/ListenPage.jsx'),
 };
+const AddAudio = lazy(() => import('./listen/AddAudio.jsx'));
 // lazy() shows "loading" for a moment even when the code is already here, so a page that has come is drawn directly
-const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, DraftsPage, DraftPage, AboutPage, ReaderPage] = Object.keys(PAGES).map((name) => {
+const [BookPage, CatalogsPage, NotesPage, SettingsPage, StatsPage, ReviewPage, WordsPage, DraftsPage, DraftPage, AboutPage, ReaderPage, ListenPage] = Object.keys(PAGES).map((name) => {
   const load = PAGES[name];
   let come;
   PAGES[name] = () => load().then((module) => { come = module.default; return module; });
@@ -110,6 +120,9 @@ export default function App({ firstLanguage }) {
   const showcase = shelfLookOf(look, phone) === 'showcase';
   const sideHidden = !phone && (showcase || isHidden(look, 'side')); // then it comes over the page, like the sheet of a phone
   const menuButton = useRef(null);
+  const [recordings, setRecordings] = useState(null); // { found, onAdded }: audiobooks in the window where they are added
+  const addingAudio = useRef(false);
+  const [inTrash, setInTrash] = useState(false); // the window with what was deleted
   const toastTimer = useRef();
   const toastEnd = useRef();
 
@@ -212,7 +225,38 @@ export default function App({ firstLanguage }) {
 
   useEffect(() => onLink((path) => (path ? navigate(path) : toast(t('This link does not open a book')))), [navigate, toast]);
 
-  useEffect(() => onOpenedBooks((books) => takeOpened(books, { toast, navigate }), (err) => toast(translated(err.message))), [navigate, toast]);
+  // look() finds them, and it can be a window of the system. one choice at a time
+  const addRecordings = useCallback(async (look, onAdded) => {
+    if (addingAudio.current) return;
+    addingAudio.current = true;
+    setRecordings({ found: null, onAdded });
+    let found = null;
+    try {
+      found = await look();
+      if (found && !found.length) toast(t('There are no MP3, M4A or M4B files here'));
+    } catch (err) {
+      toast(translated(err.message));
+    }
+    if (found?.length) return setRecordings({ found, onAdded });
+    setRecordings(null);
+    addingAudio.current = false;
+  }, [toast]);
+  const closeRecordings = () => {
+    setRecordings(null);
+    addingAudio.current = false;
+  };
+  function recordingsAdded(books) {
+    window.dispatchEvent(new Event('maqros-sync')); // the open library shows them
+    if (recordings.onAdded) recordings.onAdded(books);
+    else toast(t('{count} books added', { count: books.length }), { icon: 'check' });
+  }
+
+  useEffect(() => onOpenedBooks((files) => {
+    const sounds = files.filter(({ audio }) => audio).map(({ number }) => number);
+    const books = files.filter(({ audio }) => !audio);
+    if (books.length) takeOpened(books, { toast, navigate });
+    if (sounds.length) addRecordings(() => openedAudio(sounds), (added) => navigate(added.length === 1 ? `/read/${added[0].id}` : '/library'));
+  }, (err) => toast(translated(err.message))), [addRecordings, navigate, toast]);
 
   // the reader takes the whole window, a guest has nothing to see in the sidebar
   const reading = location.pathname.startsWith('/read/');
@@ -301,6 +345,11 @@ export default function App({ firstLanguage }) {
   useEffect(watchMarks, []);
   useEffect(watchPresses, []);
   useEffect(watchUpdates, []);
+  const showTrash = useCallback(() => setInTrash(true), []);
+  // a book is not disturbed, and a message with "Undo" stays as long as it should
+  const isFree = useRef();
+  isFree.current = loggedIn && !reading && !inTrash && (!message || message.gone);
+  useEffect(() => watchTrash(() => isFree.current && document.visibilityState === 'visible', (text) => toast(text, { icon: 'trash', label: t('Open the trash'), onClick: showTrash })), [toast, showTrash]);
 
   setTexts(language); // before the pages are drawn
   useEffect(() => {
@@ -352,8 +401,15 @@ export default function App({ firstLanguage }) {
     if (id && !reading) {
       const cover = link.querySelector('.cover') ?? link.closest('.book, .now-book, .book-top')?.querySelector('.cover');
       e.preventDefault();
-      PAGES.Reader(); // its code is loaded while the cover moves
-      openBook(cover, paperOfBook(id, look), () => navigate(link.pathname + link.search + link.hash));
+      const go = () => navigate(link.pathname + link.search + link.hash);
+      // its code is loaded while the cover moves. a recording has no paper to open, its cover goes to the player
+      if (cover?.querySelector('.cover-audio')) {
+        PAGES.Listen();
+        growCover(cover, go, '.listen-cover .cover');
+      } else {
+        PAGES.Reader();
+        openBook(cover, paperOfBook(id, look), go);
+      }
     } else if (link.hasAttribute('data-back') && !reading) {
       if (!hasBefore()) return;
       e.preventDefault();
@@ -361,7 +417,10 @@ export default function App({ firstLanguage }) {
     } else if (link.hasAttribute('data-back')) {
       const last = location.pathname.split('/')[2];
       e.preventDefault();
-      closeBook(() => [...document.querySelectorAll(`a[href="/read/${CSS.escape(last)}"] .cover`)].find((one) => one.getBoundingClientRect().width), paperOfBook(last, look), () => (hasBefore() ? navigate(-1) : navigate(link.pathname + link.search + link.hash)));
+      const go = () => (hasBefore() ? navigate(-1) : navigate(link.pathname + link.search + link.hash));
+      const player = document.querySelector('main .listen');
+      if (player) return lowerPage(player, go);
+      closeBook(() => [...document.querySelectorAll(`a[href="/read/${CSS.escape(last)}"] .cover`)].find((one) => one.getBoundingClientRect().width), paperOfBook(last, look), go);
     }
   }
 
@@ -383,7 +442,7 @@ export default function App({ firstLanguage }) {
     }
   }
 
-  const shared = useMemo(() => ({ user, toast, hideToast, confirm: setQuestion, onBooks, look, theme, showGuide: setGuide }), [user, toast, hideToast, onBooks, look, theme]);
+  const shared = useMemo(() => ({ user, toast, hideToast, confirm: setQuestion, onBooks, look, theme, showGuide: setGuide, addRecordings, showTrash }), [showTrash, user, toast, hideToast, onBooks, look, theme, addRecordings]);
 
   const forLook = { look, onLook: changeLook, language, onLanguage: changeLanguage };
 
@@ -421,7 +480,7 @@ export default function App({ firstLanguage }) {
               <Route path="/library/:shelf" element={priv(<LibraryPage {...forLook} />)} />
               <Route path="/book/:ebookId" element={priv(<BookPage key={location.pathname} />)} />
               {hasCatalogs && <Route path="/catalogs" element={priv(<CatalogsPage />)} />}
-              <Route path="/read/:ebookId" element={priv(<ReaderPage key={location.key} />)} />
+              <Route path="/read/:ebookId" element={priv(<BookRoute key={location.key} Reader={ReaderPage} Listen={ListenPage} />)} />
               <Route path="/notes" element={priv(<NotesPage />)} />
               <Route path="/words" element={priv(<WordsPage />)} />
               {hasReview && <Route path="/words/review" element={priv(<ReviewPage />)} />}
@@ -465,8 +524,12 @@ export default function App({ firstLanguage }) {
             </div>
           </Dialog>
         )}
+        {inTrash && <TrashDialog onClose={() => setInTrash(false)} />}
         <Hints />
         <AwakeNote {...awake} />
+        {hasAudio && loggedIn && <Listening />}
+        {hasAudio && loggedIn && !plain && <ListenBar />}
+        {recordings && loggedIn && <Suspense fallback={null}><AddAudio found={recordings.found} onAdded={recordingsAdded} onClose={closeRecordings} /></Suspense>}
         {loggedIn && !reading && <FirstSteps asked={guide} onEnd={() => setGuide(null)} {...forLook} />}
         <div className={`toast${message && !message.gone ? ' show' : ''}`} role="status" onClick={hideToast}>
           {message && <i aria-hidden="true"><Icon name={message.action?.icon ?? 'info'} size={16} filled={message.action?.icon === 'bookmark'} /></i>}

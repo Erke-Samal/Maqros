@@ -11,7 +11,7 @@ const PART_BYTES = 4 * MB;
 
 const SELECT_EBOOK = `
   SELECT e.id, e.user_id AS "userId", e.title, e.author, e.format, e.size_bytes AS "sizeBytes",
-         e.position, e.progress, e.favorite, e.created_at AS "createdAt",
+         e.position, e.progress, e.favorite, e.finished_at IS NOT NULL AS finished, e.created_at AS "createdAt",
          e.cover IS NOT NULL AS "hasCover"
   FROM ebooks e`;
 
@@ -56,6 +56,11 @@ export function saveDetails(id, title, author) {
 
 export function saveFavorite(id, favorite) {
   return query("UPDATE ebooks SET favorite = $1 WHERE id = $2", [favorite, id]);
+}
+
+// the first day stays
+export function saveFinished(id, finished) {
+  return query("UPDATE ebooks SET finished_at = CASE WHEN $1 THEN COALESCE(finished_at, NOW()) END WHERE id = $2", [finished, id]);
 }
 
 export function remove(id) {

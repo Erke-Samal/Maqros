@@ -142,6 +142,8 @@ fn a_note_can_be_a_picture() {
     assert_eq!(status(library.picture(&other.id)), 404);
     assert_eq!(status(library.picture("../covers/x")), 404);
     library.delete_note(&note.id).unwrap();
+    assert_eq!(pictures(), 1, "it waits in the trash");
+    library.forget_thing("note", &note.id).unwrap();
     assert_eq!(pictures(), 0);
 
     // with its book too, at the latest when the program starts again
@@ -176,4 +178,17 @@ fn a_highlight_has_a_style_and_new_colors() {
     // an older program knows only the first colors, and what it writes is true
     sql(&dir).execute("UPDATE notes SET color = 'green'", []).unwrap();
     assert_eq!(library.notes(None).unwrap()[0].color, "green");
+}
+
+#[test]
+fn a_note_keeps_the_page_of_the_printed_book() {
+    let (_dir, mut library) = empty();
+    let book = book(&mut library, "Physics");
+    let new = NewNote { page: Some(" xii ".into()), ..quote(&book, "a", None) };
+    let note = library.add_note(new).unwrap();
+    assert_eq!(note.page.as_deref(), Some("xii"));
+    let without = library.add_note(quote(&book, "b", None)).unwrap();
+    assert_eq!(without.page, None);
+    let long = NewNote { page: Some("1".repeat(200)), ..quote(&book, "c", None) };
+    assert_eq!(library.add_note(long).unwrap().page.unwrap().len(), 20);
 }

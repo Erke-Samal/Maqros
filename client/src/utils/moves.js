@@ -27,10 +27,9 @@ const drawn = (selector, find = () => document.querySelector(selector)) => new P
   setTimeout(look, 16);
 });
 
-// the pressed cover flies to its place on the page of the book, the page appears under it. a view transition would take a
+// the pressed cover flies to its place on the page of the book or of the player, the page appears under it. a view transition would take a
 // picture of the whole window twice and hold everything still until the page is loaded. go = change the page
-export async function growCover(link, go) {
-  const cover = link?.querySelector('.cover');
+export async function growCover(cover, go, target = '.book-page .book-cover .cover') {
   const from = cover?.getBoundingClientRect();
   if (!from?.width || isStill()) return go();
   const copy = cover.cloneNode(true);
@@ -39,7 +38,7 @@ export async function growCover(link, go) {
   Object.assign(copy.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, maxHeight: 'none' });
   document.body.append(copy);
   go();
-  const place = await drawn('.book-page .book-cover .cover');
+  const place = await drawn(target);
   const to = place?.getBoundingClientRect();
   if (!to?.width) return copy.remove();
   place.style.visibility = 'hidden';

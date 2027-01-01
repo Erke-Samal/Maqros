@@ -7,9 +7,10 @@ My changes:
   `scrollOn` moves the text by itself.
   The empty edges between two chapters are not reported as a place, so the progress no longer jumps there and back.
 - paginator.js and fixed-layout.js: every page goes through `../safe-page.js` before it is shown, so nothing in a book can run.
-- pdf.js: closes a book the way PDF.js 6 does it. `book.drawPage` can draw a page instead of PDF.js (`../pdf-pages.js`).
+- pdf.js: gives the numbers printed on the pages (`book.pageLabels`). It closes a book the way PDF.js 6 does it. `book.drawPage` can draw a page instead of PDF.js (`../pdf-pages.js`).
 - fixed-layout.js: shows a page without its empty margins. pdf.js and comic-book.js give a small picture to find them.
 - epub.js: a series of EPUB 3 is not lost. fb2.js gives the series too, and the year of the paper book when there is no date.
+- history.js: a part of view.js. It remembers what the reader saw at a place (`before`), and one pull of the slider is one jump.
 - view.js: a zip is opened through `../unpack-limits.js`, so a small file that is huge inside is refused. mobi.js: limits for fonts and for a compressed record.
 - comic-book.js: takes pictures with big letters in the ending too (.JPG), and skips the hidden files of a Mac.
   It reads ComicInfo.xml (`../comic-info.js`) and gives the size of a picture.

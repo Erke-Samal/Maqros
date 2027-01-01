@@ -30,14 +30,22 @@ async function start(t) {
   await app.add(path.join(samples, 'alice-in-wonderland.epub'));
   const [title] = await app.run('return titles()');
   await app.read(title);
-  const bus = (...args) => execFileSync('busctl', [`--address=${app.bus}`, '--json=short', ...args], { encoding: 'utf8', timeout: 5000 });
-  const at = ['org.mpris.MediaPlayer2.maqros', '/org/mpris/MediaPlayer2'];
   return {
     app, title,
     run: (js) => app.run(TOOLS + js),
     lines: () => fs.readFileSync(heard, 'utf8').split('\n').filter(Boolean),
+    ...panel(app),
+  };
+}
+
+// what the panel of the desktop and headphones do
+function panel(app) {
+  const bus = (...args) => execFileSync('busctl', [`--address=${app.bus}`, '--json=short', ...args], { encoding: 'utf8', timeout: 5000 });
+  const at = ['org.mpris.MediaPlayer2.maqros', '/org/mpris/MediaPlayer2'];
+  return {
+    names: () => JSON.parse(bus('list')).map(({ name }) => name).filter((name) => name.startsWith('org.mpris.') && !name.endsWith('playerctld')),
     players: () => JSON.parse(bus('list')).filter(({ name }) => name === at[0]).length,
-    press: (what) => bus('call', ...at, 'org.mpris.MediaPlayer2.Player', what),
+    press: (what, ...args) => bus('call', ...at, 'org.mpris.MediaPlayer2.Player', what, ...args),
     get: (name, part = '.Player') => JSON.parse(bus('get-property', ...at, `org.mpris.MediaPlayer2${part}`, name)).data,
   };
 }
@@ -138,4 +146,61 @@ test('the end of the chapter, with a window that nobody sees', { timeout: 100000
   it.press('Play'); // the next chapter begins, nothing of it was read before
   await until(() => it.lines().length > lines.length, 'the next chapter');
   assert.ok(!lines.includes(it.lines()[lines.length]));
+});
+
+test('an audiobook in the panel of the system: its chapter, its place and jumps', { timeout: 100000 }, async (t) => {
+  const dir = tempDir(t);
+  const folder = path.join(dir, 'The Storm');
+  fs.mkdirSync(folder);
+  for (const [i, seconds, title] of [[1, 90, 'Beginning'], [2, 60, 'End']]) {
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', `sine=duration=${seconds}`, '-metadata', `title=${title}`, '-metadata', 'album=The Storm', '-metadata', `track=${i}`, '-b:a', '64k', path.join(folder, `${i}.mp3`)]);
+  }
+  const app = await open(dir, { env: { MAQROS_PICK_FOLDER: folder } });
+  const it = panel(app);
+  await app.run(`const [found] = await core('choose_audio', { folder: true });
+    await core('add_audio', { number: found.number, title: found.title, author: 'Anna Writer' });
+    await click('a[href="/notes"]'); await sleep(500); await click('a[href="/library"]');
+    (await until(() => bookLink((title) => title === 'The Storm'))).click(); await click('.listen-play');`);
+  const place = () => it.get('Position') / 1e6;
+  const near = (seconds, what) => until(() => Math.abs(place() - seconds) < 2.5, `${what}: ${seconds}`);
+  const passed = () => app.run(`return $('.listen-times span').textContent.split(':').reduce((sum, one) => sum * 60 + Number(one), 0)`);
+
+  await until(() => it.players() === 1 && it.get('PlaybackStatus') === 'Playing' && place() > 2, 'it plays');
+  await wait(1500);
+  const about = it.get('Metadata');
+  assert.equal(about['xesam:title'].data, 'Beginning');
+  assert.deepEqual(about['xesam:artist'].data, ['The Storm']);
+  assert.ok(Math.abs(about['mpris:length'].data / 1e6 - 90) < 1, String(about['mpris:length'].data));
+  assert.equal(it.get('CanSeek'), true);
+  assert.ok(Math.abs(await passed() - place()) < 2);
+  assert.deepEqual(it.names(), ['org.mpris.MediaPlayer2.maqros']); // one player, not a second one from WebKit
+
+  it.press('Seek', 'x', '30000000');
+  await until(() => place() > 32, 'half a minute further');
+  assert.ok(Math.abs(await passed() - place()) < 2);
+  it.press('PlayPause');
+  await until(() => it.get('PlaybackStatus') === 'Paused', 'the pause');
+  const still = place();
+  await wait(1200);
+  assert.equal(place(), still);
+
+  const track = about['mpris:trackid'].data;
+  it.press('SetPosition', 'ox', track, '10000000');
+  await near(10, 'the place');
+  assert.ok(Math.abs(await passed() - 10) < 2);
+  it.press('SetPosition', 'ox', '/another/track', '50000000'); // the panel was late
+  it.press('SetPosition', 'ox', track, '500000000');
+  await wait(500);
+  await near(10, 'nothing has changed');
+
+  // over the end of the chapter
+  it.press('Seek', 'x', '85000000');
+  await until(() => it.get('Metadata')['xesam:title'].data === 'End', 'the next chapter');
+  await near(5, 'its beginning');
+  assert.notEqual(it.get('Metadata')['mpris:trackid'].data, track);
+  it.press('Seek', 'x', '--', '-500000000');
+  await until(() => it.get('Metadata')['xesam:title'].data === 'Beginning', 'the beginning');
+
+  it.press('Stop');
+  await until(() => it.players() === 0, 'the end of the player');
 });

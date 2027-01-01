@@ -149,6 +149,95 @@ fn an_old_library_learns_the_new_formats_and_loses_nothing() {
 }
 
 #[test]
+fn books_that_were_read_before_stay_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = sql(&dir);
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    let mut steps: Vec<_> = fs::read_dir(folder).unwrap().map(|file| file.unwrap().path()).collect();
+    steps.sort();
+    for path in &steps[..15] {
+        old.execute_batch(&fs::read_to_string(path).unwrap()).unwrap();
+    }
+    for (id, progress) in [("read", 0.99), ("notes", 0.98), ("again", 1.0)] {
+        old.execute(
+            "INSERT INTO books (id, sha256, file_name, title, format, size_bytes, created_at, updated_at)
+             VALUES (?1, ?1, 'a.pdf', ?1, 'pdf', 3, 1, 2)",
+            [id],
+        )
+        .unwrap();
+        old.execute("INSERT INTO reading_state VALUES (?1, 'pc', 'place', ?2, 5, 5)", rusqlite::params![id, progress])
+            .unwrap();
+    }
+    // the newest place decides, like before
+    old.execute("INSERT INTO reading_state VALUES ('again', 'phone', 'place', 0.1, 6, 6)", []).unwrap();
+    old.pragma_update(None, "user_version", 15).unwrap();
+    drop(old);
+
+    let library = Library::open(dir.path()).unwrap();
+    let mut read: Vec<_> = library.books().unwrap().into_iter().map(|book| (book.title, book.finished)).collect();
+    read.sort();
+    assert_eq!(read, [("again".into(), false), ("notes".into(), false), ("read".into(), true)]);
+    let times: (i64, i64) = sql(&dir)
+        .query_row("SELECT finished_at, updated_at FROM books WHERE id = 'read'", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(times, (5, 2), "the day of the last page, and nothing new for the other devices");
+}
+
+#[test]
+fn a_name_of_a_file_becomes_a_title_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = sql(&dir);
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    let mut steps: Vec<_> = fs::read_dir(folder).unwrap().map(|file| file.unwrap().path()).collect();
+    steps.sort();
+    for path in &steps[..16] {
+        old.execute_batch(&fs::read_to_string(path).unwrap()).unwrap();
+    }
+    let titles = ["foundations-of-geometry", "catch-22", "Do-Re-Mi", "2024-01-15-notes", "how - to - read", "-a-b-c"];
+    for title in titles {
+        old.execute(
+            "INSERT INTO books (id, sha256, file_name, title, format, size_bytes, created_at, updated_at)
+             VALUES (?1, ?1, 'a.pdf', ?1, 'pdf', 3, 1, 2)",
+            [title],
+        )
+        .unwrap();
+    }
+    old.pragma_update(None, "user_version", 16).unwrap();
+    drop(old);
+
+    let library = Library::open(dir.path()).unwrap();
+    for id in &titles[1..] {
+        assert_eq!(library.book(id).unwrap().title, *id);
+    }
+    assert_eq!(library.book(titles[0]).unwrap().title, "Foundations of geometry");
+    // newer than the old title of another device, older than a title from the reader
+    let time = |id| -> i64 {
+        sql(&dir).query_row("SELECT updated_at FROM books WHERE id = ?1", [id], |row| row.get(0)).unwrap()
+    };
+    assert_eq!((time(titles[0]), time(titles[1])), (3, 2));
+}
+
+#[test]
+fn the_reader_says_when_a_book_is_finished() {
+    let (dir, mut library) = empty();
+    let id = add(&mut library, "a.pdf", "T", b"%PDF-1").unwrap().id;
+    library.save_progress(&id, "the last page", 1.0).unwrap();
+    assert!(!library.book(&id).unwrap().finished, "there may be notes at the end, or it was only opened there");
+
+    assert!(library.set_finished(&id, true).unwrap().finished);
+    let day = || -> i64 { sql(&dir).query_row("SELECT finished_at FROM books", [], |row| row.get(0)).unwrap() };
+    sql(&dir).execute("UPDATE books SET finished_at = 7", []).unwrap();
+    library.set_finished(&id, true).unwrap();
+    assert_eq!(day(), 7, "the first day stays");
+
+    library.save_progress(&id, "page 1", 0.1).unwrap();
+    assert!(library.book(&id).unwrap().finished, "reading it again does not take the mark away");
+    assert!(!library.set_finished(&id, false).unwrap().finished);
+}
+
+#[test]
 fn parts_outside_of_the_file() {
     let (_dir, mut library) = empty();
     let id = add(&mut library, "a.pdf", "T", b"%PDF-123").unwrap().id;
@@ -177,6 +266,7 @@ fn json_is_the_same_as_from_the_server() {
         "author",
         "createdAt",
         "favorite",
+        "finished",
         "format",
         "genres",
         "hasCover",
@@ -294,6 +384,7 @@ fn no_book() {
         assert_eq!(status(library.book(id)), 404);
         assert_eq!(status(library.edit_book(id, "T", None)), 404);
         assert_eq!(status(library.set_favorite(id, true)), 404);
+        assert_eq!(status(library.set_finished(id, true)), 404);
         assert_eq!(status(library.save_progress(id, "x", 0.5)), 404);
         assert_eq!(status(library.delete_book(id)), 404);
         assert_eq!(status(library.read_part(id, 0, 1)), 404);
@@ -320,6 +411,7 @@ fn delete_and_add_again() {
     let id = add(&mut library, "a.pdf", "Old", b"%PDF-1").unwrap().id;
     library.set_cover(&id, b"\xff\xd8").unwrap();
     library.set_favorite(&id, true).unwrap();
+    library.set_finished(&id, true).unwrap();
     library.save_progress(&id, "page 5", 0.5).unwrap();
     let db = sql(&dir);
     let note = "INSERT INTO notes (id, book_id, kind, text, anki_guid, created_at, updated_at)
@@ -337,11 +429,11 @@ fn delete_and_add_again() {
     let count = |sql: &str| -> i64 { db.query_row(sql, [], |row| row.get(0)).unwrap() };
     assert_eq!(count("SELECT count(*) FROM notes WHERE deleted_at IS NULL"), 0);
     assert_eq!(count("SELECT count(*) FROM words WHERE deleted_at IS NULL"), 1);
-    assert_eq!(count("SELECT count(*) FROM books WHERE deleted_at = updated_at"), 1); // a mark for the other devices
+    assert_eq!(count("SELECT count(*) FROM books WHERE deleted_at <= updated_at"), 1); // a mark for the other devices
 
     let book = add(&mut library, "b.pdf", "New", b"%PDF-1").unwrap();
     assert_eq!((book.id.as_str(), book.title.as_str(), book.progress), (id.as_str(), "New", 0.0));
-    assert!(book.position.is_none() && !book.favorite && !book.has_cover);
+    assert!(book.position.is_none() && !book.favorite && !book.finished && !book.has_cover);
     assert_eq!(library.read_part(&id, 0, 6).unwrap(), b"%PDF-1");
     assert_eq!(count("SELECT count(*) FROM notes WHERE deleted_at IS NULL"), 0);
 }

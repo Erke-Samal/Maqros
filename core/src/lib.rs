@@ -3,6 +3,9 @@
 //! The library of one reader: books, notes, words. It knows nothing about the window.
 
 mod anki;
+mod audio;
+mod audio_file;
+mod audio_find;
 mod backup;
 mod books;
 mod calibre;
@@ -29,6 +32,9 @@ mod translations;
 mod trash;
 mod words;
 
+pub use audio::{Audio, Chapter, Part, ToTakeHome, copy_audio_home, share_audio};
+pub use audio_file::{AudioFile, FileChapter, audio_ending, audio_picture, read_audio};
+pub use audio_find::{AudioCopy, FoundAudio, audio_in, copy_audio, is_audio_name};
 pub use backup::{Backup, OwnCopy, Restored};
 pub use books::{Book, NewBook};
 pub use calibre::{CalibreBook, FromCalibre, calibre_books};
@@ -49,5 +55,5 @@ pub use search::{FoundBook, Hit, Piece, Search};
 pub use stats::{BookTime, Day, Stats};
 pub use sync::SyncInfo;
 pub use translations::{Translation, translator_key};
-pub use trash::TrashedBook;
+pub use trash::{TrashedBook, TrashedThing};
 pub use words::{NewWord, Word};

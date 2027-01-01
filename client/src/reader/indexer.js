@@ -5,6 +5,7 @@ import { openBookFile } from '#api/bookFile.js';
 import { booksToIndex, canSearchText, indexBook } from '#api/searchApi.js';
 import { getRecognized } from '#api/recognizerApi.js';
 import { booksToAsk, getCover, suggestDetails, suggestSeries, uploadCover } from '#api/libraryApi.js';
+import { isAudio } from '../utils/audioBook.js';
 import { detailsFromFile } from '../utils/categories.js';
 import { betterCover } from '../utils/coverAgain.js';
 import { seriesFromFile } from '../utils/shelves.js';
@@ -65,7 +66,7 @@ async function run() {
       const books = page.getBooks();
       const ebook = books.find((book) => toAsk.has(book.id)) ?? books.find((book) => toIndex.has(book.id));
       if (!ebook) {
-        const small = books.find((one) => !covered.has(one.id));
+        const small = books.find((one) => !covered.has(one.id) && !isAudio(one));
         if (!small) break;
         await takeCover(small);
         continue;

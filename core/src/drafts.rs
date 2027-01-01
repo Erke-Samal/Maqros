@@ -2,6 +2,7 @@
 // Additional terms under section 7: see NOTICE
 //! What the reader writes: stories, articles, poems. The window makes the document, here it is only kept.
 use crate::db::{Library, now};
+use crate::trash::put_in_trash;
 use crate::{Error, Result};
 use rusqlite::{OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
@@ -110,12 +111,17 @@ impl Library {
         if saved == 0 { Err(Error::new(404, "there is no such text")) } else { Ok(()) }
     }
 
+    /// Into the trash, see trash.rs. The other devices get only the mark, without the text.
     pub fn delete_draft(&mut self, id: &str) -> Result<()> {
-        self.db.execute(
+        let change = self.db.transaction()?;
+        if change.prepare("SELECT 1 FROM drafts WHERE id = ?1 AND deleted_at IS NULL")?.exists([id])? {
+            put_in_trash(&change, "draft", id)?;
+        }
+        change.execute(
             "UPDATE drafts SET body = '', start = '', deleted_at = ?2, updated_at = MAX(?2, updated_at + 1)
              WHERE id = ?1 AND deleted_at IS NULL",
             params![id, now()],
         )?;
-        Ok(())
+        Ok(change.commit()?)
     }
 }

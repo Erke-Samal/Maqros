@@ -13,3 +13,5 @@ export function useMedia(query) {
 
 // the same width as in index.css
 export const usePhone = () => useMedia('(max-width: 800px)');
+// here the windows are sheets at the bottom
+export const useSheet = () => useMedia('(max-width: 600px)');

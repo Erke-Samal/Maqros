@@ -39,6 +39,7 @@ beforeEach(async () => {
   // books 1 and 2 are mine, book 3 is the second reader's
   await query(`INSERT INTO ebooks (user_id, title, format, size_bytes, progress) VALUES
     (1, 'First', 'epub', 1, 0.5), (1, 'Second', 'pdf', 1, 1), (2, 'Not mine', 'pdf', 1, 1)`);
+  await query("UPDATE ebooks SET finished_at = NOW()"); // the first one ends long before its last page
 });
 after(async () => {
   server.closeAllConnections();
@@ -56,7 +57,7 @@ test("time: the same day is added up, the answer has all 14 days", async () => {
 
   const res = await stats();
   assert.equal(res.todaySeconds, 175);
-  assert.equal(res.finished, 1);
+  assert.equal(res.finished, 2);
   assert.equal(res.days.length, 14);
   assert.deepEqual(res.days[0], { day: daysAgo(13), seconds: 0 });
   assert.deepEqual(res.days[13], { day: daysAgo(0), seconds: 175 });

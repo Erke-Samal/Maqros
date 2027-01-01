@@ -2,7 +2,7 @@
 // Additional terms under section 7: see NOTICE
 // what only Android can do. the other half is SystemPlugin.kt in gen/android
 use crate::opened::Opened;
-use maqros_core::{Error, Result};
+use maqros_core::{Error, Result, is_audio_name};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -66,6 +66,11 @@ struct Switch {
 }
 
 #[derive(Serialize)]
+struct Light {
+    light: f32,
+}
+
+#[derive(Serialize)]
 struct Turn<'a> {
     how: &'a str,
 }
@@ -88,6 +93,7 @@ struct Playing<'a> {
     author: &'a str,
     cover: Option<&'a Path>,
     playing: bool,
+    place: Option<crate::audio::Place>,
 }
 
 #[derive(Deserialize)]
@@ -123,6 +129,35 @@ impl System {
         Ok((path, name))
     }
 
+    /// Copies the chosen files of one or more audiobooks. `tell` gets the bytes that are ready and all of them, its
+    /// false stops it. None = nothing was chosen, or it was stopped.
+    pub fn pick_audio(&self, app: &AppHandle, mut tell: impl FnMut(u64, u64) -> bool) -> Result<Option<Vec<PathBuf>>> {
+        let files = self.ask::<PickedBooks>("pickBooks", ())?.books;
+        let files: Vec<_> = files.into_iter().filter(|file| is_audio_name(&file.name)).collect();
+        let Some(first) = files.first() else { return Ok(None) };
+        let cache = cache_folder(app, "picked-audio")?;
+        drop(fs::remove_dir_all(&cache));
+        // without tags the folder is the name of the book
+        let name = file_name(&first.name);
+        let book = cache.join(Path::new(&name).file_stem().unwrap_or_default());
+        let total = files.iter().map(|file| file.size).sum();
+        let (mut paths, mut done) = (Vec::new(), 0);
+        for file in &files {
+            // 01.mp3 of the second disc must not take the place of 01.mp3 of the first one
+            let mut discs = (1..).map(|disc| book.join(format!("CD {disc}")).join(file_name(&file.name)));
+            let to = discs.find(|to| !to.exists()).ok_or_else(|| Error::new(500, "no name for the file"))?;
+            fs::create_dir_all(to.parent().unwrap_or(&book))?;
+            self.ask::<serde_json::Value>("copyBook", Copy { uri: &file.uri, to: &to })?;
+            done += file.size;
+            paths.push(to);
+            if !tell(done, total) {
+                drop(fs::remove_dir_all(&cache));
+                return Ok(None);
+            }
+        }
+        Ok(Some(paths))
+    }
+
     /// Copies the books that other programs gave: they may be read only while this program is open.
     /// One that can't be read does not stop the others.
     pub fn take_opened(&self, app: &AppHandle, opened: &Opened) -> Result<()> {
@@ -131,7 +166,13 @@ impl System {
         for book in self.ask::<PickedBooks>("openedBooks", ())?.books {
             fs::create_dir_all(&folder)?;
             let added = opened.add(|number| {
-                let to = folder.join(number.to_string());
+                let mut to = folder.join(number.to_string());
+                if is_audio_name(&book.name) {
+                    // the ending says what it is, and without tags the name is the title
+                    to = folder.join(format!("audio-{number}"));
+                    fs::create_dir_all(&to)?;
+                    to.push(file_name(&book.name));
+                }
                 self.ask::<serde_json::Value>("copyBook", Copy { uri: &book.uri, to: &to })?;
                 Ok((book.name.clone(), to))
             });
@@ -194,6 +235,11 @@ impl System {
         self.ask::<serde_json::Value>("turnScreen", Turn { how }).map(drop)
     }
 
+    /// From 0 to 1, -1 = as bright as the phone wants. Only the window of Maqros, the phone keeps its own light.
+    pub fn screen_light(&self, light: f32) -> Result<()> {
+        self.ask::<serde_json::Value>("screenLight", Light { light }).map(drop)
+    }
+
     /// The page hears maqros-volume instead of a change of the sound.
     pub fn take_volume_keys(&self, on: bool) -> Result<()> {
         self.ask::<serde_json::Value>("takeVolumeKeys", Switch { on }).map(drop)
@@ -214,8 +260,15 @@ impl System {
     }
 
     /// On the lock screen, see PlayerService.kt. The page hears maqros-player.
-    pub fn show_player(&self, title: &str, author: &str, cover: Option<&Path>, playing: bool) -> Result<()> {
-        self.ask::<serde_json::Value>("showPlayer", Playing { title, author, cover, playing }).map(drop)
+    pub fn show_player(
+        &self,
+        title: &str,
+        author: &str,
+        cover: Option<&Path>,
+        playing: bool,
+        place: Option<crate::audio::Place>,
+    ) -> Result<()> {
+        self.ask::<serde_json::Value>("showPlayer", Playing { title, author, cover, playing, place }).map(drop)
     }
 
     pub fn hide_player(&self) -> Result<()> {
@@ -225,6 +278,13 @@ impl System {
     fn ask<T: serde::de::DeserializeOwned>(&self, command: &str, args: impl Serialize) -> Result<T> {
         self.android.run_mobile_plugin(command, args).map_err(|error| Error::new(400, error.to_string()))
     }
+}
+
+/// A name from another program is not a path.
+fn file_name(name: &str) -> String {
+    let name: String = name.chars().map(|c| if c == '/' || c.is_control() { '_' } else { c }).collect();
+    let extra = name.chars().count().saturating_sub(80); // the ending is at the end
+    name.chars().skip(extra).collect()
 }
 
 fn cache_folder(app: &AppHandle, name: &str) -> Result<PathBuf> {
@@ -256,6 +316,7 @@ pub fn init() -> TauriPlugin<Wry> {
             // the program was closed while it added a book
             drop(forget_books(app));
             drop(cache_folder(app, "opened").map(fs::remove_dir_all));
+            drop(cache_folder(app, "picked-audio").map(fs::remove_dir_all));
             Ok(())
         })
         .build()

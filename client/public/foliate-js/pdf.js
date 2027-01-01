@@ -157,6 +157,9 @@ export const makePDF = async file => {
     const wishes = await pdf.getViewerPreferences().catch(() => null)
     if (wishes?.get('Direction') === 'R2L') book.dir = 'rtl'
 
+    // Maqros: the numbers that are printed on the pages, "xii" or "45"
+    book.pageLabels = await pdf.getPageLabels().catch(() => null)
+
     const outline = await pdf.getOutline()
     book.toc = outline?.map(makeTOCItem)
 

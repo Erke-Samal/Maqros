@@ -205,7 +205,7 @@ test('a pdf as text: one place, notes and search in both views', { timeout: 9000
   await goTo(12);
   assert.equal(await page(), 12);
   await app.run(`const { doc } = view().renderer.getContents()[0];
-    let p = doc.querySelector('[data-page="11"]').closest('p, h1, h2, h3');
+    let p = doc.querySelector('[data-page="22"]').closest('p, h1, h2, h3');
     const long = (node) => node.nodeType === 3 && node.length > 60;
     while (![...p.childNodes].some(long)) p = p.nextElementSibling;
     const range = doc.createRange(); const node = [...p.childNodes].find(long); range.setStart(node, 0); range.setEnd(node, 50);
@@ -214,7 +214,7 @@ test('a pdf as text: one place, notes and search in both views', { timeout: 9000
     await until(async () => (await core('notes')).length === 1);`);
   const [note] = await app.run(`return core('notes')`);
   assert.equal(note.chapter, 'Page 12');
-  assert.match(note.position, /^epubcfi\(\/6\/24!\/4:\d+\)$/);
+  assert.match(note.position, /^epubcfi\(\/6\/46!\/4:\d+\)$/);
   const bookmarked = () => app.run(`return $('[aria-label="Bookmark this page"]').getAttribute('aria-pressed')`);
   await app.run(`await click('[aria-label="Bookmark this page"]'); await sleep(300);`);
   assert.equal(await bookmarked(), 'true');
@@ -405,13 +405,13 @@ test('plain text, markdown and a page of html', { timeout: 60000 }, async (t) =>
   const app = await open(dir);
   await app.add(...paths);
   const books = await app.run(`return core('books')`);
-  assert.deepEqual(books.map((book) => [book.title, book.author, book.format]).sort(), [['A page', null, 'html'], ['My guide', 'Me', 'md'], ['my story', null, 'txt']]);
+  assert.deepEqual(books.map((book) => [book.title, book.author, book.format]).sort(), [['A page', null, 'html'], ['My guide', 'Me', 'md'], ['My story', null, 'txt']]);
 
   const look = () => app.run(`await sleep(400); const { doc } = view().renderer.getContents()[0];
     return { html: doc.body.innerHTML.replaceAll('\\u00ad', ''), toc: view().book.toc.map(({ label, subitems }) => [label, ...(subitems ?? []).map((one) => one.label)]), parts: view().book.sections.length };`);
   const shot = (name) => process.env.SHOTS && app.screenshot(path.join(process.env.SHOTS, `${name}.png`));
 
-  await app.read('my story');
+  await app.read('My story');
   const story = await look();
   assert.deepEqual(story.toc, [['CHAPTER I'], ['CHAPTER II']]);
   assert.equal(story.html.match(/<p/g).length, 1, 'the cut lines are one paragraph');
@@ -500,7 +500,7 @@ test('pages of a pdf are drawn by pdfium, and by pdf.js where it can not', { tim
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'pdfium.png'));
   await app.toShelf();
 
-  await app.run(`bookLink((title) => title.includes('fonts')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
+  await app.run(`bookLink((title) => title.toLowerCase().includes('fonts')).click(); await until(() => $('.reader input[type=range]:not(:disabled)'));`);
   const answers = await app.run(`${DRAW} const red = await started(1); await view().goTo(0);
     const ink = await until(() => { const canvas = view().renderer.getContents().map(({ doc }) => doc?.querySelector('canvas')).find((one) => one?.width); if (!canvas) return;
       return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 === 0 && value < 100) && 'letters'; });
@@ -534,7 +534,7 @@ test('own font and own colors stay after a restart', { timeout: 60000 }, async (
   assert.deepEqual([mine.list, mine.error], [['Liberation Sans'], false]);
   assert.match(mine.hint, /no letters ә ғ қ/); // Russian is in this font, Kazakh is not
 
-  const colors = await app.run(`${PAGE} ${paint} $$('.papers button').at(-1).click(); await until(() => $('.popover input[type=color]')); paint(0, '#102030'); await sleep(50); paint(1, '#e0d0c0'); await sleep(500);
+  const colors = await app.run(`${PAGE} ${paint} byText('.papers button', 'Aa My colors').click(); await until(() => $('.popover input[type=color]')); paint(0, '#102030'); await sleep(50); paint(1, '#e0d0c0'); await sleep(500);
     return { ...shown(), mode: $('.reader').dataset.mode };`);
   assert.deepEqual([colors.paper, colors.ink, colors.mode], ['rgb(16, 32, 48)', 'rgb(224, 208, 192)', 'dark']);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'own.png'));
@@ -590,7 +590,7 @@ test('an arabic book goes from right to left, a chinese one is found in both wri
   const app = await open(dir);
   const file = (name, text) => { fs.writeFileSync(path.join(dir, name), `${text}\n\n`.repeat(200)); return path.join(dir, name); };
   await app.add(file('arabic.txt', 'ذهبت إلى المكتبة لقراءة كتاب عن علم الفلك.'), file('chinese.txt', '我們明天去圖書館看天文學的書。'));
-  await app.read('arabic');
+  await app.read('Arabic');
   const PLACE = `const range = $('.reader input[type=range]'); const turned = async (action) => { const old = Number(range.value); action(); await until(() => Number(range.value) !== old); return Math.sign(range.value - old); };
     const key = (name) => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, code: name, bubbles: true }));`;
   const book = await app.run(`${PLACE} const { doc } = view().renderer.getContents()[0];

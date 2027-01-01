@@ -4,6 +4,7 @@
 // docs: https://help.obsidian.md/Extending+Obsidian/Obsidian+URI
 import { bookLink, copyText, openUrl, saveFile } from '#api/platform.js';
 import { t } from '../i18n/index.js';
+import { placeName } from './reference.js';
 
 const FOLDER = 'Maqros';
 
@@ -22,9 +23,10 @@ const DOTS = { yellow: '🟡', green: '🟢', blue: '🔵', pink: '🌸', orange
 
 export function noteToMarkdown(note) {
   const parts = [];
-  if (note.kind === 'bookmark') parts.push(`🔖 ${t('Bookmark')}${note.chapter ? `: ${note.chapter}` : ''}`);
-  else if (note.kind === 'highlight') parts.push([DOTS[note.color], note.chapter && `*${note.chapter}*`].filter(Boolean).join(' '));
-  else if (note.chapter) parts.push(`*${note.chapter}*`);
+  const place = placeName(note);
+  if (note.kind === 'bookmark') parts.push(`🔖 ${t('Bookmark')}${place ? `: ${place}` : ''}`);
+  else if (note.kind === 'highlight') parts.push([DOTS[note.color], place && `*${place}*`].filter(Boolean).join(' '));
+  else if (place) parts.push(`*${place}*`);
   if (note.question) parts.push(`**${note.question}**`);
   if (note.hasPicture) parts.push(`🖼 ${t('Picture')}`); // it stays in the app, the link leads to it
   if (note.quote) parts.push(quoteLines(note.quote));

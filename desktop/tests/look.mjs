@@ -194,7 +194,7 @@ test('glass buttons over a plain page', { timeout: 90000 }, async (t) => {
       return [doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor, style.backdropFilter || style.webkitBackdropFilter || 'none', $('.bar-tools').getBoundingClientRect().width];`);
     assert.match(page, /^rgb\(/);
     assert.equal(blur !== 'none', buttons === 'auto', `${theme} ${buttons}: ${blur}`);
-    assert.ok(box > 120);
+    assert.ok(box >= 88); // two buttons, the third one floats below
     await shot(app, `glass-${theme}-${buttons}`);
   }
 });

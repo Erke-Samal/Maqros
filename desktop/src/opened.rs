@@ -105,7 +105,7 @@ pub fn tell_system(image: &str, applications: &Path) -> std::io::Result<()> {
 
 /// The same as in tauri.conf.json, the config is not in the program.
 #[cfg(target_os = "linux")]
-const BOOK_TYPES: [&str; 14] = [
+const BOOK_TYPES: [&str; 15] = [
     "application/epub+zip",
     "application/pdf",
     "image/vnd.djvu",
@@ -118,6 +118,7 @@ const BOOK_TYPES: [&str; 14] = [
     "application/vnd.comicbook-rar",
     "application/x-cb7",
     "application/x-cbt",
+    "audio/x-m4b",
     "application/vnd.ms-htmlhelp",
     "application/x-aportisdoc",
 ];

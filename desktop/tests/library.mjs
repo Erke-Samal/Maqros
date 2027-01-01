@@ -65,18 +65,38 @@ test('a deleted book comes back from the trash', { timeout: 90000 }, async (t) =
   assert.equal(await app.run(`return (await core('books')).find((book) => book.id === first.id).progress`), 0.4, note);
 
   // the list
-  await app.run(`${remove} await click('[aria-label="Trash"]'); await until(() => $('.trash-books li')); await sleep(500);`);
+  await app.run(`${remove} await click('[aria-label="Trash"]'); await until(() => $('.trash-items li')); await sleep(500);`);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'trash.png'));
-  assert.match(await app.run(`return $('.trash-books li').textContent`), /30 days left/);
-  await app.run(`byText('.trash-books button', 'Return').click(); await until(() => titles().length === 3);
-    await until(() => !$('.trash-books')); byText('dialog button', 'Close').click(); await until(() => !$('dialog'));`);
+  assert.match(await app.run(`return $('.trash-items li').textContent`), /14 days left/);
+  await app.run(`byText('.trash-items button', 'Return').click(); await until(() => titles().length === 3);
+    await until(() => !$('.trash-items')); byText('dialog button', 'Close').click(); await until(() => !$('dialog'));`);
 
   // several at once, then forever
   await app.run(`await click('[aria-label="Select"]'); byText('button', 'Select all').click(); await sleep(100); byText('.picked-bar button', 'Delete').click();
     (await until(() => byText('dialog button', 'Delete'))).click(); await until(() => titles().length === 0);
-    await click('[aria-label="Trash"]'); await until(() => $$('.trash-books li').length === 3);
-    byText('dialog button', 'Empty the trash').click(); (await until(() => byText('dialog button', 'Delete all forever'))).click(); await until(() => !$('.trash-books'));`);
+    await click('[aria-label="Trash"]'); await until(() => $$('.trash-items li').length === 3);
+    byText('dialog button', 'Empty the trash').click(); (await until(() => byText('dialog button', 'Delete all forever'))).click(); await until(() => !$('.trash-items'));`);
   assert.deepEqual(await app.run(`return [await core('trash'), await core('books')]`), [[], []]);
+  await app.close();
+});
+
+test('a deleted note and word wait in the trash as long as the reader wants', { timeout: 90000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(path.join(samples, BOOKS[0]));
+  await app.run(`const note = await core('add_note', { note: { kind: 'thought', text: 'Lost thought' } }); await core('delete_note', { id: note.id });
+    const word = await core('add_word', { word: { word: 'whale', lang: 'en', translation: 'кит' } }); await core('delete_word', { id: word.id });`);
+  // the settings: the time, and the way to the trash
+  await app.run(`await click('a[href="/settings"]'); (await until(() => byText('.tabs button', 'Books and notes'))).click(); await until(() => $('.trash-settings select'));`);
+  assert.equal(await app.run(`return $('.trash-settings select').value`), '14');
+  await app.run(`const pick = $('.trash-settings select'); pick.value = '7'; pick.dispatchEvent(new Event('change', { bubbles: true }));
+    (await until(() => byText('dialog button', 'Change'))).click(); await until(() => $('.trash-settings select').value === '7' && !$('dialog'));`);
+  assert.equal(await app.run(`return core('trash_days')`), 7);
+  await app.run(`byText('.trash-settings button', 'Open the trash').click(); await until(() => $$('.trash-items li').length === 2); await sleep(400);`);
+  if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'trash-things.png'));
+  assert.match(await app.run(`return $('.trash-items').textContent`), /7 days left/);
+  await app.run(`await click('[aria-label="Return Lost thought"]'); await until(() => $$('.trash-items li').length === 1);
+    await click('[aria-label="Delete whale forever"]'); (await until(() => byText('.trash-items button', 'Delete forever'))).click(); await until(() => !$('.trash-items'));`);
+  assert.deepEqual(await app.run(`return [(await core('notes', {})).map((note) => note.text), await core('trash_things')]`), [['Lost thought'], []]);
   await app.close();
 });
 
@@ -311,7 +331,7 @@ test('two devices with one folder', { timeout: 120000 }, async (t) => {
   assert.match(await app.run(`await core('sync_now'); window.dispatchEvent(new Event('maqros-sync')); return (await until(() => $('.further'))).innerText;`), /80%/);
   if (process.env.SHOTS) await app.screenshot(path.join(process.env.SHOTS, 'further.png'));
   await app.run(`const before = view().lastLocation.fraction; $('.further button').click();
-    await until(() => view().lastLocation.fraction > before + 0.05 && !$('.further') && $('[aria-label=Return]'));`);
+    await until(() => view().lastLocation.fraction > before + 0.05 && !$('.further') && $('.float-return, .to-before'));`);
 
   // a password: nothing in the shared folder can be read any more, and the first device has to know it
   const readable = () => fs.readdirSync(path.join(folder, 'maqros-sync')).filter((name) => name.endsWith('.jsonl')

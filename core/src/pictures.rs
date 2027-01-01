@@ -54,10 +54,11 @@ impl Library {
         self.picture_path(id).map_or(Ok(()), |path| remove_file(&path))
     }
 
-    /// Notes with a picture, whether they are deleted, and whether they wait in the trash with their book.
+    /// Notes with a picture, whether they are deleted, and whether they wait in the trash, alone or with their book.
     fn picture_notes(&self) -> Result<Vec<(String, bool, bool)>> {
         let mut notes = self.db.prepare_cached(
             "SELECT n.id, n.deleted_at IS NOT NULL, COALESCE(b.trashed_at IS NOT NULL AND n.deleted_at >= b.deleted_at, 0)
+               OR EXISTS (SELECT 1 FROM trash WHERE kind = 'note' AND id = n.id)
              FROM notes n LEFT JOIN books b ON b.id = n.book_id WHERE n.has_picture = 1",
         )?;
         let notes = notes.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;

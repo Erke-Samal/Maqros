@@ -14,7 +14,7 @@ use std::time::SystemTime;
 use uuid::Uuid;
 
 /// Number 1 is the first. Never change an old one, add the next.
-const MIGRATIONS: [&str; 15] = [
+const MIGRATIONS: [&str; 20] = [
     include_str!("../migrations/001_start.sql"),
     include_str!("../migrations/002_folder.sql"),
     include_str!("../migrations/003_reviews.sql"),
@@ -30,12 +30,18 @@ const MIGRATIONS: [&str; 15] = [
     include_str!("../migrations/013_trash.sql"),
     include_str!("../migrations/014_styles.sql"),
     include_str!("../migrations/015_drafts.sql"),
+    include_str!("../migrations/016_finished.sql"),
+    include_str!("../migrations/017_titles.sql"),
+    include_str!("../migrations/018_paper_page.sql"),
+    include_str!("../migrations/019_audio.sql"),
+    include_str!("../migrations/020_trash.sql"),
 ];
 
 /// A file that is not complete yet.
 pub(crate) const PART: &str = ".maqros-";
 
-/// `maqros.db`, `device-id`, `books/<id>.<format>`, `covers/<id>.jpg` and `pictures/<note>.jpg` in one folder.
+/// `maqros.db`, `device-id`, `books/<id>.<format>`, `audio/<id>/001.mp3`, `covers/<id>.jpg` and `pictures/<note>.jpg`
+/// in one folder.
 /// The books can also be in a folder of the reader, see folder.rs.
 pub struct Library {
     pub(crate) db: Connection,
@@ -46,12 +52,14 @@ pub struct Library {
     pub(crate) ignored: HashSet<NewFile>,
     /// Changes in the database when the files for the other devices were written.
     pub(crate) exported: Option<u64>,
+    /// How many things left the trash by themselves and nobody was told yet.
+    pub(crate) gone: usize,
 }
 
 impl Library {
     pub fn open(dir: &Path) -> Result<Library> {
         finish_restore(dir)?;
-        for folder in ["books", "covers", "pictures"] {
+        for folder in ["books", "audio", "covers", "pictures"] {
             fs::create_dir_all(dir.join(folder))?;
         }
         put_damaged_away(dir)?;
@@ -77,9 +85,10 @@ impl Library {
             found: HashSet::new(),
             ignored: HashSet::new(),
             exported: None,
+            gone: 0,
         };
         library.clean_up()?;
-        library.forget_old_books()?;
+        library.forget_old()?;
         Ok(library)
     }
 
@@ -93,6 +102,7 @@ impl Library {
                 }
             }
         }
+        self.clean_audio()?;
         // the reader may have closed the program in the middle of a backup
         for folder in [self.dir.clone(), self.dir.join("backups")] {
             for entry in fs::read_dir(folder).into_iter().flatten().flatten() {

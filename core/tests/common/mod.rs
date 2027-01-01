@@ -49,3 +49,19 @@ pub fn fields<T>(result: Result<T, Error>) -> Vec<String> {
 pub fn sql(dir: &TempDir) -> rusqlite::Connection {
     rusqlite::Connection::open(dir.path().join("maqros.db")).unwrap()
 }
+
+/// A book to listen to, from a folder with so many short files.
+pub fn audiobook(library: &mut Library, title: &str, files: usize) -> Book {
+    let from = tempfile::tempdir().unwrap();
+    let folder = from.path().join(title);
+    std::fs::create_dir(&folder).unwrap();
+    let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/audio/bare.mp3");
+    for i in 1..=files {
+        let mut data = std::fs::read(sample).unwrap();
+        data.extend(vec![0; title.len() * 100 + i]); // another file for every title, nobody hears it
+        std::fs::write(folder.join(format!("{i}.mp3")), data).unwrap();
+    }
+    let found = maqros_core::audio_in(&[folder]).unwrap().remove(0);
+    let copy = maqros_core::copy_audio(&found, &library.audio_dir_for_new(), true, |_| true).unwrap();
+    library.add_audio(copy, &found.title, None).unwrap()
+}

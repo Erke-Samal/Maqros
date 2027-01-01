@@ -12,7 +12,9 @@ fn days_ago(n: i32) -> String {
 fn the_same_day_is_added_up() {
     let (_dir, mut library) = empty();
     let (first, second) = (book(&mut library, "First"), book(&mut library, "Second"));
+    library.save_progress(&first.id, "x", 1.0).unwrap(); // the last page alone is not enough
     library.save_progress(&second.id, "x", 1.0).unwrap();
+    library.set_finished(&second.id, true).unwrap();
     let today = days_ago(0);
     library.add_time(&first.id, &today, 30).unwrap();
     library.add_time(&first.id, &today, 45).unwrap();
@@ -81,4 +83,29 @@ fn two_devices_are_added_and_a_deleted_book_keeps_the_day() {
     let stats = library.stats(&today).unwrap();
     assert!(stats.books.is_empty());
     assert_eq!((stats.today_seconds, stats.streak), (100, 1));
+}
+
+#[test]
+fn listening_is_counted_beside_reading() {
+    let (_dir, mut library) = empty();
+    let (heard, read) = (audiobook(&mut library, "Heard", 1), book(&mut library, "Read"));
+    let (today, yesterday) = (days_ago(0), days_ago(1));
+    library.add_listening(&heard.id, &today, 60).unwrap();
+    let stats = library.stats(&today).unwrap();
+    assert_eq!((stats.today_listened, stats.today_seconds, stats.streak), (60, 0, 1));
+    let day = stats.days.last().unwrap();
+    assert_eq!((day.seconds, day.listened), (0, 60));
+    assert_eq!((stats.books[0].seconds, stats.books[0].listened), (0, 60));
+
+    library.add_listening(&heard.id, &today, 40).unwrap();
+    library.add_time(&read.id, &yesterday, 30).unwrap();
+    let stats = library.stats(&today).unwrap();
+    assert_eq!((stats.today_listened, stats.today_seconds, stats.streak), (100, 0, 2));
+    let books: Vec<_> = stats.books.iter().map(|b| (b.title.as_str(), b.seconds, b.listened)).collect();
+    assert_eq!(books, [("Heard", 0, 100), ("Read", 30, 0)]);
+    assert_eq!(serde_json::to_value(&stats).unwrap()["todayListened"], 100);
+
+    assert_eq!(fields(library.add_listening(&heard.id, &today, 121)), ["seconds"]);
+    assert_eq!(fields(library.add_listening(&heard.id, "today", 10)), ["day"]);
+    assert_eq!(status(library.add_listening("nothing", &today, 10)), 404);
 }

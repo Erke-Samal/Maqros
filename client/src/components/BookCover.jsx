@@ -2,23 +2,36 @@
 // Additional terms under section 7: see NOTICE
 import { useEffect, useState } from 'react';
 import { coverUrl } from '#api/libraryApi.js';
+import { isAudio } from '../utils/audioBook.js';
 import { FORMATS } from '../utils/bookFiles.js';
+import { isWhole } from '../utils/coverLook.js';
 import { textHue } from '../utils/format.js';
+import Icon from './Icon.jsx';
 
 const PATTERNS = 8; // see .cover-drawn-0 and the others in index.css
 
-const seen = new Set(); // pictures that were on the screen: they are drawn at once, without an empty moment
+// pictures that were on the screen, and is each shown whole: they are drawn at once, without an empty moment
+const seen = new Map();
 
 // photo if there is one, otherwise a drawn cover: the color depends on the label (the title)
-export default function BookCover({ title, author, label, photo, fallbackLabel }) {
+export default function BookCover({ title, author, label, photo, isSquare = false, fallbackLabel, children }) {
   const [broken, setBroken] = useState(false);
+  const [, setSeen] = useState(null); // the form of a picture is known only when it is here
   useEffect(() => setBroken(false), [photo]); // new link -> try again
 
   if (photo && !broken) {
+    const whole = seen.get(photo) ?? isSquare;
+    const onLoad = ({ currentTarget: { naturalWidth: width, naturalHeight: height } }) => {
+      seen.set(photo, isWhole({ width, height }));
+      setSeen(photo);
+    };
     return (
-      <span className="cover cover-photo">
+      <span className={`cover cover-photo${whole ? ' cover-whole' : ''}`}>
         {/* no-referrer: the photo site doesn't learn which page is open */}
-        <img src={photo} alt="" loading={seen.has(photo) ? 'eager' : 'lazy'} decoding={seen.has(photo) ? 'sync' : 'async'} onLoad={() => seen.add(photo)} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        <img src={photo} alt="" loading={seen.has(photo) ? 'eager' : 'lazy'} decoding={seen.has(photo) ? 'sync' : 'async'} onLoad={onLoad} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        {/* the same picture fills what is left above and below */}
+        {whole && <img className="cover-behind" src={photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+        {children}
       </span>
     );
   }
@@ -27,13 +40,16 @@ export default function BookCover({ title, author, label, photo, fallbackLabel }
       <span className="cover-label">{fallbackLabel ?? label}</span>
       <span className="cover-title">{title}</span>
       <span className="cover-author">{author}</span>
+      {children}
     </span>
   );
 }
 
 // the cover of a book of the library
 export const EbookCover = ({ book }) => (
-  <BookCover title={book.title} author={book.author} label={book.title} fallbackLabel={FORMATS[book.format]} photo={book.hasCover ? coverUrl(book.id) : null} />
+  <BookCover title={book.title} author={book.author} label={book.title} fallbackLabel={FORMATS[book.format]} isSquare={isAudio(book)} photo={book.hasCover ? coverUrl(book.id) : null}>
+    {isAudio(book) && <span className="cover-audio"><Icon name="headphones" size={16} /></span>}
+  </BookCover>
 );
 
 // the colors of the cover, very soft, behind a block with position: relative

@@ -129,6 +129,30 @@ fn everything_moves_and_only_once() {
 }
 
 #[test]
+fn finished_books_stay_finished() {
+    let old = tempfile::tempdir().unwrap();
+    let mut books: Vec<_> = (1..=6).map(|id| old_book(old.path(), id, format!("%PDF-{id}").as_bytes())).collect();
+    for (book, progress) in books.iter_mut().zip([1.0, 0.98, 1.0, 0.2, 0.1, 1.0]) {
+        book["position"] = json!("x");
+        book["progress"] = json!(progress);
+    }
+    // an export of an older server knows only how far a book was read, a new one knows the mark
+    books[2]["finished"] = json!(false);
+    books[3]["finished"] = json!(true);
+    // 5 and 6 are one file that was added twice
+    fs::write(old.path().join("books/6.pdf"), b"%PDF-5").unwrap();
+    books[5]["sha256"] = books[4]["sha256"].clone();
+    save(&old, &json!({ "version": 1, "books": books, "notes": [], "words": [], "days": [] }));
+
+    let (_dir, mut library) = empty();
+    library.import(old.path()).unwrap();
+    let mut read: Vec<_> = library.books().unwrap().into_iter().map(|book| (book.title, book.finished)).collect();
+    read.sort();
+    let expected = [("Book 1", true), ("Book 2", false), ("Book 3", false), ("Book 4", true), ("Book 5", true)];
+    assert_eq!(read, expected.map(|(title, finished)| (title.to_string(), finished)));
+}
+
+#[test]
 fn a_book_that_is_already_there_gets_its_notes() {
     let (old, data) = old_library();
     save(&old, &data);

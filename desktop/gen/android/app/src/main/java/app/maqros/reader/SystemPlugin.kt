@@ -56,6 +56,11 @@ class Switch {
 }
 
 @InvokeArg
+class Light {
+    var light = LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+}
+
+@InvokeArg
 class Turn {
     lateinit var how: String
 }
@@ -89,6 +94,15 @@ class Player {
     lateinit var author: String
     var cover: String? = null
     var playing = false
+    var place: Place? = null
+}
+
+/** Seconds inside the chapter of a recording. */
+@InvokeArg
+class Place {
+    var seconds = 0.0
+    var length = 0.0
+    var rate = 1.0
 }
 
 /**
@@ -208,6 +222,16 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
                 "free" -> ActivityInfo.SCREEN_ORIENTATION_USER
                 else -> (activity as MainActivity).upright
             }
+            invoke.resolve()
+        }
+    }
+
+    /** Only this window, the light of the phone itself stays as it is. A program needs no permission for that. */
+    @Command
+    fun screenLight(invoke: Invoke) {
+        val wanted = invoke.parseArgs(Light::class.java).light
+        activity.runOnUiThread {
+            activity.window.run { attributes = attributes.apply { screenBrightness = wanted } }
             invoke.resolve()
         }
     }
@@ -414,11 +438,11 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
     fun showPlayer(invoke: Invoke) {
         val player = invoke.parseArgs(Player::class.java)
         activity.runOnUiThread {
-            PlayerService.tell = { what ->
-                page?.post { page?.evaluateJavascript("window.dispatchEvent(new CustomEvent('maqros-player', { detail: '$what' }))", null) }
+            PlayerService.tell = { what, seconds ->
+                page?.post { page?.evaluateJavascript("window.dispatchEvent(new CustomEvent('maqros-player', { detail: { what: '$what', seconds: $seconds } }))", null) }
             }
             try {
-                PlayerService.show(activity, Playing(player.title, player.author, player.cover, player.playing))
+                PlayerService.show(activity, Playing(player.title, player.author, player.cover, player.playing, player.place))
                 invoke.resolve()
             } catch (error: IllegalStateException) { // Android lets nobody begin in the background
                 invoke.reject(error.message ?: "the player can not be shown")

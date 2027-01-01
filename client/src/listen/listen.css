@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Additional terms under section 7: see NOTICE */
+:is(main, .lowering) > .listen { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 20px; box-sizing: border-box; width: 100%; max-width: 480px; min-height: 100dvh; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+.listen-top { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.listen-top > :first-child { margin-right: auto; margin-left: -10px; }
+.listen-top .btn { color: inherit; }
+.listen-cover { align-self: center; justify-self: center; width: clamp(90px, (100dvh - 560px) / 1.5, min(260px, 60vw)); }
+.listen-main { min-width: 0; text-align: center; }
+.listen h1 { margin: 0; font-size: var(--fs-xl); line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.listen-main > p { margin: 4px 0 0; }
+.listen-panel { margin-top: 18px; padding: 16px 18px 18px; border-radius: var(--r-l); background: var(--card); box-shadow: var(--edge); }
+[data-eink] .listen-panel { border: 1px solid #000; }
+[data-eink] .listen-whole .progress { background: #ccc; }
+.listen-chapter { min-height: 1.5em; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.listen-place { width: 100%; margin-top: 6px; }
+.listen-range { display: block; width: 100%; height: 32px; margin: 0; cursor: pointer; }
+.listen-times { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 34px; color: var(--muted); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.listen-buttons { display: flex; align-items: center; justify-content: center; gap: clamp(4px, 2.5vw, 14px); margin-top: 8px; }
+.listen-buttons .btn-icon { width: 48px; height: 48px; padding: 0; justify-content: center; }
+.listen .listen-play { display: grid; place-items: center; width: 68px; height: 68px; padding: 0; }
+.listen-skip { position: relative; }
+/* the number stands in the middle of the arc, and the arc is not in the middle of its icon */
+.listen-skip svg { stroke-width: 1.3; }
+.listen-skip b { position: absolute; inset: 7px 0 0 3px; display: grid; place-items: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+.listen-play + .listen-skip b { inset: 7px 3px 0 0; }
+.listen-tools svg { width: 22px; height: 22px; }
+.listen-times > span:last-child { grid-column: 3; text-align: right; }
+.listen-back { position: relative; min-height: 30px; }
+.listen-back::after { content: ''; position: absolute; inset: -4px -10px; } /* a finger needs more than the eye */
+.listen-tools { display: flex; align-items: center; justify-content: space-evenly; margin-top: 20px; }
+.listen-tools > * { min-width: 48px; min-height: 44px; justify-content: center; }
+.listen-speed { font-variant-numeric: tabular-nums; }
+.listen-whole { display: grid; gap: 8px; margin-top: 14px; font-size: var(--fs-s); }
+.listen-note { max-width: 36ch; margin-inline: auto; padding: 20px 0; }
+.pick-book.listen-chapters { padding: 3px; }
+.pick-book.listen-chapters button { display: flex; justify-content: space-between; gap: 16px; }
+.listen-chapters button > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.listen-chapters button > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+.listen-chapters [aria-current] { color: var(--accent-text); font-weight: 600; }
+
+/* the copy that goes down, see lowerPage.js. it carries its own picture of what lies behind the page */
+.lowering { position: fixed; inset: 0; z-index: 1000; isolation: isolate; overflow: hidden; border-radius: 22px 22px 0 0; background: var(--window); box-shadow: 0 0 40px #00000059; will-change: translate; pointer-events: none; }
+.lowering *, .lowering { animation: none !important; transition: none !important; }
+@media (hover: none) {
+  .listen { position: relative; }
+  .listen::before { content: ''; position: absolute; top: max(6px, env(safe-area-inset-top)); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--muted); opacity: 0.5; }
+}
+@media (prefers-reduced-motion: no-preference) { .listen-main { animation: rise calc(var(--time) * 1.3) var(--ease); } }
+
+/* a wide window: the cover stands at the side, as on the page of the book */
+@media (min-width: 760px) {
+  :is(main, .lowering) > .listen { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 40px; max-width: 900px; padding-inline: 36px; }
+  .listen-top { grid-column: 1 / -1; }
+  .listen-cover { justify-self: end; width: min(100%, 280px, (100dvh - 120px) / 1.5); }
+  .listen-main { align-self: center; max-width: 500px; }
+}
+
+/* the bar takes its place under the page, so it never lies over the last line */
+.app:has(.listen-bar) { --bar: 72px; }
+.app:has(.listen-bar) > main { padding-bottom: var(--bar); }
+.listen-bar { position: fixed; right: 16px; bottom: calc(var(--tabs, 6px) + 6px); z-index: 19; display: flex; align-items: center; gap: 2px; box-sizing: border-box; width: min(440px, calc(100vw - 20px)); height: 60px; padding: 0 8px; border-radius: var(--r-l); background: var(--float); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: var(--text); box-shadow: var(--edge), var(--lift); overflow: hidden; }
+.listen-bar a { display: flex; flex: 1; align-items: center; align-self: stretch; gap: 10px; min-width: 0; padding: 0 8px 0 2px; color: inherit; text-decoration: none; line-height: 1.3; }
+.listen-bar .cover { flex: none; box-sizing: border-box; width: 30px; padding: 0; border-radius: 3px; }
+.listen-bar .cover > :not(img) { display: none; }
+.listen-bar-names { display: grid; min-width: 0; }
+.listen-bar-names > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listen-bar-names b { font-family: var(--title-font); font-weight: 600; }
+.listen-bar-names span { color: var(--muted); font-size: var(--fs-s); }
+.listen-bar .btn { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; }
+.listen-line { position: absolute; inset: auto 0 0; height: 3px; background: var(--pressed); }
+.listen-line span { display: block; height: 100%; background: var(--accent-text); }
+@media (max-width: 800px) { .listen-bar { right: 10px; } }
+
+/* the sign of a recording: it grows with the cover. a tiny cover has no room for it, and a cover with a play button doesn't need it */
+.cover-audio { position: absolute; right: 5cqw; bottom: 5cqw; display: grid; place-items: center; width: clamp(18px, 19cqw, 30px); aspect-ratio: 1; border-radius: 50%; background: #000000a6; color: #fff; }
+.cover-audio svg { width: 58%; height: 58%; }
+.cover-drawn:has(.cover-audio) .cover-author { padding-right: 20cqw; }
+@container (max-width: 50px) { .cover-audio { display: none; } }
+[data-eink] .cover-audio { background: #fff; color: #000; box-shadow: 0 0 0 1px #000; }
+:is(.listen-cover, .opens-book) .cover-audio { display: none; }
+
+.add-audio ul { display: grid; gap: 18px; max-height: 55dvh; margin: 0; padding: 3px; overflow-y: auto; list-style: none; }
+.add-audio li { display: flex; gap: 12px; }
+.add-audio li > input { flex: none; align-self: start; width: 20px; height: 20px; margin: 28px 0 0; }
+.add-audio li > div { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.add-audio li p { margin: 0; font-size: var(--fs-s); }
+.add-audio-copy { display: grid; gap: 6px; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.add-audio-copy progress { width: 100%; }

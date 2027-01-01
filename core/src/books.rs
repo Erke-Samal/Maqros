@@ -27,6 +27,7 @@ pub struct Book {
     pub position: Option<String>,
     pub progress: f64,
     pub favorite: bool,
+    pub finished: bool,
     pub created_at: String,
     pub has_cover: bool,
     pub series: Option<String>,
@@ -36,6 +37,9 @@ pub struct Book {
     pub year: Option<i64>,
     pub publisher: Option<String>,
     pub genres: Vec<String>,
+    /// Only a book to listen to has it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_seconds: Option<f64>,
     #[serde(skip)] // the page does not need to know where the files are
     pub(crate) file: Option<String>,
 }
@@ -48,10 +52,12 @@ pub struct NewBook {
 
 const SELECT_BOOK: &str = "
   SELECT b.id, b.title, b.author, b.format, b.size_bytes, s.position, COALESCE(s.progress, 0) AS progress, b.favorite,
+         b.finished_at IS NOT NULL AS finished,
          strftime('%Y-%m-%dT%H:%M:%fZ', b.created_at / 1000.0, 'unixepoch') AS created_at, b.has_cover, b.file,
          b.series, b.series_number, b.shelves, NULLIF(b.language, '') AS language, NULLIF(b.year, 0) AS year,
-         NULLIF(b.publisher, '') AS publisher, b.genres
+         NULLIF(b.publisher, '') AS publisher, b.genres, a.seconds AS audio_seconds
   FROM books b
+  LEFT JOIN audio a ON a.book_id = b.id
   LEFT JOIN reading_state s ON s.book_id = b.id AND s.device_id =
     (SELECT device_id FROM reading_state WHERE book_id = b.id ORDER BY updated_at DESC, device_id LIMIT 1)
   WHERE b.deleted_at IS NULL";
@@ -71,6 +77,7 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
         position: row.get("position")?,
         progress: row.get("progress")?,
         favorite: row.get("favorite")?,
+        finished: row.get("finished")?,
         created_at: row.get("created_at")?,
         has_cover: row.get("has_cover")?,
         series: row.get("series")?,
@@ -80,6 +87,7 @@ fn to_book(row: &Row) -> rusqlite::Result<Book> {
         year: row.get("year")?,
         publisher: row.get("publisher")?,
         genres: names(row, "genres")?,
+        audio_seconds: row.get("audio_seconds")?,
         file: row.get("file")?,
     })
 }
@@ -230,6 +238,9 @@ impl Library {
 
     /// Is its file in its place? A folder that is away, on another disk for example, is not a loss.
     pub(crate) fn is_here(&self, book: &Book) -> bool {
+        if book.audio_seconds.is_some() {
+            return self.audio(&book.id).is_ok_and(|audio| audio.here);
+        }
         (book.file.is_some() && self.check_folder().is_err()) || self.book_path(book).is_file()
     }
 
@@ -292,6 +303,18 @@ impl Library {
         self.book(id)?;
         self.db.execute(
             "UPDATE books SET favorite = ?2, updated_at = MAX(?3, updated_at + 1) WHERE id = ?1",
+            params![id, on, now()],
+        )?;
+        self.book(id)
+    }
+
+    /// Only the reader knows it: a book can end long before its last page. The first day stays.
+    pub fn set_finished(&mut self, id: &str, on: bool) -> Result<Book> {
+        self.book(id)?;
+        self.db.execute(
+            "UPDATE books SET finished_at = CASE WHEN ?2 THEN COALESCE(finished_at, ?3) END,
+               updated_at = MAX(?3, updated_at + 1)
+             WHERE id = ?1",
             params![id, on, now()],
         )?;
         self.book(id)
@@ -408,6 +431,7 @@ impl Library {
     /// Only what is inside the folder of the app.
     pub(crate) fn remove_files(&self, id: &str, format: &str) -> Result<()> {
         remove_file(&self.own_path(id, format))?;
+        self.remove_audio(id)?;
         remove_file(&self.cover_path(id))
     }
 }

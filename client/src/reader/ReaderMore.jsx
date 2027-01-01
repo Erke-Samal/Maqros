@@ -23,7 +23,7 @@ function Row({ icon, id, label, hint, value, on, className = '', onClick }) {
   );
 }
 
-export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNotes, place, read, onAloud, aloud, onTranslate, translating, onAuto, auto, onRuler, ruler, onDraw, drawing, onCut, cutting, onBeside, onFocus }) {
+export default function ReaderMore({ ebookId, onReturn, before, onFind, onContents, onNotes, place, read, onAloud, aloud, onTranslate, translating, onAuto, auto, onRuler, ruler, onDraw, drawing, onCut, cutting, onBeside, onFocus, onFinished, finished }) {
   const box = useRef(null);
   useLeave(box, true);
   useEffect(() => { prepareBook(ebookId); }, [ebookId]); // “About the book” is one of the rows
@@ -32,7 +32,7 @@ export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNo
     <div ref={box} className="popover popover-menu" role="group" aria-label={t('More')}>
       {/* on the bar of a phone there is no room for these three */}
       <div className="book-menu phone-rows">
-        <Row icon="undo" id="Return" label={t('Return')} onClick={onReturn} />
+        <Row icon="undo" id="Return" label={t('Return')} value={before} onClick={onReturn} />
         <Row icon="search" id="Find in the book" label={t('Find in the book')} onClick={onFind} />
         <Row icon="list" label={onNotes ? t('Contents') : t('Contents and notes')} value={read} onClick={onContents} />
         <Row icon="note" id="Notes and highlights" label={t('Notes and highlights')} onClick={onNotes} />
@@ -51,6 +51,7 @@ export default function ReaderMore({ ebookId, onReturn, onFind, onContents, onNo
       <div className="book-menu">
         <Row icon="expand" id="Only the book" label={t('Only the book')} hint={keyOf('focus', keys)} onClick={onFocus} />
         <Row icon="beside" id="Another book beside" label={t('Another book beside')} className="wide-row" onClick={onBeside} />
+        <Row icon={finished ? 'undo' : 'check'} label={finished ? t('Not finished yet') : t('Mark as finished')} onClick={onFinished} />
         <Link to={`/book/${ebookId}`}><Icon name="info" /> <span>{t('About the book')}</span></Link>
       </div>
       {isComputer && (

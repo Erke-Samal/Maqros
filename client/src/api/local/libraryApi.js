@@ -10,8 +10,12 @@ export const parseId = String;
 
 export const getEbooks = () => ask('books');
 export const getEbook = (id) => ask('book', { id });
-export const updateEbook = (id, { favorite, title, author }) =>
-  (favorite === undefined ? ask('edit_book', { id, title, author }) : ask('set_favorite', { id, on: favorite }));
+// one thing at a time: the star, the mark “finished” or the words
+export const updateEbook = (id, { favorite, finished, title, author }) => {
+  if (favorite !== undefined) return ask('set_favorite', { id, on: favorite });
+  if (finished !== undefined) return ask('set_finished', { id, on: finished });
+  return ask('edit_book', { id, title, author });
+};
 // own shelves and series
 export const hasShelves = true;
 export const arrangeBook = (id, { series, seriesNumber, shelves }) => ask('arrange_book', { id, series, seriesNumber, shelves });
@@ -22,11 +26,18 @@ export const suggestDetails = (id, details) => ask('suggest_details', { id, deta
 export const booksToAsk = () => ask('books_to_ask'); // ids of books whose files were not asked yet
 export const getAbout = (id) => ask('about_book', { id }); // the description or null
 export const deleteEbook = (id) => ask('delete_book', { id });
-// a deleted book waits in the trash for 30 days
+// a deleted book waits in the trash, like notes, words and texts
 export const hasTrash = true;
 export const getTrash = () => ask('trash'); // [{ id, title, author, format, sizeBytes, daysLeft }]
 export const restoreEbook = (id) => ask('restore_book', { id });
 export const forgetEbook = (id) => ask('forget_book', { id });
+export const getThings = () => ask('trash_things'); // [{ kind: 'note' | 'word' | 'draft', id, text, book, hasPicture, daysLeft }]
+export const restoreThing = (kind, id) => ask('restore_thing', { kind, id });
+export const forgetThing = (kind, id) => ask('forget_thing', { kind, id });
+export const emptyTrash = () => ask('empty_trash');
+export const getTrashDays = () => ask('trash_days'); // 0 = nothing goes away by itself
+export const saveTrashDays = (days) => ask('set_trash_days', { days });
+export const getGone = () => ask('trash_gone'); // how many went away by themselves since the last question
 // a new cover needs a new address, otherwise the old picture stays on the screen
 const fresh = new Map();
 export const coverUrl = (id) => `${convertFileSrc(id, 'cover')}${fresh.has(id) ? `?${fresh.get(id)}` : ''}`;

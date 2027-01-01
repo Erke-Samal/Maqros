@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 //! The books as ordinary files in a folder that the reader has chosen. A new file there becomes a book.
+use crate::audio::{self, copy_audio_home};
 use crate::books::{BOOK_IDS, Book, NewBook, detect_format, hex};
 use crate::db::{Library, PART, now, remove_file};
 use crate::sync::{self, SYNC_DIR};
@@ -19,7 +20,7 @@ pub(crate) const SETTING: &str = "local.books-folder";
 /// Deleted books wait here, a file of the reader is never destroyed.
 pub(crate) const DELETED: &str = ".deleted";
 /// More is not a folder with books, it is a whole disk.
-const MAX_ENTRIES: usize = 50_000;
+pub(crate) const MAX_ENTRIES: usize = 50_000;
 /// A file that is still being copied changes all the time.
 const COPIED_AFTER: Duration = Duration::from_secs(3);
 const ENDINGS: [&str; 14] = [
@@ -217,6 +218,10 @@ impl BookFile {
         Ok(BookFile { number, name, size, path })
     }
 
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Bytes from..to, `to` is not included.
     pub fn read(&self, from: u64, to: u64) -> Result<Vec<u8>> {
         read_bytes(&self.path, from, to.min(self.size))
@@ -270,13 +275,15 @@ impl Library {
     }
 
     /// All books go to the new folder, None = back into the app. A folder of the reader is never emptied,
-    /// so the files stay in the old one. Everything or nothing.
+    /// so the files stay in the old one. Everything or nothing. Who has recordings copies them before, see
+    /// `audio_to_take_home`, here it would stop the whole library.
     pub fn set_books_folder(&mut self, folder: Option<&Path>) -> Result<()> {
         let folder = folder.map(|folder| self.good_folder(folder)).transpose()?;
         if folder == self.folder {
             return Ok(());
         }
         let books = self.books()?;
+        let recordings = copy_audio_home(&self.audio_to_take_home(folder.as_deref())?)?;
         let mut copies = Vec::new();
         let result = self.copy_books(&books, folder.as_deref(), &mut copies).and_then(|names| {
             let change = self.db.transaction()?;
@@ -289,13 +296,19 @@ impl Library {
                      ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
                     params![SETTING, folder.to_str(), now()],
                 )?,
-                None => change.execute("DELETE FROM settings WHERE key IN (?1, ?2)", [SETTING, sync::SETTING])?,
+                None => change.execute(
+                    "DELETE FROM settings WHERE key IN (?1, ?2, ?3)",
+                    [SETTING, sync::SETTING, audio::SETTING],
+                )?,
             };
             Ok(change.commit()?)
         });
         if let Err(error) = result {
             for file in copies {
                 drop(fs::remove_file(file)); // the first error is the important one
+            }
+            for recording in recordings {
+                drop(fs::remove_dir_all(recording));
             }
             return Err(error);
         }
@@ -316,7 +329,7 @@ impl Library {
         Ok(())
     }
 
-    fn good_folder(&self, folder: &Path) -> Result<PathBuf> {
+    pub(crate) fn good_folder(&self, folder: &Path) -> Result<PathBuf> {
         let folder = folder.canonicalize()?;
         let own = self.dir.canonicalize()?;
         if folder.starts_with(&own) || own.starts_with(&folder) {
@@ -533,7 +546,7 @@ impl Library {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT (id) DO UPDATE SET file_name = excluded.file_name, title = excluded.title,
                author = excluded.author, format = excluded.format, size_bytes = excluded.size_bytes, favorite = 0,
-               series = NULL, series_number = NULL, shelves = NULL, language = NULL, year = NULL, publisher = NULL,
+               finished_at = NULL, series = NULL, series_number = NULL, shelves = NULL, language = NULL, year = NULL, publisher = NULL,
                about = NULL, genres = NULL, asked = 0, has_cover = 0, file = excluded.file, created_at = excluded.created_at,
                updated_at = MAX(excluded.created_at, books.updated_at + 1), deleted_at = NULL",
             params![

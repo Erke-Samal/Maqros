@@ -30,8 +30,14 @@ test('the series that a file names', () => {
   assert.equal(seriesFromFile(undefined), null);
 });
 
-test('the next book of a series is offered when the one before it is read to the end', () => {
-  const book = (title, series, seriesNumber, progress) => ({ title, series, seriesNumber, progress, position: progress ? 'here' : null });
-  const books = [book('A2', 'A', 2, 0), book('A1', 'A', 1, 1), book('B1', 'B', 1, 0.5), book('B2', 'B', 2, 0), book('C1', 'C', 1, 1), book('D', null, null, 1)];
-  assert.deepEqual(nextInSeries(books).map(({ title }) => title), ['A2']);
+test('the next book of a series is offered when the reader has finished the one before it', () => {
+  const book = (title, series, seriesNumber, progress, finished = false) => ({ title, series, seriesNumber, progress, finished, position: progress ? 'here' : null });
+  const books = [
+    book('A2', 'A', 2, 0), book('A1', 'A', 1, 0.9, true),
+    book('B1', 'B', 1, 1), book('B2', 'B', 2, 0), // the last page is not the end yet
+    book('C1', 'C', 1, 1, true),
+    book('D', null, null, 1, true),
+    book('E1', 'E', 1, 0, true), book('E2', 'E', 2, 0), // it was read on paper
+  ];
+  assert.deepEqual(nextInSeries(books).map(({ title }) => title), ['A2', 'E2']);
 });

@@ -43,8 +43,8 @@
 }
 [data-back='picture'] { --muted: color-mix(in srgb, var(--text) 85%, var(--window)); }
 /* what lies behind everything: a picture of the reader or the colors for the glass. its own layer, painted once */
-[data-back='picture'] body::before, [data-glass] body::before { content: ''; position: fixed; inset: 0; z-index: -1; will-change: transform; background: var(--aurora, none) center / cover; }
-[data-back='picture'] body::before { background: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%), var(--picture, none) var(--picture-place, center) / var(--picture-size, cover) var(--picture-repeat, no-repeat); }
+[data-back='picture'] :is(body, .lowering)::before, [data-glass] :is(body, .lowering)::before { content: ''; position: fixed; inset: 0; z-index: -1; will-change: transform; background: var(--aurora, none) center / cover; }
+[data-back='picture'] :is(body, .lowering)::before { background: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%), var(--picture, none) var(--picture-place, center) / var(--picture-size, cover) var(--picture-repeat, no-repeat); }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -186,12 +186,13 @@ main > section { padding: 0 36px 64px; }
 .btn-small.btn-icon { min-width: 30px; }
 .btn-big { min-height: 42px; padding-inline: 22px; }
 .btn.on { color: var(--accent-text); }
-/* the light under the finger, see utils/press.js. the color of the text is seen on every button */
+/* the light under the finger, see utils/press.js. the color of the text is seen on every button.
+   a book gets no light, a pale one over its card looks like an empty sheet: it only goes down and darkens */
 @property --press-light { syntax: '<number>'; inherits: false; initial-value: 0; }
 @property --press-spread { syntax: '<number>'; inherits: false; initial-value: 0; }
-[data-press]:not(.cover) { --press-spread: 1; background-image: radial-gradient(circle at var(--press-x) var(--press-y), color-mix(in srgb, currentColor calc(var(--press-light) * 26%), transparent), color-mix(in srgb, currentColor calc(var(--press-light) * 12%), transparent) calc(var(--press-spread) * var(--press-far)), transparent calc(var(--press-spread) * var(--press-far) + 1px)) !important; }
+[data-press]:not(.cover, :has(.cover)) { --press-spread: 1; background-image: radial-gradient(circle at var(--press-x) var(--press-y), color-mix(in srgb, currentColor calc(var(--press-light) * 26%), transparent), color-mix(in srgb, currentColor calc(var(--press-light) * 12%), transparent) calc(var(--press-spread) * var(--press-far)), transparent calc(var(--press-spread) * var(--press-far) + 1px)) !important; }
 [data-press='on'] { --press-light: 1; }
-:is(.cover, .now-book)[data-press='on'] { filter: brightness(0.9); }
+:is(.cover, :has(.cover))[data-press='on'] { filter: brightness(0.9); }
 
 input, textarea, select {
   width: 100%;
@@ -261,11 +262,14 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent-t
   overflow: hidden;
   background: var(--pressed);
   box-shadow: var(--shadow);
+  container-type: inline-size;
 }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* on the shelf a photo keeps its own shape and all books stand on the same line, like in Foliate */
-.cover-photo { aspect-ratio: auto; max-height: 100%; }
-.cover-photo img { height: auto; }
+/* all books have one form. a square picture, like those of recordings, stands whole in it over its own colors */
+.cover-whole { isolation: isolate; }
+.cover-whole img { object-fit: contain; }
+.cover-whole .cover-behind { position: absolute; inset: 0; z-index: -1; object-fit: cover; filter: blur(14px) brightness(0.72) saturate(1.3); scale: 1.3; }
+[data-eink] .cover-behind { display: none; }
 .cover-place { display: flex; align-items: flex-end; aspect-ratio: 2 / 3; }
 .cover-place .cover { flex: 1; }
 .cover::after { /* the groove by the spine, and light that falls on the cover */
@@ -275,7 +279,6 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent-t
   background: linear-gradient(90deg, #00000040, #ffffff4d 2.2%, #ffffff14 4%, #00000038 5.6%, #ffffff24 7.4%, transparent 11%), linear-gradient(112deg, #ffffff26, transparent 34% 78%, #0000001f);
 }
 .cover-drawn {
-  container-type: inline-size;
   display: flex;
   flex-direction: column;
   padding: 12% 10% 10% 14%;
@@ -311,9 +314,9 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent-t
 .cover-author { margin-top: auto; font-size: 7.5cqw; line-height: 1.3; opacity: 0.85; max-height: 2.6em; overflow: hidden; }
 
 /* ---------- shelf ---------- */
-.shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cover, 150px), 1fr)); gap: 34px 28px; }
-.covers-small { --cover: 108px; gap: 26px 20px; }
-.covers-large { --cover: 210px; gap: 40px 34px; }
+.shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cover, 150px), 1fr)); gap: 40px 28px; }
+.covers-small { --cover: 108px; gap: 32px 20px; }
+.covers-large { --cover: 210px; gap: 46px 34px; }
 .shelf-list { display: grid; gap: 2px; }
 .shelf-list .book { display: flex; align-items: center; gap: 16px; margin: 0 -12px; padding: 8px 12px; border-radius: var(--r-m); contain-intrinsic-size: auto 82px; }
 @media (hover: hover) { .shelf-list .book:hover { background: var(--hover); } }
@@ -334,19 +337,22 @@ input[type='range'] { padding: 0; background: none; accent-color: var(--accent-t
 .book-picked .cover { outline: 3px solid var(--accent-text); outline-offset: 3px; }
 .fav.pick-mark { color: #fff; pointer-events: none; }
 .fav.pick-mark.on { background: var(--accent); color: var(--on); }
-.picked-bar { position: sticky; bottom: 16px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: fit-content; max-width: 100%; margin: 26px auto 0; padding: 8px 10px 8px 18px; border-radius: var(--r-l); background: var(--float); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--edge), var(--lift); }
+.picked-bar { position: sticky; bottom: calc(16px + var(--bar, 0px)); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: fit-content; max-width: 100%; margin: 26px auto 0; padding: 8px 10px 8px 18px; border-radius: var(--r-l); background: var(--float); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--edge), var(--lift); }
 .picked-bar strong { margin-right: 8px; font-size: var(--fs-s); }
 .book-link { display: block; color: inherit; text-decoration: none; }
 .book-link .cover { transition: transform calc(var(--time) * 0.75) var(--ease), box-shadow calc(var(--time) * 0.75); }
 @media (hover: hover) { .book-link:hover .cover { transform: translateY(var(--lift-by)); box-shadow: 0 2px 4px #0003, 0 12px 24px #0000002e; } }
-.book-under { display: flex; align-items: flex-start; gap: 4px; margin-top: 12px; }
-.book-info { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: 1px; min-width: 0; color: inherit; text-decoration: none; }
+.book-under { display: flex; align-items: flex-start; gap: 6px; margin-top: 14px; }
+.book-info { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: 6px; min-width: 0; color: inherit; text-decoration: none; }
+.book-names:not(.only-heard) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .book-more { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: -4px -6px 0 0; padding: 0; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); cursor: pointer; }
 @media (hover: hover) { .book-more:hover { background: var(--hover); color: var(--text); } }
 @media (hover: hover) { .book-info:hover .book-title { text-decoration: underline; text-underline-offset: 3px; } }
-.book-progress { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--muted); font-size: var(--fs-xs); }
+.book-progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+/* under a cover the line has the whole width, and the words stand below it: "4 h 20 min left" is longer than "35%" */
+.shelf-grid:not(.without-names) .book-progress { display: grid; gap: 5px; margin-top: 2px; }
 .book-progress .progress { flex: 1; margin: 0; }
-.book-done { display: flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--muted); font-size: var(--fs-s); }
+.book-done { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--fs-s); }
 .book-title { font-family: var(--title-font); font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .book-author { color: var(--muted); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fav {
@@ -393,7 +399,8 @@ html:not([data-eink]) :is(.book-top, .case-card) { --text: var(--tint-text); --m
 .thought-form .btn { grid-column: 1 / -1; justify-self: end; margin: 4px 0; }
 .thought-form:not(.open) textarea { resize: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .notes { display: grid; gap: 10px; }
-.notes-wide { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-items: start; gap: 14px; }
+/* thin rows, a card takes as many as it needs (NoteGrid) */
+.notes-wide { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); grid-auto-rows: 2px; align-items: start; gap: 0 14px; }
 .quote-cut { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
 .quote-more { margin-left: -8px; }
 .note-group { margin-bottom: 18px; }
@@ -404,7 +411,7 @@ html:not([data-eink]) :is(.book-top, .case-card) { --text: var(--tint-text); --m
 .note-group > h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-group > h2 small { color: var(--muted); font-weight: 400; }
 .more-below { height: 1px; }
-.note { padding: 14px 16px 8px; border-radius: var(--r-m); background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
+.note { position: relative; padding: 14px 16px 8px; border-radius: var(--r-m); background: var(--card); box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }
 .note-focused { box-shadow: 0 0 0 2px var(--accent-text); }
 .note-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-xs); }
 .note-meta span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -425,7 +432,9 @@ html:not([data-eink]) :is(.book-top, .case-card) { --text: var(--tint-text); --m
 .note-text { margin-top: 6px; white-space: pre-wrap; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 2px; margin: 6px 0 0 -8px; }
 .note form .note-actions { gap: 8px; margin: 8px 0 4px; }
-.note-actions .btn-icon { margin-left: auto; }
+.note-actions .popover-place { margin-left: auto; }
+.note-actions .popover-under { right: 0; left: auto; width: 250px; }
+.note-actions .btn-small > .icon { display: none; }
 .dots .last span { box-shadow: 0 0 0 2px var(--pill), 0 0 0 4px #ffffffb3; }
 /* texts of a book: Arabic and Hebrew start at the right edge, also when the program is in English */
 blockquote, .note-text, .found button, .in-text article a, .word p { unicode-bidi: plaintext; text-align: start; }
@@ -581,6 +590,7 @@ blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #f5c
 mark { padding: 0 1px; border-radius: var(--r-s); background: color-mix(in srgb, var(--accent) 34%, transparent); color: inherit; }
 .page-box { display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); color: var(--muted); white-space: nowrap; }
 .page-box input { width: 54px; padding: 4px 6px; text-align: right; color: var(--text); }
+.page-paper input { width: 72px; text-align: center; }
 .load-progress { position: absolute; top: calc(50% + 60px); left: calc(50% - 110px); width: 220px; }
 .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
 .papers button { background: none; color: inherit; }
@@ -588,6 +598,8 @@ mark { padding: 0 1px; border-radius: var(--r-s); background: color-mix(in srgb,
 .papers button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; overflow-wrap: anywhere; padding: 8px; border: 0; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--line); font-size: var(--fs-xs); cursor: pointer; }
 .papers button span { font: var(--fs-xl) var(--book-font); }
 .papers button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent-text); }
+:is(.papers, .popover .papers).text-styles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.text-styles button span { line-height: 28px; } /* every font has its own height, the names stand on one line */
 .switch { display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); font-weight: 600; cursor: pointer; }
 .switch input[type='checkbox'] { appearance: none; flex: none; position: relative; width: 36px; height: 22px; margin: 0; border: 1.5px solid var(--muted); border-radius: 11px; background: none; cursor: inherit; transition: background-color var(--move); }
 .switch input[type='checkbox']::before { content: ''; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); transition: transform var(--move); }
@@ -639,6 +651,12 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .popover .papers { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
 .popover .papers button { align-content: start; gap: 2px; padding: 5px 4px 6px; overflow-wrap: anywhere; }
 .popover .papers button span { font-size: var(--fs-l); }
+.quick-row, .light-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stepper small { font-size: var(--fs-s); }
+.stepper big { font-size: var(--fs-xl); line-height: 1; }
+.light-row input { flex: 1; min-width: 0; }
+.light-row [aria-pressed='true'] { background: var(--accent); color: var(--on); }
+.quick-back { justify-self: start; }
 .popover .segmented { flex-wrap: wrap; justify-self: start; }
 .popover-under select { width: 100%; }
 .popover-menu .book-menu:empty { display: none; }
@@ -651,6 +669,10 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .stepper { display: inline-flex; align-items: center; justify-self: start; align-self: flex-start; gap: 4px; padding: 3px; border-radius: var(--r-b); background: var(--pressed); }
 .stepper .btn { background: var(--knob); color: var(--text); box-shadow: 0 1px 2px #00000033; }
 .stepper output { min-width: 48px; text-align: center; }
+.stepper output .drawn { margin: 0 auto; }
+.steppers { display: grid; gap: 8px; }
+.stepper-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-s); font-weight: 600; }
+.stepper-row .stepper { align-self: center; font-weight: 400; }
 .selection-menu {
   position: fixed;
   z-index: 15;
@@ -758,7 +780,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 }
 [data-glass] .note { box-shadow: var(--edge); }
 /* the edge: every window has its own picture of bent light, see utils/lens.js. a background does not scroll with the text */
-[data-glass] :is(.sidebar, .popover, .dialog, .picked-bar) { background-image: var(--rim, none); background-position: 0 0; background-size: 100% 100%; background-repeat: no-repeat; }
+[data-glass] :is(.sidebar, .popover, .dialog, .picked-bar, .listen-bar) { background-image: var(--rim, none); background-position: 0 0; background-size: 100% 100%; background-repeat: no-repeat; }
 .glass-light { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
 .glass-light.on { opacity: 1; }
 .glass-light div { position: absolute; top: -170px; left: -170px; width: 340px; height: 340px; background: radial-gradient(closest-side, rgb(255 255 255 / var(--shine, 0)), transparent); will-change: transform; }
@@ -767,8 +789,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 /* the glass of a phone: the colors behind the page are painted into it, nothing is counted while it moves */
 :root[data-frosted], [data-frosted] .reader { --blur: none !important; }
 [data-frosted] .reader { --float: var(--solid) !important; --panel: var(--sidebar) !important; }
-[data-frosted] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--aurora, none); background: var(--rim, none) 0 0 / 100% 100%, var(--fill), var(--over, none), var(--behind) center / cover, var(--window); }
-[data-frosted][data-back='picture'] :is(.popover, .dialog, .picked-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --over: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%); --behind: var(--picture, none); }
+[data-frosted] :is(.popover, .dialog, .picked-bar, .listen-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --fill: linear-gradient(var(--float) 0 100%); --behind: var(--aurora, none); background: var(--rim, none) 0 0 / 100% 100%, var(--fill), var(--over, none), var(--behind) center / cover, var(--window); }
+[data-frosted][data-back='picture'] :is(.popover, .dialog, .picked-bar, .listen-bar, .sidebar, .bottom-tabs, .write-bar, .write-panel) { --over: linear-gradient(color-mix(in srgb, var(--window) var(--veil), transparent) 0 100%); --behind: var(--picture, none); }
 [data-frosted] .reader :is(.popover, .dialog) { --over: none; --behind: none; }
 /* without the blur the letters under the search would be read together with it, so the header is a piece of the page's own background */
 [data-frosted] .page-header::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--aurora, none) 0 0 / calc(100vw / var(--zoom, 1)) calc(100vh / var(--zoom, 1)) no-repeat, var(--window); mask: linear-gradient(#000 calc(100% - 22px), transparent); }
@@ -966,6 +988,12 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .dialog .switch { display: flex; margin: 14px 0 6px; }
 .dictionaries { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; max-height: 40vh; overflow: auto; list-style: none; }
 .dictionaries li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.trash-items { display: grid; gap: 12px; margin: 0 0 14px; padding: 0; max-height: 50vh; overflow: auto; list-style: none; }
+.trash-items li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.trash-items li > svg { flex: none; color: var(--muted); }
+.trash-items li > span { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.trash-items b { display: -webkit-box; overflow: hidden; font-weight: 500; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.trash-items .btn { flex: none; }
 .folder-path { overflow-wrap: anywhere; }
 .dialog form { display: grid; gap: 12px; }
 .series-fields { display: grid; grid-template-columns: 1fr 90px; gap: 12px; }
@@ -988,7 +1016,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .shelf-names input { flex: 1 1 130px; min-width: 0; }
 
 /* the screen goes out soon */
-.awake-note { position: fixed; left: 50%; bottom: calc(var(--tabs, 18px) + 10px); z-index: 60; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; width: min(380px, calc(100vw - 24px)); padding: 14px; border-radius: var(--r-l); background: var(--page-solid, var(--solid)); color: var(--page-text, var(--text)); box-shadow: 0 0 0 1px var(--line), 0 10px 34px #00000038; translate: -50% 0; animation: rise calc(var(--time) * 1.1) var(--ease); }
+.awake-note { position: fixed; left: 50%; bottom: calc(var(--tabs, 18px) + 10px + var(--bar, 0px)); z-index: 60; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; width: min(380px, calc(100vw - 24px)); padding: 14px; border-radius: var(--r-l); background: var(--page-solid, var(--solid)); color: var(--page-text, var(--text)); box-shadow: 0 0 0 1px var(--line), 0 10px 34px #00000038; translate: -50% 0; animation: rise calc(var(--time) * 1.1) var(--ease); }
 .awake-note > i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, currentColor 10%, transparent); }
 .awake-note p { display: grid; align-content: center; line-height: 1.35; }
 .awake-note span { font-size: var(--fs-s); opacity: 0.78; font-variant-numeric: tabular-nums; }
@@ -1118,6 +1146,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .tones input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .tones > .on { color: transparent; }
 :is(.shape-cards, .tones) > :is([aria-pressed='true'], .on) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.app:has(.listen-bar) .toast { bottom: calc(28px + var(--bar)); }
 .app-plain .toast { bottom: 64px; } /* over the lower bar of the reader */
 
 .login { display: grid; justify-items: center; gap: 14px; max-width: 380px; margin: 6vh auto 0; }
@@ -1136,7 +1165,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 [data-eink] .btn-icon { min-width: 46px; }
 [data-eink] :is(.btn, select, .segmented button) { min-height: 46px; }
 [data-eink] :is(.btn-primary, .btn-danger, [aria-pressed='true']:not(.papers *, .theme-cards *, .tabs *, .btn-icon)) { background: #000; color: #fff; }
-[data-eink] :is(.popover, .dialog, .picked-bar) { border: 1px solid #000; }
+[data-eink] :is(.popover, .dialog, .picked-bar, .listen-bar) { border: 1px solid #000; }
 [data-eink] .segmented button[aria-pressed='true']::before { display: none; }
 [data-eink] .btn.on { outline: 2px solid #000; }
 [data-eink] [data-press] { scale: none; background-image: none !important; }
@@ -1171,8 +1200,8 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .bottom-tab:focus-visible { outline-offset: -3px; }
   .in-tabs, .side-top { display: none; }
   .page-header:has([aria-expanded='true']) { z-index: 20; } /* its sheet lies over the tabs */
-  .app:not(.app-plain) .toast { bottom: calc(var(--tabs) + 14px); }
-  .picked-bar { bottom: calc(var(--tabs) + 10px); }
+  .app:not(.app-plain) .toast { bottom: calc(var(--tabs) + 14px + var(--bar, 0px)); }
+  .picked-bar { bottom: calc(var(--tabs) + 10px + var(--bar, 0px)); }
   .sidebar, [data-glass] .sidebar { position: fixed; inset: auto 0 0; z-index: 30; display: block; height: auto; max-height: 82%; margin: 0; padding: 10px 8px 12px; overflow-y: auto; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--solid); visibility: hidden; translate: 0 100%; transition: 0.2s; }
   .sidebar::before { display: none; }
   .sidebar nav { overflow: visible; }
@@ -1222,6 +1251,10 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
   .dialog:not(.jump) .dialog-body { padding-top: 8px; }
   .popover .papers { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; }
   .popover .papers button { flex: 0 0 82px; }
+  .popover .papers.text-styles { display: grid; margin: 0; padding: 0; overflow: visible; }
+  .popover .paper-dots { gap: 10px; }
+  .popover .paper-dots button { flex: 0 0 40px; height: 40px; place-content: center; padding: 0; border-radius: 50%; }
+  .popover .paper-dots button span { font-size: var(--fs-m); }
 }
 
 /* what lies under a sheet does not move, and a page that was still sliding stops */
@@ -1282,8 +1315,13 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 /* buttons on my own books: don't hide the cover until the mouse is there */
 @media (hover: hover) {
   .book-more, .fav-star:not(.on) { opacity: 0; transition: opacity 0.15s; }
-  .note > .note-actions { opacity: 0; transition: opacity 0.15s; }
+  /* the buttons of a note come over its date, so they take no place under the text */
+  .note { padding-bottom: 14px; }
+  .note > .note-actions { position: absolute; top: 5px; right: 6px; margin: 0; border-radius: var(--r-m); background: var(--card); box-shadow: -10px 0 8px var(--card); opacity: 0; transition: opacity 0.15s; }
   .note:hover > .note-actions, .note > .note-actions:focus-within, .note-focused > .note-actions { opacity: 1; }
+  .note > .note-actions .btn { width: 32px; min-width: 32px; min-height: 32px; padding: 0; }
+  .note > .note-actions .btn-small > .icon { display: block; }
+  .note > .note-actions .btn > span { display: none; }
   .book:hover :is(.book-more, .fav-star), .book :is(.book-more, .fav-star):focus-visible { opacity: 1; }
 }
 .recognizer { font-size: var(--fs-s); }
@@ -1291,15 +1329,15 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .recognizer .progress { margin: 0 0 10px; }
 
 /* ---------- books that have a body, and what they stand on ---------- */
-.shelf-grid, .now, .case-card, .case-row, .book-cover { --leaf: #f3eee2; --leaf-line: #cfc7b6; }
-[data-mode='dark'] :is(.shelf-grid, .now, .case-card, .case-row, .book-cover) { --leaf: #bdb7a9; --leaf-line: #87816f; }
+.shelf-grid, .now, .case-card, .case-row, .book-cover, .listen-cover { --leaf: #f3eee2; --leaf-line: #cfc7b6; }
+[data-mode='dark'] :is(.shelf-grid, .now, .case-card, .case-row, .book-cover, .listen-cover) { --leaf: #bdb7a9; --leaf-line: #87816f; }
 /* the pages at the edge and the back cover behind them */
-:is(.shelf-grid .cover-place, .now-cover, .case-row .cover-place, .book-cover) > .cover { border-radius: 2px 5px 5px 2px; box-shadow: 1px 0 0 var(--leaf-line), 2px 0 0 var(--leaf), 3px 0 0 var(--leaf-line), 4px 0 0 var(--leaf), 5px 0 0 #00000052, 7px 4px 12px -3px #0000004a; }
+:is(.shelf-grid .cover-place, .now-cover, .case-row .cover-place, .book-cover, .listen-cover) > .cover { border-radius: 2px 5px 5px 2px; box-shadow: 1px 0 0 var(--leaf-line), 2px 0 0 var(--leaf), 3px 0 0 var(--leaf-line), 4px 0 0 var(--leaf), 5px 0 0 #00000052, 7px 4px 12px -3px #0000004a; }
 /* a book on its own page: the sign says that a press opens it */
-.opens-book { position: relative; }
+.opens-book { position: relative; text-decoration: none; }
 .opens-book > span:not(.cover) { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #ffffffd9; color: #1d1d1f; box-shadow: inset 0 0 0 1px #fff, 0 3px 12px #00000059; transition: scale 0.18s var(--ease); }
 .opens-book:hover > span:not(.cover) { scale: 1.1; }
-[data-eink] :is(.cover-place, .now-cover, .book-cover) > .cover { box-shadow: 0 0 0 1px #000; }
+[data-eink] :is(.cover-place, .now-cover, .book-cover, .listen-cover) > .cover { box-shadow: 0 0 0 1px #000; }
 
 /* a board is seen a little from above: its upper side, far from the light at the wall, and its front edge. no lines go
    across, so the pieces under two books have no seam between them */
@@ -1337,3 +1375,6 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .popover-menu .book-menu button > span small { display: block; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; line-height: 1.3; }
 .empty[role='status'] { animation: appear 0.2s 0.35s both; } /* most pages are ready before it */
 .sample-short { max-height: 132px; margin-bottom: 14px; }
+@media (min-width: 601px) { .page-header .popover-place:has(> .add-books) > .popover-under { right: 0; left: auto; width: 260px; } } /* on a phone it is a sheet */
+.audio-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; padding: 12px 16px; border-radius: var(--r-m); background: var(--pressed); }
+.audio-hint p { flex: 1 1 260px; margin: 0; }

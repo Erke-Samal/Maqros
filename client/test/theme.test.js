@@ -212,6 +212,16 @@ test('things of the library are hidden and shown again', () => {
   assert.deepEqual(withHidden(hidden, 'side', false).hide, LOOK.hide);
 });
 
+test('titles under the covers are seen from the start, and once after the update', () => {
+  assert.ok(!isHidden(LOOK, 'titles'));
+  // before they were hidden from the start, and the whole look was saved with it
+  const old = cleanLook({ ...LOOK, hide: ['side', 'names'] }, null);
+  assert.deepEqual(old.hide, ['side']);
+  // hidden by the reader now: stays so
+  const mine = withHidden(old, 'titles', true);
+  assert.deepEqual(cleanLook(JSON.parse(JSON.stringify(mine)), null).hide, ['side', 'titles']);
+});
+
 test('a deleted theme gives its place back to the one from before', () => {
   const pick = (look, id) => withBefore({ ...look, theme: id }, look);
   const night = pick(LOOK, 'night');

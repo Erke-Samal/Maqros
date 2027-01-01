@@ -11,6 +11,7 @@ import { openUrl } from '#api/platform.js';
 import { isAndroid } from '../utils/device.js';
 import { isStill } from '../utils/moves.js';
 import { holdLinks } from '../utils/press.js';
+import { isAtEnd } from '../utils/reading.js';
 import { seriesFromFile } from '../utils/shelves.js';
 import { isComic } from '../utils/bookFiles.js';
 import { COLORS, SEARCH_COLOR, kindOf } from './colors.js';
@@ -23,11 +24,12 @@ import { loadEngine } from './engine.js';
 import { paintInk } from './ink.js';
 import { pictureAt } from './picture.js';
 import { hitMark, paintPage, pdfPlace, searchPages } from './pageText.js';
+import { cleanLabel, pageSpan, paperPages } from './paperPages.js';
 import { applySettings, markCentered } from './settings.js';
 import { createTouch, sideOf } from './touch.js';
 import { isLive, isPictured, PACES, turnWith } from './turns.js';
 
-const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, asText: false, noText: false, pages: 0, comic: null };
+const LOADING = { status: 'loading', error: '', ebook: null, toc: [], fixed: false, asText: false, noText: false, pages: 0, paper: null, comic: null };
 
 // the end of selecting text is a click too, it must not open a note under the mouse
 const hasSelection = (doc) => !(doc.getSelection()?.isCollapsed ?? true);
@@ -62,9 +64,10 @@ const pageCfi = (page) => `epubcfi(/6/${(page + 1) * 2})`; // a page of a pdf
 // asText = a pdf as flowing text (public/pdf-text.js). its places are the same pages of the pdf as in the other view
 export function useBookView({ ebookId, hostRef, startAt, hit, settings, highlights, ink, active = true, isCopy = false, hideCursor, onOpenNote, onFootnote, onPicture, onKey, onMove, onTap, onMiddle, onPinch, habits, onActive }) {
   const [state, setState] = useState(LOADING);
-  const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range }
+  const [place, setPlace] = useState(null); // where we are: { cfi, fraction, tocItem, section, range, isLast }
   const [selection, setSelection] = useState(null); // selected text: { quote, position, x, y }
   const [canGoBack, setCanGoBack] = useState(false); // after a link or a search result
+  const [before, setBefore] = useState(); // where "Back" leads, the same as place.at
   const [loaded, setLoaded] = useState(0); // 0..1 while the file is coming
   const viewRef = useRef(null);
   const turnRef = useRef(null); // for the buttons of the lower bar and of a phone
@@ -82,6 +85,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   const translation = useRef(''); // the language of the translation that stands on the pages
   const count = useRef(null); // the pages of a text that flows
   const [attempt, setAttempt] = useState(0);
+  const paperRef = useRef(null); // the pages of the printed book, see paperPages.js
   const source = useRef(null); // the book as it is in the file, also when it is shown as flowing text
 
   // events of the book live longer than one render, so they read the newest values from here
@@ -94,6 +98,17 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
   function markOf({ position, quote }) {
     const { book } = viewRef.current;
     return book?.quoteHref && quote && pdfPlace(position) ? book.quoteHref(position, quote) : position;
+  }
+
+  // the page of the printed book where this text stands
+  function paperAt(index, range) {
+    const view = viewRef.current;
+    const page = view.book.placeOf && range ? view.book.placeOf(range).page : index;
+    const own = paperRef.current?.labelOf(page);
+    if (own || !paperRef.current || view.book.placeOf) return own || undefined;
+    const start = view.isFixedLayout ? null : range.cloneRange();
+    start?.collapse(true);
+    return cleanLabel(view.getProgressOf(index, start).pageItem?.label) || undefined;
   }
 
   function hideHit() {
@@ -132,6 +147,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     let pages = { lang: '' }; // the language of the book, and prepare() divides long words
     let timer;
     let unsaved = null;
+    let now; // the place that is on the screen, in short
     let lastWheel = 0;
     let tapUsed = false; // this tap has closed or opened something, so it doesn't turn the page
     const loading = new AbortController(); // a closed reader stops the download
@@ -150,6 +166,16 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     // a phone closes a hidden program without a word
     const flushHidden = () => document.hidden && flush();
 
+    // the place in short: { chapter, page, percent }. the pages of a file say more than its chapters
+    function whereIs({ tocItem, page, section, paper, fraction }) {
+      const isPaged = view.isFixedLayout || Boolean(view.book.placeOf);
+      return {
+        chapter: isPaged ? '' : tocItem?.label?.trim(),
+        page: paper?.page || (isPaged ? (page ?? section.current) + 1 : ''),
+        percent: Math.round((fraction || 0) * 100),
+      };
+    }
+
     function handleRelocate({ detail: engineDetail }) {
       let detail = engineDetail;
       const { book } = view;
@@ -162,10 +188,17 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         }
       }
       if (count.current && !view.isFixedLayout && !book.placeOf && detail.inside) {
-        const { size, spacing, margins, font, flow, columns, bolder, paragraphs, align, hyphens } = latest.current.settings;
-        const look = [size, spacing, margins, font, flow, columns, bolder, paragraphs, align, hyphens, host.clientWidth, host.clientHeight, translation.current].join();
+        const { size, spacing, letters, words, margins, font, flow, columns, bolder, paragraphs, align, hyphens } = latest.current.settings;
+        const look = [size, spacing, letters, words, margins, font, flow, columns, bolder, paragraphs, align, hyphens, host.clientWidth, host.clientHeight, translation.current].join();
         detail = { ...detail, count: count.current.at(look, detail.section.current, detail.inside.part, detail.inside.size) };
       }
+      if (paperRef.current) {
+        const page = detail.page === undefined ? paperAt(detail.section.current, detail.range) : paperRef.current.labelOf(detail.page);
+        detail = { ...detail, paper: { page, shown: pageSpan(page, view.isFixedLayout || book.placeOf ? page : cleanLabel(detail.pageItem?.label)) } };
+      }
+      const open = view.isFixedLayout && !view.renderer.isStrip ? openPages().map(({ index }) => index) : [];
+      detail = { ...detail, at: whereIs(detail), isLast: isAtEnd(detail, open) };
+      now = detail.at;
       setPlace(detail);
       // the text that moves under a finger stays selected
       const chosen = isScrolled() && view.renderer.getContents().find(({ doc }) => doc && hasSelection(doc));
@@ -279,6 +312,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         quote: quote.slice(0, 5000),
         // a page of a pdf has no stable text positions, so the page is remembered
         position: view.isFixedLayout ? view.getCFI(index) : view.book.placeOf?.(range).cfi ?? view.getCFI(index, range),
+        page: paperAt(index, range),
         original: window.foliate.originalText(range.startContainer) || window.foliate.originalText(range.endContainer), // the words belong to a translation
         ...placeOnScreen(range),
         finger,
@@ -428,6 +462,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       let book = await openBook(file);
       if (book.getPageText) addWords(book, await getRecognized(ebookId).catch(() => []));
       source.current = book;
+      paperRef.current = paperPages(book);
       if (ebook.position) saved.current.add(ebook.position);
       let comic = null;
       if (book.rendition?.layout === 'pre-paginated') {
@@ -491,7 +526,11 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
         tapUsed = true;
         latest.current.onOpenNote(note, placeOnScreen(detail.range));
       });
-      view.history.addEventListener('index-change', () => setCanGoBack(view.history.canGoBack));
+      view.history.getPlace = () => now;
+      view.history.addEventListener('index-change', () => {
+        setCanGoBack(view.history.canGoBack);
+        setBefore(view.history.before);
+      });
 
       await view.open(book);
       if (cancelled) return close();
@@ -519,7 +558,7 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
       if (cancelled) return;
       if (hitRef.current) hitRef.current.shown = true;
       opened.current = { columns, asText };
-      setState({ status: 'ready', error: '', ebook, lang: pages.lang || view.language?.canonical || book.wordsLang?.() || '', toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length, comic });
+      setState({ status: 'ready', error: '', ebook, lang: pages.lang || view.language?.canonical || book.wordsLang?.() || '', toc: book.toc ?? [], fixed: view.isFixedLayout, rtl: book.dir === 'rtl', asText: Boolean(textBook), noText, pages: book.pageCount ?? book.sections.length, paper: paperRef.current, comic });
       file.downloadRest?.().catch(() => {}); // the pages still come one by one
     }
 
@@ -698,15 +737,15 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     const view = viewRef.current;
     if (cutsFreely()) {
       const piece = await cutPage(view.book, openPages(), rect);
-      return piece && { jpeg: piece.jpeg, position: view.getCFI(piece.index) };
+      return piece && { jpeg: piece.jpeg, position: view.getCFI(piece.index), page: paperAt(piece.index) };
     }
     const contents = view.isFixedLayout ? openPages() : view.renderer.getContents();
     const piece = await cutElement(contents, rect);
     if (!piece) return null;
-    if (view.isFixedLayout) return { jpeg: piece.jpeg, position: view.getCFI(piece.index) };
+    if (view.isFixedLayout) return { jpeg: piece.jpeg, position: view.getCFI(piece.index), page: paperAt(piece.index) };
     const range = piece.element.ownerDocument.createRange();
     range.selectNode(piece.element);
-    return { jpeg: piece.jpeg, position: view.book.placeOf?.(range).cfi ?? view.getCFI(piece.index, range) };
+    return { jpeg: piece.jpeg, position: view.book.placeOf?.(range).cfi ?? view.getCFI(piece.index, range), page: paperAt(piece.index, range) };
   }
 
   // a page of a scan has got its words
@@ -798,11 +837,11 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     if (view.isFixedLayout) {
       queryRef.current = query;
       repaint();
-      if (view.book.getPageText) yield* searchPages(view.book, query);
+      if (view.book.getPageText) yield* searchPages(view.book, query, state.paper);
       return;
     }
     if (state.asText) {
-      for await (const part of searchPages(view.book, query)) {
+      for await (const part of searchPages(view.book, query, state.paper)) {
         const items = part.items.map((item) => ({ ...item, target: view.book.quoteHref(item.target, query) }));
         for (const { target } of items) {
           foundRef.current.push(target);
@@ -830,5 +869,5 @@ export function useBookView({ ebookId, hostRef, startAt, hit, settings, highligh
     foundRef.current = [];
   }
 
-  return { ...state, place, selection, clearSelection, putTranslations, dropTranslations, widen, goToPage, findPage, isHere, currentZoom, canGoBack, loaded, goTo, cut, cutsFreely, findToCut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
+  return { ...state, place, selection, clearSelection, putTranslations, dropTranslations, widen, goToPage, findPage, isHere, currentZoom, canGoBack, before, loaded, goTo, cut, cutsFreely, findToCut, openPages, source, showWords, reopen, changeComic, isMine, search, stopSearch, view: viewRef, turnSide: (side) => turnRef.current?.side(side), turnPage: (direction) => turnRef.current?.page(direction) };
 }

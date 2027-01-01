@@ -8,7 +8,8 @@ export const hasBackups = true;
 // a restore was put away, damaged = the library could not be read, and the reader has not said yet what to do
 export const getBackups = () => ask('backups');
 export const forgetDamage = () => ask('forget_damage');
-export const saveBackup = (name, books, page) => sendBytes('save_backup', page, { name, books }); // how many books had no file, null = the window was closed
+// how many books had no file, null = the window was closed
+export const saveBackup = (name, { books, audio }, page) => sendBytes('save_backup', page, { name, books, audio });
 export const keepOwnCopy = (page) => sendBytes('keep_own_copy', page);
 // copy = createdAt of an own one, without it a window of the system asks for a file. { missing, folderGone, syncOff } or null
 export const restoreBackup = (page, copy = '') => sendBytes('restore_backup', page, { copy });

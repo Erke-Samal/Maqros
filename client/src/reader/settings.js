@@ -41,17 +41,50 @@ const SYSTEM_FONTS = {
 };
 const MONO = "'JetBrains Mono', 'Adwaita Mono', 'Cascadia Code', Consolas, 'DejaVu Sans Mono', monospace";
 
-export const LINES = { small: 1.35, normal: 1.55, big: 1.85 };
-// gap = empty space at the sides, width = the longest line
-const MARGINS = { small: { gap: '4%', width: '880px' }, normal: { gap: '7%', width: '720px' }, big: { gap: '12%', width: '580px' } };
+// [gap = empty space at the sides, the same on a phone, width = the longest line]
+const MARGINS = [
+  ['2%', '2%', '1040px'],
+  ['4%', '4%', '880px'],
+  ['5.5%', '4.5%', '800px'],
+  ['7%', '5%', '720px'],
+  ['9.5%', '8%', '650px'],
+  ['12%', '12%', '580px'],
+  ['15%', '15%', '500px'],
+  ['18%', '18%', '420px'],
+];
+export function sidesOf(margins, phone) {
+  const [gap, narrow, width] = MARGINS[margins];
+  return { gap: phone ? narrow : gap, width };
+}
+
+// what is changed step by step: the height of a line, the place in MARGINS, more space between letters and words in % of a letter
+const STEPS = {
+  spacing: { from: 1.25, to: 2.15, by: 0.1 },
+  margins: { from: 0, to: MARGINS.length - 1, by: 1 },
+  letters: { from: -2, to: 16, by: 2 },
+  words: { from: -5, to: 50, by: 5 },
+};
+const fits = (settings) => Object.entries(STEPS).every(([key, { from, to }]) => Number.isFinite(settings[key]) && settings[key] >= from && settings[key] <= to && (key !== 'margins' || MARGINS[settings[key]]));
+
+// the same settings come back when there is no step more
+export function stepped(settings, key, way) {
+  const { from, to, by } = STEPS[key];
+  const value = Number(Math.min(to, Math.max(from, settings[key] + way * by)).toFixed(2));
+  return value === settings[key] ? settings : { ...settings, [key]: value };
+}
+
+// before there were only three steps, with names
+const NAMED = { spacing: { small: 1.35, normal: 1.55, big: 1.85 }, margins: { small: 1, normal: 3, big: 5 } };
+const numbered = (saved) => saved && { ...saved, ...Object.fromEntries(Object.entries(NAMED).filter(([key]) => typeof saved[key] === 'string').map(([key, names]) => [key, names[saved[key]]])) };
 
 // ready sets for one press
 export const STYLES = {
-  original: { label: 'As in the book', font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false },
-  classic: { label: 'Classic', font: 'literata', spacing: 'normal', margins: 'normal', align: 'justify', paragraphs: 'indent', bolder: false },
-  modern: { label: 'Modern', font: 'inter', spacing: 'normal', margins: 'normal', align: 'left', paragraphs: 'space', bolder: false },
-  calm: { label: 'Calm', font: 'lora', spacing: 'big', margins: 'big', align: 'left', paragraphs: 'space', bolder: false },
-  compact: { label: 'Compact', font: 'ptserif', spacing: 'small', margins: 'small', align: 'justify', paragraphs: 'indent', bolder: false },
+  original: { label: 'As in the book', font: 'book', spacing: 1.55, margins: 3, letters: 0, words: 0, align: 'book', paragraphs: 'book', bolder: false },
+  classic: { label: 'Classic', font: 'literata', spacing: 1.55, margins: 3, letters: 0, words: 0, align: 'justify', paragraphs: 'indent', bolder: false },
+  modern: { label: 'Modern', font: 'inter', spacing: 1.55, margins: 3, letters: 0, words: 0, align: 'left', paragraphs: 'space', bolder: false },
+  calm: { label: 'Calm', font: 'lora', spacing: 1.85, margins: 5, letters: 0, words: 0, align: 'left', paragraphs: 'space', bolder: false },
+  compact: { label: 'Compact', font: 'ptserif', spacing: 1.35, margins: 1, letters: 0, words: 0, align: 'justify', paragraphs: 'indent', bolder: false },
+  airy: { label: 'Airy', font: 'golos', spacing: 1.75, margins: 3, letters: 4, words: 15, align: 'left', paragraphs: 'space', bolder: false },
 };
 export const hasStyle = (settings, id) => Object.entries(STYLES[id]).every(([key, value]) => key === 'label' || settings[key] === value);
 
@@ -60,8 +93,8 @@ export const hasStyle = (settings, id) => Object.entries(STYLES[id]).every(([key
 // paper: a name from PAPERS, 'theme' (as the program), 'own' (colors) or 'auto' (by the clock)
 // zoom: 'fit-page', 'fit-width' or a number (1 = 100%). columns: pages next to each other
 // crop: pdf, djvu and cbz without their empty margins, on a phone the letters are too small with them. asText: a pdf as text that fits the screen
-const isNarrow = () => globalThis.innerWidth <= 600;
-export const DEFAULTS = { v: 3, paper: 'theme', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 'normal', margins: 'normal', align: 'book', paragraphs: 'book', bolder: false, hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: isNarrow(), asText: false, columns: 2 };
+export const isNarrow = () => globalThis.innerWidth <= 600;
+export const DEFAULTS = { v: 3, paper: 'theme', colors: { bg: '#e4eadb', fg: '#26331f' }, size: 100, font: 'book', spacing: 1.55, margins: 3, letters: 0, words: 0, align: 'book', paragraphs: 'book', bolder: false, hyphens: true, flow: 'paginated', zoom: 'fit-page', crop: isNarrow(), asText: false, columns: 2 };
 
 const bookKey = (ebookId) => `reader-book-${ebookId}`;
 
@@ -77,8 +110,8 @@ export function upgraded(saved) {
 export function loadSettings(ebookId) {
   try {
     const own = ebookId ? localStorage.getItem(bookKey(ebookId)) : null;
-    const saved = { ...DEFAULTS, ...(own ? JSON.parse(own) : upgraded(JSON.parse(localStorage.getItem('reader')))), own: Boolean(own) };
-    const known = (PAPERS[saved.paper] || ['auto', 'own', 'theme'].includes(saved.paper)) && HEX.test(saved.colors.bg) && HEX.test(saved.colors.fg) && LINES[saved.spacing] && MARGINS[saved.margins];
+    const saved = { ...DEFAULTS, ...numbered(own ? JSON.parse(own) : upgraded(JSON.parse(localStorage.getItem('reader')))), own: Boolean(own) };
+    const known = (PAPERS[saved.paper] || ['auto', 'own', 'theme'].includes(saved.paper)) && HEX.test(saved.colors.bg) && HEX.test(saved.colors.fg) && fits(saved);
     return known ? saved : DEFAULTS;
   } catch {
     return DEFAULTS;
@@ -107,7 +140,7 @@ export const PARAGRAPHS = { indent: 'margin-block: 0 !important; text-indent: 1.
 
 // css that goes inside the book. !important, because the book has its own styles
 // fontCss = the files of the reader's own font, empty when it is not on this device
-export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, align, paragraphs, bolder, hyphens }) {
+export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, letters, words, align, paragraphs, bolder, hyphens }) {
   const { kind, bg, fg, link, code, selection = 'hsl(206 90% 60% / 0.35)' } = paperOf({ paper, colors, theme });
   const family = familyOf(font, fontCss);
   return `
@@ -120,7 +153,11 @@ export function bookCss({ paper, colors, theme, size, font, fontCss, spacing, al
     ${['light', 'dark'].includes(kind) ? '' : 'img { mix-blend-mode: multiply; }'} /* a drawing lies on the paper, not in a white box */
     ${family ? `body, p, li, dd, td, h1, h2, h3, h4, blockquote { font-family: ${family} !important; }` : ''}
     a:any-link { color: ${link} !important; }
-    p, li, blockquote, dd { line-height: ${LINES[spacing]}${spacing === 'normal' ? '' : ' !important'}; hyphens: auto; }
+    p, li, blockquote, dd { line-height: ${spacing}${spacing === DEFAULTS.spacing ? '' : ' !important'}; hyphens: auto; }
+    ${letters || words ? `
+    body, p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6 { letter-spacing: ${letters / 100}em !important; word-spacing: ${words / 100}em !important; }
+    :is(p, li, blockquote, dd, td):is(:lang(ar), :lang(fa), :lang(ur)) { letter-spacing: 0 !important; } /* these letters are joined */
+    pre, code, kbd, samp, tt { letter-spacing: 0 !important; word-spacing: 0 !important; }` : ''}
     ${hyphens || align === 'justify' ? '' : 'body, body * { hyphens: none !important; }'}
     h1, h2, h3, h4, h5, h6 { hyphens: none !important; }
     ${align === 'book' ? '' : `html[data-marked] :is(p, li, blockquote, dd):not([data-centered]) { text-align: ${align === 'left' ? 'start' : 'justify'} !important; }`}
@@ -166,9 +203,8 @@ export function applySettings(view, settings) {
     renderer.crop = (settings.crop && view.book.cropBox) || null;
     return;
   }
-  const { gap, width } = MARGINS[settings.margins];
-  // a phone is narrow, there the sides are a little smaller
-  set('gap', settings.margins === 'normal' && window.innerWidth <= 600 ? '5%' : gap);
+  const { gap, width } = sidesOf(settings.margins, isNarrow());
+  set('gap', gap);
   set('max-column-count', settings.columns);
   set('max-inline-size', width);
   set('flow', settings.flow);

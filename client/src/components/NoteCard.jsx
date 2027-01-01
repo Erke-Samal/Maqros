@@ -2,20 +2,27 @@
 // Additional terms under section 7: see NOTICE
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { inTrash } from '../utils/trash.js';
 import { useApp } from '../context/AppContext.js';
-import { askNote, deleteNote, hasCards, pictureUrl, setNoteColor, updateNote } from '#api/libraryApi.js';
+import { askNote, deleteNote, hasCards, hasTrash, pictureUrl, setNoteColor, updateNote } from '#api/libraryApi.js';
 import { t } from '../i18n/index.js';
 import { formatDate } from '../utils/format.js';
 import { finishTrash, restoreNote, trashNote } from '../utils/noteTrash.js';
+import { isAudioPlace } from '../listen/timeline.js';
+import { placeName } from '../utils/reference.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import { colorOf } from '../reader/colors.js';
-import { usePhone } from '../utils/useWide.js';
 import ExportDialog from './ExportDialog.jsx';
 import Icon from './Icon.jsx';
 import LinkDialog from './LinkDialog.jsx';
 import Popover from './Popover.jsx';
 
 const LONG = 320; // letters, a longer quote is shown in part
+
+// with a mouse only the icon is drawn, with a finger only the name
+const Action = ({ icon, name, onClick }) => (
+  <button type="button" className="btn btn-flat btn-small" aria-label={name} title={name} onClick={onClick}><Icon name={icon} size={16} /><span>{name}</span></button>
+);
 
 // a bookmark, a quote with a comment or a thought. used in the reader and on the notes page
 // onGo = show this place in the book, onLinked = the other note has a new link too
@@ -25,7 +32,6 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
   const [asking, setAsking] = useState(null); // the question while I write it
   const [linking, setLinking] = useState(false);
   const [whole, setWhole] = useState(false);
-  const phone = usePhone();
   const [exporting, setExporting] = useState(false);
 
   async function save(e) {
@@ -61,10 +67,10 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
   function remove() {
     trashNote(note.id, () => deleteNote(note.id), (err) => toast(err.message));
     onDeleted(note.id);
-    toast(t('Note deleted'), { label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
+    toast(note.kind === 'bookmark' && !note.text ? t('Note deleted') : hasTrash ? inTrash(t('The note is in the trash')) : t('Note deleted'), { label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
   }
 
-  // a phone has no place for all of them in a row
+  // the card is narrow, so these are under the dots
   const rest = [
     hasCards && (note.quote || note.text || note.hasPicture) && { id: 'question', icon: 'review', name: t('Question'), run: () => setAsking(note.question ?? '') },
     hasCards && { id: 'link', icon: 'link', name: t('Link'), run: () => setLinking(true) },
@@ -77,7 +83,7 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
     <li className={`note note-${note.kind}${focused ? ' note-focused' : ''}`} id={`note-${note.id}`}>
       <p className="note-meta">
         <Icon name={{ bookmark: 'bookmark', highlight: 'comment', thought: 'note' }[note.kind]} size={14} />
-        <span>{(showBook && note.bookTitle) || note.chapter || (note.kind === 'thought' ? t('Thought') : t('Bookmark'))}</span>
+        <span>{(showBook && note.bookTitle) || placeName(note) || (note.kind === 'thought' ? t('Thought') : t('Bookmark'))}</span>
         <time>{formatDate(note.createdAt)}</time>
       </p>
       {asking === null ? (
@@ -131,27 +137,18 @@ export default function NoteCard({ note, onGo, onSaved, onDeleted, onLinked, sho
 
       {draft === null && asking === null && !note.saving && (
         <div className="note-actions">
-          {onGo && note.position && (
-            <button type="button" className="btn btn-flat btn-small" onClick={() => onGo(note)}>{t('Go to page')}</button>
-          )}
-          <button type="button" className="btn btn-flat btn-small" onClick={() => setDraft(note.text ?? '')}>
-            {note.text ? t('Edit') : t('Comment')}
-          </button>
-          {phone ? (
-            <Popover quiet icon="more" label={t('More')}>
-              {(close) => (
-                <>
-                  {note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={(color) => { close(); changeColor(color); }} />}
-                  <div className="book-menu">
+          {onGo && note.position && <Action icon="send" name={isAudioPlace(note.position) ? t('Listen from here') : t('Go to page')} onClick={() => onGo(note)} />}
+          <Action icon="edit" name={note.text ? t('Edit') : t('Comment')} onClick={() => setDraft(note.text ?? '')} />
+          <Popover quiet icon="more" label={t('More')}>
+            {(close) => (
+              <>
+                {note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={(color) => { close(); changeColor(color); }} />}
+                <div className="book-menu">
                   {rest.map(({ id, icon, name, run }) => <button key={id} type="button" onClick={() => { close(); run(); }}><Icon name={icon} size={18} /> {name}</button>)}
-                  </div>
-                </>
-              )}
-            </Popover>
-          ) : rest.map(({ id, icon, name, run }) => (id === 'delete' ? (
-            <button key={id} type="button" className="btn btn-flat btn-small btn-icon" onClick={run} aria-label={name} title={t('Delete')}><Icon name={icon} size={15} /></button>
-          ) : <button key={id} type="button" className="btn btn-flat btn-small" onClick={run}>{name}</button>))}
-          {!phone && note.kind === 'highlight' && <ColorDots label={t('Color')} value={note.color} onPick={changeColor} />}
+                </div>
+              </>
+            )}
+          </Popover>
         </div>
       )}
       {linking && <LinkDialog note={note} onLinked={onLinked} onClose={() => setLinking(false)} />}

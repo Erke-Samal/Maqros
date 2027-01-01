@@ -2,6 +2,7 @@
 // Additional terms under section 7: see NOTICE
 // the whole library in one file, and back
 import { useEffect, useState } from 'react';
+import { audioSize } from '#api/audioApi.js';
 import { getBackups, restoreBackup, saveBackup, undoRestore } from '#api/backupApi.js';
 import { useApp } from '../context/AppContext.js';
 import { message, t } from '../i18n/index.js';
@@ -17,6 +18,8 @@ export default function Backups() {
   const { confirm } = useApp();
   const [backups, setBackups] = useState(null);
   const [withBooks, setWithBooks] = useState(true);
+  const [withAudio, setWithAudio] = useState(false);
+  const [sound, setSound] = useState(0); // bytes of the recordings on this device
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(null); // how many books had no file
@@ -24,6 +27,7 @@ export default function Backups() {
 
   useEffect(() => {
     sessionStorage.removeItem(DONE);
+    audioSize().then(setSound).catch(() => {});
     getBackups().then(setBackups).catch((err) => setError(message(err.message)));
   }, []);
 
@@ -41,7 +45,7 @@ export default function Backups() {
     }
   }
 
-  const save = () => run('save', async () => setSaved(await saveBackup(`maqros-${today()}.zip`, withBooks, await packPage())));
+  const save = () => run('save', async () => setSaved(await saveBackup(`maqros-${today()}.zip`, { books: withBooks, audio: withAudio }, await packPage())));
 
   const restore = (copy) => confirm({
     title: t('Restore the library?'),
@@ -73,6 +77,12 @@ export default function Backups() {
         <input type="checkbox" checked={withBooks} disabled={Boolean(busy)} onChange={(e) => setWithBooks(e.target.checked)} />
         {t('With the books')}
       </label>
+      {sound > 0 && (
+        <label className="switch">
+          <input type="checkbox" checked={withAudio} disabled={Boolean(busy)} onChange={(e) => setWithAudio(e.target.checked)} />
+          {t('With the audiobooks, now {size}', { size: formatSize(sound) })}
+        </label>
+      )}
       <div className="settings-row">
         <button type="button" className="btn btn-small btn-primary" disabled={Boolean(busy)} onClick={save}>{busy === 'save' ? t('Please wait…') : t('Save a backup')}</button>
         <button type="button" className="btn btn-small" disabled={Boolean(busy)} onClick={() => restore()}>{busy === 'restore' ? t('Please wait…') : t('Restore from a file')}</button>

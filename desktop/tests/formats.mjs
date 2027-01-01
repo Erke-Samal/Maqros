@@ -43,7 +43,7 @@ test('cbr, cb7 and cbt', { timeout: 90000 }, async (t) => {
       const copy = path.join(dir, `${ending} comic.${ending}`);
       fs.copyFileSync(file(`comic.${ending}`), copy);
       await app.add(copy);
-      await app.read(`${ending} comic`);
+      await app.read(`C${ending.slice(1)} comic`);
       const pages = await app.run(`await sleep(300); return view().book.sections.map((one) => one.id);`);
       assert.deepEqual(pages, ['01.png', '02.PNG', '10.png']);
       await app.run(`const range = $('.reader input[type=range]'); await click('[aria-label="Next page"]'); await until(() => Number(range.value) > 0);`);
@@ -91,7 +91,7 @@ test('a kazakh book gets a font with its letters', { timeout: 60000 }, async (t)
   const app = await open(tempDir(t));
   await app.run(`localStorage.setItem('reader', JSON.stringify({ font: 'serif' }));`);
   await app.add(file('kazakh.txt'));
-  await app.read('kazakh');
+  await app.read('Kazakh');
   await app.run(`const face = () => view().renderer.getContents()[0]?.doc;
     await until(() => face()?.querySelector('p') && face().defaultView.getComputedStyle(face().querySelector('p')).fontFamily.startsWith('MaqrosOwn'));
     await until(() => [...face().fonts].some((font) => font.status === 'loaded'));`);

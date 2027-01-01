@@ -30,7 +30,7 @@ export const ABOUT = {
   'Translation of the chapter': 'The pages are shown in another language, the book itself is not changed',
   'How much to translate': 'One page, a chapter, up to a page or the whole book',
   'Close translation': 'The text is as before. What is translated stays ready',
-  Trash: 'Deleted books wait here for 30 days',
+  Trash: 'Deleted books, notes, words and texts wait here.',
   Theme: 'Colors of the whole program',
   'To a shelf': 'Put the selected books on one of your shelves',
   'Find covers and descriptions': 'They are looked for on the internet by title and author',

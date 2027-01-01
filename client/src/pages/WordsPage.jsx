@@ -7,6 +7,8 @@ import { onSync } from '#api/folderApi.js';
 import { saveDeck } from '#api/platform.js';
 import { getReview, hasReview } from '#api/reviewApi.js';
 import { deleteWord, getWordDeck, getWords, updateWord } from '#api/wordsApi.js';
+import { hasTrash } from '#api/libraryApi.js';
+import { inTrash } from '../utils/trash.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
@@ -93,7 +95,7 @@ export default function WordsPage() {
   function remove({ id, word }) {
     trashNote(id, () => deleteWord(id), (err) => toast(err.message));
     setWords((prev) => prev.filter((w) => w.id !== id));
-    toast(t('Deleted: {title}', { title: word }), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id).then(() => getReview()).then((due) => setToReview(due.length), () => {}) });
+    toast(hasTrash ? inTrash(t('In the trash: {title}', { title: word })) : t('Deleted: {title}', { title: word }), { icon: 'trash', label: t('Undo'), onClick: () => restoreNote(id), onEnd: () => finishTrash(id).then(() => getReview()).then((due) => setToReview(due.length), () => {}) });
   }
 
   const books = [...new Set(words.map((w) => w.bookTitle).filter(Boolean))].sort();

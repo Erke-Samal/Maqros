@@ -10,6 +10,7 @@ import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import NoteCard from '../components/NoteCard.jsx';
+import NoteGrid from '../components/NoteGrid.jsx';
 import NoteMap from '../components/NoteMap.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import Popover from '../components/Popover.jsx';
@@ -177,7 +178,7 @@ export default function NotesPage() {
             </h2>
           )}
           {!closed.has(group.id) && (
-            <ul className="notes notes-wide">
+            <NoteGrid>
               {group.notes.map((note) => (
                 <NoteCard
                   key={note.id}
@@ -190,7 +191,7 @@ export default function NotesPage() {
                   onDeleted={(id) => setNotes((prev) => prev.filter((n) => n.id !== id))}
                 />
               ))}
-            </ul>
+            </NoteGrid>
           )}
         </section>
       ))}

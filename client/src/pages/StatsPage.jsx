@@ -9,6 +9,7 @@ import FetchState from '../components/FetchState.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { locale, t } from '../i18n/index.js';
 import { loadHabits, saveHabits } from '../reader/habits.js';
+import { percentOf } from '../utils/audioBook.js';
 import { formatTime } from '../utils/format.js';
 import { useKept } from '../utils/kept.js';
 import './stats.css';
@@ -16,11 +17,16 @@ import './stats.css';
 // 'T00:00' = local midnight, without it the date would be read as London time
 const formatDay = (day, options) => new Date(`${day}T00:00`).toLocaleDateString(locale(), options);
 
+// reading and listening are one time with books
+const both = ({ seconds, listened = 0 }) => seconds + listened;
+
 function Chart({ days }) {
-  const most = Math.max(...days.map((d) => d.seconds));
+  const most = Math.max(...days.map(both));
   return (
     <ul className="chart">
-      {days.map(({ day, seconds }, i) => {
+      {days.map((one, i) => {
+        const { day } = one;
+        const seconds = both(one);
         const name = `${formatDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${seconds ? formatTime(seconds) : t('no reading')}`;
         return (
           <li key={day} title={name} className={i === days.length - 1 ? 'today' : undefined}>
@@ -52,7 +58,7 @@ function Goal({ seconds }) {
   return (
     <div className="stat-box goal">
       <label>
-        {t('Goal for a day')}
+        <span className="goal-name">{t('Goal for a day')}</span>
         <select value={goal} onChange={change}>
           <option value="0">{t('Off')}</option>
           {[10, 20, 30, 60].map((minutes) => <option key={minutes} value={minutes}>{t('{minutes} min', { minutes })}</option>)}
@@ -79,7 +85,9 @@ export default function StatsPage() {
 
   if (!stats) return <FetchState status={error ? 'error' : 'loading'} error={error} onRetry={load} what="reading time" />;
 
-  const { todaySeconds, streak, finished, days, books } = stats;
+  const { streak, finished, days, books } = stats;
+  const today = stats.todaySeconds + (stats.todayListened ?? 0);
+  const listened = days.reduce((sum, d) => sum + (d.listened ?? 0), 0);
   return (
     <section>
       <PageHeader title={t('Reading time')} />
@@ -90,14 +98,15 @@ export default function StatsPage() {
       ) : (
         <div className="stats">
           <dl className="stat-cards">
-            <div><dt>{t('Today')}</dt><dd>{formatTime(todaySeconds)}</dd></div>
+            <div><dt>{t('Today')}</dt><dd>{formatTime(today)}</dd></div>
             <div><dt>{t('Days in a row')}</dt><dd>{streak}</dd></div>
             <div><dt>{t('Finished')}</dt><dd>{finished}</dd></div>
           </dl>
-          <Goal seconds={todaySeconds} />
+          <Goal seconds={today} />
           <div className="stat-box">
-            <h2>{t('Last 14 days')} <span className="muted">{t('{time} together', { time: formatTime(days.reduce((sum, d) => sum + d.seconds, 0)) })}</span></h2>
+            <h2>{t('Last 14 days')} <span className="muted">{t('{time} together', { time: formatTime(days.reduce((sum, d) => sum + both(d), 0)) })}</span></h2>
             <Chart days={days} />
+            {listened > 0 && <p className="muted">{t('Listened: {time}', { time: formatTime(listened) })}</p>}
           </div>
           <div className="stat-box">
             <h2>{t('Books')}</h2>
@@ -106,9 +115,9 @@ export default function StatsPage() {
                 <li key={book.id}>
                   <Link to={`/read/${book.id}`}>
                     <span className="stat-title">{book.title}</span>
-                    <span className="muted">{[book.author, t('{percent} read', { percent: `${Math.round(book.progress * 100)}%` })].filter(Boolean).join(' · ')}</span>
+                    <span className="muted">{[book.author, t(book.listened > 0 && !book.seconds ? '{percent} listened' : '{percent} read', { percent: percentOf(book) })].filter(Boolean).join(' · ')}</span>
                   </Link>
-                  <b>{formatTime(book.seconds)}</b>
+                  <b>{formatTime(both(book))}</b>
                 </li>
               ))}
             </ul>

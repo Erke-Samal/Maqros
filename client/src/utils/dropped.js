@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 // files that were dropped on the page. a folder is opened too, and only the books in it are taken
-import { isBookFile } from './bookFiles.js';
+import { isAudioFile, isBookFile } from './bookFiles.js';
 
 const isText = (name) => /\.(txt|md|markdown|x?html?)$/i.test(name); // in a folder it is rarely a book
 const read = (work) => new Promise((resolve, reject) => { work(resolve, reject); });
@@ -15,7 +15,7 @@ async function filesIn(folder) {
     for (const entry of entries) {
       if (entry.name.startsWith('.')) continue;
       if (entry.isDirectory) files.push(...await filesIn(entry));
-      else if (isBookFile(entry.name) && !isText(entry.name)) files.push(await read((yes, no) => entry.file(yes, no)));
+      else if ((isBookFile(entry.name) && !isText(entry.name)) || isAudioFile(entry.name)) files.push(await read((yes, no) => entry.file(yes, no)));
     }
   }
 }

@@ -26,6 +26,7 @@
         "img-src": "'self' data: blob: cover: http://cover.localhost",
         "font-src": "'self' data: blob:",
         "connect-src": "'self' data: blob: ipc: http://ipc.localhost",
+        "media-src": "http://127.0.0.1:*",
         "frame-src": "blob:",
         "worker-src": "'self' blob:",
         "object-src": "'none'",
@@ -57,6 +58,7 @@
       { "name": "CBR book", "description": "CBR book", "ext": ["cbr"], "mimeType": "application/vnd.comicbook-rar", "role": "Viewer" },
       { "name": "CB7 book", "description": "CB7 book", "ext": ["cb7"], "mimeType": "application/x-cb7", "role": "Viewer" },
       { "name": "CBT book", "description": "CBT book", "ext": ["cbt"], "mimeType": "application/x-cbt", "role": "Viewer" },
+      { "name": "Audiobook", "description": "Audiobook", "ext": ["m4b"], "mimeType": "audio/x-m4b", "role": "Viewer" },
       { "name": "CHM book", "description": "CHM book", "ext": ["chm"], "mimeType": "application/vnd.ms-htmlhelp", "role": "Viewer" },
       { "name": "PDB book", "description": "PDB book", "ext": ["pdb"], "mimeType": "application/x-aportisdoc", "role": "Viewer" }
     ]

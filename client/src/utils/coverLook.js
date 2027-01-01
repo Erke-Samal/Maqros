@@ -60,3 +60,9 @@ export function isCoverSize({ width, height }, strict = false) {
   const form = height / width;
   return strict ? Math.min(width, height) >= 200 && form >= 1.1 && form <= 2 : Math.min(width, height) >= 90 && form >= 0.6 && form <= 2.6;
 }
+
+// every book stands on the shelf as 2:3. a picture that would lose more than a narrow edge in this form is shown whole
+export function isWhole({ width, height }) {
+  const form = (width / height) * 1.5;
+  return Math.min(form, 1 / form) < 0.84;
+}

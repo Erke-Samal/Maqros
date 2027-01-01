@@ -4,7 +4,7 @@
 
 # Maqros
 
-A reader for EPUB, PDF, DjVu, FB2, MOBI, DOCX and comics, with notes for Obsidian and cards for Anki.
+A reader for EPUB, PDF, DjVu, FB2, MOBI, DOCX, comics and audiobooks, with notes for Obsidian and cards for Anki.
 An app for Linux and Android that works without internet, and a website
 
 ![React 19](https://img.shields.io/badge/React_19-20232a?logo=react)
@@ -36,6 +36,7 @@ has to be hosted.
 | Formats | EPUB, PDF, DjVu, FB2, MOBI, AZW3, DOCX, ODT, RTF, CHM, PDB (Palm), TXT, Markdown, HTML, comics in CBZ, CBR, CB7 and CBT, up to 150 MB per book on the site |
 | Quiet reading | `F` hides everything except the page |
 | Long reading | paper that changes with the time of day, a quiet reminder to rest, a goal for a day, a reading ruler (`R`), a book that moves by itself (`A`), reading aloud with the sentence marked (`S`), a sleep timer and the media keys of the system |
+| Audiobooks | only in the app. An M4B, or a folder with MP3 files as one book: chapters, a speed for every book, a sleep timer that fades out, bookmarks, a list of the places where you stopped, louder sound for a quiet recording. After a pause it goes back a little, and it plays on while you look at other books |
 | Two books | side by side in one window, also the same book twice, to look at the notes at its end without losing the place. More (the three dots), “Another book beside” |
 | Electronic ink | black on white, bigger buttons, nothing moves, one switch in the settings |
 | Turning pages | five ways: the page slides, turns like a leaf of paper, goes off the next one, melts into it, or changes at once. To the side or up and down, slower or faster |
@@ -103,6 +104,7 @@ name of your user and your folders in it. An AppImage and a `.deb` are packed, s
 | Several devices | turn on “Sync between devices” in the same window and carry the whole folder with [Syncthing](https://syncthing.net) or a cloud. On the other device choose the same folder and turn it on too. Notes, words, places and reading time go into `maqros-sync` next to the books. These files can be put under a password: set the same one on every device. The books themselves stay ordinary files, and a cloud may keep old copies from before the password |
 | Drawing with a pen (`P`) | on the pages of a PDF, DjVu or comic, only in the app. After the first touch of a real pen a finger moves the page and draws nothing. A picture cut out for a card has no lines on it |
 | Reading aloud | Settings → Voices for reading aloud: voices for Kazakh, Russian and English, 25–65 MB each, only on a computer. A voice is downloaded once from GitHub, then it reads without internet and the text stays on this device. Without them the voice of the system reads: on Linux it needs `speech-dispatcher` (the app uses the voice chosen there) or `espeak-ng`, Windows, Android and browsers have their own |
+| Audiobooks | the plus in the library → Audiobook: files or Audiobook: folder. The recordings are copied into the library, and a free place on the disk is checked first. They are big, so they go to other devices only if you allow it next to “Sync between devices”; the place, the speed and the bookmarks go always. On Linux the sound needs GStreamer: `gst-plugins-good` for MP3 and `gst-libav` for M4B |
 | KOReader | copy `koreader/maqros.koplugin` into the `plugins` folder of KOReader and open a book from the books folder. The reading place, highlights and bookmarks go both ways, words go from KOReader to Maqros. It works by itself when a book is opened and closed, or from Tools → Maqros. Places work in EPUB, PDF and DjVu, in other formats only words. It cannot read files under a password |
 | Free books | Find books in the side bar. The words of your search go to Project Gutenberg and Wikisource, only when you press the button. Before a file is added, Maqros checks that a book has come and there are no programs inside. This does not replace an antivirus |
 | Catalogs | Find books → Add a catalog: the address of an OPDS catalog. If a link leads to another site, it asks you first. A password of a catalog is kept on this device as ordinary text |

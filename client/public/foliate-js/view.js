@@ -1,6 +1,7 @@
 import { openZip } from '../unpack-limits.js'
 import * as CFI from './epubcfi.js'
 import { TOCProgress, SectionProgress } from './progress.js'
+import { History } from './history.js' // Maqros
 import { Overlayer } from './overlayer.js'
 import { textWalker } from './text-walker.js'
 import { cfiFilter, toOriginal } from '../translated.js' // Maqros
@@ -153,48 +154,6 @@ class CursorAutohider {
     }
 }
 
-class History extends EventTarget {
-    #arr = []
-    #index = -1
-    pushState(x) {
-        const last = this.#arr[this.#index]
-        if (last === x || last?.fraction && last.fraction === x.fraction) return
-        this.#arr[++this.#index] = x
-        this.#arr.length = this.#index + 1
-        this.dispatchEvent(new Event('index-change'))
-    }
-    replaceState(x) {
-        const index = this.#index
-        this.#arr[index] = x
-    }
-    back() {
-        const index = this.#index
-        if (index <= 0) return
-        const detail = { state: this.#arr[index - 1] }
-        this.#index = index - 1
-        this.dispatchEvent(new CustomEvent('popstate', { detail }))
-        this.dispatchEvent(new Event('index-change'))
-    }
-    forward() {
-        const index = this.#index
-        if (index >= this.#arr.length - 1) return
-        const detail = { state: this.#arr[index + 1] }
-        this.#index = index + 1
-        this.dispatchEvent(new CustomEvent('popstate', { detail }))
-        this.dispatchEvent(new Event('index-change'))
-    }
-    get canGoBack() {
-        return this.#index > 0
-    }
-    get canGoForward() {
-        return this.#index < this.#arr.length - 1
-    }
-    clear() {
-        this.#arr = []
-        this.#index = -1
-    }
-}
-
 const languageInfo = lang => {
     if (!lang) return {}
     try {
@@ -337,9 +296,10 @@ export class View extends HTMLElement {
             ? CFI.joinIndir(this.getCFI(index), `epubcfi(/4/2@0:${Math.round(part * 1000) / 10})`)
             : this.getCFI(index, range)
         this.lastLocation = { ...progress, tocItem, pageItem, cfi, range, inside: { part: fraction, size } } // Maqros: inside
+        this.#emit('relocate', this.lastLocation)
+        // Maqros: after the event, so `history.getPlace` tells about the new page
         if (reason === 'snap' || reason === 'page' || reason === 'scroll')
             this.history.replaceState(cfi)
-        this.#emit('relocate', this.lastLocation)
     }
     #onLoad({ doc, index }) {
         // set language and dir if not already set
@@ -491,10 +451,10 @@ export class View extends HTMLElement {
             console.error(`Could not go to ${target}`)
         }
     }
-    async goToFraction(frac) {
+    async goToFraction(frac, pull) { // Maqros: pull
         const [index, anchor] = this.#sectionProgress.getSection(frac)
         await this.renderer.goTo({ index, anchor })
-        this.history.pushState({ fraction: frac })
+        this.history.pushState({ fraction: frac, pull })
     }
     async select(target) {
         try {

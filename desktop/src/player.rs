@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
-// reading aloud as a player of the system: the keys of a keyboard and of headphones, the panel of the desktop and its
+// what sounds as a player of the system, a voice or an audiobook: the keys of a keyboard and of headphones, the panel of the desktop and its
 // lock screen talk to it (MPRIS). the page hears maqros-player and decides itself. Android has PlayerService.kt
+use crate::audio::Place;
 use maqros_core::{Error, Result};
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
 use tauri::{AppHandle, Manager};
 use zbus::blocking::{Connection, connection::Builder};
+use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{ObjectPath, Value};
 use zbus::{block_on, interface};
 
@@ -19,9 +23,11 @@ pub struct Playing {
     pub author: String,
     pub cover: Option<PathBuf>,
     pub playing: bool,
+    /// Inside the chapter. A voice has none.
+    pub place: Option<Place>,
 }
 
-/// It is on the bus only while a book is read aloud, or an empty player would stay in the panel.
+/// It is on the bus only while a book is open for listening, or an empty player would stay in the panel.
 #[derive(Default)]
 pub struct Player(Mutex<Option<Connection>>);
 
@@ -31,7 +37,7 @@ impl Player {
         if let Some(bus) = &*bus {
             return change(bus, now).map_err(failed);
         }
-        let controls = Controls { app: app.clone(), now };
+        let controls = Controls { app: app.clone(), now, since: Instant::now(), track: 1 };
         let new = || -> zbus::Result<Connection> {
             Builder::session()?
                 .serve_at(PATH, Program { app: app.clone() })?
@@ -54,16 +60,68 @@ impl Player {
 fn change(bus: &Connection, now: Playing) -> zbus::Result<()> {
     let shown = bus.object_server().interface::<_, Controls>(PATH)?;
     let mut controls = shown.get_mut();
+    let to = shown.signal_emitter();
+    let expected = controls.seconds();
+    let length = |playing: &Playing| playing.place.map(|place| place.length);
+    let is_new = controls.now.title != now.title || length(&controls.now) != length(&now);
+    let had_place = controls.now.place.is_some();
     controls.now = now;
+    controls.since = Instant::now();
+    controls.track += u32::from(is_new);
+    let jumped = is_new || (controls.seconds() - expected).abs() > 1.0;
     block_on(async {
-        controls.metadata_changed(shown.signal_emitter()).await?;
-        controls.playback_status_changed(shown.signal_emitter()).await
+        controls.metadata_changed(to).await?;
+        controls.rate_changed(to).await?;
+        controls.minimum_rate_changed(to).await?;
+        controls.maximum_rate_changed(to).await?;
+        if had_place != controls.now.place.is_some() {
+            controls.can_seek_changed(to).await?;
+        }
+        controls.playback_status_changed(to).await?;
+        // the panel counts the seconds itself and hears only about jumps
+        if jumped && controls.now.place.is_some() { Controls::seeked(to, controls.position()).await } else { Ok(()) }
     })
 }
 
 #[allow(clippy::needless_pass_by_value)] // for map_err
 fn failed(error: zbus::Error) -> Error {
     Error::new(500, error.to_string())
+}
+
+/// WebKit shows its own player for every `<audio>`: a second one, without the slider. No setting switches it off,
+/// but only the process of the page does it. So that process starts with an address of the bus that leads nowhere,
+/// and Maqros gets the right one back as soon as the window is there.
+pub struct QuietPage(Option<OsString>);
+
+const BUS: &str = "DBUS_SESSION_BUS_ADDRESS";
+
+impl QuietPage {
+    pub fn start() -> Self {
+        // the window asks for the bus too, for a screen reader for example. glib keeps one connection for everybody
+        if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
+            std::mem::forget(bus);
+        }
+        let before = std::env::var_os(BUS);
+        // SAFETY: the program is only starting: between start and end nothing but the window is made, and that on
+        // this thread. The plugins have read the address already
+        unsafe { std::env::set_var(BUS, "unix:path=/dev/null") };
+        Self(before)
+    }
+
+    pub fn end(self) {
+        // SAFETY: as in start
+        unsafe {
+            match self.0 {
+                Some(address) => std::env::set_var(BUS, address),
+                None => std::env::remove_var(BUS),
+            }
+        }
+    }
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn micro(seconds: f64) -> i64 {
+    (seconds * MICRO) as i64
 }
 
 struct Program {
@@ -116,23 +174,44 @@ impl Program {
     }
 }
 
+const MICRO: f64 = 1_000_000.0;
+
 struct Controls {
     app: AppHandle,
     now: Playing,
+    /// When `now` was told.
+    since: Instant,
+    /// Grows with every chapter: an order from the bus can be late.
+    track: u32,
 }
 
 impl Controls {
-    /// `what` is always one of the words below, never something from the bus.
     fn tell(&self, what: &str) {
+        self.order(what, None);
+    }
+
+    /// `what` is always one of the words below, never something from the bus.
+    fn order(&self, what: &str, seconds: Option<f64>) {
+        let detail = serde_json::json!({ "what": what, "seconds": seconds });
         if let Some(window) = self.app.get_webview_window("main") {
             drop(
-                window.eval(format!("window.dispatchEvent(new CustomEvent('maqros-player', {{ detail: '{what}' }}))")),
+                window.eval(format!("window.dispatchEvent(new CustomEvent('maqros-player', {{ detail: {detail} }}))")),
             );
         }
     }
+
+    fn seconds(&self) -> f64 {
+        let Some(Place { seconds, length, rate }) = self.now.place else { return 0.0 };
+        let passed = if self.now.playing { self.since.elapsed().as_secs_f64() * rate } else { 0.0 };
+        (seconds + passed).min(length)
+    }
+
+    fn track(&self) -> ObjectPath<'static> {
+        ObjectPath::from_string_unchecked(format!("/app/maqros/reader/track/{}", self.track))
+    }
 }
 
-/// One sentence is one step. A voice has no length and no place in seconds.
+/// One step is a sentence or some seconds, the page knows. A voice has no length and no place in seconds.
 #[interface(name = "org.mpris.MediaPlayer2.Player")]
 #[allow(clippy::unused_self)]
 impl Controls {
@@ -160,9 +239,24 @@ impl Controls {
         self.tell("previous");
     }
 
-    fn seek(&self, _offset: i64) {}
+    /// Also over the ends of the chapter.
+    #[allow(clippy::cast_precision_loss)]
+    fn seek(&self, offset: i64) {
+        if self.now.place.is_some() {
+            self.order("by", Some(offset as f64 / MICRO));
+        }
+    }
 
-    fn set_position(&self, _track: ObjectPath<'_>, _position: i64) {}
+    #[allow(clippy::needless_pass_by_value, clippy::cast_precision_loss)]
+    fn set_position(&self, track: ObjectPath<'_>, position: i64) {
+        let seconds = position as f64 / MICRO;
+        if track == self.track() && self.now.place.is_some_and(|place| (0.0..=place.length).contains(&seconds)) {
+            self.order("to", Some(seconds));
+        }
+    }
+
+    #[zbus(signal)]
+    async fn seeked(to: &SignalEmitter<'_>, position: i64) -> zbus::Result<()>;
 
     fn open_uri(&self, _uri: &str) {}
 
@@ -174,9 +268,12 @@ impl Controls {
     #[zbus(property)]
     fn metadata(&self) -> HashMap<&'static str, Value<'_>> {
         let mut about = HashMap::from([
-            ("mpris:trackid", ObjectPath::from_static_str_unchecked("/app/maqros/reader/book").into()),
+            ("mpris:trackid", self.track().into()),
             ("xesam:title", Value::from(self.now.title.as_str())),
         ]);
+        if let Some(place) = self.now.place {
+            about.insert("mpris:length", micro(place.length).into());
+        }
         if !self.now.author.is_empty() {
             about.insert("xesam:artist", vec![self.now.author.as_str()].into());
         }
@@ -188,17 +285,18 @@ impl Controls {
 
     #[zbus(property)]
     fn rate(&self) -> f64 {
-        1.0
+        self.now.place.map_or(1.0, |place| place.rate)
     }
 
+    /// The same as the rate = it is changed only in Maqros.
     #[zbus(property)]
     fn minimum_rate(&self) -> f64 {
-        1.0
+        self.rate()
     }
 
     #[zbus(property)]
     fn maximum_rate(&self) -> f64 {
-        1.0
+        self.rate()
     }
 
     #[zbus(property)]
@@ -208,7 +306,7 @@ impl Controls {
 
     #[zbus(property(emits_changed_signal = "false"))]
     fn position(&self) -> i64 {
-        0
+        micro(self.seconds())
     }
 
     #[zbus(property)]
@@ -233,7 +331,7 @@ impl Controls {
 
     #[zbus(property)]
     fn can_seek(&self) -> bool {
-        false
+        self.now.place.is_some()
     }
 
     #[zbus(property(emits_changed_signal = "const"))]

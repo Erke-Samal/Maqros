@@ -97,7 +97,7 @@ test('the pages and the scroll begin with the same words', { timeout: 60000 }, a
   const [title] = await app.run(`go('/library/all'); await until(() => titles().length); return titles()`);
   const out = await app.run(`(await until(() => bookLink((name) => name === arguments[0]))).click(); await until(() => view()?.lastLocation); await sleep(600);
     const words = () => view().lastLocation.range.toString().replace(/[\\u00ad\\s]+/g, '');
-    const layout = async (name) => { $('[aria-label="Text and page settings"]').click(); (await until(() => byText('.popover button', name))).click(); await sleep(900); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await sleep(500); };
+    const layout = async (name) => { $('[aria-label="Text and page settings"]').click(); await until(() => $('.popover')); await sleep(300); byText('.popover button', 'Customize')?.click(); (await until(() => byText('.popover button', name))).click(); await sleep(900); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); await sleep(500); };
     const out = [];
     for (const place of [0.2, 0.537, 0.71]) {
       await view().goToFraction(place); await sleep(500); const page = words().slice(0, 25);

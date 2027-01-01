@@ -65,10 +65,10 @@ export async function upload(req, res) {
 }
 
 // PATCH { title, author } from the "Edit" dialog
-// PATCH { favorite: true } the star
+// PATCH { favorite: true } the star, { finished: true } the book is read
 // PATCH { position, progress } from the reader while you turn pages
 export async function update(req, res) {
-  const { title, author, favorite, position, progress } = req.body ?? {};
+  const { title, author, favorite, finished, position, progress } = req.body ?? {};
   if (title !== undefined) {
     if (!cleanTitle(title)) throw new HttpError(400, "check the fields", { title: "write a title" });
     const { id } = await myBook(req);
@@ -79,6 +79,12 @@ export async function update(req, res) {
     if (typeof favorite !== "boolean") throw new HttpError(400, "favorite must be true or false");
     const { id } = await myBook(req);
     await ebooks.saveFavorite(id, favorite);
+    return res.json(await ebooks.findById(id));
+  }
+  if (finished !== undefined) {
+    if (typeof finished !== "boolean") throw new HttpError(400, "finished must be true or false");
+    const { id } = await myBook(req);
+    await ebooks.saveFinished(id, finished);
     return res.json(await ebooks.findById(id));
   }
   if (typeof position !== "string" || !position || position.length > 2000) {

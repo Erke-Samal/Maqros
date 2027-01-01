@@ -45,6 +45,9 @@ export const ownMenu = () => {};
 export const canTurnScreen = false; // a browser turns with its window
 export const turnScreen = () => {};
 
+export const canSetLight = false; // a page may not change the light of the screen
+export const setLight = () => {};
+
 export const hasVolumeKeys = false; // a browser does not give them to a page
 export const onVolume = () => () => {};
 

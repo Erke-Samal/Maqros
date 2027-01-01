@@ -18,6 +18,7 @@ export default function Popover({ icon, label, quiet, mark, className = quiet ? 
   useLayoutEffect(() => {
     if (!open) return;
     const element = sheet.current;
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // the list ends right under the button: the window must not be cut
     unfold(element, isStill());
     return () => {
       if (!isStill() && element.isConnected && !element.style.translate) foldInto(element); // a finger has moved it away itself

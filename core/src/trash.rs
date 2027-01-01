@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
-//! Deleted books. For 30 days a book keeps everything it had and can come back, after that only a mark stays for the
-//! other devices. Its file in the folder of the reader is never destroyed, it stays in `.deleted`.
+//! What was deleted: books, notes, words and texts. For two weeks, or as long as the reader wants, a book keeps
+//! everything it had and can come back, after that only a mark stays for the other devices. Its file in the folder of the reader is never destroyed, it stays in `.deleted`.
 use crate::books::{BOOK_IDS, Book};
 use crate::db::{Library, now, remove_file};
 use crate::folder::{DELETED, ending, free_name, move_file, readable_name, sha256};
@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
-const KEEP_DAYS: i64 = 30;
+const KEEP_DAYS: i64 = 14;
+const SETTING: &str = "local.trash_days";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,8 +24,39 @@ pub struct TrashedBook {
     pub author: Option<String>,
     pub format: String,
     pub size_bytes: u64,
-    /// After so many days it is deleted forever.
-    pub days_left: i64,
+    /// After so many days it is deleted forever. None = the trash keeps everything.
+    pub days_left: Option<i64>,
+}
+
+/// A note, a word or a text of the reader.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashedThing {
+    /// note, word or draft
+    pub kind: String,
+    pub id: String,
+    /// The first words. Empty for a picture and for a text without a title.
+    pub text: String,
+    pub book: Option<String>,
+    pub has_picture: bool,
+    pub days_left: Option<i64>,
+}
+
+/// Before the row gets its mark: a deleted text is empty.
+pub(crate) fn put_in_trash(db: &Connection, kind: &str, id: &str) -> Result<()> {
+    db.execute("INSERT OR REPLACE INTO trash (kind, id, trashed_at) VALUES (?1, ?2, ?3)", params![kind, id, now()])?;
+    if kind == "draft" {
+        db.execute(
+            "UPDATE trash SET (body, start) = (SELECT body, start FROM drafts WHERE id = ?1)
+             WHERE kind = 'draft' AND id = ?1",
+            [id],
+        )?;
+    }
+    Ok(())
+}
+
+fn days_left(keep: i64, trashed_at: i64) -> Option<i64> {
+    (keep > 0).then(|| (keep - (now() - trashed_at).div_euclid(DAY)).max(1))
 }
 
 /// What is needed to bring a book back.
@@ -45,6 +77,7 @@ fn is_book(path: &Path, id: &str) -> bool {
 pub(crate) fn forget_rows(db: &Connection, id: &str) -> Result<()> {
     db.execute("UPDATE books SET trashed_at = NULL, trash_file = NULL WHERE id = ?1", [id])?;
     db.execute("UPDATE ink SET points = '' WHERE book_id = ?1 AND deleted_at IS NOT NULL AND points <> ''", [id])?;
+    db.execute("DELETE FROM trash WHERE kind = 'note' AND id IN (SELECT id FROM notes WHERE book_id = ?1)", [id])?;
     db.execute("DELETE FROM reading_state WHERE book_id = ?1", [id])?;
     db.execute("DELETE FROM recognized WHERE book_id = ?1", [id])?;
     Ok(())
@@ -53,21 +86,20 @@ pub(crate) fn forget_rows(db: &Connection, id: &str) -> Result<()> {
 impl Library {
     /// Last deleted first.
     pub fn trash(&mut self) -> Result<Vec<TrashedBook>> {
-        self.forget_old_books()?;
+        self.forget_old()?;
+        let keep = self.trash_days()?;
         let mut books = self.db.prepare_cached(
             "SELECT id, title, author, format, size_bytes, trashed_at FROM books
              WHERE deleted_at IS NOT NULL AND trashed_at IS NOT NULL ORDER BY trashed_at DESC, id",
         )?;
-        let time = now();
         let books = books.query_map([], |row| {
-            let passed = (time - row.get::<_, i64>(5)?).max(0) / DAY;
             Ok(TrashedBook {
                 id: row.get(0)?,
                 title: row.get(1)?,
                 author: row.get(2)?,
                 format: row.get(3)?,
                 size_bytes: row.get(4)?,
-                days_left: (KEEP_DAYS - passed).max(1),
+                days_left: days_left(keep, row.get(5)?),
             })
         })?;
         Ok(books.collect::<rusqlite::Result<_>>()?)
@@ -98,6 +130,9 @@ impl Library {
         let ids = ids.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
         let mut files = Vec::new();
         for id in ids {
+            if self.parts(&id)?.is_some() {
+                continue; // it has its own folder
+            }
             if let Some(book) = self.trashed(&id)?
                 && let Some(path) = self.trashed_file(&id, &book)?
             {
@@ -116,6 +151,12 @@ impl Library {
         let book = self.trashed(id)?.ok_or_else(|| Error::new(404, "this book is not in the trash"))?;
         if self.folder.is_some() {
             self.check_folder()?;
+        }
+        if let Some(parts) = self.parts(id)? {
+            if self.find_audio(id, &parts).is_none() {
+                return Err(Error::new(410, "the files of this book are gone, add them again and the notes come back"));
+            }
+            return self.restore_rows(id, None, book.size);
         }
         let from = self.trashed_file(id, &book)?.ok_or_else(|| {
             Error::new(410, "the file of this book is gone, add the file again and the notes come back")
@@ -202,6 +243,11 @@ impl Library {
 
     /// Deletes a book from the trash forever.
     pub fn forget_book(&mut self, id: &str) -> Result<()> {
+        self.forget(id)?;
+        self.put_audio_away(id)
+    }
+
+    fn forget(&mut self, id: &str) -> Result<()> {
         let book = self.trashed(id)?.ok_or_else(|| Error::new(404, "this book is not in the trash"))?;
         let change = self.db.transaction()?;
         forget_rows(&change, id)?;
@@ -210,13 +256,154 @@ impl Library {
         self.clean_pictures()
     }
 
-    pub(crate) fn forget_old_books(&mut self) -> Result<()> {
+    /// 0 = nothing goes away by itself.
+    pub fn trash_days(&self) -> Result<i64> {
+        let days: Option<String> =
+            self.db.query_row("SELECT value FROM settings WHERE key = ?1", [SETTING], |row| row.get(0)).optional()?;
+        Ok(days.and_then(|days| days.parse().ok()).unwrap_or(KEEP_DAYS))
+    }
+
+    pub fn set_trash_days(&mut self, days: i64) -> Result<()> {
+        if !(0..=3650).contains(&days) {
+            return Err(Error::new(400, "wrong number of days"));
+        }
+        self.db.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, 0)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![SETTING, days.to_string()],
+        )?;
+        Ok(())
+    }
+
+    /// Notes, words and texts, last deleted first. What came back on another device is not here any more.
+    pub fn trashed_things(&mut self) -> Result<Vec<TrashedThing>> {
+        self.forget_old()?;
+        let keep = self.trash_days()?;
+        let mut things = self.db.prepare_cached(
+            "SELECT t.kind, t.id, substr(COALESCE(NULLIF(n.text, ''), NULLIF(n.quote, ''), NULLIF(n.question, ''), ''), 1, 300)
+               AS text, b.title AS book, COALESCE(n.has_picture, 0) AS has_picture, t.trashed_at AS time
+             FROM trash t JOIN notes n ON n.id = t.id LEFT JOIN books b ON b.id = n.book_id
+             WHERE t.kind = 'note' AND n.deleted_at IS NOT NULL
+             UNION ALL
+             SELECT t.kind, t.id, w.word, b.title, 0, t.trashed_at
+             FROM trash t JOIN words w ON w.id = t.id LEFT JOIN books b ON b.id = w.book_id
+             WHERE t.kind = 'word' AND w.deleted_at IS NOT NULL
+             UNION ALL
+             SELECT t.kind, t.id, d.title, NULL, 0, t.trashed_at
+             FROM trash t JOIN drafts d ON d.id = t.id WHERE t.kind = 'draft' AND d.deleted_at IS NOT NULL
+             ORDER BY time DESC, 2",
+        )?;
+        let things = things.query_map([], |row| {
+            Ok(TrashedThing {
+                kind: row.get(0)?,
+                id: row.get(1)?,
+                text: row.get(2)?,
+                book: row.get(3)?,
+                has_picture: row.get(4)?,
+                days_left: days_left(keep, row.get(5)?),
+            })
+        })?;
+        Ok(things.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Is it in the trash, and not alive again? The kind is then one of the three.
+    fn check_thing(&self, kind: &str, id: &str) -> Result<()> {
+        let table = match kind {
+            "note" => "notes",
+            "word" => "words",
+            "draft" => "drafts",
+            _ => return Err(Error::new(404, "this is not in the trash")),
+        };
+        let here = format!(
+            "SELECT 1 FROM trash t JOIN {table} x ON x.id = t.id WHERE t.kind = ?1 AND t.id = ?2 AND x.deleted_at IS NOT NULL"
+        );
+        if self.db.prepare_cached(&here)?.exists([kind, id])? {
+            Ok(())
+        } else {
+            Err(Error::new(404, "this is not in the trash"))
+        }
+    }
+
+    pub fn restore_thing(&mut self, kind: &str, id: &str) -> Result<()> {
+        self.check_thing(kind, id)?;
+        let time = now();
+        let change = self.db.transaction()?;
+        match kind {
+            "note" => {
+                let lost = "SELECT 1 FROM notes n JOIN books b ON b.id = n.book_id WHERE n.id = ?1 AND b.deleted_at IS NOT NULL";
+                if change.prepare(lost)?.exists([id])? {
+                    return Err(Error::new(409, "the book of this note is deleted too, return the book first"));
+                }
+                change.execute(
+                    "UPDATE notes SET deleted_at = NULL, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
+                    params![id, time],
+                )?;
+            }
+            "word" => {
+                let again =
+                    "SELECT 1 FROM words old JOIN words new ON new.lang = old.lang AND new.word_key = old.word_key
+                             WHERE old.id = ?1 AND new.deleted_at IS NULL";
+                if change.prepare(again)?.exists([id])? {
+                    return Err(Error::new(409, "this word is already in your list"));
+                }
+                change.execute(
+                    "UPDATE words SET deleted_at = NULL, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
+                    params![id, time],
+                )?;
+            }
+            _ => {
+                change.execute(
+                    "UPDATE drafts SET (body, start) = (SELECT body, start FROM trash WHERE kind = 'draft' AND id = ?1),
+                       deleted_at = NULL, updated_at = MAX(?2, updated_at + 1) WHERE id = ?1",
+                    params![id, time],
+                )?;
+            }
+        }
+        change.execute("DELETE FROM trash WHERE kind = ?1 AND id = ?2", [kind, id])?;
+        Ok(change.commit()?)
+    }
+
+    pub fn forget_thing(&mut self, kind: &str, id: &str) -> Result<()> {
+        self.check_thing(kind, id)?;
+        self.db.execute("DELETE FROM trash WHERE kind = ?1 AND id = ?2", [kind, id])?;
+        self.clean_pictures()
+    }
+
+    /// Everything in the trash is deleted forever.
+    pub fn empty_trash(&mut self) -> Result<()> {
+        for book in self.trash()? {
+            self.forget_book(&book.id)?;
+        }
+        self.db.execute("DELETE FROM trash", [])?;
+        self.clean_pictures()
+    }
+
+    /// How many things were deleted forever because their time was over, since the last question.
+    pub fn take_gone(&mut self) -> usize {
+        std::mem::take(&mut self.gone)
+    }
+
+    pub(crate) fn forget_old(&mut self) -> Result<()> {
+        let keep = self.trash_days()?;
+        if keep == 0 {
+            return Ok(());
+        }
+        let time = now() - keep * DAY;
         let old: Vec<String> = {
             let mut old =
                 self.db.prepare_cached("SELECT id FROM books WHERE trashed_at < ?1 AND deleted_at IS NOT NULL")?;
-            let old = old.query_map([now() - KEEP_DAYS * DAY], |row| row.get(0))?;
+            let old = old.query_map([time], |row| row.get(0))?;
             old.collect::<rusqlite::Result<_>>()?
         };
-        old.iter().try_for_each(|id| self.forget_book(id))
+        for id in old {
+            self.forget(&id)?; // the common folder waits for the next sync
+            self.gone += 1;
+        }
+        let things = self.db.execute("DELETE FROM trash WHERE trashed_at < ?1", [time])?;
+        if things > 0 {
+            self.gone += things;
+            self.clean_pictures()?;
+        }
+        Ok(())
     }
 }

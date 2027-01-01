@@ -2,27 +2,30 @@
 // Additional terms under section 7: see NOTICE
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { inTrash } from '../utils/trash.js';
 import BesideDialog from '../components/BesideDialog.jsx';
 import { useApp } from '../context/AppContext.js';
 import { readerTheme } from '../themes.js';
 import { actionOf, withKey } from '../utils/keys.js';
 import { lastLibrary } from '../utils/goBack.js';
 import { bookIsReady } from '../utils/openBook.js';
-import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, parseId, setNoteColor, setNoteStyle } from '#api/libraryApi.js';
+import { askNote, canDraw, createNote, createPicture, deleteNote, getNotes, hasCards, hasTrash, parseId, setNoteColor, setNoteStyle } from '#api/libraryApi.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
-import { copyPicture, copyText, fullScreen, isApp, openInAnki, ownMenu, ownsMenu, paintBars, quit, saveFile, sharePicture, turnScreen } from '#api/platform.js';
+import { copyPicture, copyText, fullScreen, isApp, openInAnki, ownMenu, ownsMenu, paintBars, quit, saveFile, setLight, sharePicture, turnScreen } from '#api/platform.js';
 import Dialog from '../components/Dialog.jsx';
 import ExportDialog from '../components/ExportDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
 import Icon from '../components/Icon.jsx';
 import { message, t } from '../i18n/index.js';
 import { loadLook, pageLookOf } from '../theme.js';
+import { barsAfter } from '../reader/edgeBars.js';
 import ColorDots from '../reader/ColorDots.jsx';
 import CutLayer from '../reader/CutLayer.jsx';
 import Footnote from '../reader/Footnote.jsx';
 import Lookup from '../reader/Lookup.jsx';
 import PenLayer from '../reader/PenLayer.jsx';
 import PictureView from '../reader/PictureView.jsx';
+import PlaceLine from '../reader/PlaceLine.jsx';
 import TranslationBar from '../reader/TranslationBar.jsx';
 import ReaderPanel from '../reader/ReaderPanel.jsx';
 import ReaderMore from '../reader/ReaderMore.jsx';
@@ -32,18 +35,19 @@ import NotePeek from '../reader/NotePeek.jsx';
 import Ribbon from '../reader/Ribbon.jsx';
 import Ruler from '../reader/Ruler.jsx';
 import SelectionMenu from '../reader/SelectionMenu.jsx';
-import { LINES, loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
+import { loadSettings, OWN_FONT, paperOf, saveSettings } from '../reader/settings.js';
 import { PACE, useAutoRead } from '../reader/useAutoRead.js';
 import { VOICE, useReadAloud } from '../reader/useReadAloud.js';
 import { canSpeak } from '../reader/speech.js';
 import { useFontCss } from '../utils/fonts.js';
 import { useBookView } from '../reader/useBookView.js';
+import { useFinished } from '../reader/useFinished.js';
 import { useFurther } from '../reader/useFurther.js';
 import { useFonts } from '../reader/useFonts.js';
 import { toCanvas } from '../reader/cut.js';
 import { useInk } from '../reader/useInk.js';
 import { useIdle } from '../reader/useIdle.js';
-import { loadHabits, saveHabits } from '../reader/habits.js';
+import { loadHabits, saveHabits, windowLight } from '../reader/habits.js';
 import { useAutoPaper } from '../reader/useAutoPaper.js';
 import SleepTimer from '../reader/SleepTimer.jsx';
 import AwakeNote from '../reader/AwakeNote.jsx';
@@ -56,33 +60,34 @@ import { useVolumeKeys } from '../reader/useVolumeKeys.js';
 import { isAndroid } from '../utils/device.js';
 import { finishAllTrash, finishTrash, onRestored, restoreNote, trashNote, withoutTrash } from '../utils/noteTrash.js';
 import { savePlace } from '../utils/lastPlace.js';
+import { backName } from '../utils/reference.js';
 import { safeName } from '../utils/obsidian.js';
 import useBack from '../utils/useBack.js';
-import { usePhone } from '../utils/useWide.js';
+import { usePhone, useSheet } from '../utils/useWide.js';
 import './reader.css';
 import '../reader/turns.css';
 
-// "12 / 1312", type a number and press Enter to go there
-function PageBox({ page, pages, onGo }) {
+// "12 / 1312", type a number and press Enter to go there. paper = the page of the printed book: "xii (24 / 1312)"
+function PageBox({ page, pages, paper, digits, onGo }) {
   const [draft, setDraft] = useState(null); // null = not typing
+  const now = paper ?? String(page);
+  const name = paper === undefined ? t('Page number') : t('Page of the printed book');
   function go(e) {
     e.preventDefault();
-    const number = Number.parseInt(draft, 10);
-    if (number >= 1) onGo(Math.min(number, pages) - 1);
+    if (draft !== null && draft !== now) onGo(draft);
     setDraft(null);
     e.target.elements[0].blur();
   }
   return (
-    <form className="page-box" onSubmit={go}>
-      <input inputMode="numeric" value={draft ?? page} onFocus={(e) => { setDraft(String(page)); e.target.select(); }} onChange={(e) => setDraft(e.target.value)} onBlur={() => setDraft(null)} aria-label={t('Page number')} />
-      / {pages}
+    <form className={`page-box${paper === undefined ? '' : ' page-paper'}`} onSubmit={go}>
+      <input inputMode={digits ? 'numeric' : 'text'} value={draft ?? now} placeholder="–" onFocus={(e) => { setDraft(now); e.target.select(); }} onChange={(e) => setDraft(e.target.value)} onBlur={() => setDraft(null)} aria-label={name} title={name} />
+      {paper === undefined ? `/ ${pages}` : Boolean(page) && `(${page} / ${pages})`}
     </form>
   );
 }
 
 const NOWHERE = new URLSearchParams();
 const REST = 4000; // ms without a touch, then the buttons go away
-const EDGE = 56; // the mouse is so near to the upper or lower edge: the bars come
 const MOST_TICKS = 120; // more chapters would make one gray line
 
 // one book, or two of them side by side. only one is active: it takes the keys and the reading time
@@ -95,6 +100,13 @@ export default function ReaderPage() {
   const [habits, setHabits] = useState(loadHabits);
   const [news, setNews] = useState(null); // { from, ebookId }: a note was changed on that side
   const shared = { focus, setFocus, habits, setHabits, news, two: Boolean(second), onNews: setNews, onActive: setActive };
+
+  // the shelf is as bright as the rest of the phone
+  const light = windowLight(habits);
+  useEffect(() => {
+    setLight(light);
+  }, [light]);
+  useEffect(() => () => setLight(-1), []);
 
   // Esc in full screen is taken by the browser, the page only learns that full screen ended
   useEffect(() => {
@@ -129,6 +141,7 @@ const JUMPED = 10000; // ms
 function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, onBeside, onClose, news, onNews, focus, setFocus, habits, setHabits }) {
   const { toast, hideToast, theme, look: appLook } = useApp();
   const phone = usePhone();
+  const sheet = useSheet();
   // two books have little room, there the bars simply stand
   const layout = two ? 'plain' : pageLookOf(appLook, phone);
   const isDesk = layout === 'desk' && !phone;
@@ -198,8 +211,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     const inside = frame?.getBoundingClientRect();
     const y = (inside ? inside.top + (e.clientY * inside.height) / frame.offsetHeight : e.clientY) - box.top;
     const far = Math.min(y, box.height - y);
-    if (far < EDGE && !bars) setBars('edge');
-    else if (far > EDGE * 2 && bars === 'edge') setBars(false);
+    setBars(barsAfter(bars, { far, onPanel: Boolean(e.target.closest?.('.reader-panel')) }));
   }
 
   function pressMiddle(byMouse) {
@@ -227,6 +239,10 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     onError: (err) => toast(message(err.message)),
   });
   const { further, hide: hideFurther } = useFurther(ebookId, isCopy ? null : place, book.isMine);
+  const ending = useFinished(book.ebook, isCopy ? null : place, {
+    onDone: (on) => toast(on ? t('Read to the end') : t('The mark is removed'), { icon: 'check' }),
+    onError: (err) => toast(message(err.message)),
+  });
   useEffect(() => { // the page was turned
     setLookup(null);
     setFootnote(null);
@@ -253,7 +269,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       clearTimeout(timer);
       timer = setTimeout(() => {
         // a finger leaves its hover on the last button, a mouse really stands there
-        if (window.matchMedia('(hover: hover)').matches && box.querySelector(':is(.reader-bar > *, .bar-tools > *, .float-menu, .auto-bar):hover')) wait();
+        if (window.matchMedia('(hover: hover)').matches && box.querySelector(':is(.reader-bar > *, .bar-tools > *, .float-menu, .float-look, .auto-bar):hover')) wait();
         else setBars(false);
       }, REST);
     };
@@ -300,7 +316,9 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const paged = fixed || asText; // the places are pages of the file
   const page = (place?.page ?? place?.section.current ?? 0) + 1;
   const tocLabel = place?.tocItem?.label?.trim();
-  const chapter = paged ? t('Page {page}', { page }) : tocLabel;
+  const chapter = paged ? t('Page {page}', { page: place?.paper?.page || page }) : tocLabel;
+  // where a note stands. paper = its page in the printed book, on two open pages it can be the other one
+  const whereIs = (paper) => ({ chapter: paged && paper ? t('Page {page}', { page: paper }) : chapter, page: paper });
   const left = paged ? null : place?.time?.total; // minutes, pages of a file are not counted
   useEffect(() => { // the library shows it
     if (place && !isCopy) savePlace(ebookId, { chapter: tocLabel, minutes: left, progress: place.fraction });
@@ -323,8 +341,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
 
   // the note is on the screen at once and is saved after that. note.saving gives the saved one
   function addAtOnce(data) {
-    const saving = createNote({ ebookId, chapter, ...data });
-    const note = { ...data, chapter, id: `new-${crypto.randomUUID()}`, createdAt: new Date().toISOString(), saving };
+    const saving = createNote({ ebookId, ...data });
+    const note = { ...data, id: `new-${crypto.randomUUID()}`, createdAt: new Date().toISOString(), saving };
     putNote(note);
     saving.then(
       (saved) => {
@@ -360,7 +378,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   async function toggleBookmark() {
     if (!bookmark) {
       marked.current = true;
-      offerUndo(t('Bookmark added'), 'bookmark', addAtOnce({ kind: 'bookmark', position: place.cfi }));
+      offerUndo(t('Bookmark added'), 'bookmark', addAtOnce({ kind: 'bookmark', position: place.cfi, ...whereIs(place.paper?.page) }));
       return;
     }
     dropNote(bookmark.id);
@@ -381,22 +399,23 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     }
   }
 
-  function dropWithUndo(note, text = t('Note deleted'), icon = 'trash') {
+  function dropWithUndo(note, text = hasTrash ? inTrash(t('The note is in the trash')) : t('Note deleted'), icon = 'trash') {
     trashNote(note.id, () => deleteNote(note.id).then(tell), (err) => toast(err.message));
     dropNote(note.id);
     toast(text, { icon, label: t('Undo'), onClick: () => restoreNote(note.id), onEnd: () => finishTrash(note.id) });
   }
 
   function highlight(color, style = lastStyle()) {
-    const { quote, position } = selection;
+    const { quote, position, page: paper } = selection;
     rememberColor(color);
-    offerUndo(t('Highlighted'), 'marker', addAtOnce({ kind: 'highlight', quote, position, color, ...(style && { style }) }));
+    offerUndo(t('Highlighted'), 'marker', addAtOnce({ kind: 'highlight', quote, position, ...whereIs(paper), color, ...(style && { style }) }));
   }
 
   // a comment waits for the answer: with an error the dialog stays open and the text is not lost
-  async function addHighlight({ quote, position, text, color, card, picture, anki }) {
+  async function addHighlight({ quote, position, page: paper, text, color, card, picture, anki }) {
+    const where = { ebookId, position, ...whereIs(paper) };
     try {
-      let note = picture ? await createPicture({ ebookId, position, chapter, color }, picture.jpeg) : await createNote({ kind: 'highlight', ebookId, position, chapter, quote, text: card ? '' : text, color });
+      let note = picture ? await createPicture({ ...where, color }, picture.jpeg) : await createNote({ kind: 'highlight', ...where, quote, text: card ? '' : text, color });
       if (card && text.trim()) note = await askNote(note.id, text);
       putNote(note);
       tell();
@@ -422,7 +441,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         return setCutting(false);
       }
       setCutting(false);
-      setComment({ quote: '', position: piece.position, picture: { jpeg: piece.jpeg, url: URL.createObjectURL(piece.jpeg) }, text: '', color: 'blue', card: true });
+      setComment({ quote: '', position: piece.position, page: piece.page, picture: { jpeg: piece.jpeg, url: URL.createObjectURL(piece.jpeg) }, text: '', color: 'blue', card: true });
     } catch {
       toast(t('This picture could not be taken'));
     }
@@ -441,7 +460,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setMoves(auto || aloud.on);
     if (auto || aloud.on) setBars(true); // its buttons are seen for a moment
   }, [auto, aloud.on]);
-  usePlayer({ on: aloud.on, playing: aloud.speaks, book: book.ebook, act: aloud.act });
+  usePlayer({ on: aloud.on, playing: aloud.speaks, book: book.ebook, act: aloud.act, voice: true });
   useEffect(() => {
     ownMenu(active);
     return () => ownMenu(false);
@@ -492,7 +511,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     setAuto(!auto);
   }
 
-  const lines = fixed ? 72 : Math.round(settings.size * 0.16 * LINES[settings.spacing] * 2.4); // two lines and a bit
+  const lines = fixed ? 72 : Math.round(settings.size * 0.16 * settings.spacing * 2.4); // two lines and a bit
 
   // the keys of a book, see utils/keys.js. true = this key is mine, the browser must not use it
   function handleKey(e) {
@@ -636,6 +655,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     saveHabits(next);
   }
 
+  const before = backName(book.before, place?.at ?? {});
+  const backLabel = before ? t('Back · {place}', { place: before }) : t('Return');
   const goBack = () => {
     setJumped(false);
     book.view.current?.history.back();
@@ -644,6 +665,15 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   function goTo(target, note) {
     book.goTo(target, note);
     if (two || window.innerWidth < 800) setTab(null); // the panel covers the book
+  }
+
+  function goToPage(text) {
+    const target = book.paper?.find(text);
+    if (target != null) return goTo(target);
+    const number = Math.min(Number.parseInt(text, 10), pages);
+    if (book.paper || !(number >= 1)) return;
+    if (paged) goTo(number - 1);
+    else book.goToPage(number);
   }
 
   const paper = useMemo(() => paperOf(look), [look]);
@@ -698,26 +728,18 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   };
 
   const isFloating = layout === 'floating';
+  const lookBelow = isFloating && sheet; // the thumb does not reach the top of a phone
+  const lookButton = (className) => (
+    <button type="button" className={className} aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
+      Aa
+    </button>
+  );
   // the place in the book: the lower bar, or a row of the menu
   const line = (
     <>
       <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(-1)} aria-label={book.rtl ? t('Next page') : t('Previous page')}><Icon name="back" /></button>
-      <div className="place-line" dir={book.rtl ? 'rtl' : undefined}>
-        <input
-          type="range"
-          dir={book.rtl ? 'rtl' : undefined}
-          min="0"
-          max="1"
-          step="any"
-          value={place?.fraction ?? 0}
-          disabled={!place}
-          onChange={(e) => { held(); book.view.current?.goToFraction(Number(e.target.value)); }}
-          aria-label={t('Place in the book')}
-          aria-valuetext={paged ? t('Page {page}', { page }) : `${percent}%`}
-        />
-        {ticks.map((part) => <span key={part} aria-hidden="true" style={{ insetInlineStart: `calc(8px + ${part} * (100% - 16px))` }} />)}
-      </div>
-      {(paged || place?.count) && <PageBox page={number} pages={pages} onGo={paged ? goTo : (index) => book.goToPage(index + 1)} />}
+      <PlaceLine place={place} chapter={tocLabel} rtl={book.rtl} ticks={ticks} onMove={(part, pull) => { held(); book.view.current?.goToFraction(part, pull); }} />
+      {(paged || place?.count || book.paper) && <PageBox page={number} pages={pages} paper={book.paper ? place?.paper?.shown ?? '' : undefined} digits={!book.paper || book.paper.onlyNumbers} onGo={goToPage} />}
       <output>{percent}%{!paged && minutes > 0 && <span className="only-wide"> · {t('{minutes} min left in chapter', { minutes })}</span>}</output>
       <button type="button" className="btn btn-flat btn-icon" onClick={() => book.turnSide(1)} aria-label={book.rtl ? t('Previous page') : t('Next page')}><Icon name="next" /></button>
     </>
@@ -726,6 +748,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
     <ReaderMore
       ebookId={ebookId}
       onReturn={book.canGoBack ? () => { setSmall(null); goBack(); } : undefined}
+      before={before}
       onFind={isFloating ? undefined : () => showTab('search')}
       onContents={() => showTab('contents')}
       onNotes={isFloating ? () => showTab('notes') : undefined}
@@ -745,6 +768,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
       cutting={cutting}
       onBeside={() => { setChoosing(true); setSmall(null); }}
       onFocus={toggleFocus}
+      onFinished={book.ebook ? () => { setSmall(null); ending.change(!ending.finished); } : undefined}
+      finished={ending.finished}
     />
   );
 
@@ -761,8 +786,8 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           <button type="button" className="btn btn-flat btn-icon" onClick={onClose} aria-label={t('Close this book')} title={t('Close this book')}><Icon name="close" /></button>
         ) : <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : lastLibrary()} data-back className="btn btn-flat btn-icon" aria-label={t('Back')}><Icon name="back" /></Link>}
         {book.canGoBack && !isFloating && (
-          <button type="button" className="btn btn-flat btn-small" onClick={goBack} aria-label={t('Return')} title={withKey(t('Back to the place before the jump'), 'back')}>
-            <Icon name="undo" size={16} /> <span className="only-wide">{t('Return')}</span>
+          <button type="button" className="btn btn-flat btn-small to-before" onClick={goBack} aria-label={backLabel} title={withKey(t('Back to the place before the jump'), 'back')}>
+            <Icon name="undo" size={16} /> <span className="only-wide">{backLabel}</span>
           </button>
         )}
         <div className="reader-title">
@@ -784,9 +809,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-label={t('Find in the book')} title={withKey(t('Find in the book'), 'find')} onClick={() => showTab(tab === 'search' ? null : 'search')}>
             <Icon name="search" />
           </button>
-          <button type="button" className="btn btn-flat btn-icon" aria-expanded={small === 'look'} aria-label={t('Text and page settings')} title={t('Text and page settings')} onClick={() => setSmall(small === 'look' ? null : 'look')}>
-            Aa
-          </button>
+          {!lookBelow && lookButton('btn btn-flat btn-icon')}
           {!isFloating && <>
             <button type="button" className="btn btn-flat btn-icon on-wide-bar" aria-expanded={tab !== null} aria-label={t('Contents and notes')} title={t('Contents and notes')} onClick={() => showTab(tab ? null : 'contents')}>
               <Icon name="list" />
@@ -861,18 +884,19 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
 
       {isFloating ? (
         <>
+          {lookBelow && lookButton('float-look')}
           <button type="button" className="float-menu" aria-expanded={small === 'more'} aria-label={t('Menu')} title={t('Menu')} onClick={() => setSmall(small === 'more' ? null : 'more')}>
             <Icon name={small === 'more' ? 'close' : 'list'} />
           </button>
           {book.canGoBack && (
-            <button type="button" className={`float-return${jumped ? ' stays' : ''}`} onClick={goBack} aria-label={t('Return')} title={t('Back to the place before the jump')}><Icon name="undo" /></button>
+            <button type="button" className={`float-return${jumped ? ' stays' : ''}`} onClick={goBack} title={t('Back to the place before the jump')}><Icon name="undo" size={18} /> <span>{backLabel}</span></button>
           )}
           {more}
         </>
       ) : <footer className="reader-bar" onPointerDownCapture={held} onKeyDownCapture={held}>{line}</footer>}
 
       {!stands && !barsShown && place && (
-        <div className={`page-foot${fixed ? ' page-foot-over' : settings.flow === 'scrolled' ? ' page-foot-over page-foot-strip' : ''}`} aria-hidden="true">{number ? `${number} / ${pages} · ` : ''}{percent}%</div>
+        <div className={`page-foot${fixed ? ' page-foot-over' : settings.flow === 'scrolled' ? ' page-foot-over page-foot-strip' : ''}`} aria-hidden="true">{place.paper?.shown ? `${t('page {page}', { page: place.paper.shown })} · ` : number ? `${number} / ${pages} · ` : ''}{percent}%</div>
       )}
 
       {further && (
@@ -880,6 +904,13 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
           {t('On another device you have read to {percent}%', { percent: Math.round(further.progress * 100) })}
           <button type="button" onClick={() => { hideFurther(); goTo(further.position); }}>{t('Go there')}</button>
           <button type="button" onClick={hideFurther} aria-label={t('Close')} title={t('Close')}><Icon name="close" size={16} /></button>
+        </div>
+      )}
+      {ending.asks && !further && (
+        <div className="further" role="status">
+          {t('This is the last page')}
+          <button type="button" onClick={() => ending.change(true)}>{t('Mark as finished')}</button>
+          <button type="button" onClick={ending.refuse} aria-label={t('Close')} title={t('Close')}><Icon name="close" size={16} /></button>
         </div>
       )}
 

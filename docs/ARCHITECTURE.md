@@ -293,6 +293,18 @@ this one sounds. The full models are used and not the int8 ones: on an ordinary 
 faster, a sentence is ready in 0.09–0.14 of its own length. After two quiet minutes the model leaves the memory.
 `MAQROS_TEST_SOUND` writes down what would be played, so the tests are silent.
 
+Audiobooks (`client/src/listen`, `core/src/audio*.rs`) are only in the app. A book is one M4B or a folder of files, and its
+place is the number of a file and a second in it, so a wrong length of one MP3 does not move the others. Chapters come from
+the file (`audio_file.rs`, the sound itself is never read) or from the names of the files. The copy goes on without locking
+the library, and a folder that was not finished is deleted.
+
+The sound is an ordinary `<audio>` that belongs to no page, so it plays on while the reader looks at other books. It gets the
+file from `desktop/src/sound.rs`, a small server on 127.0.0.1 with a secret in the address: the protocol of Tauri would hold
+a whole recording in memory. Web Audio is used only for a recording that is made louder. WebKit would show its own player
+in the panel next to ours, `QuietPage` in `desktop/src/player.rs` explains how it is kept away from it.
+
+With sync the place, the speed and the bookmarks always go, the recordings only if the reader allows it on that device.
+
 Lines of a pen (`core/src/ink.rs`, `client/src/reader/ink.js`) are kept only for pages that do not flow. A row is one line, and its
 points are in parts of the page width, so zoom and another screen do not move it. The lines are an svg inside the document of the
 page. With sync every book has its own file of lines, and the lines of two devices come together because nobody ever changes one,

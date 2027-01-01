@@ -14,7 +14,7 @@ Login is an HttpOnly cookie `maqros_session`. Ready requests: [docs/maqros.postm
 | GET | `/api/ebooks` | yes | my library, last opened first | 200, 401 |
 | POST | `/api/ebooks?name=&title=&author=` | yes | body = the file, up to 150 MB | 201, 400, 401, 409, 413 |
 | GET | `/api/ebooks/:id` | owner | book info | 200, 400, 401, 403, 404 |
-| PATCH | `/api/ebooks/:id` | owner | `{ title, author }` or `{ favorite }` | 200, 400, 401, 403, 404 |
+| PATCH | `/api/ebooks/:id` | owner | `{ title, author }`, `{ favorite }` or `{ finished }` | 200, 400, 401, 403, 404 |
 | PATCH | `/api/ebooks/:id` | owner | `{ position, progress }`, sent while reading | 204, 400, 401, 403, 404 |
 | DELETE | `/api/ebooks/:id` | owner | the book and its notes | 204, 401, 403, 404 |
 | GET | `/api/ebooks/:id/file` | owner | the file, or a part of it with a `Range` header | 200, 206, 401, 403, 404, 416 |

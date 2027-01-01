@@ -35,6 +35,12 @@ export async function finishTrash(id) {
 
 export const finishAllTrash = () => Promise.all([...waiting.keys()].map(finishTrash));
 
+// out of the trash, where the core keeps it
+export function cameBack(id) {
+  hidden.delete(id);
+  changed();
+}
+
 // the listener loads the notes again: one of them came back
 export function onRestored(listener) {
   listeners.add(listener);

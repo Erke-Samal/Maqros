@@ -29,6 +29,13 @@ export const hasTrash = false;
 export const getTrash = async () => [];
 export const restoreEbook = async () => null;
 export const forgetEbook = async () => null;
+export const getThings = async () => [];
+export const restoreThing = async () => null;
+export const forgetThing = async () => null;
+export const emptyTrash = async () => null;
+export const getTrashDays = async () => 0;
+export const saveTrashDays = async () => null;
+export const getGone = async () => 0;
 export const coverUrl = (id) => apiUrl(`/api/ebooks/${id}/cover`);
 export const getCover = async (id) => (await fetch(coverUrl(id))).blob();
 

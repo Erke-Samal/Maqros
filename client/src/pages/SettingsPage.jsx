@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { hasBackups } from '#api/backupApi.js';
 import { hasDictionaries } from '#api/dictionaryApi.js';
+import { hasTrash } from '#api/libraryApi.js';
 import ButtonChoice from '../components/ButtonChoice.jsx';
 import { isApp, turnScreen } from '#api/platform.js';
 import { canTranslateChapters } from '#api/translatorApi.js';
@@ -13,6 +14,7 @@ import BackPicture from '../components/BackPicture.jsx';
 import Icon from '../components/Icon.jsx';
 import About from '../components/About.jsx';
 import Backups from '../components/Backups.jsx';
+import TrashSettings from '../components/TrashSettings.jsx';
 import Updates from '../components/Updates.jsx';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import OwnVoices from '../components/OwnVoices.jsx';
@@ -23,7 +25,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import { useApp } from '../context/AppContext.js';
 import { LANGUAGES, t } from '../i18n/index.js';
 import { loadHabits, saveHabits, turnOutside } from '../reader/habits.js';
-import { Choice, FontChoice, PageTurns, Papers, Rest, TextLook, Turning } from '../reader/ReaderSettings.jsx';
+import { Choice, FontChoice, PageTurns, Papers, Rest, Styles, TextLook, Turning } from '../reader/ReaderSettings.jsx';
 import Sample from '../reader/Sample.jsx';
 import { DEFAULTS, loadSettings, saveSettings } from '../reader/settings.js';
 import { getTarget, languageOptions, saveTarget } from '../reader/translator.js';
@@ -188,6 +190,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
                 <span>{t('Text size')} <output className="muted">{settings.size}%</output></span>
                 <input type="range" min="70" max="200" step="10" value={settings.size} onChange={(e) => change({ ...settings, size: Number(e.target.value) })} />
               </label>
+              <Styles settings={settings} onChange={change} />
               <FontChoice settings={settings} onChange={change} />
               <TextLook settings={settings} onChange={change} fonts={[...fonts.keys()]} onAddFonts={addFonts} onDeleteFont={deleteFont} />
             </section>
@@ -242,6 +245,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
                 <input value={vault} placeholder={t('Name of the vault, empty = the last one')} onChange={(e) => { setVaultName(e.target.value); setVault(e.target.value); }} />
               </label>
             </section>
+            {hasTrash && <TrashSettings />}
             {hasBackups && <Backups />}
           </>
         )}

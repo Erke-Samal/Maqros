@@ -97,6 +97,11 @@ test("library: upload, same bytes back, progress, private for others", async () 
   assert.equal((await me("PATCH", url, { position: "x", progress: 7 })).status, 400);
   assert.equal((await me("PATCH", url, { favorite: true })).body.favorite, true);
   assert.equal((await me("PATCH", url, { favorite: "yes" })).status, 400);
+  assert.equal((await me("PATCH", url, { position: "the last page", progress: 1 })).status, 204);
+  assert.equal((await me("GET", url)).body.finished, false); // only the reader knows it
+  assert.equal((await me("PATCH", url, { finished: true })).body.finished, true);
+  assert.equal((await me("PATCH", url, { finished: false })).body.finished, false);
+  assert.equal((await me("PATCH", url, { finished: 1 })).status, 400);
 
   for (const [method, path] of [["GET", url], ["GET", `${url}/file`], ["DELETE", url]]) {
     assert.equal((await other(method, path)).status, 403);

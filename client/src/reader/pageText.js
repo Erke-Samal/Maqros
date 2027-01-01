@@ -97,7 +97,7 @@ export function hitMark(marks, x, y) {
 }
 
 // search page by page. the result looks like the one from foliate-js: { pre, match, post }
-export async function* searchPages(book, query) {
+export async function* searchPages(book, query, paper) {
   const word = query.replace(/\s+/g, ' ').toLowerCase();
   const total = book.pageCount ?? book.sections.length;
   for (let index = 0; index < total; index++) {
@@ -108,6 +108,6 @@ export async function* searchPages(book, query) {
       const end = at + word.length;
       items.push({ target: book.quoteHref ? `epubcfi(/6/${(index + 1) * 2}!/4:${window.foliate.letters(text.slice(0, at)).length})` : index, excerpt: { pre: text.slice(Math.max(0, at - 45), at), match: text.slice(at, end), post: text.slice(end, end + 45) } });
     }
-    yield { progress: (index + 1) / total, label: t('Page {page}', { page: index + 1 }), items };
+    yield { progress: (index + 1) / total, label: t('Page {page}', { page: paper?.labelOf(index) || index + 1 }), items };
   }
 }
