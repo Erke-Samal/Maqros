@@ -13,7 +13,7 @@ import { loadEngine } from './engine.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const failed = new Set(); // these books are tried again after the next start
-const COVERS = 'covers-seen'; // ids of books whose covers were looked at once
+const COVERS = 'covers-seen-900'; // ids of books whose covers were looked at once, and for which width
 const covered = new Set(savedIds());
 let running = null;
 let again = false;

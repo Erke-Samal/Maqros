@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { open, samples, tempDir } from './page.mjs';
 
 const TOOLS = `
@@ -17,7 +18,7 @@ const TOOLS = `
   const set = (value) => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(timer(), value); timer().dispatchEvent(new Event('change', { bubbles: true })); };
 `;
 
-async function start(t) {
+async function start(t, file = 'alice-in-wonderland.epub') {
   const dir = tempDir(t);
   const programs = path.join(dir, 'programs');
   const heard = path.join(dir, 'heard');
@@ -27,7 +28,7 @@ async function start(t) {
 [ "$1" = --cancel ] || { printf '%s\\n' "$7" >> '${heard}'; exec sleep 0.3; }
 `, { mode: 0o755 });
   const app = await open(dir, { env: { PATH: `${programs}:${process.env.PATH}` } });
-  await app.add(path.join(samples, 'alice-in-wonderland.epub'));
+  await app.add(path.join(samples, file));
   const [title] = await app.run('return titles()');
   await app.read(title);
   return {
@@ -113,6 +114,23 @@ test('the buttons of the system', { timeout: 100000 }, async (t) => {
   await it.app.toShelf();
   await until(() => it.players() === 0, 'the book is closed');
 });
+
+// the panel takes its colors from the picture, so a cover stands on the color of the theme, and a book without one gets the drawn cover
+for (const file of ['alice-in-wonderland.epub', 'time-machine.fb2']) {
+  test(`the picture in the player has the cover and the color of the theme: ${file}`, { timeout: 60000 }, async (t) => {
+    const it = await start(t, file);
+    await it.run(`await view().goTo(3); await sleep(300); key('KeyS'); await until(bar);`);
+    const picture = () => it.players() === 1 && it.get('Metadata')['mpris:artUrl']?.data;
+    const dots = (place) => [...execFileSync('ffmpeg', ['-loglevel', 'error', '-i', fileURLToPath(picture()), '-vf', `format=rgb24,crop=${place}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])];
+    await until(() => picture() && dots('iw:ih:0:0').length === 512 * 512 * 3, 'a square picture');
+    if (process.env.SHOTS) fs.copyFileSync(fileURLToPath(picture()), path.join(process.env.SHOTS, `art-${file}.jpg`));
+    const theme = await it.run(`const color = getComputedStyle(document.documentElement).getPropertyValue('--window').trim(); return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));`);
+    const corner = dots('1:1:4:4');
+    assert.ok(corner.every((part, i) => Math.abs(part - theme[i]) < 6), `${corner} is not ${theme}`);
+    const middle = dots('1:1:200:400');
+    assert.ok(middle.some((part, i) => Math.abs(part - theme[i]) > 20), 'there is a cover');
+  });
+}
 
 test('the sleep timer counts only the time of the voice', { timeout: 100000 }, async (t) => {
   const it = await start(t);

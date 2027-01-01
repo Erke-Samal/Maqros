@@ -110,7 +110,7 @@ export function layUnder() {
   if (!wasPlain && whole) frame.append(...(around?.after ?? []));
   layer.append(frame);
   document.body.append(layer);
-  layer.scrollTop = page.scroll;
+  if (page.scroll) layer.scrollTop = page.scroll; // the browser counts the whole window for this line, mostly for nothing
   const root = document.documentElement;
   root.classList.add(whole ? 'covered-whole' : 'covered');
   const take = () => {

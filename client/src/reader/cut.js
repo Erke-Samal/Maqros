@@ -34,6 +34,7 @@ async function toJpeg(source, part, size) {
   const context = canvas.getContext('2d');
   context.fillStyle = '#fff';
   context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = 'high';
   context.drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height);
   source.close?.();
   return new Promise((resolve, reject) => {

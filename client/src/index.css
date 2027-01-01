@@ -898,11 +898,11 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .ribbon { position: absolute; top: 0; right: 26px; z-index: 4; width: 16px; height: 25px; background: #ff6a45; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%); pointer-events: none; }
 [data-eink] .ribbon { background: #000; }
 
-.hint { position: fixed; z-index: 1100; display: grid; gap: 2px; width: max-content; max-width: min(290px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 14px; background: var(--solid); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 8px 28px #00000038; font-size: var(--fs-s); line-height: 1.35; translate: 0 -100%; pointer-events: none; animation: appear 0.14s; }
-.hint.under { translate: none; }
+.hint { position: fixed; z-index: 1100; display: grid; gap: 2px; width: max-content; max-width: min(290px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 14px; background: var(--solid); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 8px 28px #00000038; font-size: var(--fs-s); line-height: 1.35; translate: 0 -100%; pointer-events: none; animation: appear 0.14s; }
+.hint-below { translate: none; }
 .hint > span { color: var(--muted); }
 .hint::after { content: ''; position: absolute; left: var(--at, 50%); bottom: -5px; width: 10px; height: 10px; background: var(--solid); translate: -50%; rotate: 45deg; }
-.hint.under::after { top: -5px; bottom: auto; }
+.hint-below::after { top: -5px; bottom: auto; }
 .explained { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; line-height: 1.35; }
 
 /* a book that opens from its cover, see utils/openBook.js */
@@ -1154,7 +1154,7 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .tones input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .tones > .on { color: transparent; }
 :is(.shape-cards, .tones) > :is([aria-pressed='true'], .on) { outline: 2px solid var(--accent); outline-offset: 3px; }
-.app:has(.listen-bar) .toast { bottom: calc(28px + var(--bar)); }
+.app:has(.listen-bar:not(.ghost)) .toast { bottom: calc(28px + var(--bar)); }
 .app-plain .toast { bottom: 64px; } /* over the lower bar of the reader */
 
 .login { display: grid; justify-items: center; gap: 14px; max-width: 380px; margin: 6vh auto 0; }
@@ -1254,8 +1254,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 @media (max-width: 600px) {
   .popover, .page-icons .popover-under { position: fixed; inset: auto 0 0; width: auto; max-height: 52dvh; border-radius: var(--r-l) var(--r-l) 0 0; }
   .dialog:not(.jump), .dialog.dialog-wide { width: 100%; max-width: none; max-height: 88dvh; margin: auto 0 0; border-radius: var(--r-l) var(--r-l) 0 0; }
-  .popover, .dialog:not(.jump), .sidebar, [data-glass] .sidebar { --grab: color-mix(in srgb, var(--text) 40%, #808080); --handle: radial-gradient(circle, var(--grab) 2px, transparent 2.5px), radial-gradient(circle, var(--grab) 2px, transparent 2.5px), linear-gradient(var(--grab), var(--grab)); padding-top: 20px; overscroll-behavior: contain; }
-  .popover, .dialog:not(.jump), .sidebar, [data-glass] :is(.popover, .dialog:not(.jump), .sidebar) { background-image: var(--handle), var(--rim, none), var(--fill, none), var(--over, none), var(--behind, none); background-position: calc(50% - 16px) 8px, calc(50% + 16px) 8px, 50% 8px, 0 0, 0 0, 0 0, center; background-size: 4px 4px, 4px 4px, 32px 4px, 100% 100%, 100% 100%, 100% 100%, cover; background-repeat: no-repeat; }
+  .popover, .dialog:not(.jump), .sidebar, [data-glass] .sidebar { --grab: color-mix(in srgb, var(--text) 40%, #808080); --handle: radial-gradient(circle, var(--grab) 2px, transparent 2.5px), radial-gradient(circle, var(--grab) 2px, transparent 2.5px), linear-gradient(var(--grab), var(--grab)); padding-top: 4px; border-top: 16px solid transparent; overscroll-behavior: contain; box-shadow: 0 0 0 1px var(--line); } /* a list is cut by the border, so it never goes over the handle */
+  .popover, .dialog:not(.jump), .sidebar, [data-glass] :is(.popover, .dialog:not(.jump), .sidebar) { background-image: var(--handle), var(--rim, none), var(--fill, none), var(--over, none), var(--behind, none); background-position: calc(50% - 16px) 8px, calc(50% + 16px) 8px, 50% 8px, 0 0, 0 0, 0 0, center; background-size: 4px 4px, 4px 4px, 32px 4px, 100% 100%, 100% 100%, 100% 100%, cover; background-repeat: no-repeat; background-origin: border-box; }
+  [data-eink] :is(.popover, .dialog:not(.jump)) { border: 0; border-top: 16px solid transparent; outline: 1px solid #000; }
   .dialog:not(.jump) .dialog-body { padding-top: 8px; }
   .popover .papers { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; }
   .popover .papers button { flex: 0 0 82px; }
@@ -1341,6 +1342,11 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 [data-mode='dark'] :is(.shelf-grid, .now, .case-card, .case-row, .book-cover, .listen-cover) { --leaf: #bdb7a9; --leaf-line: #87816f; }
 /* the pages at the edge and the back cover behind them */
 :is(.shelf-grid .cover-place, .now-cover, .case-row .cover-place, .book-cover, .listen-cover) > .cover { border-radius: 2px 5px 5px 2px; box-shadow: 1px 0 0 var(--leaf-line), 2px 0 0 var(--leaf), 3px 0 0 var(--leaf-line), 4px 0 0 var(--leaf), 5px 0 0 #00000052, 7px 4px 12px -3px #0000004a; }
+/* a phone paints a moving cover again in every frame, and each shadow costs as much as the cover: three look the same there */
+@media (max-width: 600px) {
+  :is(.shelf-grid .cover-place, .now-cover, .case-row .cover-place, .book-cover, .listen-cover) > .cover { border-radius: 4px; box-shadow: 3px 0 0 var(--leaf), 4px 0 0 #00000052, 6px 4px 12px -2px #0000004a; }
+  .opening-board > .cover, .flying, .flying .cover { box-shadow: 0 0 0 1px #0000001f; }
+}
 /* a book on its own page: the sign says that a press opens it */
 .opens-book { position: relative; text-decoration: none; }
 .opens-book > span:not(.cover) { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #ffffffd9; color: #1d1d1f; box-shadow: inset 0 0 0 1px #fff, 0 3px 12px #00000059; transition: scale 0.18s var(--ease); }
@@ -1392,11 +1398,9 @@ kbd { font: inherit; font-weight: 600; color: var(--text); }
 .lowering .app { display: block; min-height: 0; padding-bottom: 0; }
 .lowering .app::after { content: none !important; }
 .lowering-inside { z-index: 12; } /* the tabs stay over it */
-.reader-lowering { z-index: 1000; overflow: hidden; border-radius: 22px 22px 0 0; box-shadow: 0 0 40px #00000059; will-change: translate; }
 /* the former page under it, see under.js. the real one is not seen until it is drawn */
 .under { position: fixed; inset: 0; z-index: 999; overflow: hidden; pointer-events: none; }
 .under:not(.under-whole) { z-index: 11; }
 .under:not(.under-whole) .app::after { content: none !important; }
 .lowering, .lowering *, .under, .under * { animation: none !important; transition: none !important; }
 .covered #root main, .covered-whole #root .app > :not(.toast) { visibility: hidden; }
-.covered-whole #root .reader-lowering { visibility: visible; }

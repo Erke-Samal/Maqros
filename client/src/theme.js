@@ -9,6 +9,7 @@ import { auroraPicture } from './utils/aurora.js';
 import { isAndroid, isComputer } from './utils/device.js';
 import { contrast, HEX } from './utils/colors.js';
 import { fontCss, FONTS } from './utils/fonts.js';
+import { shrunk } from './utils/shrink.js';
 import { SKIES, skyNow } from './utils/sky.js';
 import { finished, withStore } from './utils/store.js';
 
@@ -438,8 +439,7 @@ export async function savePicture(file) {
     throw new Error('this file is not a picture');
   });
   const scale = Math.min(1, BIGGEST / Math.max(bitmap.width, bitmap.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const canvas = shrunk(bitmap, bitmap.width * scale, bitmap.height * scale);
   bitmap.close();
   const small = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
   await withStore(PICTURE, 'readwrite', (store) => (store.delete('painted'), finished(store.put({ key: 'back', file: small }))));

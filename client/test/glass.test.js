@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isEnough, isWeak } from '../src/utils/glass.js';
-import { derive, readyTheme, SHINE, THEMES } from '../src/themes.js';
+import { derive, readerTheme, readyTheme, SHINE, THEMES } from '../src/themes.js';
+import { PAPERS } from '../src/reader/settings.js';
 import { contrast, mix } from '../src/utils/colors.js';
 
 test('a cap of 30 frames is not a weak computer', () => assert.equal(isWeak(Array(60).fill(33.4)), false));
@@ -25,6 +26,18 @@ test('letters are readable under the shine', () => {
     for (const back of [theme.bg, vars['--solid'], vars['--sidebar']].map((color) => mix(color, '#ffffff', SHINE))) {
       assert.ok(backs.includes(back));
       for (const name of ['--text', '--muted', '--accent-text', '--danger']) assert.ok(contrast(back, vars[name]) >= 4.5, `${name} on ${back}`);
+    }
+  }
+});
+
+// the glass of a phone is painted with --solid, and white windows over sepia look like a foreign program
+test('the windows of a book have the color of its paper', () => {
+  const parts = (color) => [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16));
+  for (const id of Object.keys(THEMES)) {
+    for (const [name, paper] of Object.entries(PAPERS).filter(([, { kind }]) => kind !== 'dark')) {
+      const { vars } = readerTheme(readyTheme(id, false), paper);
+      const [window, page] = [parts(vars['--solid']), parts(paper.bg)];
+      assert.ok(window.every((part, i) => Math.abs(part - page[i]) <= 10), `${id}: ${vars['--solid']} over ${name} ${paper.bg}`);
     }
   }
 });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
-import { useLayoutEffect, useRef } from 'react';
+import { Children, useLayoutEffect, useRef } from 'react';
+import Glide from './Glide.jsx';
 import { cardRows } from '../utils/cardRows.js';
 
 const GAP = 14; // px between the cards, the same as in .notes-wide
@@ -23,5 +24,5 @@ export default function NoteGrid({ children }) {
     return () => watch.disconnect();
   }, [children]);
 
-  return <ul className="notes notes-wide" ref={list}>{children}</ul>;
+  return <Glide className="notes notes-wide" box={list} order={Children.map(children, (card) => card?.key)?.join(' ')}>{children}</Glide>;
 }

@@ -18,11 +18,13 @@ use base64::prelude::{BASE64_STANDARD, Engine};
 use maqros_core::{
     Added, Article, Book, BookFile, CalibreBook, Catalog, Details, Dictionaries, Dictionary, Draft, Error, FoundBook,
     FromCalibre, Library, NewBook, NewFile, NewNote, NewWord, Note, NoteCard, OwnCopy, RecognizedPage, Restored,
-    Result, ReviewCard, Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, TrashedThing, Word, books_in, calibre_books,
-    is_audio_name,
+    Result, ReviewCard, Search, Stats, Stroke, SyncInfo, Translation, TrashedBook, TrashedThing, Word, books_in,
+    calibre_books, is_audio_name,
 };
 use percent_encoding::percent_decode_str;
 use serde::Serialize;
+#[cfg(any(target_os = "linux", mobile))]
+use sha2::{Digest, Sha256};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -1264,9 +1266,28 @@ fn take_volume_keys(app: AppHandle, on: bool) -> Result<()> {
     Ok(())
 }
 
-/// What sounds, in the player of the system. Windows has none yet.
+/// The cover on the color of the theme, drawn by the page. The name follows from what is in it: a panel keeps a
+/// picture with a known name and would show the former book.
+#[cfg(any(target_os = "linux", mobile))]
+fn player_art(app: &AppHandle, art: &str) -> Result<PathBuf> {
+    let art = BASE64_STANDARD.decode(art).map_err(|_| Error::new(400, "wrong base64"))?;
+    let dir = app.path().app_cache_dir().map_err(|error| Error::new(500, error.to_string()))?.join("player");
+    let name: String = Sha256::digest(&art).iter().take(8).map(|byte| format!("{byte:02x}")).collect();
+    let file = dir.join(format!("{name}.jpg"));
+    if !file.exists() {
+        std::fs::create_dir_all(&dir)?;
+        for old in std::fs::read_dir(&dir)?.flatten() {
+            drop(std::fs::remove_file(old.path())); // only the picture of one book is needed
+        }
+        std::fs::write(&file, art)?;
+    }
+    Ok(file)
+}
+
+/// What sounds, in the player of the system. Windows has none yet. Without `art` it is the cover from the library.
 #[command(async)]
-#[cfg_attr(not(any(target_os = "linux", mobile)), allow(unused_variables))]
+#[allow(clippy::too_many_arguments)] // they are the names of one object of the page
+#[cfg_attr(not(mobile), allow(unused_variables))] // the color is only for Android
 fn show_player(
     app: AppHandle,
     id: &str,
@@ -1274,15 +1295,20 @@ fn show_player(
     author: String,
     playing: bool,
     place: Option<crate::audio::Place>,
+    color: &str,
+    art: Option<&str>,
 ) -> Result<()> {
     #[cfg(any(target_os = "linux", mobile))]
     {
-        let cover = app.state::<Shelf>().lock().cover_file(id)?;
+        let cover = match art {
+            Some(art) => Some(player_art(&app, art)?),
+            None => app.state::<Shelf>().lock().cover_file(id)?,
+        };
         #[cfg(target_os = "linux")]
         app.state::<crate::player::Player>()
             .show(&app, crate::player::Playing { title, author, cover, playing, place })?;
         #[cfg(mobile)]
-        app.state::<crate::system::System>().show_player(&title, &author, cover.as_deref(), playing, place)?;
+        app.state::<crate::system::System>().show_player(&title, &author, cover.as_deref(), color, playing, place)?;
     }
     Ok(())
 }

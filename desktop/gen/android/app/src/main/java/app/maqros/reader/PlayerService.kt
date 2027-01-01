@@ -14,6 +14,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -36,7 +37,7 @@ private const val COVER = 512 // pixels, a bigger one is too heavy for a notific
 private const val LONGEST = 70 * 60 * 1000L // the page stops the voice after an hour without a press
 private const val RENEW = 30 * 60 * 1000L // a recording has no such end
 
-class Playing(val title: String, val author: String, val cover: String?, val playing: Boolean, val place: Place? = null)
+class Playing(val title: String, val author: String, val cover: String?, val playing: Boolean, val place: Place? = null, val color: String = "")
 
 /**
  * Reading aloud or an audiobook as a player: the lock screen, headphones, a watch. It also keeps Maqros alive while the screen is dark.
@@ -245,6 +246,7 @@ class PlayerService : Service() {
             .setContentTitle(playing.title)
             .setContentText(playing.author)
             .setLargeIcon(picture(playing.cover))
+            .apply { runCatching { Color.parseColor(playing.color) }.onSuccess { setColor(it) } } // of the theme
             .setContentIntent(open)
             .setDeleteIntent(press("stop"))
             .setVisibility(Notification.VISIBILITY_PUBLIC)

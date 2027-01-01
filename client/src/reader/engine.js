@@ -2,7 +2,8 @@
 // Additional terms under section 7: see NOTICE
 import { t } from '../i18n/index.js';
 import { authorAndTitle, cleanAuthor, titleFromFile, titleOfBook } from '../utils/bookFiles.js';
-import { findCover } from './coverFinder.js';
+import { shrunk } from '../utils/shrink.js';
+import { COVER_WIDTH, findCover } from './coverFinder.js';
 
 // loads public/foliate.js once, only when somebody opens or uploads a book
 let loading;
@@ -30,21 +31,13 @@ function toText(value) {
   return toText(value.name ?? Object.values(value)[0]);
 }
 
-// enough for the biggest shelf (210 px) on a screen with two dots in a pixel
-export const COVER_WIDTH = 540;
-
 // a cover can be a huge photo, the shelf needs a small jpeg
 export async function shrinkCover(blob) {
   const image = await createImageBitmap(blob);
   const width = Math.min(COVER_WIDTH, image.width);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = Math.min(Math.round((image.height / image.width) * width), width * 2);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff'; // jpeg has no transparency
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  const canvas = shrunk(image, width, Math.min((image.height / image.width) * width, width * 2), '#fff');
+  image.close();
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
 }
 
 // what to tell the reader when inspectBook failed

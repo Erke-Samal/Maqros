@@ -37,27 +37,21 @@ function copyOf(page) {
 }
 
 function lift(page) {
-  const isReal = page.matches('.reader'); // a copy of a book would be empty: it has frames and canvases
-  const layer = isReal ? page : copyOf(page);
-  if (isReal) page.classList.add('reader-lowering');
-  else page.style.visibility = 'hidden';
-  now = { page, layer, isReal, under: layUnder(), moved: 0, speed: 0, leaves: false };
+  const layer = copyOf(page);
+  page.style.visibility = 'hidden';
+  now = { page, layer, under: layUnder(), moved: 0, speed: 0, leaves: false };
   return now;
 }
 
 function put(one) {
-  if (one.isReal) {
-    one.motion?.cancel();
-    one.page.classList.remove('reader-lowering');
-    one.page.style.translate = '';
-  } else one.layer.remove();
+  one.layer.remove();
   one.page.style.visibility = '';
   if (now === one) now = null;
 }
 
 const slide = (one, to, duration, easing) => {
-  one.motion = one.layer.animate([{ translate: `0 ${one.moved}px` }, { translate: to }], { duration, easing, fill: 'forwards' });
-  return one.motion.finished.catch(() => {});
+  const motion = one.layer.animate([{ translate: `0 ${one.moved}px` }, { translate: to }], { duration, easing, fill: 'forwards' });
+  return motion.finished.catch(() => {});
 };
 
 // go = change the page. without it the page is being changed already
@@ -77,10 +71,9 @@ export function lowerPage(page, go) {
   // after the button of the phone the former page is drawn at once, a motion begun before that would jump
   const gone = go ? fall() : new Promise((done) => requestAnimationFrame(() => setTimeout(done))).then(fall);
   // the first picture of the motion goes out before the former page is counted, then the graphics card moves it alone
-  if (go && !one.isReal) requestAnimationFrame(() => setTimeout(go));
+  if (go) requestAnimationFrame(() => setTimeout(go));
   gone.then(async () => {
-    if (one.isReal) go?.();
-    else one.layer.remove();
+    one.layer.remove();
     await one.under.hand();
     put(one);
   });
@@ -93,9 +86,9 @@ function isBusy(target, page) {
   return false;
 }
 
-// a finger that goes down takes the page with it. handle = the page or its upper bar, leave = go where the link "Back" leads
+// a finger that goes down takes the page with it. an open book has no copy (frames, canvases) and stays. handle = the page or its upper bar, leave = go where the link "Back" leads
 export function pullDown(handle, leave) {
-  const page = handle.closest('.reader') ?? handle.closest('main > *');
+  const page = handle.closest('main > *');
   let drag = null; // { x, y, on, points }
   function start(e) {
     const { clientX: x, clientY: y } = e.touches[0];

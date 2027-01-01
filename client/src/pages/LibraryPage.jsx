@@ -18,6 +18,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import FindManyDialog from '../components/FindManyDialog.jsx';
 import FolderDialog from '../components/FolderDialog.jsx';
 import FetchState from '../components/FetchState.jsx';
+import Glide, { orderOf } from '../components/Glide.jsx';
 import Icon from '../components/Icon.jsx';
 import TextResults from '../components/TextResults.jsx';
 import Popover from '../components/Popover.jsx';
@@ -623,7 +624,7 @@ export default function LibraryPage({ look, onLook }) {
       )}
       {sections.map(([name, list]) => <Fragment key={name ?? 'all'}>
       {name !== null && <h2 className="shelf-heading">{name || t('Nothing is known')} <span className="muted">{list.length}</span></h2>}
-      <ul className={`${isTable ? 'book-table' : view === 'list' ? 'shelf-list' : `shelf-grid covers-${covers}`}${withNames ? '' : ' without-names'}${withRead ? '' : ' without-read'}${withSeries ? '' : ' without-series'}${first ? ' shelf-first' : ''}`}>
+      <Glide order={orderOf(list)} className={`${isTable ? 'book-table' : view === 'list' ? 'shelf-list' : `shelf-grid covers-${covers}`}${withNames ? '' : ' without-names'}${withRead ? '' : ' without-read'}${withSeries ? '' : ' without-series'}${first ? ' shelf-first' : ''}`}>
         {list.map((book) => (isTable ? (
           <li key={book.id} data-book={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}${told?.id === book.id ? ' book-told' : ''}`} onDoubleClick={picked ? undefined : () => navigate(`/read/${book.id}`)}>
             <Link to={`/book/${book.id}`} className="book-row" {...pressing(book, `/book/${book.id}`)}>
@@ -668,7 +669,7 @@ export default function LibraryPage({ look, onLook }) {
             {picked && <span className={`fav fav-star pick-mark${picked.has(book.id) ? ' on' : ''}`} aria-hidden="true">{picked.has(book.id) && <Icon name="check" size={18} />}</span>}
           </li>
         )))}
-      </ul>
+      </Glide>
       </Fragment>)}
       </div>}
 

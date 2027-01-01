@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
 // a finger has no "title": a button that is held says its name and what it does, and is not pressed then
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
 
 const HOLD = 420; // ms
 const STAY = 1600; // after the finger is up
+const EDGE = 16; // px, like the buttons of a book
 const MOVED = 10; // px, then it is a scroll
 
 // what the button does, where its name does not say it
@@ -43,12 +44,19 @@ function hintOf(target) {
   const button = target.closest?.('button, a.btn, a.bottom-tab, .bottom-tab, summary, [role="button"], label[title]');
   if (!button || button.closest('.selection-menu, [data-no-hint]')) return null;
   const clean = (text) => text?.replace(/\s*\([^()]{1,24}\)$/, '').trim() ?? '';
-  const name = clean(button.getAttribute('aria-label')) || button.innerText?.trim().split('\n')[0] || clean(button.title);
   const title = clean(button.title);
-  const key = Object.keys(ABOUT).find((one) => [name, title].includes(t(one)));
+  const label = clean(button.getAttribute('aria-label')) || button.innerText?.trim().split('\n')[0] || title;
+  const key = Object.keys(ABOUT).find((one) => [label, title].includes(t(one)));
+  const name = button.dataset.hint ?? (key && title === t(key) ? title : label); // "Return" or "Back" alone says nothing
   const about = button.dataset.about ?? (key ? t(ABOUT[key]) : title !== name ? title : '');
   if (!name || (!about && button.innerText?.trim() === name)) return null; // it says all of it already
   return { button, name, about };
+}
+
+// over a book it has the colors of the paper, not of the program
+function colorsOf(button) {
+  const style = getComputedStyle(button);
+  return Object.fromEntries(['--solid', '--text', '--muted', '--line'].map((one) => [one, style.getPropertyValue(one)]));
 }
 
 export default function Hints() {
@@ -72,7 +80,7 @@ export default function Hints() {
       timer = setTimeout(() => {
         const { left, width, top, bottom } = found.button.getBoundingClientRect();
         shown = true;
-        setHint({ name: found.name, about: found.about, x: left + width / 2, y: top < 110 ? bottom + 10 : top - 10, under: top < 110 });
+        setHint({ name: found.name, about: found.about, x: left + width / 2, y: top < 110 ? bottom + 10 : top - 10, under: top < 110, colors: colorsOf(found.button) });
       }, HOLD);
     };
     const move = (e) => {
@@ -98,17 +106,17 @@ export default function Hints() {
       Object.entries(events).forEach(([name, on]) => window.removeEventListener(name, on, true));
     };
   }, []);
-  // never over the edge of the screen
-  useEffect(() => {
+  // never over the edge of the screen, and at its place from the first picture on
+  useLayoutEffect(() => {
     if (!hint) return;
     const { offsetWidth: width } = box.current;
-    const x = Math.max(12, Math.min(hint.x - width / 2, window.innerWidth - width - 12));
+    const x = Math.max(EDGE, Math.min(hint.x - width / 2, window.innerWidth - width - EDGE));
     box.current.style.left = `${x}px`;
     box.current.style.setProperty('--at', `${hint.x - x}px`);
   }, [hint]);
   if (!hint) return null;
   return (
-    <div ref={box} className={`hint${hint.under ? ' under' : ''}`} role="tooltip" style={{ top: hint.y }}>
+    <div ref={box} className={`hint${hint.under ? ' hint-below' : ''}`} role="tooltip" style={{ ...hint.colors, top: hint.y }}>
       <strong>{hint.name}</strong>
       {hint.about && <span>{hint.about}</span>}
     </div>

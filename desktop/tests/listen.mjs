@@ -64,7 +64,7 @@ test('a book is listened to, and the sound goes on without its page', { timeout:
   const { position } = await run(`return core('book', { id: arguments[0] })`, id);
   assert.match(position, /^1:[0-9.]+$/); // the second file
 
-  const [name, seconds, hasBar] = await run(`await click('.listen-bar a'); await until(listen); return [heading(), passed(), Boolean($('.listen-bar'))]`);
+  const [name, seconds, hasBar] = await run(`await click('.listen-bar a'); await until(listen); return [heading(), passed(), Boolean($('.listen-bar:not(.ghost)'))]`);
   assert.equal(name, 'Chapter 2 of 3 · Middle');
   assert.ok(Math.abs(seconds - Number(position.slice(2))) <= 1, `${seconds} for ${position}`);
   assert.equal(hasBar, false);
@@ -72,9 +72,12 @@ test('a book is listened to, and the sound goes on without its page', { timeout:
   // a book with text opens as before, without the bar
   const alice = await run(`await shelf(); return titles().find((title) => title !== 'The Storm')`);
   await app.read(alice);
-  assert.equal(await run(`return Boolean($('.listen-bar') || listen())`), false);
+  assert.equal(await run(`return Boolean($('.listen-bar:not(.ghost)') || listen())`), false);
   await app.toShelf();
-  await run(`await click('.listen-bar [aria-label="Close"]'); await until(() => !$('.listen-bar'));`);
+  // the bar goes down where it came from
+  const leaves = await run(`await sleep(600); await click('.listen-bar [aria-label="Close"]'); await until(() => !$('.listen-bar:not(.ghost)'));
+    const ghost = $('.listen-bar.ghost'); const moves = Boolean(ghost?.getAnimations().length); await until(() => !$('.listen-bar')); return moves;`);
+  assert.equal(leaves, true);
 });
 
 test('chapters, keys, speed and a bookmark that leads back', { timeout: 100000 }, async (t) => {

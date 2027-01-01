@@ -15,32 +15,32 @@ test('a small cover becomes bigger, a cover of the reader stays', { timeout: 900
   const TOOLS = `
     const book = async (word) => (await core('books')).find((one) => one.title.includes(word));
     const cover = async (id) => createImageBitmap(new Blob([await core('book_cover', { id })]));
-    const looked = () => JSON.parse(localStorage.getItem('covers-seen') ?? '[]').length;
+    const looked = () => JSON.parse(localStorage.getItem('covers-seen-900') ?? '[]').length;
   `;
-  assert.equal(await app.run(`${TOOLS} return (await cover((await book('Sherlock')).id)).width`), 540, 'a new cover is big');
+  assert.equal(await app.run(`${TOOLS} return (await cover((await book('Sherlock')).id)).width`), 668, 'as wide as the picture in the file');
   await app.run(`${TOOLS}
     await until(() => looked() === 4, 50000);
-    const put = async (id, picture, paint) => {
+    const put = async (id, picture, paint, width) => {
       const canvas = document.createElement('canvas');
-      [canvas.width, canvas.height] = [360, Math.round(360 * picture.height / picture.width)];
+      [canvas.width, canvas.height] = [width, Math.round(width * picture.height / picture.width)];
       const ctx = canvas.getContext('2d');
       ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
       if (paint) { ctx.fillStyle = paint; ctx.fillRect(0, 0, canvas.width, canvas.height); }
       const jpeg = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
       await window.__TAURI_INTERNALS__.invoke('set_cover', new Uint8Array(await jpeg.arrayBuffer()), { headers: { 'x-id': id, 'x-parcel': '0' } });
     };
-    for (const [word, paint] of [['Sherlock'], ['Calculus'], ['Adventures in', '#205030'], ['llustrations']]) { const { id } = await book(word); await put(id, await cover(id), paint); }
-    localStorage.removeItem('covers-seen');
+    for (const [word, paint, width = 540] of [['Sherlock'], ['Calculus'], ['Adventures in', '#205030'], ['llustrations', null, 360]]) { const { id } = await book(word); await put(id, await cover(id), paint, width); }
+    localStorage.removeItem('covers-seen-900');
     setTimeout(() => location.reload());`);
   const widths = await app.run(`${TOOLS}
     await until(() => $('.library') && looked() === 4, 30000);
     const widths = [];
     for (const word of ['Sherlock', 'Calculus', 'Adventures in', 'llustrations']) widths.push((await cover((await book(word)).id)).width);
     return widths;`);
-  assert.equal(widths[0], 540);
-  assert.ok(widths[1] > 360, `the first page of the pdf: ${widths[1]}`);
-  assert.equal(widths[2], 360, 'the chosen cover');
-  assert.ok(widths[3] > 360, `thin black lines on white: ${widths[3]}`);
+  assert.equal(widths[0], 668);
+  assert.ok(widths[1] > 540, `the first page of the pdf: ${widths[1]}`);
+  assert.equal(widths[2], 540, 'the chosen cover');
+  assert.equal(widths[3], 440, 'thin black lines on white, as wide as in the file');
 });
 
 test('a cover from the pages, and one drawn from the title', { timeout: 60000 }, async (t) => {

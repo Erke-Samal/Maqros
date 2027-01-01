@@ -13,7 +13,7 @@ const TOOLS = `
   const drop = (on) => touch(on, 'touchend');
   // how solid the real page is in the first frame without the layer, 1 = it does not blink
   const solid = async () => { while (!$('.under')) await new Promise(requestAnimationFrame); while ($('.under')) await new Promise(requestAnimationFrame); return Number(getComputedStyle($('#root main > section')).opacity); };
-  const isStill = () => !$('.lowering') && !$('.under') && !$('.reader-lowering') && !document.documentElement.className.includes('covered');
+  const isStill = () => !$('.lowering') && !$('.under') && !document.documentElement.className.includes('covered');
 `;
 
 test('pages with Back go down by a finger', { timeout: 100000 }, async (t) => {
@@ -50,15 +50,17 @@ test('pages with Back go down by a finger', { timeout: 100000 }, async (t) => {
   await run(`drop(await pull('main h1', 350)); await sleep(200);`);
   assert.equal(await run('return location.pathname + location.search'), '/settings');
 
-  // an open book goes by its upper bar
+  // an open book stays: a finger on its bar turns nothing and closes nothing
   await run(`await click('.bottom-tabs [href="/library"]'); await until(() => $('#root .shelf-grid'));`);
   await run(`await click('#root a[href^="/read/"]'); await until(() => $('.reader .float-menu') && $('foliate-view')?.lastLocation);`);
-  await run(`await sleep(500); await pull('.reader-bar', 450);`);
-  await shot('reader');
-  const reader = await run(`return { top: $('.reader').getBoundingClientRect().top, under: $('.under .shelf-grid')?.getBoundingClientRect().height, tabs: Boolean($('.under .bottom-tabs')) };`);
-  assert.ok(reader.top > 250 && reader.under > 100 && reader.tabs, JSON.stringify(reader));
-  assert.equal(await run(`const first = solid(); drop($('.reader-bar')); return await first`), 1);
-  await run(`await until(() => $('#root .shelf-grid') && isStill());`);
-  await shot('after');
+  await run(`await sleep(500); drop(await pull('.reader-bar', 450)); await sleep(500);`);
+  const reader = await run(`return { top: $('.reader').getBoundingClientRect().top, still: isStill(), at: location.pathname.slice(0, 6) };`);
+  assert.deepEqual(reader, { top: 0, still: true, at: '/read/' });
+
+  // the handle of a sheet stays over the list that goes under it
+  await run(`$('.reader-bar [data-back]').click(); await until(() => $('#root .shelf-grid') && isStill()); await sleep(300); await click('.page-header [aria-label="View"]'); await sleep(500);`);
+  const sheet = await run(`const one = $('.popover:not([hidden])'); one.scrollTop = 130; await sleep(200); const box = one.getBoundingClientRect(); return { scrolled: one.scrollTop, handle: document.elementFromPoint(box.left + box.width / 2, box.top + 10) === one };`);
+  await shot('sheet');
+  assert.deepEqual(sheet, { scrolled: 130, handle: true });
   await app.close();
 });

@@ -7,7 +7,8 @@ import { isBlank, isContents, isCoverSize, isDense, isPicture, isTextPage, marks
 const PAGES = 6; // of a pdf or a comic, farther there is no cover
 const CHAPTERS = 5;
 const LOOK_WIDTH = 220; // lines of text are still apart
-const PAGE_WIDTH = 540;
+// enough for the cover of the player over the whole screen of a phone: 260 px with three dots in a pixel
+export const COVER_WIDTH = 900;
 
 const titleOf = ({ metadata }) => {
   const title = metadata?.title ?? '';
@@ -66,7 +67,7 @@ async function fromPages(book) {
   for (let index = 0; index < Math.min(PAGES, book.sections.length); index += 1) {
     const text = await Promise.resolve(book.getPageText?.(index)).catch(() => '');
     if (isContents(text)) continue;
-    const picture = await book.getPicture(index, PAGE_WIDTH);
+    const picture = await book.getPicture(index, COVER_WIDTH);
     const seen = marks(picture);
     if (isBlank(seen)) continue;
     if (isPicture(seen)) return picture;
@@ -91,7 +92,7 @@ export async function findCover(book) {
 // for a reader who chooses: the first pages, or the pictures from the first chapters
 export async function* coverChoices(book, most = 12) {
   if (book.getPicture) {
-    for (let index = 0; index < Math.min(most, book.sections.length); index += 1) yield await book.getPicture(index, PAGE_WIDTH);
+    for (let index = 0; index < Math.min(most, book.sections.length); index += 1) yield await book.getPicture(index, COVER_WIDTH);
     return;
   }
   const own = await Promise.resolve(book.getCover?.()).catch(() => null);
@@ -119,9 +120,11 @@ function wrap(ctx, text, width) {
 
 // a calm cover with the title and the author. turn = the next colors
 export async function drawCover(title, author, turn = 0) {
-  const [width, height] = [PAGE_WIDTH, 810];
-  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const [width, height] = [540, 810];
+  const sharp = COVER_WIDTH / width;
+  const canvas = Object.assign(document.createElement('canvas'), { width: COVER_WIDTH, height: height * sharp });
   const ctx = canvas.getContext('2d');
+  ctx.scale(sharp, sharp);
   const [paper, ink] = COLORS[turn % COLORS.length];
   ctx.fillStyle = paper;
   ctx.fillRect(0, 0, width, height);

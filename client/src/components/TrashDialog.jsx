@@ -7,6 +7,7 @@ import { message, t } from '../i18n/index.js';
 import { cameBack, finishAllTrash } from '../utils/noteTrash.js';
 import { howLong, loadTrash } from '../utils/trash.js';
 import Dialog from './Dialog.jsx';
+import Glide, { orderOf } from './Glide.jsx';
 import Icon from './Icon.jsx';
 
 const ICONS = { book: 'books', note: 'note', word: 'translate', draft: 'quill' };
@@ -51,7 +52,7 @@ export default function TrashDialog({ onClose }) {
   return (
     <Dialog title={t('Trash')} onClose={() => !busy && onClose()}>
       {items?.length > 0 && (
-        <ul className="trash-items">
+        <Glide order={orderOf(items)} className="trash-items">
           {items.map((item) => {
             const title = nameOf(item);
             const key = `${item.kind} ${item.id}`;
@@ -71,7 +72,7 @@ export default function TrashDialog({ onClose }) {
               </li>
             );
           })}
-        </ul>
+        </Glide>
       )}
       {items?.length === 0 && <p>{t('The trash is empty.')}</p>}
       <p className="muted">{t('Deleted books, notes, words and texts wait here.')} {howLong()} {t('Files in “.deleted” of your books folder always stay.')}</p>

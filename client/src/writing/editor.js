@@ -10,6 +10,7 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import { EditorState, NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import 'prosemirror-view/style/prosemirror.css';
+import { shrunk } from '../utils/shrink.js';
 import { schema } from './schema.js';
 
 const { nodes, marks } = schema;
@@ -193,11 +194,7 @@ const LONGEST = 1600; // pixels of a side, enough for a page of a tablet
 export async function pictureOf(file) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
-  const pen = canvas.getContext('2d');
-  pen.fillStyle = '#fff'; // a jpeg is not transparent
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const canvas = shrunk(bitmap, bitmap.width * scale, bitmap.height * scale, '#fff'); // a jpeg is not transparent
   bitmap.close();
   return canvas.toDataURL('image/jpeg', 0.84);
 }

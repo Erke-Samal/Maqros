@@ -50,6 +50,30 @@ test('the library in the window', { timeout: 90000 }, async (t) => {
   assert.equal((await app.run(`await until(() => titles().length); return titles()`)).length, 5);
 });
 
+test('books go to their new places and do not jump there', { timeout: 90000 }, async (t) => {
+  const app = await open(tempDir(t));
+  await app.add(...BOOKS.slice(0, 4).map((name) => path.join(samples, name)));
+  // what moves in the first frames after a change of the list: [glides, appears]
+  const look = `const moving = () => { const own = document.getAnimations().filter((one) => one.id === 'glide' && one.effect.target.matches('.book'));
+      return [own.filter((one) => one.effect.getKeyframes()[0].translate).length, own.filter((one) => one.effect.getKeyframes()[0].opacity).length]; };
+    const some = () => moving().some(Boolean) && moving();
+    await until(() => titles().length === 4); await sleep(900); const still = moving();
+    const search = $('input[type=search]');`;
+  const seen = await app.run(`${look}
+    type(search, 'a'); await sleep(400); type(search, ''); await until(() => titles().length === 4); await sleep(500);
+    await inMenu('Time Machine', 'Delete'); (await until(() => byText('dialog button', 'Delete'))).click();
+    await until(() => titles().length === 3); const gone = await until(some, 400).catch(() => moving());
+    await sleep(700); const rest = moving();
+    (await until(() => byText('.toast button', 'Undo'))).click(); await until(() => titles().length === 4); const back = await until(some, 400).catch(() => moving());
+    return { still, gone, rest, back };`);
+  assert.deepEqual([seen.still, seen.rest], [[0, 0], [0, 0]], JSON.stringify(seen));
+  assert.ok(seen.gone[0] + seen.back[0] >= 1, JSON.stringify(seen)); // the neighbours move over
+  assert.ok(seen.back[1] >= 1, JSON.stringify(seen)); // and the one that came back appears
+  const calm = await app.run(`document.documentElement.setAttribute('data-still', ''); ${look}
+    type(search, 'machine'); await until(() => titles().length === 1); type(search, ''); await until(() => titles().length === 4); return moving();`);
+  assert.deepEqual(calm, [0, 0]);
+});
+
 test('a deleted book comes back from the trash', { timeout: 90000 }, async (t) => {
   const app = await open(tempDir(t));
   await app.add(...BOOKS.slice(0, 3).map((name) => path.join(samples, name)));

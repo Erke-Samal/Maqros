@@ -71,3 +71,14 @@ export function fitOf({ width, height }) {
   if (same <= 0.84) return 'whole';
   return form > 1 ? 'edge' : 'sides';
 }
+
+// a whole cover in the middle of a square
+export function insideOf({ width, height }, size, margin) {
+  const ratio = (size - 2 * margin) / Math.max(width, height);
+  const round = (number) => Math.round(number * 100) / 100;
+  const [w, h] = [width * ratio, height * ratio];
+  return { x: round((size - w) / 2), y: round((size - h) / 2), width: round(w), height: round(h) };
+}
+
+// the covers of recordings are square: such a one fills the picture of the player, a book stands on the color of the theme
+export const marginOf = ({ width, height }, margin) => (Math.abs(width / height - 1) < 0.05 ? 0 : margin);

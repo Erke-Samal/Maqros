@@ -167,12 +167,13 @@ export function derive(theme, flat = false) {
   const style = styleOf(theme);
   const dark = isDarkTheme(theme);
   const glass = theme.glass / 100;
-  const solid = mix(bg, '#ffffff', dark ? 0.08 : 0.6);
+  const knob = mix(bg, '#ffffff', dark ? 0.08 : 0.6);
+  const solid = flat && !dark ? mix(bg, '#ffffff', 0.15) : knob; // a white window over sepia looks like a foreign one
   const side = mix(bg, theme.text, dark ? 0.045 : 0.04);
   // the letters stay the same all day, so they are counted for every sky
   const skies = theme.live ? Object.keys(SKIES).flatMap((sky) => skyBacks(bg, sky, dark)) : [];
   const clouds = glass && !flat ? [...glowsOf(theme).map((glow) => mix(bg, glow, glowPower(theme))), ...skies] : [];
-  const still = [bg, solid, side, ...clouds];
+  const still = [bg, solid, knob, side, ...clouds];
   const button = buttonOf(theme, glass, dark, flat);
   const backs = [...still, ...(glass && !flat ? still.map((back) => mix(back, '#ffffff', SHINE)) : []), button.body];
   const text = reach(theme.text, backs, 4.5);
@@ -208,7 +209,7 @@ export function derive(theme, flat = false) {
       '--accent-text': accentText,
       '--on': contrast('#ffffff', theme.accent) >= 4.5 ? '#ffffff' : reach('#111111', [theme.accent], 4.5),
       '--danger': reach(dark ? '#ff938c' : '#b3261e', backs, 4.5),
-      '--knob': dark ? alpha('#ffffff', 0.14) : solid,
+      '--knob': dark ? alpha('#ffffff', 0.14) : knob,
       '--shadow': dark ? '0 1px 3px #00000080, 0 6px 18px #00000059' : `0 1px 2px ${alpha(mix(text, '#000000', 0.3), 0.14)}, 0 6px 18px ${alpha(mix(text, '#000000', 0.3), 0.11)}`,
       '--r-s': `${Math.min(4, r)}px`,
       '--r-m': `${Math.round(r * 0.8)}px`,
@@ -225,7 +226,7 @@ export function derive(theme, flat = false) {
       '--cover-top': `${style.covers.top}%`,
       '--cover-bottom': `${style.covers.bottom}%`,
       // what lies over the page: menus, windows, messages
-      '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : 0.75), 1 - 0.45 * glass) : soft ? side : bg,
+      '--float': glass ? alpha(mix(bg, '#ffffff', dark ? 0.09 : flat ? 0.15 : 0.75), 1 - 0.45 * glass) : soft ? side : bg,
       '--panel': glass ? alpha(solid, 1 - 0.7 * glass) : side,
       '--blur': glass ? `blur(${Math.round(10 + 20 * glass)}px) saturate(1.8)` : 'none',
       '--shine': SHINE,

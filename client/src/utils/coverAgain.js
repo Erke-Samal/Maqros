@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under section 7: see NOTICE
-// covers of the time before are taken from the files again: they were 360 px wide, and some of them are not covers at all
+// covers of the time before are taken from the files again: they were 360 and then 540 px wide, and some of them are not covers at all
 import { findCover, isCover } from '../reader/coverFinder.js';
 import { shrinkCover } from '../reader/engine.js';
 
-const OLD_WIDTH = 360;
+const OLD_WIDTH = 540;
 const [WIDTH, HEIGHT] = [16, 24];
 
 // two lists of brightness. another jpeg changes a picture a little, another cover changes it a lot

@@ -42,7 +42,11 @@
   .listen { position: relative; }
   .listen::before { content: ''; position: absolute; top: max(6px, env(safe-area-inset-top)); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--muted); opacity: 0.5; }
 }
-@media (prefers-reduced-motion: no-preference) { .listen-main { animation: rise calc(var(--time) * 1.3) var(--ease); } }
+@media (prefers-reduced-motion: no-preference) {
+  .listen-main { animation: rise calc(var(--time) * 1.3) var(--ease); }
+  .listen-bar { animation: bar-up 0.32s cubic-bezier(0.32, 0.72, 0, 1); } /* and back the same way, see useLeave */
+}
+@keyframes bar-up { from { translate: 0 calc(100% + 24px); opacity: 0; } }
 
 /* a wide window: the cover stands at the side, as on the page of the book */
 @media (min-width: 760px) {
@@ -53,8 +57,8 @@
 }
 
 /* the bar takes its place under the page, so it never lies over the last line */
-.app:has(.listen-bar) { --bar: 72px; }
-.app:has(.listen-bar) > main { padding-bottom: var(--bar); }
+.app:has(.listen-bar:not(.ghost)) { --bar: 72px; }
+.app:has(.listen-bar:not(.ghost)) > main { padding-bottom: var(--bar); }
 .listen-bar { position: fixed; right: 16px; bottom: calc(var(--tabs, 6px) + 6px); z-index: 19; display: flex; align-items: center; gap: 2px; box-sizing: border-box; width: min(440px, calc(100vw - 20px)); height: 60px; padding: 0 8px; border-radius: var(--r-l); background: var(--float); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); color: var(--text); box-shadow: var(--edge), var(--lift); overflow: hidden; }
 .listen-bar a { display: flex; flex: 1; align-items: center; align-self: stretch; gap: 10px; min-width: 0; padding: 0 8px 0 2px; color: inherit; text-decoration: none; line-height: 1.3; }
 .listen-bar .cover { flex: none; box-sizing: border-box; width: 30px; padding: 0; border-radius: 3px; }

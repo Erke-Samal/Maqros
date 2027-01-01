@@ -12,6 +12,7 @@ import { inTrash } from '../utils/trash.js';
 import DictionariesDialog from '../components/DictionariesDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import FetchState from '../components/FetchState.jsx';
+import Glide, { orderOf } from '../components/Glide.jsx';
 import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import Sentence from '../components/Sentence.jsx';
@@ -142,11 +143,11 @@ export default function WordsPage() {
       {status === 'ready' && shown.length === 0 && (
         <EmptyState drawing={words.length ? 'nothing' : 'words'} title={words.length ? t('Nothing found') : t('No words yet')} text={!words.length && t('Select a word in a book, press Translate, then Save word.')} />
       )}
-      <ul className="words">
+      <Glide order={orderOf(shown.slice(0, count))} className="words">
         {shown.slice(0, count).map((word) => (
           <WordRow key={word.id} word={word} onSaved={(saved) => setWords((prev) => prev.map((w) => (w.id === saved.id ? saved : w)))} onDelete={remove} />
         ))}
-      </ul>
+      </Glide>
       {shown.length > count && <button type="button" className="btn more-words" onClick={() => setCount(count + PART)}>{t('Show more')}</button>}
     </section>
   );

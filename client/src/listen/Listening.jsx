@@ -38,7 +38,7 @@ function inPanel({ book, audio, place, speed }) {
   const chapter = chapterAt(audio, place);
   return {
     from: chapter.from,
-    shown: audio.chapters.length > 1 ? { id: book.id, title: chapterName(chapter), author: book.title } : book,
+    words: audio.chapters.length > 1 ? { title: chapterName(chapter), author: book.title } : {},
     place: { seconds: totalAt(audio, place) - chapter.from, length: chapter.to - chapter.from, rate: speed },
   };
 }
@@ -46,7 +46,7 @@ function inPanel({ book, audio, place, speed }) {
 export default function Listening() {
   const state = useListening();
   const { book, playing } = state;
-  const { from, shown, place } = book ? inPanel(state) : {};
+  const { from, words, place } = book ? inPanel(state) : {};
 
   const act = (what, seconds) => ({
     play: player.play,
@@ -58,7 +58,7 @@ export default function Listening() {
     to: () => player.seek(from + seconds),
     stop: player.stop,
   })[what]?.();
-  usePlayer({ on: Boolean(book), playing, book: shown, act, place });
+  usePlayer({ on: Boolean(book), playing, book, ...words, act, place });
 
   useEffect(() => {
     document.body.append(sound); // without its own buttons it is not seen

@@ -93,6 +93,7 @@ class Player {
     lateinit var title: String
     lateinit var author: String
     var cover: String? = null
+    var color = ""
     var playing = false
     var place: Place? = null
 }
@@ -442,7 +443,7 @@ class SystemPlugin(private val activity: Activity) : Plugin(activity) {
                 page?.post { page?.evaluateJavascript("window.dispatchEvent(new CustomEvent('maqros-player', { detail: { what: '$what', seconds: $seconds } }))", null) }
             }
             try {
-                PlayerService.show(activity, Playing(player.title, player.author, player.cover, player.playing, player.place))
+                PlayerService.show(activity, Playing(player.title, player.author, player.cover, player.playing, player.place, player.color))
                 invoke.resolve()
             } catch (error: IllegalStateException) { // Android lets nobody begin in the background
                 invoke.reject(error.message ?: "the player can not be shown")

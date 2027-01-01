@@ -7,6 +7,7 @@ import { deleteDraft, getDrafts } from '#api/draftApi.js';
 import { onSync } from '#api/folderApi.js';
 import { inTrash } from '../utils/trash.js';
 import FetchState from '../components/FetchState.jsx';
+import Glide, { orderOf } from '../components/Glide.jsx';
 import Icon from '../components/Icon.jsx';
 import PageHeader, { SearchField } from '../components/PageHeader.jsx';
 import Popover from '../components/Popover.jsx';
@@ -71,7 +72,7 @@ export default function DraftsPage() {
           <Kinds className="as-cards" />
         </div>
       )}
-      <ul className="drafts">
+      <Glide order={orderOf(shown)} className="drafts">
         {shown.map((draft) => (
           <li key={draft.id} className="draft-card">
             <Link to={`/write/${draft.id}`}>
@@ -82,7 +83,7 @@ export default function DraftsPage() {
             <button type="button" className="btn btn-flat btn-icon btn-small" aria-label={t('Delete {title}', { title: draft.title || t('Without a title') })} title={t('Delete')} onClick={() => remove(draft)}><Icon name="trash" size={15} /></button>
           </li>
         ))}
-      </ul>
+      </Glide>
     </section>
   );
 }

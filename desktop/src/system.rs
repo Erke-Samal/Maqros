@@ -92,6 +92,7 @@ struct Playing<'a> {
     title: &'a str,
     author: &'a str,
     cover: Option<&'a Path>,
+    color: &'a str,
     playing: bool,
     place: Option<crate::audio::Place>,
 }
@@ -265,10 +266,11 @@ impl System {
         title: &str,
         author: &str,
         cover: Option<&Path>,
+        color: &str,
         playing: bool,
         place: Option<crate::audio::Place>,
     ) -> Result<()> {
-        self.ask::<serde_json::Value>("showPlayer", Playing { title, author, cover, playing, place }).map(drop)
+        self.ask::<serde_json::Value>("showPlayer", Playing { title, author, cover, color, playing, place }).map(drop)
     }
 
     pub fn hide_player(&self) -> Result<()> {

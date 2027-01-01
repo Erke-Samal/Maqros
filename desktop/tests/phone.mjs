@@ -150,9 +150,30 @@ test('a held button tells what it does and is not pressed, a bookmark is taken b
     const { left, right } = shown.getBoundingClientRect(); touch(button, 'pointerup'); button.click(); await sleep(300); return { text, inside: left >= 0 && right <= innerWidth, opened: Boolean($('.reader .popover')) }`);
   assert.match(hint.text, /Text and page settings.+letters/);
   assert.deepEqual([hint.inside, hint.opened], [true, false]);
+  // over a book it has the colors of the paper, and the way back is called by its whole name
+  const back = await app.run(`view().goToFraction(0.5); const button = await until(() => $('.float-return')); await sleep(300); touch(button, 'pointerdown'); const shown = await until(() => /before the jump/.test($('.hint strong')?.textContent) && $('.hint'));
+    const color = (one) => getComputedStyle(one).getPropertyValue('--solid').trim(); const seen = [color(shown), color($('.reader'))]; touch(button, 'pointerup'); return seen;`);
+  assert.equal(back[0], back[1]);
+  // under the upper left button it is a small box too, not a column down to the end of the screen
+  const upper = await app.run(`const button = $('.reader [data-back]'); touch(button, 'pointerdown'); const shown = await until(() => /library/.test($('.hint strong')?.textContent) && $('.hint')); const box = shown.getBoundingClientRect(); const own = button.getBoundingClientRect(); touch(button, 'pointerup'); return { height: box.height, gap: box.top - own.bottom, left: box.left - own.left };`);
+  assert.ok(upper.height < 90 && upper.gap > 0 && upper.gap < 16 && Math.abs(upper.left) <= 8, JSON.stringify(upper));
   // the next short press works again
   await app.run(`const button = $('.reader [aria-label="Text and page settings"]'); touch(button, 'pointerdown'); touch(button, 'pointerup'); button.click(); await until(() => $('.reader .popover')); button.click(); await until(() => !$('.reader .popover'));`);
 
   await app.run(`const mark = () => $$('.reader button').find((one) => /bookmark/i.test(one.getAttribute('aria-label') ?? '')); mark().click(); await until(() => $('.ribbon')); await until(() => byText('.toast button', 'Undo')).then((undo) => undo.click()); await until(() => !$('.ribbon'));`);
   assert.deepEqual(await app.run(`await sleep(500); return await core('notes', { bookId: null })`), []);
+});
+
+test('on a phone nothing that moves carries a wide soft shadow: it is painted again in every frame', { timeout: 60000 }, async (t) => {
+  const app = await narrow(t);
+  await app.add(path.join(samples, BOOKS[0]));
+  // the blur of the widest shadow and how many shadows there are
+  const seen = await app.run(`const shadow = (one) => { const all = getComputedStyle(one).boxShadow.split(/,(?![^(]*\\))/); return [Math.max(...all.map((part) => parseFloat(part.match(/-?[\\d.]+px/g)?.[2] ?? 0))), all.length]; };
+    go('/library/all'); const cover = shadow(await until(() => $('.shelf-grid .cover-place > .cover')));
+    const id = (await core('books'))[0].id; go('/read/' + id); await until(() => view()?.lastLocation); await sleep(500);
+    $('.reader [aria-label="Text and page settings"]').click(); const sheet = shadow(await until(() => $('.reader .popover')));
+    const board = document.createElement('div'); board.className = 'opening-board'; board.innerHTML = '<span class="cover"></span>'; document.body.append(board); const opening = shadow(board.firstChild); board.remove();
+    return { cover, sheet, opening };`);
+  assert.ok(seen.cover[0] <= 12 && seen.cover[1] <= 3, JSON.stringify(seen));
+  assert.ok(seen.sheet[0] <= 6 && seen.opening[0] <= 6, JSON.stringify(seen));
 });
