@@ -15,6 +15,7 @@ import Popover from '../components/Popover.jsx';
 import { useApp } from '../context/AppContext.js';
 import { t } from '../i18n/index.js';
 import { finishTrash, restoreNote, trashNote } from '../utils/noteTrash.js';
+import usePullDown from '../utils/usePullDown.js';
 import AskDialog from '../writing/AskDialog.jsx';
 import { fileName, makeEpub, makeWebPage } from '../writing/book.js';
 import { goTo, loadMath, loadMathFont, math, openEditor, pictureOf, shownState } from '../writing/editor.js';
@@ -40,6 +41,7 @@ export default function DraftPage() {
   const [ask, setAsk] = useState(null); // { what, attrs, old }
   const [busy, setBusy] = useState(false);
   const [heads, setHeads] = useState([]);
+  const pull = usePullDown();
   const place = useRef(null);
   const title = useRef(null);
   const view = useRef(null);
@@ -282,8 +284,8 @@ export default function DraftPage() {
   return (
     <section className={`draft-page draft-${about.kind}`}>
       <style>{style}</style>
-      <header className="write-head">
-        <Link className="btn btn-flat btn-icon" to="/write" aria-label={t('My texts')} title={t('My texts')}><Icon name="back" size={18} /></Link>
+      <header className="write-head" ref={pull}>
+        <Link className="btn btn-flat btn-icon" to="/write" data-back aria-label={t('My texts')} title={t('My texts')}><Icon name="back" size={18} /></Link>
         <p className="write-status" role="status">{t('{count} words', { count: words })}{saved === 'failed' ? <b> · {t('Not saved')}</b> : saved === 'saved' && <span> · {t('Saved')}</span>}</p>
         {heads.length > 0 && (
           <Popover quiet icon="list" label={t('Contents')}>

@@ -57,6 +57,7 @@ import { takeOpened } from './utils/openedBooks.js';
 import { hasMissed, rememberTouch } from './utils/trueTouch.js';
 import { watchTrash } from './utils/trash.js';
 import { watchUpdates } from './utils/updates.js';
+import { markPage, watchPages } from './utils/under.js';
 import useBack from './utils/useBack.js';
 import { usePhone } from './utils/useWide.js';
 
@@ -168,6 +169,9 @@ export default function App({ firstLanguage }) {
   // a new page starts from its top. after Back the place is left to the browser
   const moved = useNavigationType();
   useEffect(() => rememberPage(location), [location]);
+  const mainRef = useRef(null);
+  useEffect(() => watchPages(mainRef.current), []);
+  useEffect(markPage, [location]);
   useEffect(() => {
     if (moved !== 'POP') window.scrollTo(0, 0);
   }, [location.pathname, moved]);
@@ -471,7 +475,7 @@ export default function App({ firstLanguage }) {
           </>
         )}
 
-        <main inert={menuOpen} onPointerDownCapture={rememberTouch} onClickCapture={onLinkClick}>
+        <main ref={mainRef} inert={menuOpen} onPointerDownCapture={rememberTouch} onClickCapture={onLinkClick}>
           <PageGuard place={location.pathname}>
           <Suspense fallback={<FetchState status="loading" what="the page" />}>
             <Routes>

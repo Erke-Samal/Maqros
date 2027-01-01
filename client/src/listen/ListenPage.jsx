@@ -13,9 +13,11 @@ import { useApp } from '../context/AppContext.js';
 import { locale, t } from '../i18n/index.js';
 import SleepTimer from '../reader/SleepTimer.jsx';
 import { formatDate } from '../utils/format.js';
+import { beforeBack } from '../utils/beforeBack.js';
 import { lastLibrary } from '../utils/goBack.js';
 import { actionOf, withKey } from '../utils/keys.js';
-import { lowerPage, pullDown } from '../utils/lowerPage.js';
+import { lowerPage } from '../utils/lowerPage.js';
+import usePullDown from '../utils/usePullDown.js';
 import { bookIsReady } from '../utils/openBook.js';
 import { SPEEDS } from './control.js';
 import { isAndroid } from '../utils/device.js';
@@ -182,12 +184,11 @@ export default function ListenPage() {
 
   // it goes down to the library, see lowerPage.js
   const page = useRef(null);
-  useLayoutEffect(() => pullDown(page.current, () => page.current.querySelector('[data-back]').click()), [isHere]);
+  const pull = usePullDown();
+  useLayoutEffect(() => pull(page.current), [pull, isHere]);
   useEffect(() => {
     const here = window.location.pathname;
-    const onPop = () => window.location.pathname !== here && lowerPage(page.current);
-    window.addEventListener('popstate', onPop, true); // before the router
-    return () => window.removeEventListener('popstate', onPop, true);
+    return beforeBack(() => window.location.pathname !== here && lowerPage(page.current));
   }, []);
 
   const isDrawn = isHere || Boolean(error);

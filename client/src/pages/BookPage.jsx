@@ -26,6 +26,7 @@ import { placeOf } from '../utils/lastPlace.js';
 import { onRestored, withoutTrash } from '../utils/noteTrash.js';
 import { seriesLabel } from '../utils/shelves.js';
 import { useKept } from '../utils/kept.js';
+import usePullDown from '../utils/usePullDown.js';
 import './book.css';
 
 const FEW = 6; // notes at first
@@ -47,6 +48,7 @@ function About({ text }) {
 
 export default function BookPage() {
   const { ebookId } = useParams();
+  const pull = usePullDown();
   const navigate = useNavigate();
   const { toast, confirm, onBooks } = useApp();
   const [books, setBooks] = useKept('ebooks', []);
@@ -132,7 +134,7 @@ export default function BookPage() {
   });
 
   return (
-    <section className="book-page">
+    <section className="book-page" ref={pull}>
       <Link to={lastLibrary()} data-back className="btn btn-flat btn-small book-back"><Icon name="back" size={16} /> {t('Back')}</Link>
       <div className="book-top">
         <CoverTint book={book} />

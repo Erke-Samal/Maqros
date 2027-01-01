@@ -6,6 +6,7 @@ import { CoverTint, EbookCover } from '../../components/BookCover.jsx';
 import Icon from '../../components/Icon.jsx';
 import { t } from '../../i18n/index.js';
 import { openLabel } from '../../utils/audioBook.js';
+import { softly } from '../../utils/coverTitle.js';
 import { placeOf } from '../../utils/lastPlace.js';
 import { isReading, isUnread } from '../../utils/reading.js';
 import { nextInSeries, seriesLabel } from '../../utils/shelves.js';
@@ -20,7 +21,7 @@ function Names({ book, onOpen }) {
   const about = `/book/${book.id}`;
   return (
     <Link to={about} className="book-info" onClick={(e) => onOpen(e, about)}>
-      <span className="book-title">{book.title}</span>
+      <span className="book-title">{softly(book.title)}</span>
       <span className="book-author">{book.author}</span>
     </Link>
   );

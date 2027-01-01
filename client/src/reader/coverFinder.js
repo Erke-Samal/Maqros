@@ -137,13 +137,13 @@ export async function drawCover(title, author, turn = 0) {
   let lines;
   do { // a long title takes smaller letters
     ctx.font = `600 ${size}px ${font}`;
-    lines = wrap(ctx, title, width - 120);
+    lines = wrap(ctx, title, width - 160);
     size -= 4;
-  } while (size > 24 && (lines.length * size * 1.25 > 400 || lines.some((line) => ctx.measureText(line).width > width - 90)));
+  } while (size > 24 && (lines.length * size * 1.25 > 400 || lines.some((line) => ctx.measureText(line).width > width - 150)));
   const step = (size + 4) * 1.22;
-  lines.slice(0, 12).forEach((line, i) => ctx.fillText(line, width / 2, 190 + i * step, width - 90));
+  lines.slice(0, 12).forEach((line, i) => ctx.fillText(line, width / 2, 190 + i * step, width - 150));
   ctx.globalAlpha = 0.8;
   ctx.font = `400 30px ${font}`;
-  wrap(ctx, author ?? '', width - 140).slice(0, 2).forEach((line, i) => ctx.fillText(line, width / 2, height - 120 + i * 38, width - 110));
+  wrap(ctx, author ?? '', width - 180).slice(0, 2).forEach((line, i) => ctx.fillText(line, width / 2, height - 120 + i * 38, width - 150));
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
 }

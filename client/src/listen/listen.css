@@ -38,9 +38,6 @@
 .listen-chapters button > :last-child { flex: none; font-variant-numeric: tabular-nums; }
 .listen-chapters [aria-current] { color: var(--accent-text); font-weight: 600; }
 
-/* the copy that goes down, see lowerPage.js. it carries its own picture of what lies behind the page */
-.lowering { position: fixed; inset: 0; z-index: 1000; isolation: isolate; overflow: hidden; border-radius: 22px 22px 0 0; background: var(--window); box-shadow: 0 0 40px #00000059; will-change: translate; pointer-events: none; }
-.lowering *, .lowering { animation: none !important; transition: none !important; }
 @media (hover: none) {
   .listen { position: relative; }
   .listen::before { content: ''; position: absolute; top: max(6px, env(safe-area-inset-top)); left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 99px; background: var(--muted); opacity: 0.5; }

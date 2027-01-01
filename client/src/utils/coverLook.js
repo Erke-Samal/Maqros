@@ -61,8 +61,13 @@ export function isCoverSize({ width, height }, strict = false) {
   return strict ? Math.min(width, height) >= 200 && form >= 1.1 && form <= 2 : Math.min(width, height) >= 90 && form >= 0.6 && form <= 2.6;
 }
 
-// every book stands on the shelf as 2:3. a picture that would lose more than a narrow edge in this form is shown whole
-export function isWhole({ width, height }) {
+// every book stands on the shelf as 2:3. a picture of this form fills it. another one is not cut, letters often stand near the edge:
+// 'edge' and 'sides' = what is left above and below, or beside it, is narrow and takes the colors of its edge. 'whole' = a square
+// one, it stands over its own colors
+export function fitOf({ width, height }) {
   const form = (width / height) * 1.5;
-  return Math.min(form, 1 / form) < 0.84;
+  const same = Math.min(form, 1 / form);
+  if (same > 0.97) return 'fill';
+  if (same <= 0.84) return 'whole';
+  return form > 1 ? 'edge' : 'sides';
 }

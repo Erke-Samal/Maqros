@@ -36,6 +36,7 @@ import { FONTS, useFontCss } from '../utils/fonts.js';
 import { usePhone } from '../utils/useWide.js';
 import { getVault, setVault } from '../utils/obsidian.js';
 import { useUpdates } from '../utils/updates.js';
+import usePullDown from '../utils/usePullDown.js';
 import './settings.css';
 
 function Select({ label, value, options, onChange }) {
@@ -128,6 +129,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
   const tab = asked ?? (phone ? null : 'look');
   const { fonts, addFonts, deleteFont } = useFonts();
   const tabs = useRef(null);
+  const pull = usePullDown();
   useEffect(() => { // in a small window the row is longer than the screen
     tabs.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
   }, [tab, phone]);
@@ -163,7 +165,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
   if (!tab) {
     const theme = themeOf(look);
     return (
-      <section>
+      <section key="list">
         <PageHeader title={t('Settings')} />
         <Sections news={news} values={{ look: theme.label ? t(theme.label) : theme.name || t('My theme'), reading: `${t('Text size')} ${settings.size}%`, languages: LANGUAGES[language], books: t('Sync, backups, dictionaries') }} />
       </section>
@@ -171,7 +173,7 @@ export default function SettingsPage({ look, onLook, language, onLanguage }) {
   }
 
   return (
-    <section>
+    <section key="one" ref={phone ? pull : undefined}>
       {phone && <Link to="/settings" data-back className="btn btn-flat btn-small book-back"><Icon name="back" size={16} /> {t('Back')}</Link>}
       <PageHeader title={phone ? t(TABS.find(({ id }) => id === tab).label) : t('Settings')} />
       {!phone && <div className="tabs" ref={tabs} role="group" aria-label={t('Settings')}>

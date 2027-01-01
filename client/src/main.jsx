@@ -3,6 +3,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import './utils/beforeBack.js'; // before the router starts
 import App from './App.jsx';
 import { getLanguage, loadTexts, setTexts } from './i18n/index.js';
 import { isAndroid } from './utils/device.js';

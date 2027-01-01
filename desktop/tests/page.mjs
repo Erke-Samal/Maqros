@@ -45,9 +45,10 @@ const HELPERS = `
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const core = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
-  const titles = () => $$('.book-title').map((element) => element.textContent);
+  const titleOf = (element) => element.textContent.replaceAll('\u00AD', ''); // long words of a title have soft hyphens
+  const titles = () => $$('.book-title').map(titleOf);
   // a card is a link with the cover, and the title is a link to the page of the book
-  const bookLink = (check) => $$('.book').find((book) => check(book.querySelector('.book-title').textContent))?.querySelector('.book-link');
+  const bookLink = (check) => $$('.book').find((book) => check(titleOf(book.querySelector('.book-title'))))?.querySelector('.book-link');
   const choose = (files) => {
     const list = new DataTransfer();
     for (const file of files) list.items.add(file);

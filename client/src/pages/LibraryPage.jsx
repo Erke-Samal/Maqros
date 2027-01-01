@@ -45,6 +45,7 @@ import { openLabel, readText } from '../utils/audioBook.js';
 import { ACCEPT, FORMATS, isAudioFile, isBookFile } from '../utils/bookFiles.js';
 import { CATEGORIES, categoriesOf, languageCode, languageName } from '../utils/categories.js';
 import { isAndroid } from '../utils/device.js';
+import { softly } from '../utils/coverTitle.js';
 import { droppedFiles } from '../utils/dropped.js';
 import { growCover, isPlainClick } from '../utils/moves.js';
 import { isReading } from '../utils/reading.js';
@@ -627,7 +628,7 @@ export default function LibraryPage({ look, onLook }) {
           <li key={book.id} data-book={book.id} className={`book${picked?.has(book.id) ? ' book-picked' : ''}${told?.id === book.id ? ' book-told' : ''}`} onDoubleClick={picked ? undefined : () => navigate(`/read/${book.id}`)}>
             <Link to={`/book/${book.id}`} className="book-row" {...pressing(book, `/book/${book.id}`)}>
               <span className="cover-place">{picked ? <span className={`table-mark${picked.has(book.id) ? ' on' : ''}`}>{picked.has(book.id) && <Icon name="check" size={16} />}</span> : <EbookCover book={book} />}</span>
-              <span className="book-title">{book.title}</span>
+              <span className="book-title">{softly(book.title)}</span>
               {withRead && <span className="col-read">{book.finished ? <span role="img" aria-label={t('Read to the end')}><Icon name="check" size={16} /></span> : book.position ? <><Bar book={book} />{readText(book)}</> : ''}</span>}
               <span className="book-author">{book.author}</span>
               {withSeries && <span className="col-series">{book.series && seriesLabel(book)}</span>}
@@ -644,7 +645,7 @@ export default function LibraryPage({ look, onLook }) {
             <div className="book-under">
               <Link to={`/book/${book.id}`} className="book-info" tabIndex={picked ? -1 : undefined} {...pressing(book, `/book/${book.id}`)}>
                 <span className={withNames ? 'book-names' : 'book-names only-heard'}>
-                  <span className="book-title">{book.title}</span>
+                  <span className="book-title">{softly(book.title)}</span>
                   <span className="book-author">{book.author}</span>
                   {book.series && <span className="book-author">{seriesLabel(book)}</span>}
                 </span>

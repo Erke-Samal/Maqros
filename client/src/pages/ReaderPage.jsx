@@ -63,6 +63,7 @@ import { savePlace } from '../utils/lastPlace.js';
 import { backName } from '../utils/reference.js';
 import { safeName } from '../utils/obsidian.js';
 import useBack from '../utils/useBack.js';
+import usePullDown from '../utils/usePullDown.js';
 import { usePhone, useSheet } from '../utils/useWide.js';
 import './reader.css';
 import '../reader/turns.css';
@@ -142,6 +143,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
   const { toast, hideToast, theme, look: appLook } = useApp();
   const phone = usePhone();
   const sheet = useSheet();
+  const pull = usePullDown();
   // two books have little room, there the bars simply stand
   const layout = two ? 'plain' : pageLookOf(appLook, phone);
   const isDesk = layout === 'desk' && !phone;
@@ -781,7 +783,7 @@ function Reader({ side, active, two, onActive, ebookId, params, isCopy = false, 
         </button>
       )}
       {focus && <div className="focus-line"><span style={{ width: `${(place?.fraction ?? 0) * 100}%` }} /></div>}
-      <header className="reader-bar">
+      <header className="reader-bar" ref={two ? undefined : pull}>
         {onClose ? (
           <button type="button" className="btn btn-flat btn-icon" onClick={onClose} aria-label={t('Close this book')} title={t('Close this book')}><Icon name="close" /></button>
         ) : <Link to={params.get('q') ? `/library?q=${encodeURIComponent(params.get('q'))}` : lastLibrary()} data-back className="btn btn-flat btn-icon" aria-label={t('Back')}><Icon name="back" /></Link>}

@@ -16,7 +16,7 @@ const TOOLS = `
   const heading = () => $('.listen-chapter').textContent;
   const isPlaying = () => $('.listen-play').getAttribute('aria-label') === 'Pause';
   const key = (code) => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true }));
-  const shelf = async () => { await click('.listen-top a'); await until(() => $('.shelf-grid') && !$('.lowering')); };
+  const shelf = async () => { await click('.listen-top a'); await until(() => $('.shelf-grid') && !$('.lowering') && !$('.under')); };
   const openIt = async () => { (await until(() => bookLink((title) => title === 'The Storm'))).click(); await until(listen); };
   const addFrom = async (name) => { await click('.add-books'); (await until(() => byText('.popover:not([hidden]) button', name))).click(); await until(() => $('.add-audio input[type=checkbox]')); };
   const addThem = () => byText('.add-audio button', 'Add to the library').click();
@@ -105,12 +105,13 @@ test('the page goes down by a finger and by Back, and the library is under it', 
     const touch = (type, y) => { const e = new Event(type, { bubbles: true, cancelable: true }); e.touches = type === 'touchend' ? [] : [{ clientX: 150, clientY: y }]; $('.listen h1').dispatchEvent(e); return e; };
     const pull = async (till) => { touch('touchstart', 200); for (let y = 200; y <= till; y += 20) { touch('touchmove', y); await sleep(16); } await sleep(150); };`;
   const short = await run(`${touch} await openIt(); await sleep(500); await pull(250);
-    const moved = $('.lowering').getBoundingClientRect().top; touch('touchend'); await until(() => !$('.lowering'));
-    return { moved, page: location.pathname.startsWith('/read/'), shown: getComputedStyle($('main .listen')).visibility };`);
+    const moved = $('.lowering').getBoundingClientRect().top; const under = $('.under .shelf-grid')?.getBoundingClientRect().height ?? 0; touch('touchend'); await until(() => !$('.lowering') && !$('.under'));
+    return { moved, under, page: location.pathname.startsWith('/read/'), shown: getComputedStyle($('main .listen')).visibility };`);
   assert.ok(short.moved > 10, `${short.moved}`);
+  assert.ok(short.under > 100, `the library lies under the page: ${short.under}`);
   assert.deepEqual([short.page, short.shown], [true, 'visible']);
   await run(`${touch} await pull(460); touch('touchend'); await until(() => $('.shelf-grid')); await until(() => !$('.lowering')); await until(() => $('.listen-bar') && !$('main .listen'));`);
-  const back = await run(`await openIt(); await sleep(600); history.back(); await until(() => $('.lowering')); const veil = $('.opening'); await until(() => $('.shelf-grid') && !$('.lowering')); return Boolean(veil);`);
+  const back = await run(`await openIt(); await sleep(600); history.back(); await until(() => $('.lowering')); if (!$('.under .shelf-grid')) throw new Error('nothing under the page'); const veil = $('.opening'); await until(() => $('.shelf-grid') && !$('.lowering')); return Boolean(veil);`);
   assert.equal(back, false);
   await app.close();
 });
